@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hce_service_description">NFC Bridge Tools Emulación HCE</string>
+    <string name="hce_aid_group_description">Emulación de etiqueta NFC Tipo 4 (NDEF)</string>
+</resources>

@@ -36,7 +36,7 @@ android {
 }
 
 dependencies {
-    implementation(project(":core-protocol"))
+    api(project(":core-protocol"))
     implementation(project(":core-ui"))
 
     implementation(libs.androidx.core.ktx)
