@@ -1,0 +1,222 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFC Bridge Tools — Configuración</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-blue': '#3B82F6',
+        'on-electric-blue': '#001A42',
+        'electric-blue-soft': '#16243D',
+        'on-electric-blue-soft': '#ADC6FF',
+        'electric-blue-border': '#2573E6',
+        'led-green': '#22C55E',
+        'amber-pause': '#F59E0B',
+        'on-amber-pause': '#2A1700',
+        'amber-pause-soft': '#2A1F0A',
+        'on-amber-pause-soft': '#FFB95F',
+        'red-disconnect': '#FF8982',
+        'red-disconnect-border': '#7F2929',
+        'red-disconnect-soft': '#241414',
+        'oled-black': '#000000',
+        'oled-surface': '#0A0A0A',
+        'oled-outline': '#1F1F1F',
+        'oled-dim': '#787776',
+        'dark-surface': '#121212',
+        'dark-on-surface': '#F3F0EF',
+        'dark-on-surface-muted': '#ADABAA',
+        'dark-surface-card': '#1E1E1E',
+        'dark-on-surface-card': '#F3F0EF',
+        'dark-surface-elevated': '#262626',
+        'dark-on-surface-elevated': '#E5E2E1',
+        'dark-outline': '#313030',
+        'dark-outline-variant': '#474646',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500&amp;family=Wix+Madefor+Display:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface antialiased selection:bg-electric-blue-soft selection:text-on-electric-blue-soft">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Encabezado con flecha atrás y título -->
+    <header class="sticky top-0 z-20 bg-dark-surface border-b border-dark-outline px-page-margin py-gutter-lg flex items-center gap-gutter-md">
+      <!-- COMPONENT: button-icon -->
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Volver atrás" class="inline-flex items-center justify-center w-10 h-10 -ml-2 rounded-full text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue shrink-0">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <!-- COMPONENT: typography-display -->
+      <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="headline" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-dark-on-surface">Configuración</h1>
+    </header>
+
+    <!-- Lista limpia de tarjetas de sección -->
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-gutter-xl flex flex-col gap-gutter-md">
+
+      <!-- 1. Apariencia -->
+      <button type="button" class="w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <div class="w-11 h-11 rounded-full bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-title-lg text-dark-on-surface-elevated">palette</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Apariencia</span>
+            <span class="font-body text-body-md text-dark-on-surface-muted text-pretty" data-design-text-token="body-md">Tema oscuro/claro, colores dinámicos y color de acento</span>
+          </div>
+        </div>
+        <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+      </button>
+
+      <!-- 2. Modo Reposo y Bloqueo táctil -->
+      <button type="button" class="w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <div class="w-11 h-11 rounded-full bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-title-lg text-dark-on-surface-elevated">bedtime</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Modo Reposo y Bloqueo táctil</span>
+            <span class="font-body text-body-md text-dark-on-surface-muted text-pretty" data-design-text-token="body-md">Voltear boca abajo, pantalla negra OLED y bloqueo estricto</span>
+          </div>
+        </div>
+        <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+      </button>
+
+      <!-- 3. Lector NFC y Seguridad -->
+      <button type="button" class="w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <div class="w-11 h-11 rounded-full bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-title-lg text-dark-on-surface-elevated">nfc</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Lector NFC y Seguridad</span>
+            <span class="font-body text-body-md text-dark-on-surface-muted text-pretty" data-design-text-token="body-md">Vibración, sonido, solo lectura, contraseñas y antena</span>
+          </div>
+        </div>
+        <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+      </button>
+
+      <!-- 4. Conexión y Sistema -->
+      <button type="button" class="w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <div class="w-11 h-11 rounded-full bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-title-lg text-dark-on-surface-elevated">sync</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Conexión y Sistema</span>
+            <span class="font-body text-body-md text-dark-on-surface-muted text-pretty" data-design-text-token="body-md">Reconexión automática, botón rápido (Quick Tile) y batería</span>
+          </div>
+        </div>
+        <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+      </button>
+
+      <!-- 5. Datos y Respaldos (exclusivo Pro) -->
+      <button type="button" class="w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <div class="w-11 h-11 rounded-full bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-title-lg text-dark-on-surface-elevated">folder_managed</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Datos y Respaldos</span>
+            <span class="font-body text-body-md text-dark-on-surface-muted text-pretty" data-design-text-token="body-md">Historial de lecturas, perfiles JSON y dumps .bin</span>
+          </div>
+        </div>
+        <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+      </button>
+
+      <!-- 6. Diagnóstico y Acerca de -->
+      <button type="button" class="w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <div class="w-11 h-11 rounded-full bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-title-lg text-dark-on-surface-elevated">terminal</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs min-w-0">
+            <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Diagnóstico y Acerca de</span>
+            <span class="font-body text-body-md text-dark-on-surface-muted text-pretty" data-design-text-token="body-md">Registro técnico (Logs), ID móvil y versión</span>
+          </div>
+        </div>
+        <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+      </button>
+
+    </main>
+
+    <!-- Pie discreto -->
+    <footer class="pt-gutter-sm pb-gutter-md text-center">
+      <p class="font-mono text-mono-sm text-dark-on-surface-muted tabular-nums" data-design-text-token="mono-sm">
+        NFC Bridge Tools v1.0.0 • ID móvil: A7B2-901C
+      </p>
+    </footer>
+
+  </div>
+
+
+
+</body></html>
