@@ -1,0 +1,161 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- ======================================================= -->
+    <!-- 1. TEXTOS COMPARTIDOS (LITE & TOOLS)                    -->
+    <!-- ======================================================= -->
+
+    <!-- Acciones Generales -->
+    <string name="action_connect">Conectar</string>
+    <string name="action_disconnect">Desconectar</string>
+    <string name="action_pause">Pausar</string>
+    <string name="action_resume">Reanudar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_accept">Aceptar</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_settings">ConfiguraciÃ³n</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_back">Volver</string>
+
+    <!-- Estados del Puente y LEDs -->
+    <string name="bridge_status_connected">Conectado a la PC</string>
+    <string name="bridge_status_connecting">Conectando...</string>
+    <string name="bridge_status_disconnected">Sin conexiÃ³n</string>
+    <string name="bridge_status_paused">Lector en pausa</string>
+    <string name="bridge_status_error">Error de comunicaciÃ³n</string>
+    <string name="bridge_card_no_device">Sin computadora vinculada</string>
+    <string name="bridge_card_link_prompt">Vincula tu computadora escaneando el cÃ³digo QR en la aplicaciÃ³n de escritorio.</string>
+
+    <!-- Transportes -->
+    <string name="transport_wifi">Wi-Fi (Red Local)</string>
+    <string name="transport_wifi_direct">Wi-Fi Direct (P2P)</string>
+    <string name="transport_bluetooth">Bluetooth (SPP)</string>
+    <string name="transport_usb">USB (Cable directo)</string>
+    <string name="transport_active_badge">Transporte activo: %1$s</string>
+
+    <!-- Modo Reposo y Pantalla TÃ¡ctil -->
+    <string name="sleep_mode_title">Modo Reposo</string>
+    <string name="sleep_mode_subtitle">Ahorro de baterÃ­a AMOLED y bloqueo tÃ¡ctil</string>
+    <string name="sleep_mode_active_notice">Modo Reposo Activo</string>
+    <string name="sleep_mode_unlock_hint">Toca dos veces para desbloquear la pantalla</string>
+    <string name="sleep_mode_face_down_hint">Coloca el telÃ©fono boca abajo sobre la mesa para activar el reposo automÃ¡tico.</string>
+
+    <!-- Prioridad USB -->
+    <string name="usb_priority_title">Prioridad USB</string>
+    <string name="usb_priority_detected">Cable USB conectado</string>
+    <string name="usb_priority_desc">Se ha cambiado automÃ¡ticamente la conexiÃ³n a USB por cable para obtener la mÃ­nima latencia.</string>
+    <string name="usb_priority_disable_action">Desactivar prioridad USB</string>
+
+    <!-- VinculaciÃ³n QR y Mis Computadoras -->
+    <string name="pairing_title">Vincular Computadora</string>
+    <string name="pairing_scan_qr">Escanear CÃ³digo QR</string>
+    <string name="pairing_manual_pin">Ingresar PIN manual</string>
+    <string name="pairing_waiting_confirmation">Esperando confirmaciÃ³n de la PC...</string>
+    <string name="pairing_success">Â¡Computadora vinculada con Ã©xito!</string>
+    <string name="computers_sheet_title">Mis Computadoras</string>
+    <string name="computers_empty">No tienes computadoras guardadas.</string>
+    <string name="computers_forget">Olvidar computadora</string>
+
+    <!-- Advertencias de Hardware -->
+    <string name="nfc_disabled_title">NFC Desactivado</string>
+    <string name="nfc_disabled_desc">El sensor NFC estÃ¡ apagado. Es necesario activarlo para utilizar el puente.</string>
+    <string name="nfc_disabled_action_enable">Activar NFC en Ajustes</string>
+
+    <!-- MenÃº ConfiguraciÃ³n ComÃºn -->
+    <string name="config_menu_title">ConfiguraciÃ³n</string>
+    <string name="config_section_general">General</string>
+    <string name="config_section_hardware">Hardware y Sensores</string>
+    <string name="config_section_network">Red y Protocolo</string>
+    <string name="config_section_about">Acerca de</string>
+
+    <string name="config_nfc_security_title">Lector NFC y Seguridad</string>
+    <string name="config_nfc_security_desc">VibraciÃ³n, sonidos, filtrado de tecnologÃ­as y token pinning</string>
+    <string name="config_connection_title">ConexiÃ³n y Sistema</string>
+    <string name="config_connection_desc">Puertos TCP, mDNS, timeouts y reconexiÃ³n automÃ¡tica</string>
+    <string name="config_appearance_title">Apariencia</string>
+    <string name="config_appearance_desc">Tema oscuro, Material You y acento personalizado</string>
+    <string name="config_diagnostics_title">DiagnÃ³stico y Acerca de</string>
+    <string name="config_diagnostics_desc">Monitor de latencia, paquetes transmitidos y versiÃ³n</string>
+
+    <!-- Selector de Color / Apariencia -->
+    <string name="appearance_dark_theme">Modo Oscuro</string>
+    <string name="appearance_material_you">Color DinÃ¡mico (Material You)</string>
+    <string name="appearance_custom_accent">Color de Acento Personalizado</string>
+    <string name="color_picker_title">Seleccionar Color</string>
+    <string name="color_picker_hex">CÃ³digo Hexadecimal: #%1$s</string>
+
+
+    <!-- ======================================================= -->
+    <!-- 2. TEXTOS EXCLUSIVOS DE NFC BRIDGE LITE                 -->
+    <!-- ======================================================= -->
+    <string name="app_name_lite">NFC Bridge Lite</string>
+    <string name="lite_tagline">Puente NFC de ultra baja latencia para tu PC</string>
+    <string name="lite_footer_info">VersiÃ³n ligera optimizada para puente de hardware continuo.</string>
+
+
+    <!-- ======================================================= -->
+    <!-- 3. TEXTOS EXCLUSIVOS DE NFC BRIDGE TOOLS                -->
+    <!-- ======================================================= -->
+    <string name="app_name_tools">NFC Bridge Tools</string>
+    <string name="tools_tagline">Suite completa de lectura, escritura y emulaciÃ³n NFC</string>
+
+    <!-- Barra de NavegaciÃ³n de 5 PestaÃ±as -->
+    <string name="nav_tab_sync">Sync</string>
+    <string name="nav_tab_read">Leer</string>
+    <string name="nav_tab_write">Escribir</string>
+    <string name="nav_tab_other">Otro</string>
+    <string name="nav_tab_tasks">Tareas</string>
+
+    <!-- PestaÃ±a Leer -->
+    <string name="read_waiting_title">Listo para Leer</string>
+    <string name="read_waiting_desc">Acerca una tarjeta o etiqueta NFC a la parte trasera de tu telÃ©fono.</string>
+    <string name="read_tag_detected_title">Etiqueta Detectada</string>
+    <string name="read_chip_info_header">InformaciÃ³n del Chip</string>
+    <string name="read_field_serial_number">NÃºmero de Serie (UID)</string>
+    <string name="read_field_manufacturer">Fabricante</string>
+    <string name="read_field_chip_type">Tipo de Tarjeta</string>
+    <string name="read_field_technologies">TecnologÃ­as Soportadas</string>
+    <string name="read_field_atqa">ATQA</string>
+    <string name="read_field_sak">SAK</string>
+    <string name="read_field_memory_size">Memoria Total</string>
+    <string name="read_field_memory_free">Memoria Libre</string>
+    <string name="read_raw_memory_title">Volcado Hexadecimal de Memoria</string>
+
+    <!-- PestaÃ±a Escribir -->
+    <string name="write_queue_title">Registros a Escribir</string>
+    <string name="write_queue_empty">No hay registros en cola. Pulsa \"AÃ±adir registro\" para comenzar.</string>
+    <string name="write_action_add_record">AÃ±adir un registro</string>
+    <string name="write_action_write_tag">Escribir en etiqueta</string>
+    <string name="write_action_more_options">MÃ¡s opciones</string>
+    <string name="write_record_type_text">Texto simple</string>
+    <string name="write_record_type_url">Enlace Web / URL</string>
+    <string name="write_record_type_wifi">Red Wi-Fi</string>
+    <string name="write_record_type_bluetooth">Emparejamiento Bluetooth</string>
+    <string name="write_record_type_contact">Contacto (vCard)</string>
+    <string name="write_record_type_social">Red Social</string>
+    <string name="write_text_input_hint">Escribe el contenido del texto aquÃ­...</string>
+    <string name="write_social_platform">Selecciona la Red Social</string>
+    <string name="write_social_username">Nombre de usuario / Identificador</string>
+
+    <!-- PestaÃ±a Otro -->
+    <string name="other_title">Operaciones Avanzadas</string>
+    <string name="other_dump_bin_title">Exportar volcado (.bin)</string>
+    <string name="other_dump_bin_desc">Copia binaria exacta de 540 bytes (compatible con Amiibo y NTAG215)</string>
+    <string name="other_format_tag_title">Formatear Etiqueta</string>
+    <string name="other_format_tag_desc">Borra todos los bloques editables y restablece a NDEF vacÃ­o</string>
+    <string name="other_set_pwd_title">Proteger con ContraseÃ±a</string>
+    <string name="other_set_pwd_desc">Configura los bytes PWD y PACK para restringir lectura o escritura</string>
+    <string name="other_lock_tag_title">Bloquear permanentemente</string>
+    <string name="other_lock_tag_desc">Convierte la etiqueta en solo lectura irreversible</string>
+    <string name="other_hce_title">EmulaciÃ³n HCE (Beta)</string>
+    <string name="other_hce_desc">Emula una tarjeta inteligente NFC Tipo 4 desde el celular</string>
+
+    <!-- PestaÃ±a Tareas -->
+    <string name="tasks_title">AutomatizaciÃ³n de Tareas</string>
+    <string name="tasks_desc">Dispara acciones automÃ¡ticas en tu dispositivo al acercar una tarjeta asignada.</string>
+    <string name="tasks_action_add">Nueva Tarea</string>
+    <string name="tasks_empty">No tienes tareas configuradas.</string>
+
+</resources>
+
