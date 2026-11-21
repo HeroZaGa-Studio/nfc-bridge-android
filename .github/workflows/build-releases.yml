@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    name: Build Lite & Tools APKs
+    name: Build Lite & Tools APKs (Universal + ABI Splits)
     runs-on: ubuntu-latest
 
     steps:
@@ -27,20 +27,33 @@ jobs:
       - name: Build Lite & Tools Release APKs
         run: ./gradlew :app-lite:assembleRelease :app-tools:assembleRelease
 
+      - name: Organize & Rename APK Outputs
+        run: |
+          mkdir -p release-apks
+          # Copiar y organizar APKs de Lite
+          find app-lite/build/outputs/apk/release -name "*.apk" -not -name "*unaligned*" | while read file; do
+            filename=$(basename "$file")
+            clean_name=$(echo "$filename" | sed 's/app-lite/NFCBridgeLite/g' | sed 's/-release//g')
+            cp "$file" "release-apks/${clean_name}.apk"
+          done
+          # Copiar y organizar APKs de Tools
+          find app-tools/build/outputs/apk/release -name "*.apk" -not -name "*unaligned*" | while read file; do
+            filename=$(basename "$file")
+            clean_name=$(echo "$filename" | sed 's/app-tools/NFCBridgeTools/g' | sed 's/-release//g')
+            cp "$file" "release-apks/${clean_name}.apk"
+          done
+          ls -la release-apks/
+
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: nfc-bridge-apks
-          path: |
-            app-lite/build/outputs/apk/release/*.apk
-            app-tools/build/outputs/apk/release/*.apk
+          path: release-apks/*.apk
 
-      - name: Release
+      - name: Publish GitHub Release Assets
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
-          files: |
-            app-lite/build/outputs/apk/release/*.apk
-            app-tools/build/outputs/apk/release/*.apk
+          files: release-apks/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
