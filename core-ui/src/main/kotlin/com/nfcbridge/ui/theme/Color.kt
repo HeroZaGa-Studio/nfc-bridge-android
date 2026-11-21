@@ -1,0 +1,72 @@
+package com.nfcbridge.ui.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+
+// =============================================================================
+// Paleta Oficial de Google Stitch (Material 3 Dark - NFC Bridge)
+// =============================================================================
+
+// Superficies Oscuras
+val CanvasDark = Color(0xFF121212)
+val SurfaceCard = Color(0xFF1E1E1E)
+val SurfaceElevated = Color(0xFF262626)
+val OutlineGhost = Color(0xFF313030)
+val OutlineVariant = Color(0xFF474646)
+
+// Tipografía y Contraste
+val TextPrimary = Color(0xFFF3F0EF)
+val TextMuted = Color(0xFFADABAA)
+
+// Acento Principal: Electric Blue
+val ElectricBlue = Color(0xFF3B82F6)
+val OnElectricBlue = Color(0xFF001A42)
+val ElectricBlueSoft = Color(0xFF16243D)
+val OnElectricBlueSoft = Color(0xFFADC6FF)
+val ElectricBlueBorder = Color(0xFF2573E6)
+
+// Señalización Semafórica por Hardware
+val LedGreen = Color(0xFF22C55E)
+val LedGreenGlow = Color(0x7322C55E) // rgba(34, 197, 94, 0.45)
+
+val AmberPause = Color(0xFFF59E0B)
+val OnAmberPause = Color(0xFF2A1700)
+val AmberPauseSoft = Color(0xFF2A1F0A)
+val AmberGlow = Color(0x73F59E0B) // rgba(245, 158, 11, 0.45)
+
+val RedDisconnect = Color(0xFFFF8982)
+val RedDisconnectBorder = Color(0xFF7F2929)
+val RedDisconnectSoft = Color(0xFF241414)
+val RedGlow = Color(0x73EF4444)
+
+// Modo Reposo AMOLED (Negro Absoluto)
+val OledBlack = Color(0xFF000000)
+val OledSurface = Color(0xFF0A0A0A)
+val OledOutline = Color(0xFF1F1F1F)
+val OledDim = Color(0xFF787776)
+
+/**
+ * Contenedor inmutable de colores semánticos de NFC Bridge para CompositionLocal.
+ */
+@Immutable
+data class NfcCustomColors(
+    val canvasDark: Color = CanvasDark,
+    val surfaceCard: Color = SurfaceCard,
+    val surfaceElevated: Color = SurfaceElevated,
+    val outlineGhost: Color = OutlineGhost,
+    val textPrimary: Color = TextPrimary,
+    val textMuted: Color = TextMuted,
+    val accent: Color = ElectricBlue,
+    val onAccent: Color = OnElectricBlue,
+    val accentSoft: Color = ElectricBlueSoft,
+    val ledGreen: Color = LedGreen,
+    val ledGreenGlow: Color = LedGreenGlow,
+    val amberPause: Color = AmberPause,
+    val amberGlow: Color = AmberGlow,
+    val redDisconnect: Color = RedDisconnect,
+    val redGlow: Color = RedGlow,
+    val oledBlack: Color = OledBlack
+)
+
+val LocalNfcColors = staticCompositionLocalOf { NfcCustomColors() }

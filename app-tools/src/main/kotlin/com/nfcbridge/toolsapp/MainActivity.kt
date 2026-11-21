@@ -1,0 +1,155 @@
+package com.nfcbridge.toolsapp
+
+import android.nfc.NfcAdapter
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Nfc
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import com.nfcbridge.bridge.BridgeEngine
+import com.nfcbridge.bridge.nfc.NfcReaderManager
+import com.nfcbridge.bridge.transport.TcpBridgeTransport
+import com.nfcbridge.bridge.ui.BridgeScreenContent
+import com.nfcbridge.ui.R
+import com.nfcbridge.ui.theme.CanvasDark
+import com.nfcbridge.ui.theme.NfcBridgeTheme
+import com.nfcbridge.ui.theme.NfcTheme
+import com.nfcbridge.ui.theme.SurfaceCard
+import com.nfcbridge.ui.theme.TextMuted
+import com.nfcbridge.ui.theme.TextPrimary
+
+enum class ToolsTab(val titleRes: Int, val icon: ImageVector) {
+    SYNC(R.string.nav_tab_sync, Icons.Default.Sync),
+    READ(R.string.nav_tab_read, Icons.Default.Nfc),
+    WRITE(R.string.nav_tab_write, Icons.Default.Edit),
+    OTHER(R.string.nav_tab_other, Icons.Default.Build),
+    TASKS(R.string.nav_tab_tasks, Icons.Default.TaskAlt)
+}
+
+class MainActivity : ComponentActivity() {
+
+    private var nfcAdapter: NfcAdapter? = null
+    private val nfcManager = NfcReaderManager()
+    private val tcpTransport = TcpBridgeTransport()
+    private lateinit var bridgeEngine: BridgeEngine
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        nfcAdapter = NfcAdapter.getDefaultAdapter(this)
+        bridgeEngine = BridgeEngine(nfcManager, tcpTransport)
+        bridgeEngine.start()
+
+        setContent {
+            var selectedTabIndex by remember { mutableIntStateOf(0) }
+            var customAccentColor by remember { mutableStateOf<Color?>(null) }
+
+            NfcBridgeTheme(customAccent = customAccentColor) {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = CanvasDark,
+                    bottomBar = {
+                        NavigationBar(
+                            containerColor = SurfaceCard,
+                            contentColor = TextPrimary
+                        ) {
+                            ToolsTab.entries.forEachIndexed { index, tab ->
+                                val isSelected = selectedTabIndex == index
+                                NavigationBarItem(
+                                    selected = isSelected,
+                                    onClick = { selectedTabIndex = index },
+                                    icon = {
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = stringResource(tab.titleRes)
+                                        )
+                                    },
+                                    label = { Text(text = stringResource(tab.titleRes)) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = NfcTheme.colors.accent,
+                                        selectedTextColor = NfcTheme.colors.accent,
+                                        unselectedIconColor = TextMuted,
+                                        unselectedTextColor = TextMuted,
+                                        indicatorColor = NfcTheme.colors.accentSoft
+                                    )
+                                )
+                            }
+                        }
+                    }
+                ) { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        when (ToolsTab.entries[selectedTabIndex]) {
+                            ToolsTab.SYNC -> {
+                                BridgeScreenContent(
+                                    engine = bridgeEngine,
+                                    onOpenPairing = {},
+                                    onAccentColorChanged = { customAccentColor = it }
+                                )
+                            }
+                            ToolsTab.READ -> PlaceholderScreen(title = stringResource(R.string.nav_tab_read))
+                            ToolsTab.WRITE -> PlaceholderScreen(title = stringResource(R.string.nav_tab_write))
+                            ToolsTab.OTHER -> PlaceholderScreen(title = stringResource(R.string.nav_tab_other))
+                            ToolsTab.TASKS -> PlaceholderScreen(title = stringResource(R.string.nav_tab_tasks))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        nfcManager.enableReaderMode(this, nfcAdapter)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        nfcManager.disableReaderMode(this, nfcAdapter)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        bridgeEngine.stop()
+    }
+}
+
+@Composable
+private fun PlaceholderScreen(title: String) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = title,
+            style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+            color = TextMuted
+        )
+    }
+}
