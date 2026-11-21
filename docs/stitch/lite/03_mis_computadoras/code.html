@@ -1,0 +1,251 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFC Bridge Lite — Mis computadoras</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-blue': '#3B82F6',
+        'on-electric-blue': '#001A42',
+        'electric-blue-soft': '#16243D',
+        'on-electric-blue-soft': '#ADC6FF',
+        'electric-blue-border': '#2573E6',
+        'led-green': '#22C55E',
+        'amber-pause': '#F59E0B',
+        'on-amber-pause': '#2A1700',
+        'amber-pause-soft': '#2A1F0A',
+        'on-amber-pause-soft': '#FFB95F',
+        'red-disconnect': '#FF8982',
+        'red-disconnect-border': '#7F2929',
+        'red-disconnect-soft': '#241414',
+        'oled-black': '#000000',
+        'oled-surface': '#0A0A0A',
+        'oled-outline': '#1F1F1F',
+        'oled-dim': '#787776',
+        'dark-surface': '#121212',
+        'dark-on-surface': '#F3F0EF',
+        'dark-on-surface-muted': '#ADABAA',
+        'dark-surface-card': '#1E1E1E',
+        'dark-on-surface-card': '#F3F0EF',
+        'dark-surface-elevated': '#262626',
+        'dark-on-surface-elevated': '#E5E2E1',
+        'dark-outline': '#313030',
+        'dark-outline-variant': '#474646',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500&amp;family=Wix+Madefor+Display:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface antialiased selection:bg-electric-blue-soft selection:text-on-electric-blue-soft">
+
+  <div class="relative min-h-[884px] w-full max-w-md mx-auto flex flex-col justify-between overflow-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Fondo atenuado de la pantalla principal -->
+    <div class="px-page-margin py-gutter-xl flex flex-col gap-section pointer-events-none select-none" aria-hidden="true">
+      <header class="flex flex-col gap-gutter-lg">
+        <div class="flex items-center justify-between gap-gutter-md">
+          <span class="font-headline text-headline-lg text-dark-on-surface">NFC Bridge Lite</span>
+          <span class="material-symbols-outlined text-headline-md text-dark-on-surface-muted">settings</span>
+        </div>
+        <div class="w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <div class="w-10 h-10 rounded-sm bg-dark-surface-elevated"></div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-headline text-title-lg text-dark-on-surface-card">Master PC Race</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-muted">ID: 8F4A-29C1-E07B</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-dark-on-surface-muted">chevron_right</span>
+        </div>
+      </header>
+      <div class="flex flex-col items-center justify-center py-gutter-xl gap-gutter-lg">
+        <div class="w-28 h-28 rounded-full bg-electric-blue-soft border border-electric-blue-border flex items-center justify-center">
+          <span class="material-symbols-outlined text-electric-blue text-headline-lg scale-150">contactless</span>
+        </div>
+        <span class="font-headline text-headline-md text-dark-on-surface">Lector NFC activo</span>
+      </div>
+    </div>
+
+    <!-- Scrim oscuro -->
+    <div class="fixed inset-0 bg-dark-surface/75 z-10 max-w-md mx-auto" aria-hidden="true"></div>
+
+    <!-- Panel deslizable inferior (Bottom Sheet) -->
+    <section role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="relative z-20 mt-auto w-full bg-dark-surface border-t border-dark-outline rounded-t-xl px-page-margin pt-gutter-md pb-gutter-xl flex flex-col gap-gutter-lg shadow-2xl">
+      <!-- Handle de arrastre -->
+      <div class="flex justify-center" aria-hidden="true">
+        <div class="w-10 h-1 rounded-full bg-dark-outline-variant"></div>
+      </div>
+
+      <!-- Encabezado del panel -->
+      <header class="flex items-center justify-between gap-gutter-md">
+        <!-- COMPONENT: typography-headline-md -->
+        <h1 id="sheet-title" data-component-id="typography-headline-md" data-component-type="typography" data-component-variant="headline" data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface">Mis computadoras</h1>
+
+        <!-- Botón azul compacto + Agregar PC -->
+        <!-- COMPONENT: button-add-pc -->
+        <button data-component-id="button-add-pc" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-electric-blue text-on-electric-blue font-label text-label-md transition-opacity duration-state-change ease-state-change hover:opacity-90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+          <span data-design-text-token="label-md">Agregar PC</span>
+        </button>
+      </header>
+
+      <!-- Lista de computadoras guardadas (3 estados del semáforo) -->
+      <div class="flex flex-col gap-gutter-md">
+
+        <!-- 1. Master PC Race (Verde - Selección activa con borde azul) -->
+        <article data-component-id="pc-sheet-card-active" data-component-type="card" data-component-variant="interactive" class="relative w-full bg-dark-surface-card border border-electric-blue rounded-md p-gutter-lg flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md min-w-0 flex-1">
+            <!-- Logo Windows -->
+            <div class="w-10 h-10 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg class="w-5 h-5 text-dark-on-surface" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.5 4.25L21 2.9V11.5H11.5V4.25ZM3 12.5H10.5V19.6L3 18.5V12.5ZM11.5 12.5H21V21.1L11.5 19.75V12.5Z"></path>
+              </svg>
+            </div>
+
+            <!-- Info apilada -->
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="font-headline text-title-lg text-dark-on-surface-card font-semibold" data-design-text-token="title-lg">Master PC Race</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-led-green shrink-0" title="Conectada" aria-label="Conectada"></span>
+              </div>
+              <span class="font-mono text-mono-sm text-dark-on-surface-muted tabular-nums" data-design-text-token="mono-sm">ID: 8F4A-29C1-E07B</span>
+              <span class="font-label text-label-md text-led-green" data-design-text-token="label-md">Conectada • TCP Red Local</span>
+            </div>
+          </div>
+
+          <!-- Menú 3 puntos -->
+          <button type="button" aria-label="Opciones de Master PC Race" class="pc-menu-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">more_vert</span>
+          </button>
+        </article>
+
+        <!-- 2. Laptop Trabajo (Ámbar - En pausa) -->
+        <article data-component-id="pc-sheet-card" data-component-type="card" data-component-variant="interactive" class="relative w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex items-center justify-between gap-gutter-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated">
+          <div class="flex items-center gap-gutter-md min-w-0 flex-1">
+            <!-- Logo Windows -->
+            <div class="w-10 h-10 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg class="w-5 h-5 text-dark-on-surface" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.5 4.25L21 2.9V11.5H11.5V4.25ZM3 12.5H10.5V19.6L3 18.5V12.5ZM11.5 12.5H21V21.1L11.5 19.75V12.5Z"></path>
+              </svg>
+            </div>
+
+            <!-- Info apilada -->
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="font-headline text-title-lg text-dark-on-surface-card font-semibold" data-design-text-token="title-lg">Laptop Trabajo</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-pause shrink-0" title="En pausa" aria-label="En pausa"></span>
+              </div>
+              <span class="font-mono text-mono-sm text-dark-on-surface-muted tabular-nums" data-design-text-token="mono-sm">ID: 3C19-7B02-A4F1</span>
+              <span class="font-label text-label-md text-on-amber-pause-soft" data-design-text-token="label-md">En pausa • NFC inactivo</span>
+            </div>
+          </div>
+
+          <!-- Menú 3 puntos -->
+          <button type="button" aria-label="Opciones de Laptop Trabajo" class="pc-menu-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">more_vert</span>
+          </button>
+        </article>
+
+        <!-- 3. PC Sala (Rojo - Error / Sin conexión) -->
+        <article data-component-id="pc-sheet-card" data-component-type="card" data-component-variant="interactive" class="relative w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex items-center justify-between gap-gutter-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated">
+          <div class="flex items-center gap-gutter-md min-w-0 flex-1">
+            <!-- Logo Windows -->
+            <div class="w-10 h-10 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg class="w-5 h-5 text-dark-on-surface" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.5 4.25L21 2.9V11.5H11.5V4.25ZM3 12.5H10.5V19.6L3 18.5V12.5ZM11.5 12.5H21V21.1L11.5 19.75V12.5Z"></path>
+              </svg>
+            </div>
+
+            <!-- Info apilada -->
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="font-headline text-title-lg text-dark-on-surface-card font-semibold" data-design-text-token="title-lg">PC Sala</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-red-disconnect shrink-0" title="Sin conexión" aria-label="Sin conexión"></span>
+              </div>
+              <span class="font-mono text-mono-sm text-dark-on-surface-muted tabular-nums" data-design-text-token="mono-sm">ID: 9D04-55E8-11C6</span>
+              <span class="font-label text-label-md text-red-disconnect" data-design-text-token="label-md">Error / Sin conexión</span>
+            </div>
+          </div>
+
+          <!-- Menú 3 puntos -->
+          <button type="button" aria-label="Opciones de PC Sala" class="pc-menu-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">more_vert</span>
+          </button>
+        </article>
+
+      </div>
+    </section>
+
+  </div>
+
+
+
+</body></html>

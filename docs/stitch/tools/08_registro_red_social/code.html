@@ -1,0 +1,304 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFC Bridge Tools — Red social</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-blue': '#3B82F6',
+        'on-electric-blue': '#001A42',
+        'electric-blue-soft': '#16243D',
+        'on-electric-blue-soft': '#ADC6FF',
+        'electric-blue-border': '#2573E6',
+        'led-green': '#22C55E',
+        'amber-pause': '#F59E0B',
+        'on-amber-pause': '#2A1700',
+        'amber-pause-soft': '#2A1F0A',
+        'on-amber-pause-soft': '#FFB95F',
+        'red-disconnect': '#FF8982',
+        'red-disconnect-border': '#7F2929',
+        'red-disconnect-soft': '#241414',
+        'oled-black': '#000000',
+        'oled-surface': '#0A0A0A',
+        'oled-outline': '#1F1F1F',
+        'oled-dim': '#787776',
+        'dark-surface': '#121212',
+        'dark-on-surface': '#F3F0EF',
+        'dark-on-surface-muted': '#ADABAA',
+        'dark-surface-card': '#1E1E1E',
+        'dark-on-surface-card': '#F3F0EF',
+        'dark-surface-elevated': '#262626',
+        'dark-on-surface-elevated': '#E5E2E1',
+        'dark-outline': '#313030',
+        'dark-outline-variant': '#474646',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500&amp;family=Wix+Madefor+Display:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface antialiased selection:bg-electric-blue-soft selection:text-on-electric-blue-soft">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Encabezado (Header) -->
+    <header class="sticky top-0 z-20 bg-dark-surface border-b border-dark-outline px-page-margin py-gutter-lg flex items-center gap-gutter-sm">
+      <!-- COMPONENT: button-icon -->
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Volver atrás" class="inline-flex items-center justify-center w-10 h-10 -ml-2 rounded-full text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue shrink-0">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <span class="material-symbols-outlined text-title-lg text-electric-blue shrink-0" aria-hidden="true">share</span>
+        <!-- COMPONENT: typography-display -->
+        <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="headline" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-dark-on-surface tracking-tight">Red social</h1>
+      </div>
+    </header>
+
+    <!-- Contenido del formulario -->
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-28 flex flex-col gap-gutter-lg">
+
+      <!-- Sección 1 — Selector de plataforma -->
+      <section aria-label="Selecciona una red social" class="flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-lg text-dark-on-surface" data-design-text-token="label-lg">Selecciona una red social</span>
+
+        <div id="platform-grid" class="grid grid-cols-3 gap-gutter-sm">
+          <!-- Instagram (seleccionada) -->
+          <button type="button" data-platform="Instagram" data-prefix="instagram.com/" aria-pressed="true" class="platform-card flex flex-col items-center justify-center gap-gutter-xs py-gutter-md px-gutter-sm rounded-md bg-electric-blue-soft border border-electric-blue text-on-electric-blue-soft transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+              <circle cx="12" cy="12" r="4"></circle>
+              <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle>
+            </svg>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Instagram</span>
+          </button>
+
+          <!-- TikTok -->
+          <button type="button" data-platform="TikTok" data-prefix="tiktok.com/@" aria-pressed="false" class="platform-card flex flex-col items-center justify-center gap-gutter-xs py-gutter-md px-gutter-sm rounded-md bg-dark-surface-card border border-dark-outline text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"></path>
+            </svg>
+            <span class="font-label text-label-md" data-design-text-token="label-md">TikTok</span>
+          </button>
+
+          <!-- YouTube -->
+          <button type="button" data-platform="YouTube" data-prefix="youtube.com/@" aria-pressed="false" class="platform-card flex flex-col items-center justify-center gap-gutter-xs py-gutter-md px-gutter-sm rounded-md bg-dark-surface-card border border-dark-outline text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="5" width="19" height="14" rx="4"></rect>
+              <polygon points="10,9 16,12 10,15" fill="currentColor" stroke="none"></polygon>
+            </svg>
+            <span class="font-label text-label-md" data-design-text-token="label-md">YouTube</span>
+          </button>
+
+          <!-- X (Twitter) -->
+          <button type="button" data-platform="X (Twitter)" data-prefix="x.com/" aria-pressed="false" class="platform-card flex flex-col items-center justify-center gap-gutter-xs py-gutter-md px-gutter-sm rounded-md bg-dark-surface-card border border-dark-outline text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 4l16 16M20 4L4 20"></path>
+            </svg>
+            <span class="font-label text-label-md" data-design-text-token="label-md">X (Twitter)</span>
+          </button>
+
+          <!-- LinkedIn -->
+          <button type="button" data-platform="LinkedIn" data-prefix="linkedin.com/in/" aria-pressed="false" class="platform-card flex flex-col items-center justify-center gap-gutter-xs py-gutter-md px-gutter-sm rounded-md bg-dark-surface-card border border-dark-outline text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+              <path d="M8 11v5M8 8v.5M12 16v-5M16 16v-3a2 2 0 0 0-4 0"></path>
+            </svg>
+            <span class="font-label text-label-md" data-design-text-token="label-md">LinkedIn</span>
+          </button>
+
+          <!-- Facebook -->
+          <button type="button" data-platform="Facebook" data-prefix="facebook.com/" aria-pressed="false" class="platform-card flex flex-col items-center justify-center gap-gutter-xs py-gutter-md px-gutter-sm rounded-md bg-dark-surface-card border border-dark-outline text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
+            </svg>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Facebook</span>
+          </button>
+
+          <!-- Twitch -->
+          <button type="button" data-platform="Twitch" data-prefix="twitch.tv/" aria-pressed="false" class="platform-card flex flex-col items-center justify-center gap-gutter-xs py-gutter-md px-gutter-sm rounded-md bg-dark-surface-card border border-dark-outline text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 2H3v16h5v4l4-4h5l4-4V2zM11 11V7M16 11V7"></path>
+            </svg>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Twitch</span>
+          </button>
+
+          <!-- GitHub -->
+          <button type="button" data-platform="GitHub" data-prefix="github.com/" aria-pressed="false" class="platform-card flex flex-col items-center justify-center gap-gutter-xs py-gutter-md px-gutter-sm rounded-md bg-dark-surface-card border border-dark-outline text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path>
+            </svg>
+            <span class="font-label text-label-md" data-design-text-token="label-md">GitHub</span>
+          </button>
+
+          <!-- Más... -->
+          <button type="button" data-platform="Más..." data-prefix="social.link/" aria-pressed="false" class="platform-card flex flex-col items-center justify-center gap-gutter-xs py-gutter-md px-gutter-sm rounded-md bg-dark-surface-card border border-dark-outline text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">more_horiz</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Más...</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Sección 2 — Usuario o identificador -->
+      <section aria-label="Nombre de usuario" class="flex flex-col gap-gutter-sm">
+        <label for="social-username" class="font-label text-label-lg text-dark-on-surface" data-design-text-token="label-lg">Nombre de usuario</label>
+
+        <div class="w-full rounded-md bg-dark-surface-card border border-electric-blue flex items-center px-gutter-lg py-gutter-md gap-gutter-xs focus-within:ring-1 focus-within:ring-electric-blue">
+          <span id="url-prefix" class="font-mono text-mono-sm text-dark-on-surface-muted shrink-0 select-none" data-design-text-token="mono-sm">instagram.com/</span>
+          <input id="social-username" type="text" value="mi_perfil_nfc" autocomplete="off" autocapitalize="none" spellcheck="false" class="flex-1 min-w-0 bg-transparent border-0 p-0 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-muted focus:ring-0 focus:outline-none" placeholder="usuario">
+        </div>
+
+        <p class="font-body text-body-md text-dark-on-surface-muted text-pretty" data-design-text-token="body-md">
+          Ingresa solo tu usuario sin el símbolo @ ni el enlace completo
+        </p>
+      </section>
+
+      <!-- Tarjeta compacta de vista previa del enlace NDEF -->
+      <!-- COMPONENT: card-elevated -->
+      <section aria-label="Vista previa del enlace NDEF" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+        <span id="url-preview" class="font-mono text-mono-sm text-dark-on-surface-card truncate" data-design-text-token="mono-sm">https://instagram.com/mi_perfil_nfc</span>
+
+        <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-dark-outline">
+          <div class="flex items-center gap-gutter-xs min-w-0">
+            <span class="material-symbols-outlined text-title-md text-led-green shrink-0" aria-hidden="true">check_circle</span>
+            <span id="ndef-bytes-label" class="font-label text-label-md text-dark-on-surface-muted tabular-nums truncate" data-design-text-token="label-md">37 bytes NDEF • Compatible</span>
+          </div>
+
+          <div class="flex items-center gap-gutter-md shrink-0">
+            <button type="button" class="font-label text-label-md text-electric-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue rounded-sm">
+              <span data-design-text-token="label-md">Probar</span>
+            </button>
+            <button type="button" class="font-label text-label-md text-electric-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue rounded-sm">
+              <span data-design-text-token="label-md">Ver Hex</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Zona inferior fija -->
+    <footer class="fixed bottom-0 inset-x-0 z-30 bg-dark-surface border-t border-dark-outline">
+      <div class="max-w-md mx-auto px-page-margin py-gutter-lg">
+        <!-- COMPONENT: button-primary -->
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-md bg-electric-blue text-on-electric-blue font-label text-label-lg transition-opacity duration-state-change ease-state-change hover:opacity-90 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+          <span data-design-text-token="label-lg">Añadir a la lista</span>
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      const cards = document.querySelectorAll('.platform-card');
+      const prefixEl = document.getElementById('url-prefix');
+      const inputEl = document.getElementById('social-username');
+      const previewEl = document.getElementById('url-preview');
+      const bytesEl = document.getElementById('ndef-bytes-label');
+      let activePrefix = 'instagram.com/';
+
+      function updatePreview() {
+        const user = (inputEl.value || '').trim().replace(/^@+/, '');
+        const fullUrl = 'https://' + activePrefix + user;
+        previewEl.textContent = fullUrl;
+        const uriPayloadBytes = new TextEncoder().encode(activePrefix + user).length;
+        const ndefBytes = uriPayloadBytes + 10;
+        bytesEl.textContent = ndefBytes + ' bytes NDEF • Compatible';
+      }
+
+      cards.forEach(function (card) {
+        card.addEventListener('click', function () {
+          activePrefix = card.getAttribute('data-prefix') || 'instagram.com/';
+          prefixEl.textContent = activePrefix;
+
+          cards.forEach(function (c) {
+            const isSelected = c === card;
+            c.setAttribute('aria-pressed', String(isSelected));
+            c.classList.toggle('bg-electric-blue-soft', isSelected);
+            c.classList.toggle('border-electric-blue', isSelected);
+            c.classList.toggle('text-on-electric-blue-soft', isSelected);
+            c.classList.toggle('bg-dark-surface-card', !isSelected);
+            c.classList.toggle('border-dark-outline', !isSelected);
+            c.classList.toggle('text-dark-on-surface-muted', !isSelected);
+          });
+
+          updatePreview();
+        });
+      });
+
+      if (inputEl) {
+        inputEl.addEventListener('input', updatePreview);
+      }
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,325 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFC Bridge Tools — Leer</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-blue': '#3B82F6',
+        'on-electric-blue': '#001A42',
+        'electric-blue-soft': '#16243D',
+        'on-electric-blue-soft': '#ADC6FF',
+        'electric-blue-border': '#2573E6',
+        'led-green': '#22C55E',
+        'amber-pause': '#F59E0B',
+        'on-amber-pause': '#2A1700',
+        'amber-pause-soft': '#2A1F0A',
+        'on-amber-pause-soft': '#FFB95F',
+        'red-disconnect': '#FF8982',
+        'red-disconnect-border': '#7F2929',
+        'red-disconnect-soft': '#241414',
+        'oled-black': '#000000',
+        'oled-surface': '#0A0A0A',
+        'oled-outline': '#1F1F1F',
+        'oled-dim': '#787776',
+        'dark-surface': '#121212',
+        'dark-on-surface': '#F3F0EF',
+        'dark-on-surface-muted': '#ADABAA',
+        'dark-surface-card': '#1E1E1E',
+        'dark-on-surface-card': '#F3F0EF',
+        'dark-surface-elevated': '#262626',
+        'dark-on-surface-elevated': '#E5E2E1',
+        'dark-outline': '#313030',
+        'dark-outline-variant': '#474646',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500&amp;family=Wix+Madefor+Display:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface antialiased selection:bg-electric-blue-soft selection:text-on-electric-blue-soft">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Barra superior (Header) -->
+    <header class="sticky top-0 z-20 bg-dark-surface border-b border-dark-outline px-page-margin py-gutter-lg flex items-center justify-between gap-gutter-md">
+      <!-- COMPONENT: typography-display -->
+      <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="headline" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-dark-on-surface tracking-tight">NFC Bridge Tools</h1>
+
+      <div class="flex items-center gap-gutter-xs shrink-0">
+        <!-- COMPONENT: button-icon -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Historial de etiquetas recientes" title="Historial de etiquetas recientes" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">history</span>
+        </button>
+
+        <!-- COMPONENT: button-icon -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Configuración" title="Configuración" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">settings</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Contenido principal (Ficha de una etiqueta recién escaneada) -->
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-28 flex flex-col gap-gutter-lg">
+
+      <!-- Tarjeta superior destacada -->
+      <!-- COMPONENT: card-elevated -->
+      <section aria-label="Etiqueta NFC detectada" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <!-- Icono de chip NFC a la izquierda -->
+          <div class="w-12 h-12 rounded-md bg-electric-blue-soft border border-electric-blue-border flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-headline-lg text-electric-blue">nfc</span>
+          </div>
+
+          <!-- Título y subtítulo monoespaciado con botón copiar -->
+          <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+            <h2 class="font-headline text-title-lg text-dark-on-surface-card font-semibold" data-design-text-token="title-lg">NXP — NTAG215</h2>
+
+            <div class="flex items-center gap-gutter-xs min-w-0">
+              <span id="tag-uid" class="font-mono text-mono-sm text-dark-on-surface-muted tabular-nums truncate" data-design-text-token="mono-sm">UID: 04:A2:3F:19:8C:4B:80</span>
+
+              <button id="copy-uid-btn" type="button" aria-label="Copiar UID" title="Copiar UID" class="inline-flex items-center justify-center w-7 h-7 rounded-sm text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue shrink-0">
+                <span id="copy-uid-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">content_copy</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dos chips de estado -->
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <!-- Chip verde: Regrabable -->
+          <!-- COMPONENT: chip-status-success -->
+          <div data-component-id="chip-status-success" data-component-type="chip" data-component-variant="status-success" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-surface-elevated border border-led-green text-led-green">
+            <span class="w-2 h-2 rounded-full bg-led-green shrink-0" aria-hidden="true"></span>
+            <span class="font-label text-label-md text-led-green" data-design-text-token="label-md">Regrabable</span>
+          </div>
+
+          <!-- Chip gris: Sin contraseña -->
+          <!-- COMPONENT: chip-with-icon -->
+          <div data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-dark-surface-card border border-dark-outline text-dark-on-surface-muted">
+            <span class="material-symbols-outlined text-body-md text-dark-on-surface-muted" aria-hidden="true">lock_open</span>
+            <span class="font-label text-label-md text-dark-on-surface-elevated" data-design-text-token="label-md">Sin contraseña</span>
+          </div>
+        </div>
+
+        <!-- Barra de progreso visual de memoria -->
+        <div class="flex flex-col gap-gutter-xs pt-gutter-xs border-t border-dark-outline">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-md text-dark-on-surface-muted" data-design-text-token="label-md">Memoria usada: 142 / 504 bytes</span>
+            <span class="font-mono text-mono-sm text-electric-blue tabular-nums" data-design-text-token="mono-sm">28%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-dark-surface-elevated overflow-hidden" role="progressbar" aria-label="Memoria usada" aria-valuenow="142" aria-valuemin="0" aria-valuemax="504">
+            <div class="h-full rounded-full bg-electric-blue w-[28%]"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Cuadrícula compacta de metadatos técnicos -->
+      <!-- COMPONENT: card-elevated -->
+      <section aria-label="Metadatos técnicos" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg grid grid-cols-2 gap-gutter-md">
+        <div class="col-span-2 flex flex-col gap-gutter-xs pb-gutter-sm border-b border-dark-outline">
+          <span class="font-label text-label-md text-dark-on-surface-muted" data-design-text-token="label-md">Tecnologías</span>
+          <span class="font-mono text-mono-sm text-dark-on-surface-card" data-design-text-token="mono-sm">NfcA, MifareUltralight, NDEF</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-dark-on-surface-muted" data-design-text-token="label-md">ATQA</span>
+          <span class="font-mono text-mono-sm text-dark-on-surface-card tabular-nums" data-design-text-token="mono-sm">0x0044</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-dark-on-surface-muted" data-design-text-token="label-md">SAK</span>
+          <span class="font-mono text-mono-sm text-dark-on-surface-card tabular-nums" data-design-text-token="mono-sm">0x00</span>
+        </div>
+      </section>
+
+      <!-- Sección Registros detectados (2) -->
+      <section aria-label="Registros detectados" class="flex flex-col gap-gutter-sm">
+        <h3 class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">Registros detectados (2)</h3>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <!-- Registro 1: URL / URI -->
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex items-center gap-gutter-md">
+            <div class="w-10 h-10 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-title-lg text-electric-blue">link</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <span class="font-label text-label-md text-dark-on-surface-muted" data-design-text-token="label-md">URL / URI</span>
+              <span class="font-body text-body-md text-dark-on-surface-card truncate" data-design-text-token="body-md">https://nfcbridge.app</span>
+            </div>
+          </article>
+
+          <!-- Registro 2: Texto (es) -->
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex items-center gap-gutter-md">
+            <div class="w-10 h-10 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-title-lg text-electric-blue">notes</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <span class="font-label text-label-md text-dark-on-surface-muted" data-design-text-token="label-md">Texto (es)</span>
+              <span class="font-body text-body-md text-dark-on-surface-card" data-design-text-token="body-md">&#34;Tarjeta de acceso oficina&#34;</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Dos botones secundarios compactos al final del contenido -->
+      <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
+        <!-- COMPONENT: button-with-icon -->
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-md rounded-md bg-dark-surface-card border border-dark-outline text-dark-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+          <span class="material-symbols-outlined text-title-md text-dark-on-surface-muted shrink-0" aria-hidden="true">data_object</span>
+          <span data-design-text-token="label-md">Ver memoria Hex</span>
+        </button>
+
+        <!-- COMPONENT: button-with-icon -->
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-md rounded-md bg-dark-surface-card border border-dark-outline text-dark-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+          <span class="material-symbols-outlined text-title-md text-dark-on-surface-muted shrink-0" aria-hidden="true">download</span>
+          <span data-design-text-token="label-md">Guardar dump (.bin)</span>
+        </button>
+      </div>
+
+    </main>
+
+    <!-- Barra de navegación inferior fija (5 iconos con subtítulos debajo) -->
+    <nav aria-label="Navegación principal" class="fixed bottom-0 inset-x-0 z-30 bg-dark-surface-card border-t border-dark-outline">
+      <div class="max-w-md mx-auto grid grid-cols-5 items-center py-gutter-sm px-gutter-xs">
+
+        <!-- Leer (seleccionado en azul #3B82F6) -->
+        <button type="button" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+          <span class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full bg-electric-blue-soft">
+            <span class="material-symbols-outlined text-title-lg text-electric-blue" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">contactless</span>
+          </span>
+          <span class="font-label text-label-md text-electric-blue" data-design-text-token="label-md">Leer</span>
+        </button>
+
+        <!-- Escribir -->
+        <button type="button" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-md text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+          <span class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">edit_note</span>
+          </span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Escribir</span>
+        </button>
+
+        <!-- Otro -->
+        <button type="button" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-md text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+          <span class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">tune</span>
+          </span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Otro</span>
+        </button>
+
+        <!-- Tareas -->
+        <button type="button" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-md text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+          <span class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">bolt</span>
+          </span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Tareas</span>
+        </button>
+
+        <!-- Sync -->
+        <button type="button" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-md text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+          <span class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">sync</span>
+          </span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Sync</span>
+        </button>
+
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      const copyBtn = document.getElementById('copy-uid-btn');
+      const copyIcon = document.getElementById('copy-uid-icon');
+      const uidValue = '04:A2:3F:19:8C:4B:80';
+      let resetTimer = null;
+
+      if (copyBtn && copyIcon) {
+        copyBtn.addEventListener('click', function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(uidValue).catch(function () {});
+          }
+          copyIcon.textContent = 'check';
+          copyIcon.classList.add('text-led-green');
+          if (resetTimer) clearTimeout(resetTimer);
+          resetTimer = setTimeout(function () {
+            copyIcon.textContent = 'content_copy';
+            copyIcon.classList.remove('text-led-green');
+          }, 1500);
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,515 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFC Bridge Tools — Añadir un registro</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-blue': '#3B82F6',
+        'on-electric-blue': '#001A42',
+        'electric-blue-soft': '#16243D',
+        'on-electric-blue-soft': '#ADC6FF',
+        'electric-blue-border': '#2573E6',
+        'led-green': '#22C55E',
+        'amber-pause': '#F59E0B',
+        'on-amber-pause': '#2A1700',
+        'amber-pause-soft': '#2A1F0A',
+        'on-amber-pause-soft': '#FFB95F',
+        'red-disconnect': '#FF8982',
+        'red-disconnect-border': '#7F2929',
+        'red-disconnect-soft': '#241414',
+        'oled-black': '#000000',
+        'oled-surface': '#0A0A0A',
+        'oled-outline': '#1F1F1F',
+        'oled-dim': '#787776',
+        'dark-surface': '#121212',
+        'dark-on-surface': '#F3F0EF',
+        'dark-on-surface-muted': '#ADABAA',
+        'dark-surface-card': '#1E1E1E',
+        'dark-on-surface-card': '#F3F0EF',
+        'dark-surface-elevated': '#262626',
+        'dark-on-surface-elevated': '#E5E2E1',
+        'dark-outline': '#313030',
+        'dark-outline-variant': '#474646',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500&amp;family=Wix+Madefor+Display:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface antialiased selection:bg-electric-blue-soft selection:text-on-electric-blue-soft">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Encabezado con flecha de volver atrás + título + barra de búsqueda fija -->
+    <header class="sticky top-0 z-20 bg-dark-surface border-b border-dark-outline px-page-margin pt-gutter-lg pb-gutter-md flex flex-col gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <!-- COMPONENT: button-icon -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Volver atrás" class="inline-flex items-center justify-center w-10 h-10 -ml-2 rounded-full text-dark-on-surface-muted transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated hover:text-dark-on-surface active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue shrink-0">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_back</span>
+        </button>
+
+        <!-- COMPONENT: typography-display -->
+        <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="headline" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-dark-on-surface tracking-tight">Añadir un registro</h1>
+      </div>
+
+      <!-- Barra de búsqueda moderna con icono de lupa -->
+      <div class="relative flex items-center">
+        <span class="material-symbols-outlined text-title-lg text-dark-on-surface-muted absolute left-3.5 pointer-events-none" aria-hidden="true">search</span>
+        <input id="record-search-input" type="search" aria-label="Buscar tipo de registro" placeholder="Buscar tipo de registro..." class="w-full bg-dark-surface-card border border-dark-outline rounded-full pl-11 pr-gutter-lg py-gutter-sm font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-muted focus:border-electric-blue focus:ring-1 focus:ring-electric-blue focus:outline-none transition-colors duration-state-change ease-state-change">
+      </div>
+    </header>
+
+    <!-- Lista agrupada en categorías limpias -->
+    <main id="categories-container" class="flex-1 px-page-margin py-gutter-lg flex flex-col gap-gutter-xl">
+
+      <!-- Categoría 1: Básicos y Web -->
+      <section data-category="basicos" class="flex flex-col gap-gutter-sm">
+        <h2 class="font-label text-label-md text-electric-blue px-gutter-xs" data-design-text-token="label-md">Básicos y Web</h2>
+
+        <div class="bg-dark-surface-card border border-dark-outline rounded-md divide-y divide-dark-outline overflow-hidden">
+          <button type="button" data-record-item="texto plano mensaje" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">notes</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Texto</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Texto plano en un idioma</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="url uri enlace web http https" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">link</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">URL / URI</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Enlace web estándar</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="url personalizada esquema ruta" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">add_link</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">URL personalizada</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Esquema o ruta propia</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="enlace multiple varios links" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">hub</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Enlace múltiple</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Varios enlaces en un chip</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="busqueda buscador consulta" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">manage_search</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Búsqueda</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Consulta directa en buscador</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="enlace de pago paypal bizum cobro" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">payments</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Enlace de pago</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Pasarela o cobro rápido</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="redes sociales perfil instagram x linkedin" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">share</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Redes sociales</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Perfil o cuenta social</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="video youtube streaming" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">smart_display</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Video</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Reproducir enlace multimedia</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="archivo documento descarga" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">description</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Archivo</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Ruta o enlace de archivo</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="aplicacion app android paquete" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">apps</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Aplicación</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Abrir app por paquete Android</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Categoría 2: Comunicación -->
+      <section data-category="comunicacion" class="flex flex-col gap-gutter-sm">
+        <h2 class="font-label text-label-md text-electric-blue px-gutter-xs" data-design-text-token="label-md">Comunicación</h2>
+
+        <div class="bg-dark-surface-card border border-dark-outline rounded-md divide-y divide-dark-outline overflow-hidden">
+          <button type="button" data-record-item="contacto vcard tarjeta visita" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">contact_page</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Contacto (vCard)</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Tarjeta de contacto digital</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="numero de telefono llamada" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">call</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Número de teléfono</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Marcar o llamar directo</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="sms mensaje texto" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">sms</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">SMS</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Mensaje prellenado</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="email correo electronico" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">mail</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">E-mail</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Destinatario y asunto</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="informacion de emergencia sos medico" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">medical_services</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Información de emergencia</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Datos médicos y contacto SOS</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Categoría 3: Geolocalización -->
+      <section data-category="geolocalizacion" class="flex flex-col gap-gutter-sm">
+        <h2 class="font-label text-label-md text-electric-blue px-gutter-xs" data-design-text-token="label-md">Geolocalización</h2>
+
+        <div class="bg-dark-surface-card border border-dark-outline rounded-md divide-y divide-dark-outline overflow-hidden">
+          <button type="button" data-record-item="ubicacion coordenadas gps" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">location_on</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Ubicación</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Latitud y longitud exacta</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="localizacion personalizada punto mapa" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">pin_drop</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Localización personalizada</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Marcador con etiqueta</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="direccion postal calle" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">signpost</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Dirección</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Dirección postal completa</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="destino maps ruta navegacion" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">directions</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Destino (Maps)</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Iniciar ruta en navegador</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="busqueda por proximidad cerca lugares" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">explore</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Búsqueda por proximidad</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Lugares cercanos en el mapa</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="street view vista calle" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">streetview</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Street View</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Vista panorámica de calle</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Categoría 4: Conectividad y Técnicos -->
+      <section data-category="conectividad" class="flex flex-col gap-gutter-sm">
+        <h2 class="font-label text-label-md text-electric-blue px-gutter-xs" data-design-text-token="label-md">Conectividad y Técnicos</h2>
+
+        <div class="bg-dark-surface-card border border-dark-outline rounded-md divide-y divide-dark-outline overflow-hidden">
+          <button type="button" data-record-item="red wifi ssid wpa2 clave" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">wifi</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Red Wi-Fi</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Conexión automática SSID</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="bluetooth emparejamiento mac" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">bluetooth</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Bluetooth</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Emparejamiento por MAC</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="impresion 3d filamento bobina" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">view_in_ar</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Impresión 3D (filamento)</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Material y temperatura</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+          <button type="button" data-record-item="datos personalizados mime payload" class="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left transition-colors duration-state-change ease-state-change hover:bg-dark-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-blue">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-elevated flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-elevated">data_object</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-title text-title-md text-dark-on-surface-card" data-design-text-token="title-md">Datos personalizados</span>
+                <span class="font-body text-body-md text-dark-on-surface-muted truncate" data-design-text-token="body-md">Tipo MIME o registro externo</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-dark-on-surface-muted shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      const searchInput = document.getElementById('record-search-input');
+      const categories = document.querySelectorAll('#categories-container > section');
+
+      if (searchInput) {
+        searchInput.addEventListener('input', function () {
+          const query = searchInput.value.trim().toLowerCase();
+          categories.forEach(function (section) {
+            const items = section.querySelectorAll('button[data-record-item]');
+            let visibleCount = 0;
+            items.forEach(function (item) {
+              const text = (item.textContent + ' ' + (item.getAttribute('data-record-item') || '')).toLowerCase();
+              const match = !query || text.indexOf(query) !== -1;
+              item.classList.toggle('hidden', !match);
+              if (match) visibleCount++;
+            });
+            section.classList.toggle('hidden', visibleCount === 0);
+          });
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

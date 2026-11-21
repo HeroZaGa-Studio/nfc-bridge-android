@@ -1,0 +1,491 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFC Bridge Lite — Color personalizado</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-blue': '#3B82F6',
+        'on-electric-blue': '#001A42',
+        'electric-blue-soft': '#16243D',
+        'on-electric-blue-soft': '#ADC6FF',
+        'electric-blue-border': '#2573E6',
+        'led-green': '#22C55E',
+        'amber-pause': '#F59E0B',
+        'on-amber-pause': '#2A1700',
+        'amber-pause-soft': '#2A1F0A',
+        'on-amber-pause-soft': '#FFB95F',
+        'red-disconnect': '#FF8982',
+        'red-disconnect-border': '#7F2929',
+        'red-disconnect-soft': '#241414',
+        'oled-black': '#000000',
+        'oled-surface': '#0A0A0A',
+        'oled-outline': '#1F1F1F',
+        'oled-dim': '#787776',
+        'dark-surface': '#121212',
+        'dark-on-surface': '#F3F0EF',
+        'dark-on-surface-muted': '#ADABAA',
+        'dark-surface-card': '#1E1E1E',
+        'dark-on-surface-card': '#F3F0EF',
+        'dark-surface-elevated': '#262626',
+        'dark-on-surface-elevated': '#E5E2E1',
+        'dark-outline': '#313030',
+        'dark-outline-variant': '#474646',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500&amp;family=Wix+Madefor+Display:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .hue-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: linear-gradient(to right, #FF0000 0%, #FFFF00 17%, #00FF00 33%, #00FFFF 50%, #0000FF 67%, #FF00FF 83%, #FF0000 100%);
+    }
+    .hue-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #F3F0EF;
+      border: 2px solid #121212;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+    }
+    .hue-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #F3F0EF;
+      border: 2px solid #121212;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface antialiased selection:bg-electric-blue-soft selection:text-on-electric-blue-soft">
+
+  <div class="relative min-h-[884px] w-full max-w-md mx-auto flex flex-col justify-between overflow-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Fondo atenuado idéntico a la pantalla "Apariencia" -->
+    <div class="absolute inset-0 overflow-hidden px-page-margin py-gutter-xl flex flex-col gap-gutter-xl pointer-events-none select-none" aria-hidden="true">
+      <header class="flex items-center gap-gutter-md">
+        <span class="inline-flex items-center justify-center w-10 h-10 -ml-2">
+          <span class="material-symbols-outlined text-headline-md text-dark-on-surface-muted">arrow_back</span>
+        </span>
+        <span class="font-headline text-headline-lg text-dark-on-surface">Apariencia</span>
+      </header>
+
+      <div class="flex-1 flex flex-col gap-gutter-xl">
+        <!-- Sección 1: Vista previa en vivo -->
+        <div class="bg-dark-surface-card border border-dark-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-md text-dark-on-surface-muted">Vista previa en vivo</span>
+            <span class="font-mono text-mono-sm text-dark-on-surface-muted tabular-nums">#3B82F6</span>
+          </div>
+          <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
+            <span class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-md bg-electric-blue text-dark-on-surface font-label text-label-lg">
+              <span class="material-symbols-outlined text-title-md">nfc</span>
+              <span>Vista previa</span>
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-electric-blue-soft border border-electric-blue-border text-on-electric-blue-soft font-label text-label-md">
+              <span class="material-symbols-outlined text-title-md">bolt</span>
+              <span>Activo</span>
+            </span>
+            <span class="w-12 h-7 rounded-full bg-electric-blue inline-flex items-center shrink-0">
+              <span class="w-5 h-5 rounded-full bg-dark-on-surface translate-x-6"></span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Sección 2: Tema de la aplicación -->
+        <div class="flex flex-col gap-gutter-sm">
+          <span class="font-label text-label-md text-electric-blue px-gutter-xs">Tema de la aplicación</span>
+          <div class="grid grid-cols-3 gap-gutter-sm">
+            <div class="bg-dark-surface-card border border-dark-outline rounded-md p-gutter-md flex flex-col items-center justify-center gap-gutter-sm text-center text-dark-on-surface-muted">
+              <span class="material-symbols-outlined text-headline-md">brightness_auto</span>
+              <span class="font-label text-label-lg">Sistema</span>
+            </div>
+            <div class="bg-dark-surface-card border border-dark-outline rounded-md p-gutter-md flex flex-col items-center justify-center gap-gutter-sm text-center text-dark-on-surface-muted">
+              <span class="material-symbols-outlined text-headline-md">light_mode</span>
+              <span class="font-label text-label-lg">Claro</span>
+            </div>
+            <div class="bg-electric-blue-soft border border-electric-blue rounded-md p-gutter-md flex flex-col items-center justify-center gap-gutter-sm text-center text-on-electric-blue-soft">
+              <span class="material-symbols-outlined text-headline-md text-electric-blue">dark_mode</span>
+              <span class="font-label text-label-lg">Oscuro</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sección 3: Color de acento -->
+        <div class="flex flex-col gap-gutter-sm">
+          <span class="font-label text-label-md text-electric-blue px-gutter-xs">Color de acento</span>
+          <div class="bg-dark-surface-card border border-dark-outline rounded-md h-16"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scrim oscuro -->
+    <div class="fixed inset-0 bg-dark-surface/75 z-10 max-w-md mx-auto" aria-hidden="true"></div>
+
+    <!-- Panel deslizable inferior (Bottom Sheet) -->
+    <section role="dialog" aria-modal="true" aria-labelledby="picker-sheet-title" class="relative z-20 mt-auto w-full bg-dark-surface-card border-t border-dark-outline rounded-t-xl px-page-margin pt-gutter-md pb-gutter-xl flex flex-col gap-gutter-lg shadow-2xl">
+      <!-- Handle de arrastre -->
+      <div class="flex justify-center" aria-hidden="true">
+        <div class="w-10 h-1 rounded-full bg-dark-outline-variant"></div>
+      </div>
+
+      <!-- Encabezado del panel -->
+      <header class="flex items-center justify-between gap-gutter-md">
+        <!-- COMPONENT: typography-headline-md -->
+        <h1 id="picker-sheet-title" data-component-id="typography-headline-md" data-component-type="typography" data-component-variant="headline" data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface">Color personalizado</h1>
+
+        <button id="btn-reset-color" type="button" class="font-label text-label-lg text-electric-blue px-gutter-sm py-gutter-xs rounded-sm transition-colors duration-state-change ease-state-change hover:bg-electric-blue-soft active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue shrink-0">
+          <span data-design-text-token="label-lg">Restablecer</span>
+        </button>
+      </header>
+
+      <!-- Selector visual de color: Panel 2D + Barra de Tono (Hue) -->
+      <div class="flex flex-col gap-gutter-md">
+        <!-- Panel 2D de Saturación y Luminosidad -->
+        <div id="sv-panel" role="slider" aria-label="Saturación y brillo" aria-valuenow="76" tabindex="0" style="background-color: hsl(217, 100%, 50%);" class="relative w-full h-40 rounded-md border border-dark-outline cursor-crosshair select-none touch-none">
+          <div class="absolute inset-0 rounded-md overflow-hidden pointer-events-none">
+            <div class="absolute inset-0" style="background: linear-gradient(to right, #FFFFFF, rgba(255,255,255,0));"></div>
+            <div class="absolute inset-0" style="background: linear-gradient(to top, #000000, rgba(0,0,0,0));"></div>
+          </div>
+          <div id="sv-thumb" style="left: 76%; top: 3.5%;" class="absolute w-5 h-5 -ml-2.5 -mt-2.5 rounded-full border-2 border-dark-on-surface shadow-md pointer-events-none"></div>
+        </div>
+
+        <!-- Barra deslizadora de Tono (Hue) -->
+        <div class="flex items-center">
+          <input id="hue-slider" type="range" min="0" max="360" value="217" aria-label="Tono del color" class="hue-slider w-full h-3.5 rounded-full border border-dark-outline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+        </div>
+      </div>
+
+      <!-- Entrada exacta y muestra de color -->
+      <div class="flex items-end gap-gutter-sm">
+        <!-- Muestra del color seleccionado -->
+        <div class="flex flex-col gap-gutter-xs shrink-0">
+          <span class="font-label text-label-md text-dark-on-surface-muted" data-design-text-token="label-md">Muestra</span>
+          <div id="color-swatch-preview" class="w-11 h-10 rounded-sm border border-dark-outline-variant bg-electric-blue" aria-hidden="true"></div>
+        </div>
+
+        <!-- Campo HEX editable -->
+        <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+          <label for="hex-input" class="font-mono text-mono-sm text-dark-on-surface-muted" data-design-text-token="mono-sm">HEX</label>
+          <input id="hex-input" type="text" value="#3B82F6" maxlength="7" spellcheck="false" class="w-full h-10 px-gutter-md rounded-sm bg-dark-surface-elevated border border-dark-outline font-mono text-mono-sm text-dark-on-surface uppercase tabular-nums focus:border-electric-blue focus:ring-1 focus:ring-electric-blue focus:outline-none">
+        </div>
+
+        <!-- Valores RGB editables -->
+        <div class="flex flex-col gap-gutter-xs shrink-0">
+          <span class="font-mono text-mono-sm text-dark-on-surface-muted" data-design-text-token="mono-sm">RGB</span>
+          <div class="h-10 px-gutter-sm rounded-sm bg-dark-surface-elevated border border-dark-outline flex items-center gap-gutter-xs">
+            <input id="rgb-r" type="number" min="0" max="255" value="59" aria-label="Rojo" class="w-8 p-0 bg-transparent border-0 text-center font-mono text-mono-sm text-dark-on-surface tabular-nums [appearance:textfield] [&amp;::-webkit-outer-spin-button]:appearance-none [&amp;::-webkit-inner-spin-button]:appearance-none focus:ring-0 focus:outline-none">
+            <span class="text-dark-on-surface-muted font-mono text-mono-sm">,</span>
+            <input id="rgb-g" type="number" min="0" max="255" value="130" aria-label="Verde" class="w-8 p-0 bg-transparent border-0 text-center font-mono text-mono-sm text-dark-on-surface tabular-nums [appearance:textfield] [&amp;::-webkit-outer-spin-button]:appearance-none [&amp;::-webkit-inner-spin-button]:appearance-none focus:ring-0 focus:outline-none">
+            <span class="text-dark-on-surface-muted font-mono text-mono-sm">,</span>
+            <input id="rgb-b" type="number" min="0" max="255" value="246" aria-label="Azul" class="w-8 p-0 bg-transparent border-0 text-center font-mono text-mono-sm text-dark-on-surface tabular-nums [appearance:textfield] [&amp;::-webkit-outer-spin-button]:appearance-none [&amp;::-webkit-inner-spin-button]:appearance-none focus:ring-0 focus:outline-none">
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini vista previa y verificación de contraste -->
+      <div class="bg-dark-surface border border-dark-outline rounded-md px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <span id="mini-preview-btn" class="px-gutter-md py-gutter-xs rounded-sm bg-electric-blue text-on-electric-blue font-label text-label-md" data-design-text-token="label-md">Botón</span>
+          <span id="mini-preview-switch" class="relative inline-flex items-center w-9 h-5 rounded-full bg-electric-blue shrink-0" aria-hidden="true">
+            <span class="inline-block w-3.5 h-3.5 rounded-full bg-dark-on-surface translate-x-4"></span>
+          </span>
+        </div>
+
+        <div class="flex items-center gap-gutter-xs min-w-0">
+          <span id="contrast-dot" class="w-2 h-2 rounded-full bg-led-green shrink-0" aria-hidden="true"></span>
+          <span id="contrast-label" class="font-label text-label-md text-led-green truncate" data-design-text-token="label-md">Buen contraste en modo oscuro</span>
+        </div>
+      </div>
+
+      <!-- Recientes (fila compacta) -->
+      <div class="flex items-center justify-between gap-gutter-md">
+        <span class="font-label text-label-md text-dark-on-surface-muted shrink-0" data-design-text-token="label-md">Recientes</span>
+        <div class="flex items-center gap-gutter-md">
+          <button type="button" data-recent="#06B6D4" aria-label="Reciente #06B6D4" style="background-color: #06B6D4;" class="recent-swatch w-7 h-7 rounded-full border border-dark-outline-variant transition-transform duration-state-change ease-state-change active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"></button>
+          <button type="button" data-recent="#10B981" aria-label="Reciente #10B981" style="background-color: #10B981;" class="recent-swatch w-7 h-7 rounded-full border border-dark-outline-variant transition-transform duration-state-change ease-state-change active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"></button>
+          <button type="button" data-recent="#8B5CF6" aria-label="Reciente #8B5CF6" style="background-color: #8B5CF6;" class="recent-swatch w-7 h-7 rounded-full border border-dark-outline-variant transition-transform duration-state-change ease-state-change active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"></button>
+          <button type="button" data-recent="#EC4899" aria-label="Reciente #EC4899" style="background-color: #EC4899;" class="recent-swatch w-7 h-7 rounded-full border border-dark-outline-variant transition-transform duration-state-change ease-state-change active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"></button>
+          <button type="button" data-recent="#F59E0B" aria-label="Reciente #F59E0B" style="background-color: #F59E0B;" class="recent-swatch w-7 h-7 rounded-full border border-dark-outline-variant transition-transform duration-state-change ease-state-change active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"></button>
+        </div>
+      </div>
+
+      <!-- Botones inferiores -->
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <button type="button" class="w-full px-gutter-lg py-gutter-md rounded-md bg-dark-surface-elevated border border-dark-outline text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-dark-outline active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+          <span data-design-text-token="label-lg">Cancelar</span>
+        </button>
+
+        <button id="btn-apply-color" type="button" class="w-full px-gutter-lg py-gutter-md rounded-md bg-electric-blue text-on-electric-blue font-label text-label-lg transition-opacity duration-state-change ease-state-change hover:opacity-90 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue">
+          <span data-design-text-token="label-lg">Aplicar color</span>
+        </button>
+      </div>
+
+    </section>
+
+  </div>
+
+  <script>
+    (function () {
+      const svPanel = document.getElementById('sv-panel');
+      const svThumb = document.getElementById('sv-thumb');
+      const hueSlider = document.getElementById('hue-slider');
+      const swatchPreview = document.getElementById('color-swatch-preview');
+      const hexInput = document.getElementById('hex-input');
+      const rgbR = document.getElementById('rgb-r');
+      const rgbG = document.getElementById('rgb-g');
+      const rgbB = document.getElementById('rgb-b');
+      const miniBtn = document.getElementById('mini-preview-btn');
+      const miniSwitch = document.getElementById('mini-preview-switch');
+      const contrastDot = document.getElementById('contrast-dot');
+      const contrastLabel = document.getElementById('contrast-label');
+      const applyBtn = document.getElementById('btn-apply-color');
+      const resetBtn = document.getElementById('btn-reset-color');
+      const recentSwatches = document.querySelectorAll('.recent-swatch');
+
+      let state = { h: 217, s: 0.76, v: 0.965 };
+
+      function hsvToRgb(h, s, v) {
+        const c = v * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = v - c;
+        let r = 0, g = 0, b = 0;
+        if (h < 60) { r = c; g = x; b = 0; }
+        else if (h < 120) { r = x; g = c; b = 0; }
+        else if (h < 180) { r = 0; g = c; b = x; }
+        else if (h < 240) { r = 0; g = x; b = c; }
+        else if (h < 300) { r = x; g = 0; b = c; }
+        else { r = c; g = 0; b = x; }
+        return {
+          r: Math.round((r + m) * 255),
+          g: Math.round((g + m) * 255),
+          b: Math.round((b + m) * 255)
+        };
+      }
+
+      function rgbToHsv(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        const d = max - min;
+        let h = 0;
+        const s = max === 0 ? 0 : d / max;
+        const v = max;
+        if (d !== 0) {
+          switch (max) {
+            case r: h = ((g - b) / d + (g < b ? 6 : 0)) * 60; break;
+            case g: h = ((b - r) / d + 2) * 60; break;
+            case b: h = ((r - g) / d + 4) * 60; break;
+          }
+        }
+        return { h: Math.round(h), s, v };
+      }
+
+      function rgbToHex(r, g, b) {
+        return '#' + [r, g, b].map(function (n) {
+          return Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+        }).join('').toUpperCase();
+      }
+
+      function relativeLuminance(r, g, b) {
+        const a = [r, g, b].map(function (v) {
+          v /= 255;
+          return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+      }
+
+      function renderFromState(skipHexInput) {
+        const rgb = hsvToRgb(state.h, state.s, state.v);
+        const hex = rgbToHex(rgb.r, rgb.g, rgb.b);
+        const lum = relativeLuminance(rgb.r, rgb.g, rgb.b);
+        const bgLum = relativeLuminance(18, 18, 18);
+        const ratioOnDark = (Math.max(lum, bgLum) + 0.05) / (Math.min(lum, bgLum) + 0.05);
+        const textOnAccent = lum > 0.36 ? '#121212' : '#F3F0EF';
+
+        if (svPanel) svPanel.style.backgroundColor = 'hsl(' + state.h + ', 100%, 50%)';
+        if (svThumb) {
+          svThumb.style.left = (state.s * 100).toFixed(1) + '%';
+          svThumb.style.top = ((1 - state.v) * 100).toFixed(1) + '%';
+        }
+        if (hueSlider) hueSlider.value = String(state.h);
+        if (swatchPreview) swatchPreview.style.backgroundColor = hex;
+        if (!skipHexInput && hexInput) hexInput.value = hex;
+        if (rgbR) rgbR.value = String(rgb.r);
+        if (rgbG) rgbG.value = String(rgb.g);
+        if (rgbB) rgbB.value = String(rgb.b);
+
+        if (miniBtn) {
+          miniBtn.style.backgroundColor = hex;
+          miniBtn.style.color = textOnAccent;
+        }
+        if (miniSwitch) miniSwitch.style.backgroundColor = hex;
+        if (applyBtn) {
+          applyBtn.style.backgroundColor = hex;
+          applyBtn.style.color = textOnAccent;
+        }
+
+        if (contrastDot && contrastLabel) {
+          if (ratioOnDark >= 3.0) {
+            contrastDot.className = 'w-2 h-2 rounded-full bg-led-green shrink-0';
+            contrastLabel.className = 'font-label text-label-md text-led-green truncate';
+            contrastLabel.textContent = 'Buen contraste en modo oscuro';
+          } else {
+            contrastDot.className = 'w-2 h-2 rounded-full bg-amber-pause shrink-0';
+            contrastLabel.className = 'font-label text-label-md text-on-amber-pause-soft truncate';
+            contrastLabel.textContent = 'Contraste bajo sobre oscuro';
+          }
+        }
+      }
+
+      let draggingSV = false;
+      function updateSVFromPointer(clientX, clientY) {
+        const rect = svPanel.getBoundingClientRect();
+        const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
+        const y = Math.max(0, Math.min(rect.height, clientY - rect.top));
+        state.s = x / rect.width;
+        state.v = 1 - y / rect.height;
+        renderFromState(false);
+      }
+
+      if (svPanel) {
+        svPanel.addEventListener('pointerdown', function (e) {
+          draggingSV = true;
+          svPanel.setPointerCapture(e.pointerId);
+          updateSVFromPointer(e.clientX, e.clientY);
+        });
+        svPanel.addEventListener('pointermove', function (e) {
+          if (!draggingSV) return;
+          updateSVFromPointer(e.clientX, e.clientY);
+        });
+        svPanel.addEventListener('pointerup', function () { draggingSV = false; });
+        svPanel.addEventListener('pointercancel', function () { draggingSV = false; });
+      }
+
+      if (hueSlider) {
+        hueSlider.addEventListener('input', function () {
+          state.h = Number(hueSlider.value);
+          renderFromState(false);
+        });
+      }
+
+      if (hexInput) {
+        hexInput.addEventListener('input', function () {
+          let val = hexInput.value.trim();
+          if (!val.startsWith('#')) val = '#' + val;
+          if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+            const r = parseInt(val.slice(1, 3), 16);
+            const g = parseInt(val.slice(3, 5), 16);
+            const b = parseInt(val.slice(5, 7), 16);
+            state = rgbToHsv(r, g, b);
+            renderFromState(true);
+          }
+        });
+      }
+
+      [rgbR, rgbG, rgbB].forEach(function (input) {
+        if (!input) return;
+        input.addEventListener('input', function () {
+          const r = Math.max(0, Math.min(255, Number(rgbR.value) || 0));
+          const g = Math.max(0, Math.min(255, Number(rgbG.value) || 0));
+          const b = Math.max(0, Math.min(255, Number(rgbB.value) || 0));
+          state = rgbToHsv(r, g, b);
+          renderFromState(false);
+        });
+      });
+
+      recentSwatches.forEach(function (sw) {
+        sw.addEventListener('click', function () {
+          const hex = sw.getAttribute('data-recent');
+          if (!hex) return;
+          const r = parseInt(hex.slice(1, 3), 16);
+          const g = parseInt(hex.slice(3, 5), 16);
+          const b = parseInt(hex.slice(5, 7), 16);
+          state = rgbToHsv(r, g, b);
+          renderFromState(false);
+        });
+      });
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          state = { h: 217, s: 0.76, v: 0.965 };
+          renderFromState(false);
+        });
+      }
+    })();
+  </script>
+
+
+
+</body></html>
