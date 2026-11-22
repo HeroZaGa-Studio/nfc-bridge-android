@@ -41,11 +41,28 @@
     <string name="sleep_mode_unlock_hint">Double-tap to unlock screen</string>
     <string name="sleep_mode_face_down_hint">Place phone face down on the table to activate automatic sleep.</string>
 
-    <!-- USB Priority -->
+    <!-- USB Priority & Details -->
     <string name="usb_priority_title">USB Priority</string>
+    <string name="usb_priority_badge">USB Priority</string>
     <string name="usb_priority_detected">USB cable detected</string>
     <string name="usb_priority_desc">Automatically switched connection to wired USB for minimal latency.</string>
     <string name="usb_priority_disable_action">Disable USB priority</string>
+    <string name="usb_priority_release_action">Disable USB bridge</string>
+    <string name="usb_priority_release_hint">Frees the cable for file transfers or to use another profile on your PC</string>
+    <string name="usb_cable_latency">USB Cable • &lt;1 ms</string>
+
+    <!-- NFC Reader Screen States -->
+    <string name="nfc_reader_active">NFC Reader active</string>
+    <string name="nfc_reader_ready_hint">Hold a tag near or place phone face down</string>
+    <string name="nfc_reader_paused">NFC Reader paused</string>
+    <string name="nfc_reader_paused_hint">Tap Resume to start reading tags again</string>
+    <string name="no_computer_connected">No computer connected</string>
+    <string name="no_computer_desc">Pair your phone with NFC Bridge on Windows to use the NFC reader remotely from your PC</string>
+    <string name="pair_computer_button">Pair computer</string>
+    <string name="view_connection_methods">View connection methods</string>
+    <string name="touch_lock_active">Touch lock active</string>
+    <string name="touch_lock_desc">NFC reader continues running in the background</string>
+    <string name="touch_unlock_action">Tap to unlock</string>
 
     <!-- Pairing QR & My Computers -->
     <string name="pairing_title">Pair Computer</string>

@@ -1,21 +1,23 @@
 package com.nfcbridge.bridge
 
+import com.nfcbridge.bridge.model.PcProfileRepository
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.nfc.NfcTagEvent
 import com.nfcbridge.bridge.nfc.TransceiveResult
 import com.nfcbridge.bridge.transport.BridgeTransport
 import com.nfcbridge.bridge.transport.ConnectionState
+import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.protocol.codec.FrameCodec
 import com.nfcbridge.protocol.model.MessageType
 import com.nfcbridge.protocol.model.NfcBridgeFrame
 import com.nfcbridge.protocol.model.TransceiveStatus
+import com.nfcbridge.ui.components.BridgeLedStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -29,12 +31,14 @@ enum class LedStatus {
 }
 
 /**
- * Motor central del puente NFC (Fase L1).
- * Orquesta la captura de hardware NFC, la transcepción en tiempo real y la comunicación con la PC.
+ * Motor central del puente NFC (Fases L1 y L2).
+ * Orquesta la captura de hardware NFC, la transcepción en tiempo real,
+ * la selección de transportes múltiples y la prioridad USB bidireccional.
  */
 class BridgeEngine(
     val nfcManager: NfcReaderManager,
-    val transport: BridgeTransport,
+    var transport: BridgeTransport,
+    val profileRepository: PcProfileRepository = PcProfileRepository(),
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
 ) {
     private val sequenceGenerator = AtomicInteger(1)
@@ -55,12 +59,25 @@ class BridgeEngine(
             transport.connectionState.collect { state ->
                 when (state) {
                     is ConnectionState.Connected -> {
-                        _ledStatus.value = if (_isPaused.value) LedStatus.AMBER else LedStatus.GREEN
+                        val status = if (_isPaused.value) LedStatus.AMBER else LedStatus.GREEN
+                        _ledStatus.value = status
+                        profileRepository.updateActiveStatus(
+                            if (_isPaused.value) BridgeLedStatus.PAUSED else BridgeLedStatus.CONNECTED
+                        )
                         sendHello()
                     }
-                    is ConnectionState.Connecting -> _ledStatus.value = LedStatus.AMBER
-                    is ConnectionState.Disconnected -> _ledStatus.value = LedStatus.RED
-                    is ConnectionState.Error -> _ledStatus.value = LedStatus.RED
+                    is ConnectionState.Connecting -> {
+                        _ledStatus.value = LedStatus.AMBER
+                        profileRepository.updateActiveStatus(BridgeLedStatus.PAUSED)
+                    }
+                    is ConnectionState.Disconnected -> {
+                        _ledStatus.value = LedStatus.RED
+                        profileRepository.updateActiveStatus(BridgeLedStatus.DISCONNECTED)
+                    }
+                    is ConnectionState.Error -> {
+                        _ledStatus.value = LedStatus.RED
+                        profileRepository.updateActiveStatus(BridgeLedStatus.ERROR)
+                    }
                 }
             }
         }
@@ -106,12 +123,35 @@ class BridgeEngine(
         tagJob?.cancel()
         incomingFramesJob?.cancel()
         connectionJob?.cancel()
+        scope.launch {
+            transport.disconnect()
+        }
     }
 
     fun setPaused(paused: Boolean) {
         _isPaused.value = paused
         if (transport.connectionState.value is ConnectionState.Connected) {
             _ledStatus.value = if (paused) LedStatus.AMBER else LedStatus.GREEN
+            profileRepository.updateActiveStatus(
+                if (paused) BridgeLedStatus.PAUSED else BridgeLedStatus.CONNECTED
+            )
+        }
+    }
+
+    /**
+     * Desactiva el puente USB desde el móvil (Fase L2 / Prioridad USB).
+     * Libera el cable USB para transferir archivos (MTP) y desbloquea el cambio a perfiles inalámbricos.
+     */
+    fun releaseUsbBridge() {
+        scope.launch {
+            if (transport is UsbBridgeTransport) {
+                (transport as UsbBridgeTransport).releaseUsbBridge()
+            } else {
+                transport.disconnect()
+            }
+            profileRepository.setUsbPriority(false)
+            profileRepository.updateActiveStatus(BridgeLedStatus.DISCONNECTED)
+            _ledStatus.value = LedStatus.RED
         }
     }
 

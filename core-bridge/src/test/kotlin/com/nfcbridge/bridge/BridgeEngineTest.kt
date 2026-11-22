@@ -122,4 +122,42 @@ class BridgeEngineTest {
 
         engine.stop()
     }
+
+    @Test
+    fun `when USB priority is released profile is updated and bridge disconnected`() = testScope.runTest {
+        val fakeTransport = FakeBridgeTransport()
+        val nfcManager = NfcReaderManager(scope = this)
+        val engine = BridgeEngine(nfcManager, fakeTransport, scope = this)
+
+        engine.start()
+        fakeTransport._state.value = ConnectionState.Connected("127.0.0.1:45362")
+        engine.profileRepository.setUsbPriority(true)
+        assertThat(engine.profileRepository.activeProfile.value?.isUsbPrioritized).isTrue()
+
+        // Usuario pulsa "Desactivar puente USB"
+        engine.releaseUsbBridge()
+
+        assertThat(engine.profileRepository.activeProfile.value?.isUsbPrioritized).isFalse()
+        assertThat(engine.ledStatus.value).isEqualTo(LedStatus.RED)
+
+        engine.stop()
+    }
+
+    @Test
+    fun `when selecting another profile in repository active profile switches cleanly`() = testScope.runTest {
+        val fakeTransport = FakeBridgeTransport()
+        val nfcManager = NfcReaderManager(scope = this)
+        val engine = BridgeEngine(nfcManager, fakeTransport, scope = this)
+
+        val newPc = com.nfcbridge.bridge.model.PcProfile(
+            id = "A1B2-C3D4-E5F6",
+            name = "Living Room PC",
+            lastUsedEndpoint = "192.168.1.50"
+        )
+        engine.profileRepository.addOrUpdateProfile(newPc)
+        engine.profileRepository.selectProfile("A1B2-C3D4-E5F6")
+
+        assertThat(engine.profileRepository.activeProfile.value?.name).isEqualTo("Living Room PC")
+        assertThat(engine.profileRepository.activeProfile.value?.id).isEqualTo("A1B2-C3D4-E5F6")
+    }
 }

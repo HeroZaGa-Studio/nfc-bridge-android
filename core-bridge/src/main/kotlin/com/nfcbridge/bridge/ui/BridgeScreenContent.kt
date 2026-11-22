@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,10 +20,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -39,34 +44,45 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.LedStatus
 import com.nfcbridge.bridge.transport.ConnectionState
+import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.BridgePcCard
+import com.nfcbridge.ui.components.ComputersBottomSheet
 import com.nfcbridge.ui.components.CustomColorPickerDialog
 import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.components.NfcRadarSignal
 import com.nfcbridge.ui.components.OledSleepCanvas
+import com.nfcbridge.ui.components.PairingBottomSheet
+import com.nfcbridge.ui.theme.AmberPause
+import com.nfcbridge.ui.theme.AmberPauseSoft
 import com.nfcbridge.ui.theme.CanvasDark
 import com.nfcbridge.ui.theme.NfcTheme
+import com.nfcbridge.ui.theme.OutlineGhost
 import com.nfcbridge.ui.theme.RedDisconnect
 import com.nfcbridge.ui.theme.RedDisconnectBorder
 import com.nfcbridge.ui.theme.RedDisconnectSoft
+import com.nfcbridge.ui.theme.SurfaceCard
 import com.nfcbridge.ui.theme.SurfaceElevated
 import com.nfcbridge.ui.theme.TextMuted
 import com.nfcbridge.ui.theme.TextPrimary
 
 /**
- * Pantalla central del puente compartida al 100% entre NFC Bridge Lite y la pestaña Sync de Tools.
+ * Pantalla central del puente compartida entre NFC Bridge Lite y la pestaña Sync de Tools.
+ * Diseñada siguiendo estrictamente las maquetas de Google Stitch (Fase L1 y Fase L2).
  */
 @Composable
 fun BridgeScreenContent(
     engine: BridgeEngine,
-    onOpenPairing: () -> Unit,
+    onOpenPairing: () -> Unit = {},
     modifier: Modifier = Modifier,
     onAccentColorChanged: ((Color) -> Unit)? = null
 ) {
@@ -74,11 +90,16 @@ fun BridgeScreenContent(
     val ledStatus by engine.ledStatus.collectAsState()
     val isPaused by engine.isPaused.collectAsState()
 
+    val activeProfile by engine.profileRepository.activeProfile.collectAsState()
+    val savedProfiles by engine.profileRepository.savedProfiles.collectAsState()
+
     var showSleepMode by remember { mutableStateOf(false) }
     var showColorPicker by remember { mutableStateOf(false) }
+    var showPairingSheet by remember { mutableStateOf(false) }
+    var showComputersSheet by remember { mutableStateOf(false) }
 
     val isConnected = connectionState is ConnectionState.Connected
-    val pcEndpoint = (connectionState as? ConnectionState.Connected)?.endpoint
+    val isUsbPrioritized = activeProfile?.isUsbPrioritized == true
 
     val ledState = when (ledStatus) {
         LedStatus.GREEN -> LedState.CONNECTED
@@ -112,7 +133,8 @@ fun BridgeScreenContent(
                         Text(
                             text = stringResource(R.string.app_name_lite),
                             style = MaterialTheme.typography.headlineMedium,
-                            color = TextPrimary
+                            color = TextPrimary,
+                            fontWeight = FontWeight.SemiBold
                         )
                         IconButton(onClick = { showColorPicker = true }) {
                             Icon(
@@ -126,36 +148,84 @@ fun BridgeScreenContent(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     BridgePcCard(
-                        pcName = pcEndpoint?.let { "PC Conectada" },
-                        transportDesc = pcEndpoint?.let { stringResource(R.string.transport_wifi) },
-                        latencyMs = 4L,
+                        pcName = activeProfile?.name,
+                        pcId = activeProfile?.id,
+                        transportDesc = when (activeProfile?.transportType) {
+                            TransportType.USB -> "Cable USB"
+                            TransportType.BLUETOOTH -> "Bluetooth"
+                            TransportType.WIFI_DIRECT -> "Wi-Fi Direct"
+                            TransportType.TCP, null -> stringResource(R.string.transport_wifi)
+                        },
+                        latencyMs = if (isUsbPrioritized) 1L else 4L,
                         ledState = ledState,
-                        onPairClick = onOpenPairing
+                        isUsbPrioritized = isUsbPrioritized,
+                        onPairClick = { showPairingSheet = true },
+                        onOpenComputersSheet = { showComputersSheet = true }
                     )
                 }
 
-                // 2. ZONA CENTRAL: Radar NFC Interactivo
-                NfcRadarSignal(
-                    isActive = isConnected,
-                    isPaused = isPaused,
-                    statusText = when {
-                        !isConnected -> stringResource(R.string.bridge_status_disconnected)
-                        isPaused -> stringResource(R.string.bridge_status_paused)
-                        else -> stringResource(R.string.bridge_status_connected)
-                    },
-                    subtitleText = when {
-                        !isConnected -> stringResource(R.string.bridge_card_link_prompt)
-                        isPaused -> "Pulsa Reanudar para continuar transmitiendo"
-                        else -> "Listo para capturar y transcepcionar tarjetas"
-                    }
-                )
+                // 2. ZONA CENTRAL: Radar NFC Interactivo + Píldora de Transporte
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    NfcRadarSignal(
+                        isActive = isConnected,
+                        isPaused = isPaused,
+                        statusText = when {
+                            !isConnected -> stringResource(R.string.bridge_status_disconnected)
+                            isPaused -> stringResource(R.string.nfc_reader_paused)
+                            else -> stringResource(R.string.nfc_reader_active)
+                        },
+                        subtitleText = when {
+                            !isConnected -> stringResource(R.string.no_computer_desc)
+                            isPaused -> stringResource(R.string.nfc_reader_paused_hint)
+                            else -> stringResource(R.string.nfc_reader_ready_hint)
+                        }
+                    )
 
-                // 3. ZONA INFERIOR: Botones de Acción (Stack ergonómico)
+                    // Píldora de estado de transporte (Stitch: sync_prioridad_usb)
+                    if (isConnected) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9999.dp))
+                                .background(SurfaceCard)
+                                .border(1.dp, OutlineGhost, RoundedCornerShape(9999.dp))
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = when (activeProfile?.transportType) {
+                                    TransportType.USB -> Icons.Default.Usb
+                                    TransportType.BLUETOOTH -> Icons.Default.Bluetooth
+                                    TransportType.WIFI_DIRECT -> Icons.Default.WifiTethering
+                                    TransportType.TCP, null -> Icons.Default.Wifi
+                                },
+                                contentDescription = null,
+                                tint = NfcTheme.colors.accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = if (isUsbPrioritized) {
+                                    stringResource(R.string.usb_cable_latency)
+                                } else {
+                                    "TCP Red Local • 4 ms"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextPrimary
+                            )
+                        }
+                    }
+                }
+
+                // 3. ZONA INFERIOR: Botones de Acción Ergonómicos
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (isConnected) {
+                        // Fila de botones Pausar / Modo Reposo
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -166,9 +236,10 @@ fun BridgeScreenContent(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = SurfaceElevated,
-                                    contentColor = TextPrimary
-                                )
+                                    containerColor = if (isPaused) AmberPauseSoft else SurfaceElevated,
+                                    contentColor = if (isPaused) AmberPause else TextPrimary
+                                ),
+                                border = if (isPaused) BorderStroke(1.dp, AmberPause) else null
                             ) {
                                 Icon(
                                     imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
@@ -177,7 +248,8 @@ fun BridgeScreenContent(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (isPaused) stringResource(R.string.action_resume) else stringResource(R.string.action_pause)
+                                    text = if (isPaused) stringResource(R.string.action_resume) else stringResource(R.string.action_pause),
+                                    style = MaterialTheme.typography.labelLarge
                                 )
                             }
 
@@ -187,9 +259,10 @@ fun BridgeScreenContent(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = NfcTheme.colors.accent,
-                                    contentColor = NfcTheme.colors.onAccent
-                                )
+                                    containerColor = NfcTheme.colors.accent.copy(alpha = 0.2f),
+                                    contentColor = NfcTheme.colors.accent
+                                ),
+                                border = BorderStroke(1.dp, NfcTheme.colors.accent)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Bedtime,
@@ -197,37 +270,68 @@ fun BridgeScreenContent(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = stringResource(R.string.sleep_mode_title))
+                                Text(
+                                    text = stringResource(R.string.sleep_mode_title),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
                             }
                         }
 
-                        // Botón Desconectar
-                        OutlinedButton(
-                            onClick = {
-                                kotlinx.coroutines.MainScope().run {
-                                    engine.stop()
+                        // Botón de liberación USB o Desconectar estándar
+                        if (isUsbPrioritized) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { engine.releaseUsbBridge() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, AmberPause),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color.Transparent,
+                                        contentColor = AmberPause
+                                    )
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.usb_priority_release_action),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                 }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, RedDisconnectBorder),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = RedDisconnectSoft,
-                                contentColor = RedDisconnect
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PowerSettingsNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = stringResource(R.string.action_disconnect))
+
+                                Text(
+                                    text = stringResource(R.string.usb_priority_release_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextMuted,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = { engine.stop() },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, RedDisconnectBorder),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = RedDisconnectSoft,
+                                    contentColor = RedDisconnect
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PowerSettingsNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = stringResource(R.string.action_disconnect))
+                            }
                         }
                     } else {
-                        // Si está desconectado, botón para conectar
+                        // Estado Desconectado: botón grande hacia Vinculación
                         Button(
-                            onClick = onOpenPairing,
+                            onClick = { showPairingSheet = true },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -235,7 +339,11 @@ fun BridgeScreenContent(
                                 contentColor = NfcTheme.colors.onAccent
                             )
                         ) {
-                            Text(text = stringResource(R.string.action_connect))
+                            Text(
+                                text = stringResource(R.string.pair_computer_button),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }
@@ -252,7 +360,39 @@ fun BridgeScreenContent(
                 )
             }
 
-            // Diálogo de Selección de Color
+            // BottomSheet de Vinculación y Métodos
+            if (showPairingSheet) {
+                PairingBottomSheet(
+                    onDismissRequest = { showPairingSheet = false },
+                    onScanQrClick = {
+                        showPairingSheet = false
+                        onOpenPairing()
+                    },
+                    onSelectTransport = { transportType ->
+                        showPairingSheet = false
+                        engine.profileRepository.setUsbPriority(transportType == TransportType.USB)
+                    }
+                )
+            }
+
+            // BottomSheet "Mis Computadoras"
+            if (showComputersSheet) {
+                ComputersBottomSheet(
+                    profiles = savedProfiles,
+                    activeProfileId = activeProfile?.id,
+                    onSelectProfile = { id ->
+                        engine.profileRepository.selectProfile(id)
+                        showComputersSheet = false
+                    },
+                    onAddPcClick = {
+                        showComputersSheet = false
+                        showPairingSheet = true
+                    },
+                    onDismissRequest = { showComputersSheet = false }
+                )
+            }
+
+            // Diálogo de Selección de Color de Acento
             if (showColorPicker) {
                 CustomColorPickerDialog(
                     initialColor = NfcTheme.colors.accent,

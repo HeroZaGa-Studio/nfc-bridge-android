@@ -32,7 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.nfc.NfcReaderManager
-import com.nfcbridge.bridge.transport.TcpBridgeTransport
+import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.bridge.ui.BridgeScreenContent
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.CanvasDark
@@ -54,13 +54,13 @@ class MainActivity : ComponentActivity() {
 
     private var nfcAdapter: NfcAdapter? = null
     private val nfcManager = NfcReaderManager()
-    private val tcpTransport = TcpBridgeTransport()
+    private val usbTransport = UsbBridgeTransport()
     private lateinit var bridgeEngine: BridgeEngine
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
-        bridgeEngine = BridgeEngine(nfcManager, tcpTransport)
+        bridgeEngine = BridgeEngine(nfcManager, usbTransport)
         bridgeEngine.start()
 
         setContent {

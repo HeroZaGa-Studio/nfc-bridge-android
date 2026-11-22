@@ -41,11 +41,28 @@
     <string name="sleep_mode_unlock_hint">Toca dos veces para desbloquear la pantalla</string>
     <string name="sleep_mode_face_down_hint">Coloca el telÃ©fono boca abajo sobre la mesa para activar el reposo automÃ¡tico.</string>
 
-    <!-- Prioridad USB -->
+    <!-- Prioridad USB y Detalles -->
     <string name="usb_priority_title">Prioridad USB</string>
+    <string name="usb_priority_badge">Prioridad USB</string>
     <string name="usb_priority_detected">Cable USB conectado</string>
-    <string name="usb_priority_desc">Se ha cambiado automÃ¡ticamente la conexiÃ³n a USB por cable para obtener la mÃ­nima latencia.</string>
+    <string name="usb_priority_desc">Se ha cambiado automáticamente la conexión a USB por cable para obtener la mínima latencia.</string>
     <string name="usb_priority_disable_action">Desactivar prioridad USB</string>
+    <string name="usb_priority_release_action">Desactivar puente USB</string>
+    <string name="usb_priority_release_hint">Libera el cable para transferir archivos o usar otro perfil en tu PC</string>
+    <string name="usb_cable_latency">Cable USB • &lt;1 ms</string>
+
+    <!-- Estados de Pantalla del Lector NFC -->
+    <string name="nfc_reader_active">Lector NFC activo</string>
+    <string name="nfc_reader_ready_hint">Acerca una etiqueta o pon el celular boca abajo</string>
+    <string name="nfc_reader_paused">Lector NFC en pausa</string>
+    <string name="nfc_reader_paused_hint">Toca Reanudar para volver a leer etiquetas</string>
+    <string name="no_computer_connected">Ninguna computadora conectada</string>
+    <string name="no_computer_desc">Vincula tu celular con NFC Bridge en Windows para usar el lector NFC de forma remota desde tu PC</string>
+    <string name="pair_computer_button">Vincular computadora</string>
+    <string name="view_connection_methods">Ver métodos de conexión</string>
+    <string name="touch_lock_active">Bloqueo táctil activo</string>
+    <string name="touch_lock_desc">El lector NFC sigue funcionando en segundo plano</string>
+    <string name="touch_unlock_action">Tocar para desbloquear</string>
 
     <!-- VinculaciÃ³n QR y Mis Computadoras -->
     <string name="pairing_title">Vincular Computadora</string>
