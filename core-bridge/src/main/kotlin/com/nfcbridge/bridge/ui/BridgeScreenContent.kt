@@ -189,6 +189,7 @@ fun BridgeScreenContent(
                     BridgePcCard(
                         pcName = activeProfile?.name,
                         pcId = activeProfile?.id,
+                        osName = activeProfile?.osType?.name ?: "WINDOWS",
                         transportDesc = when (activeProfile?.transportType) {
                             TransportType.USB -> "Cable USB"
                             TransportType.BLUETOOTH -> "Bluetooth"

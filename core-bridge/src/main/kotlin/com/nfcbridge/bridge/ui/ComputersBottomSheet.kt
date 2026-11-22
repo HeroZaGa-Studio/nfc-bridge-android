@@ -35,9 +35,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nfcbridge.bridge.model.OsType
 import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.LedState
+import com.nfcbridge.ui.components.OsLogoIcon
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.CanvasDark
 import com.nfcbridge.ui.theme.LedGreen
@@ -169,11 +171,10 @@ fun ComputersBottomSheet(
                                             .background(SurfaceElevated, RoundedCornerShape(8.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Computer,
-                                            contentDescription = null,
+                                        OsLogoIcon(
+                                            osName = pc.osType.name,
                                             tint = if (isSelected) NfcTheme.colors.accent else TextMuted,
-                                            modifier = Modifier.size(22.dp)
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
 
@@ -232,9 +233,9 @@ fun ComputersBottomSheet(
 @Composable
 private fun ComputersBottomSheetPreview() {
     val sampleList = listOf(
-        PcProfile(id = "8F4A-29C1-E07B", name = "Master PC Race", status = LedState.CONNECTED, isUsbPrioritized = true),
-        PcProfile(id = "C3D4-5E6F-7A8B", name = "Laptop Sala", status = LedState.PAUSED),
-        PcProfile(id = "1122-3344-5566", name = "MacBook Pro", status = LedState.DISCONNECTED)
+        PcProfile(id = "8F4A-29C1-E07B", name = "Master PC Race", osType = OsType.WINDOWS, status = LedState.CONNECTED, isUsbPrioritized = true),
+        PcProfile(id = "C3D4-5E6F-7A8B", name = "Laptop Sala", osType = OsType.WINDOWS, status = LedState.PAUSED),
+        PcProfile(id = "1122-3344-5566", name = "MacBook Pro", osType = OsType.MACOS, status = LedState.DISCONNECTED)
     )
     com.nfcbridge.ui.theme.NfcBridgeTheme {
         ComputersBottomSheet(

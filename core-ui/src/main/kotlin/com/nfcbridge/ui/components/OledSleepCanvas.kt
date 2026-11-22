@@ -1,16 +1,18 @@
 package com.nfcbridge.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -19,23 +21,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nfcbridge.ui.R
+import androidx.compose.ui.unit.sp
+import com.nfcbridge.ui.theme.LedGreen
+import com.nfcbridge.ui.theme.NfcBridgeTheme
 import com.nfcbridge.ui.theme.OledBlack
 import com.nfcbridge.ui.theme.OledDim
 import com.nfcbridge.ui.theme.OledOutline
 import com.nfcbridge.ui.theme.OledSurface
 
 /**
- * Lienzo de Modo Reposo AMOLED (Negro puro #000000).
- * Bloquea la entrada táctil para evitar toques accidentales y minimiza el consumo de batería a menos del 2% por hora.
+ * Pantalla de Modo Reposo AMOLED (Negro puro #000000) según el diseño de Google Stitch.
+ *
+ * Mantiene la antena NFC activa en segundo plano con bloqueo táctil total contra toques accidentales.
+ * Se desbloquea manteniendo pulsado el botón inferior de candado, con doble toque o volteando el celular boca arriba.
  */
 @Composable
 fun OledSleepCanvas(
     onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pcName: String = "Master PC Race"
 ) {
     Box(
         modifier = modifier
@@ -43,55 +51,111 @@ fun OledSleepCanvas(
             .background(OledBlack)
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onDoubleTap = {
-                        onDismissRequest()
-                    }
+                    onDoubleTap = { onDismissRequest() },
+                    onLongPress = { onDismissRequest() }
                 )
-            },
+            }
+            .padding(horizontal = 24.dp, vertical = 32.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(32.dp)
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // 1. Arriba: Punto verde tenue + PC conectada
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .background(LedGreen.copy(alpha = 0.55f), CircleShape)
+                )
+                Text(
+                    text = "$pcName • NFC Activo",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = OledDim,
+                    fontSize = 13.sp
+                )
+            }
+
+            // 2. Centro exacto: Contenedor sutil con icono NFC favorito del usuario
             Box(
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(OledSurface),
+                    .background(Color(0xFF141414))
+                    .border(1.dp, Color(0xFF242424), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Nfc,
-                    contentDescription = null,
-                    tint = OledDim,
-                    modifier = Modifier.size(28.dp)
+                    contentDescription = "Lector NFC en espera",
+                    tint = OledDim.copy(alpha = 0.65f),
+                    modifier = Modifier.size(32.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            // 3. Parte inferior: Botón minimalista con candado + textos de desbloqueo
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.padding(bottom = 16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(OledSurface)
+                        .border(1.dp, OledOutline, CircleShape)
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onLongPress = { onDismissRequest() },
+                                onTap = { onDismissRequest() }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Mantén pulsado para desbloquear",
+                        tint = OledDim,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
 
-            Text(
-                text = stringResource(R.string.sleep_mode_active_notice),
-                style = MaterialTheme.typography.titleMedium,
-                color = OledDim
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = stringResource(R.string.sleep_mode_unlock_hint),
-                style = MaterialTheme.typography.labelMedium,
-                color = OledOutline
-            )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Mantén pulsado para desbloquear",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = OledDim,
+                        fontSize = 15.sp
+                    )
+                    Text(
+                        text = "o voltea el celular boca arriba",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OledDim.copy(alpha = 0.8f),
+                        fontSize = 13.sp
+                    )
+                }
+            }
         }
     }
 }
 
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Preview(name = "OledSleepCanvasPreview", showBackground = true, backgroundColor = 0xFF000000, heightDp = 800)
 @Composable
-private fun OledSleepCanvasPreview() {
-    com.nfcbridge.ui.theme.NfcBridgeTheme {
-        OledSleepCanvas(onDismissRequest = {})
+fun OledSleepCanvasPreview() {
+    NfcBridgeTheme {
+        OledSleepCanvas(
+            onDismissRequest = {},
+            pcName = "Master PC Race"
+        )
     }
 }
