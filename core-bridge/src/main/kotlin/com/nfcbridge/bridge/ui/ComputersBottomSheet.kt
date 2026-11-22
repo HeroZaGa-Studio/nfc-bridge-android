@@ -1,7 +1,6 @@
-package com.nfcbridge.ui.components
+package com.nfcbridge.bridge.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.BridgeLedStatus
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.CanvasDark
 import com.nfcbridge.ui.theme.LedGreen

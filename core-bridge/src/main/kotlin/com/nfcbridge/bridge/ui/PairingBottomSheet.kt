@@ -1,4 +1,4 @@
-package com.nfcbridge.ui.components
+package com.nfcbridge.bridge.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

@@ -56,12 +56,10 @@ import com.nfcbridge.bridge.transport.ConnectionState
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.BridgePcCard
-import com.nfcbridge.ui.components.ComputersBottomSheet
 import com.nfcbridge.ui.components.CustomColorPickerDialog
 import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.components.NfcRadarSignal
 import com.nfcbridge.ui.components.OledSleepCanvas
-import com.nfcbridge.ui.components.PairingBottomSheet
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.AmberPauseSoft
 import com.nfcbridge.ui.theme.CanvasDark
