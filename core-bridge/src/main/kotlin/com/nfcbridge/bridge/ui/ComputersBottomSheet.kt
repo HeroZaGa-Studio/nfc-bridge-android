@@ -37,7 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.ui.R
-import com.nfcbridge.ui.components.BridgeLedStatus
+import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.CanvasDark
 import com.nfcbridge.ui.theme.LedGreen
@@ -134,10 +134,9 @@ fun ComputersBottomSheet(
                     items(profiles, key = { it.id }) { pc ->
                         val isSelected = pc.id == activeProfileId
                         val ledColor = when (pc.status) {
-                            BridgeLedStatus.CONNECTED -> LedGreen
-                            BridgeLedStatus.PAUSED -> AmberPause
-                            BridgeLedStatus.DISCONNECTED -> RedDisconnect
-                            BridgeLedStatus.ERROR -> RedDisconnect
+                            LedState.CONNECTED -> LedGreen
+                            LedState.PAUSED -> AmberPause
+                            LedState.DISCONNECTED -> RedDisconnect
                         }
 
                         Surface(
@@ -233,9 +232,9 @@ fun ComputersBottomSheet(
 @Composable
 private fun ComputersBottomSheetPreview() {
     val sampleList = listOf(
-        PcProfile(id = "8F4A-29C1-E07B", name = "Master PC Race", status = BridgeLedStatus.CONNECTED, isUsbPrioritized = true),
-        PcProfile(id = "C3D4-5E6F-7A8B", name = "Laptop Sala", status = BridgeLedStatus.PAUSED),
-        PcProfile(id = "1122-3344-5566", name = "MacBook Pro", status = BridgeLedStatus.DISCONNECTED)
+        PcProfile(id = "8F4A-29C1-E07B", name = "Master PC Race", status = LedState.CONNECTED, isUsbPrioritized = true),
+        PcProfile(id = "C3D4-5E6F-7A8B", name = "Laptop Sala", status = LedState.PAUSED),
+        PcProfile(id = "1122-3344-5566", name = "MacBook Pro", status = LedState.DISCONNECTED)
     )
     com.nfcbridge.ui.theme.NfcBridgeTheme {
         ComputersBottomSheet(

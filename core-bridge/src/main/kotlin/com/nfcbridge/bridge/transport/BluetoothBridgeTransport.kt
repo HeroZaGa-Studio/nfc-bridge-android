@@ -7,6 +7,7 @@ import com.nfcbridge.protocol.codec.FrameCodec
 import com.nfcbridge.protocol.codec.StreamFrameDecoder
 import com.nfcbridge.protocol.model.NfcBridgeFrame
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,11 +93,7 @@ class BluetoothBridgeTransport : BridgeTransport {
 
     private fun startReading() {
         val stream = inputStream ?: return
-        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launchReadLoop(stream)
-    }
-
-    private fun kotlinx.coroutines.CoroutineScope.launchReadLoop(stream: InputStream) {
-        kotlinx.coroutines.launch(Dispatchers.IO) {
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
             val decoder = StreamFrameDecoder()
             val buffer = ByteArray(2048)
             try {

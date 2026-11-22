@@ -1,7 +1,7 @@
 package com.nfcbridge.bridge.model
 
 import com.nfcbridge.bridge.transport.TransportType
-import com.nfcbridge.ui.components.BridgeLedStatus
+import com.nfcbridge.ui.components.LedState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,7 +19,7 @@ class PcProfileRepository {
         lastPort = 45362,
         transportType = TransportType.USB,
         isUsbPrioritized = true,
-        status = BridgeLedStatus.CONNECTED
+        status = LedState.CONNECTED
     )
 
     private val _savedProfiles = MutableStateFlow<List<PcProfile>>(listOf(defaultDemoProfile))
@@ -64,7 +64,7 @@ class PcProfileRepository {
         )
     }
 
-    fun updateActiveStatus(status: BridgeLedStatus) {
+    fun updateActiveStatus(status: LedState) {
         _activeProfile.value = _activeProfile.value?.copy(status = status)
     }
 }

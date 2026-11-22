@@ -1,7 +1,7 @@
 package com.nfcbridge.bridge.model
 
 import com.nfcbridge.bridge.transport.TransportType
-import com.nfcbridge.ui.components.BridgeLedStatus
+import com.nfcbridge.ui.components.LedState
 
 enum class OsType {
     WINDOWS,
@@ -21,5 +21,5 @@ data class PcProfile(
     val transportType: TransportType = TransportType.TCP,
     val tokenPin: String = "",
     val isUsbPrioritized: Boolean = false,
-    val status: BridgeLedStatus = BridgeLedStatus.DISCONNECTED
+    val status: LedState = LedState.DISCONNECTED
 )

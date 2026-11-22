@@ -11,7 +11,7 @@ import com.nfcbridge.protocol.codec.FrameCodec
 import com.nfcbridge.protocol.model.MessageType
 import com.nfcbridge.protocol.model.NfcBridgeFrame
 import com.nfcbridge.protocol.model.TransceiveStatus
-import com.nfcbridge.ui.components.BridgeLedStatus
+import com.nfcbridge.ui.components.LedState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,21 +62,21 @@ class BridgeEngine(
                         val status = if (_isPaused.value) LedStatus.AMBER else LedStatus.GREEN
                         _ledStatus.value = status
                         profileRepository.updateActiveStatus(
-                            if (_isPaused.value) BridgeLedStatus.PAUSED else BridgeLedStatus.CONNECTED
+                            if (_isPaused.value) LedState.PAUSED else LedState.CONNECTED
                         )
                         sendHello()
                     }
                     is ConnectionState.Connecting -> {
                         _ledStatus.value = LedStatus.AMBER
-                        profileRepository.updateActiveStatus(BridgeLedStatus.PAUSED)
+                        profileRepository.updateActiveStatus(LedState.PAUSED)
                     }
                     is ConnectionState.Disconnected -> {
                         _ledStatus.value = LedStatus.RED
-                        profileRepository.updateActiveStatus(BridgeLedStatus.DISCONNECTED)
+                        profileRepository.updateActiveStatus(LedState.DISCONNECTED)
                     }
                     is ConnectionState.Error -> {
                         _ledStatus.value = LedStatus.RED
-                        profileRepository.updateActiveStatus(BridgeLedStatus.ERROR)
+                        profileRepository.updateActiveStatus(LedState.DISCONNECTED)
                     }
                 }
             }
@@ -133,7 +133,7 @@ class BridgeEngine(
         if (transport.connectionState.value is ConnectionState.Connected) {
             _ledStatus.value = if (paused) LedStatus.AMBER else LedStatus.GREEN
             profileRepository.updateActiveStatus(
-                if (paused) BridgeLedStatus.PAUSED else BridgeLedStatus.CONNECTED
+                if (paused) LedState.PAUSED else LedState.CONNECTED
             )
         }
     }
@@ -150,7 +150,7 @@ class BridgeEngine(
                 transport.disconnect()
             }
             profileRepository.setUsbPriority(false)
-            profileRepository.updateActiveStatus(BridgeLedStatus.DISCONNECTED)
+            profileRepository.updateActiveStatus(LedState.DISCONNECTED)
             _ledStatus.value = LedStatus.RED
         }
     }
