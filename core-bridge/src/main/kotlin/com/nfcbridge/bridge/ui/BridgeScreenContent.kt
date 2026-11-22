@@ -96,45 +96,49 @@ fun BridgeScreenContent(
     var showPairingSheet by remember { mutableStateOf(false) }
     var showComputersSheet by remember { mutableStateOf(false) }
 
+    val isInspection = androidx.compose.ui.platform.LocalInspectionMode.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    val haptics = remember(context) { com.nfcbridge.bridge.sensor.HapticFeedbackHelper(context) }
 
-    // Detección automática al poner el teléfono boca abajo sobre la mesa (Acelerómetro + Proximidad)
-    androidx.compose.runtime.DisposableEffect(context) {
-        val detector = com.nfcbridge.bridge.sensor.FaceDownDetector(context) { isFaceDown ->
-            haptics.performSleepToggle()
-            showSleepMode = isFaceDown
-        }
-        detector.startListening()
-        onDispose {
-            detector.stopListening()
-        }
-    }
+    if (!isInspection) {
+        val haptics = remember(context) { com.nfcbridge.bridge.sensor.HapticFeedbackHelper(context) }
 
-    // Vibración táctil háptica al detectar una tarjeta física NFC
-    androidx.compose.runtime.LaunchedEffect(engine) {
-        engine.nfcManager.events.collect { event ->
-            if (event is com.nfcbridge.bridge.nfc.NfcTagEvent.Attached) {
-                haptics.performTagDetected()
+        // Detección automática al poner el teléfono boca abajo sobre la mesa (Acelerómetro + Proximidad)
+        androidx.compose.runtime.DisposableEffect(context) {
+            val detector = com.nfcbridge.bridge.sensor.FaceDownDetector(context) { isFaceDown ->
+                haptics.performSleepToggle()
+                showSleepMode = isFaceDown
+            }
+            detector.startListening()
+            onDispose {
+                detector.stopListening()
+            }
+        }
+
+        // Vibración táctil háptica al detectar una tarjeta física NFC
+        androidx.compose.runtime.LaunchedEffect(engine) {
+            engine.nfcManager.events.collect { event ->
+                if (event is com.nfcbridge.bridge.nfc.NfcTagEvent.Attached) {
+                    haptics.performTagDetected()
+                }
+            }
+        }
+
+        // Sincronización con ForegroundService en segundo plano
+        androidx.compose.runtime.LaunchedEffect(connectionState, activeProfile?.name, isPaused) {
+            if (connectionState is ConnectionState.Connected) {
+                com.nfcbridge.bridge.service.BridgeForegroundService.startService(
+                    context,
+                    activeProfile?.name ?: "PC",
+                    isPaused
+                )
+            } else {
+                com.nfcbridge.bridge.service.BridgeForegroundService.stopService(context)
             }
         }
     }
 
-    val isConnected = connectionState is ConnectionState.Connected
+    val isConnected = connectionState is ConnectionState.Connected || isInspection
     val isUsbPrioritized = activeProfile?.isUsbPrioritized == true
-
-    // Sincronización con ForegroundService en segundo plano
-    androidx.compose.runtime.LaunchedEffect(isConnected, activeProfile?.name, isPaused) {
-        if (isConnected) {
-            com.nfcbridge.bridge.service.BridgeForegroundService.startService(
-                context,
-                activeProfile?.name ?: "PC",
-                isPaused
-            )
-        } else {
-            com.nfcbridge.bridge.service.BridgeForegroundService.stopService(context)
-        }
-    }
 
     val ledState = when (ledStatus) {
         LedStatus.GREEN -> LedState.CONNECTED
@@ -438,5 +442,19 @@ fun BridgeScreenContent(
                 )
             }
         }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212, heightDp = 800)
+@Composable
+private fun BridgeScreenContentFullPreview() {
+    val dummyEngine = remember {
+        BridgeEngine(
+            nfcManager = com.nfcbridge.bridge.nfc.NfcReaderManager(),
+            transport = com.nfcbridge.bridge.transport.UsbBridgeTransport()
+        )
+    }
+    com.nfcbridge.ui.theme.NfcBridgeTheme {
+        BridgeScreenContent(engine = dummyEngine)
     }
 }

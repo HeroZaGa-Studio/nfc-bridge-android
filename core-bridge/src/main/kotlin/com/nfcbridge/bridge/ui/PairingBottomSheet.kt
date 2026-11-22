@@ -282,3 +282,15 @@ private fun TransportMethodCard(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212)
+@Composable
+private fun PairingBottomSheetPreview() {
+    com.nfcbridge.ui.theme.NfcBridgeTheme {
+        PairingBottomSheet(
+            onDismissRequest = {},
+            onScanQrClick = {},
+            onSelectTransport = {}
+        )
+    }
+}

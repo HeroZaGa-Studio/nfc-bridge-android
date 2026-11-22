@@ -87,3 +87,11 @@ fun OledSleepCanvas(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun OledSleepCanvasPreview() {
+    com.nfcbridge.ui.theme.NfcBridgeTheme {
+        OledSleepCanvas(onDismissRequest = {})
+    }
+}

@@ -85,3 +85,18 @@ fun LedIndicator(
         )
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212)
+@Composable
+private fun LedIndicatorConnectedPreview() {
+    com.nfcbridge.ui.theme.NfcBridgeTheme {
+        androidx.compose.foundation.layout.Row(
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(16.dp)
+        ) {
+            LedIndicator(state = LedState.CONNECTED, size = 12.dp)
+            LedIndicator(state = LedState.PAUSED, size = 12.dp)
+            LedIndicator(state = LedState.DISCONNECTED, size = 12.dp)
+        }
+    }
+}

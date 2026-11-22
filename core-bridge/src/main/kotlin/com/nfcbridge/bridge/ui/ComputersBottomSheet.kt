@@ -228,3 +228,22 @@ fun ComputersBottomSheet(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212)
+@Composable
+private fun ComputersBottomSheetPreview() {
+    val sampleList = listOf(
+        PcProfile(id = "8F4A-29C1-E07B", name = "Master PC Race", status = BridgeLedStatus.CONNECTED, isUsbPrioritized = true),
+        PcProfile(id = "C3D4-5E6F-7A8B", name = "Laptop Sala", status = BridgeLedStatus.PAUSED),
+        PcProfile(id = "1122-3344-5566", name = "MacBook Pro", status = BridgeLedStatus.DISCONNECTED)
+    )
+    com.nfcbridge.ui.theme.NfcBridgeTheme {
+        ComputersBottomSheet(
+            profiles = sampleList,
+            activeProfileId = "8F4A-29C1-E07B",
+            onSelectProfile = {},
+            onAddPcClick = {},
+            onDismissRequest = {}
+        )
+    }
+}
