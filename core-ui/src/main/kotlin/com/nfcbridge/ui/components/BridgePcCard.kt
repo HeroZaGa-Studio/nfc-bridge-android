@@ -271,3 +271,30 @@ fun BridgePcCard(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212)
+@Composable
+private fun BridgePcCardUsbPriorityPreview() {
+    com.nfcbridge.ui.theme.NfcBridgeTheme {
+        BridgePcCard(
+            pcName = "Master PC Race",
+            pcId = "8F4A-29C1-E07B",
+            transportDesc = "Cable USB",
+            latencyMs = 1L,
+            ledState = LedState.CONNECTED,
+            isUsbPrioritized = true,
+            onPairClick = {}
+        )
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212)
+@Composable
+private fun BridgePcCardEmptyPreview() {
+    com.nfcbridge.ui.theme.NfcBridgeTheme {
+        BridgePcCard(
+            pcName = null,
+            onPairClick = {}
+        )
+    }
+}

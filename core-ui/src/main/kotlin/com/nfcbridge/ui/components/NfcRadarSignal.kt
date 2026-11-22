@@ -151,3 +151,29 @@ fun NfcRadarSignal(
         )
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212)
+@Composable
+private fun NfcRadarSignalActivePreview() {
+    com.nfcbridge.ui.theme.NfcBridgeTheme {
+        NfcRadarSignal(
+            isActive = true,
+            isPaused = false,
+            statusText = "Lector NFC activo",
+            subtitleText = "Acerca una etiqueta o pon el celular boca abajo"
+        )
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212)
+@Composable
+private fun NfcRadarSignalPausedPreview() {
+    com.nfcbridge.ui.theme.NfcBridgeTheme {
+        NfcRadarSignal(
+            isActive = true,
+            isPaused = true,
+            statusText = "Lector NFC en pausa",
+            subtitleText = "Toca Reanudar para volver a leer etiquetas"
+        )
+    }
+}

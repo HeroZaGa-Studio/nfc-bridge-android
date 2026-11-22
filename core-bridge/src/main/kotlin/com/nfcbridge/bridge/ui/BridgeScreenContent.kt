@@ -98,8 +98,45 @@ fun BridgeScreenContent(
     var showPairingSheet by remember { mutableStateOf(false) }
     var showComputersSheet by remember { mutableStateOf(false) }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val haptics = remember(context) { com.nfcbridge.bridge.sensor.HapticFeedbackHelper(context) }
+
+    // Detección automática al poner el teléfono boca abajo sobre la mesa (Acelerómetro + Proximidad)
+    androidx.compose.runtime.DisposableEffect(context) {
+        val detector = com.nfcbridge.bridge.sensor.FaceDownDetector(context) { isFaceDown ->
+            haptics.performSleepToggle()
+            showSleepMode = isFaceDown
+        }
+        detector.startListening()
+        onDispose {
+            detector.stopListening()
+        }
+    }
+
+    // Vibración táctil háptica al detectar una tarjeta física NFC
+    androidx.compose.runtime.LaunchedEffect(engine) {
+        engine.nfcManager.events.collect { event ->
+            if (event is com.nfcbridge.bridge.nfc.NfcTagEvent.Attached) {
+                haptics.performTagDetected()
+            }
+        }
+    }
+
     val isConnected = connectionState is ConnectionState.Connected
     val isUsbPrioritized = activeProfile?.isUsbPrioritized == true
+
+    // Sincronización con ForegroundService en segundo plano
+    androidx.compose.runtime.LaunchedEffect(isConnected, activeProfile?.name, isPaused) {
+        if (isConnected) {
+            com.nfcbridge.bridge.service.BridgeForegroundService.startService(
+                context,
+                activeProfile?.name ?: "PC",
+                isPaused
+            )
+        } else {
+            com.nfcbridge.bridge.service.BridgeForegroundService.stopService(context)
+        }
+    }
 
     val ledState = when (ledStatus) {
         LedStatus.GREEN -> LedState.CONNECTED

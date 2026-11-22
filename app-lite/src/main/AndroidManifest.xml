@@ -38,6 +38,17 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
+        <service
+            android:name="com.nfcbridge.bridge.service.BridgeTileService"
+            android:icon="@android:drawable/stat_sys_data_bluetooth"
+            android:label="NFC Bridge"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
     </application>
 
 </manifest>
