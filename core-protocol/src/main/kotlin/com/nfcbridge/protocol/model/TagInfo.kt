@@ -4,14 +4,14 @@ package com.nfcbridge.protocol.model
  * Banderas de tecnologías soportadas por la tarjeta en campo.
  */
 object TechnologyFlags {
-    const val NFC_A: Short = 1 shl 0
-    const val NFC_B: Short = 1 shl 1
-    const val ISO_DEP: Short = 1 shl 2
-    const val NFC_F: Short = 1 shl 3
-    const val NFC_V: Short = 1 shl 4
-    const val MIFARE_CLASSIC: Short = 1 shl 5
-    const val MIFARE_ULTRALIGHT: Short = 1 shl 6
-    const val NDEF: Short = 1 shl 7
+    const val NFC_A: Short = 0x0001
+    const val NFC_B: Short = 0x0002
+    const val ISO_DEP: Short = 0x0004
+    const val NFC_F: Short = 0x0008
+    const val NFC_V: Short = 0x0010
+    const val MIFARE_CLASSIC: Short = 0x0020
+    const val MIFARE_ULTRALIGHT: Short = 0x0040
+    const val NDEF: Short = 0x0080
 }
 
 /**
