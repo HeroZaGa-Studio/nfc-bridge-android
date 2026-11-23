@@ -51,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.LedStatus
 import com.nfcbridge.bridge.transport.ConnectionState
@@ -175,15 +176,23 @@ fun BridgeScreenContent(
                     ) {
                         Text(
                             text = stringResource(R.string.app_name_lite),
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontSize = 24.sp,
                             color = TextPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
-                        IconButton(onClick = { showSettings = true }) {
+                        IconButton(
+                            onClick = { showSettings = true },
+                            colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(
+                                containerColor = Color.Transparent,
+                                contentColor = TextMuted
+                            )
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
                                 contentDescription = stringResource(R.string.action_settings),
-                                tint = TextMuted
+                                tint = TextMuted,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
@@ -270,7 +279,7 @@ fun BridgeScreenContent(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (isConnected) {
-                        // Fila de botones Pausar / Modo Reposo
+                        // Fila de botones Pausar / Modo Reposo (Stitch: sync_conectado / sync_prioridad_usb)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -278,46 +287,54 @@ fun BridgeScreenContent(
                             // Botón Pausar / Reanudar
                             Button(
                                 onClick = { engine.setPaused(!isPaused) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isPaused) AmberPauseSoft else SurfaceElevated,
-                                    contentColor = if (isPaused) AmberPause else TextPrimary
+                                    containerColor = if (isPaused) AmberPauseSoft else SurfaceCard,
+                                    contentColor = if (isPaused) AmberPause else Color.White
                                 ),
-                                border = if (isPaused) BorderStroke(1.dp, AmberPause) else null
+                                border = BorderStroke(1.dp, if (isPaused) AmberPause else OutlineGhost)
                             ) {
                                 Icon(
                                     imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = if (isPaused) stringResource(R.string.action_resume) else stringResource(R.string.action_pause),
-                                    style = MaterialTheme.typography.labelLarge
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 15.sp
                                 )
                             }
 
                             // Botón Modo Reposo
                             Button(
                                 onClick = { showSleepMode = true },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = NfcTheme.colors.accent.copy(alpha = 0.2f),
-                                    contentColor = NfcTheme.colors.accent
+                                    containerColor = Color(0xFF0F1E36),
+                                    contentColor = Color(0xFF60A5FA)
                                 ),
-                                border = BorderStroke(1.dp, NfcTheme.colors.accent)
+                                border = BorderStroke(1.2.dp, Color(0xFF2563EB))
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Bedtime,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = stringResource(R.string.sleep_mode_title),
-                                    style = MaterialTheme.typography.labelLarge
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 15.sp
                                 )
                             }
                         }
@@ -331,18 +348,21 @@ fun BridgeScreenContent(
                             ) {
                                 OutlinedButton(
                                     onClick = { engine.releaseUsbBridge() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, AmberPause),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.5.dp, Color(0xFFF59E0B)),
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         containerColor = Color.Transparent,
-                                        contentColor = AmberPause
+                                        contentColor = Color(0xFFF59E0B)
                                     )
                                 ) {
                                     Text(
                                         text = stringResource(R.string.usb_priority_release_action),
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 15.sp
                                     )
                                 }
 
@@ -350,14 +370,17 @@ fun BridgeScreenContent(
                                     text = stringResource(R.string.usb_priority_release_hint),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextMuted,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
+                                    fontSize = 12.5.sp
                                 )
                             }
                         } else {
                             OutlinedButton(
                                 onClick = { engine.stop() },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.dp, RedDisconnectBorder),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = RedDisconnectSoft,
@@ -370,24 +393,30 @@ fun BridgeScreenContent(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = stringResource(R.string.action_disconnect))
+                                Text(
+                                    text = stringResource(R.string.action_disconnect),
+                                    fontSize = 15.sp
+                                )
                             }
                         }
                     } else {
                         // Estado Desconectado: botón grande hacia Vinculación
                         Button(
                             onClick = { showPairingSheet = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = NfcTheme.colors.accent,
-                                contentColor = NfcTheme.colors.onAccent
+                                contentColor = Color.White
                             )
                         ) {
                             Text(
                                 text = stringResource(R.string.pair_computer_button),
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.sp
                             )
                         }
                     }

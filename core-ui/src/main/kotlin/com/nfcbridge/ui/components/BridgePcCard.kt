@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
@@ -171,7 +172,7 @@ fun BridgePcCard(
                         Box(contentAlignment = Alignment.Center) {
                             OsLogoIcon(
                                 osName = osName,
-                                tint = if (isUsbPrioritized) NfcTheme.colors.accent else TextPrimary,
+                                tint = TextPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -215,9 +216,10 @@ fun BridgePcCard(
                                     Text(
                                         text = stringResource(R.string.usb_priority_badge),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = NfcTheme.colors.onAccent,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        fontWeight = FontWeight.Bold
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp
                                     )
                                 }
                             }
