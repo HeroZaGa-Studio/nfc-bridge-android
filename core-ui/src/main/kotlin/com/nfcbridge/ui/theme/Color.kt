@@ -39,12 +39,12 @@ val ElectricBlueBorder = Color(0xFF2573E6)
 
 // Señalización Semafórica por Hardware
 val LedGreen = Color(0xFF22C55E)
-val LedGreenGlow = Color(0x7322C55E) // rgba(34, 197, 94, 0.45)
+val LedGreenGlow = Color(0x7322C55E)
 
 val AmberPause = Color(0xFFF59E0B)
 val OnAmberPause = Color(0xFF2A1700)
 val AmberPauseSoft = Color(0xFF2A1F0A)
-val AmberGlow = Color(0x73F59E0B) // rgba(245, 158, 11, 0.45)
+val AmberGlow = Color(0x73F59E0B)
 
 val RedDisconnect = Color(0xFFFF8982)
 val RedDisconnectBorder = Color(0xFF7F2929)
@@ -71,6 +71,7 @@ data class NfcCustomColors(
     val accent: Color = ElectricBlue,
     val onAccent: Color = OnElectricBlue,
     val accentSoft: Color = ElectricBlueSoft,
+    val isDynamic: Boolean = false,
     val ledGreen: Color = LedGreen,
     val ledGreenGlow: Color = LedGreenGlow,
     val amberPause: Color = AmberPause,

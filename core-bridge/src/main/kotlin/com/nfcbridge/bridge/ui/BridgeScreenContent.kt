@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,10 +93,10 @@ fun BridgeScreenContent(
     val activeProfile by engine.profileRepository.activeProfile.collectAsState()
     val savedProfiles by engine.profileRepository.savedProfiles.collectAsState()
 
-    var showSleepMode by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
-    var showPairingSheet by remember { mutableStateOf(false) }
-    var showComputersSheet by remember { mutableStateOf(false) }
+    var showSleepMode by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showPairingSheet by rememberSaveable { mutableStateOf(false) }
+    var showComputersSheet by rememberSaveable { mutableStateOf(false) }
 
     val isInspection = androidx.compose.ui.platform.LocalInspectionMode.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -174,39 +175,60 @@ fun BridgeScreenContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = if (activeProfile == null) Arrangement.Top else Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // 1. ZONA SUPERIOR: Encabezado y Tarjeta de PC
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.app_name_lite),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontSize = 24.sp,
-                            color = NfcTheme.colors.textPrimary,
-                            fontWeight = FontWeight.SemiBold
+                // 1. ZONA SUPERIOR: Encabezado (Común a todos los estados)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.app_name_lite),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontSize = 24.sp,
+                        color = NfcTheme.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    IconButton(
+                        onClick = { showSettings = true },
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = Color.Transparent,
+                            contentColor = NfcTheme.colors.textMuted
                         )
-                        IconButton(
-                            onClick = { showSettings = true },
-                            colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = Color.Transparent,
-                                contentColor = NfcTheme.colors.textMuted
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = stringResource(R.string.action_settings),
-                                tint = NfcTheme.colors.textMuted,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = stringResource(R.string.action_settings),
+                            tint = NfcTheme.colors.textMuted,
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
+                }
 
+                if (activeProfile == null) {
+                    // Estado Vacío (Stitch 1:1: sync_sin_dispositivos): Tarjeta única centrada verticalmente sin radar
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        BridgePcCard(
+                            pcName = null,
+                            pcId = null,
+                            osName = "WINDOWS",
+                            transportDesc = null,
+                            latencyMs = null,
+                            ledState = LedState.DISCONNECTED,
+                            isUsbPrioritized = false,
+                            onPairClick = { showPairingSheet = true },
+                            onOpenComputersSheet = null
+                        )
+                    }
+                } else {
+                    // Estado con PC vinculada (Conectada, Pausada o Desconectada)
                     Spacer(modifier = Modifier.height(16.dp))
 
                     BridgePcCard(
@@ -225,215 +247,219 @@ fun BridgeScreenContent(
                         onPairClick = { showPairingSheet = true },
                         onOpenComputersSheet = { showComputersSheet = true }
                     )
-                }
 
-                // 2. ZONA CENTRAL: Radar NFC Interactivo + Píldora de Transporte
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    val statusText = when {
-                        !settingsState.isNfcEnabled -> "NFC desactivado"
-                        !isConnected -> stringResource(R.string.bridge_status_disconnected)
-                        isPaused -> stringResource(R.string.nfc_reader_paused)
-                        else -> stringResource(R.string.nfc_reader_active)
-                    }
+                    Spacer(modifier = Modifier.weight(1f))
 
-                    val subtitleText = when {
-                        !settingsState.isNfcEnabled -> "Activa el sensor NFC en los ajustes rápidos de tu teléfono para comenzar"
-                        !isConnected -> stringResource(R.string.no_computer_desc)
-                        isPaused -> stringResource(R.string.nfc_reader_paused_hint)
-                        else -> stringResource(R.string.nfc_reader_ready_hint)
-                    }
-
-                    NfcRadarSignal(
-                        isActive = isConnected && settingsState.isNfcEnabled,
-                        isPaused = isPaused,
-                        statusText = statusText,
-                        subtitleText = subtitleText
-                    )
-
-                    // Píldora de estado de transporte (Stitch: sync_prioridad_usb)
-                    if (isConnected) {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(9999.dp))
-                                .background(NfcTheme.colors.surfaceCard)
-                                .border(1.dp, NfcTheme.colors.outlineGhost, RoundedCornerShape(9999.dp))
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = when (activeProfile?.transportType) {
-                                    TransportType.USB -> Icons.Default.Usb
-                                    TransportType.BLUETOOTH -> Icons.Default.Bluetooth
-                                    TransportType.WIFI_DIRECT -> Icons.Default.WifiTethering
-                                    TransportType.TCP, null -> Icons.Default.Wifi
-                                },
-                                contentDescription = null,
-                                tint = NfcTheme.colors.accent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = when (activeProfile?.transportType) {
-                                    TransportType.USB -> stringResource(R.string.usb_cable_latency)
-                                    TransportType.BLUETOOTH -> "Bluetooth • 12 ms"
-                                    TransportType.WIFI_DIRECT -> "Wi-Fi Direct • 2 ms"
-                                    TransportType.TCP, null -> "TCP Red Local • 4 ms"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = NfcTheme.colors.textPrimary
-                            )
+                    // 2. ZONA CENTRAL: Radar NFC Interactivo + Píldora de Transporte
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        val statusText = when {
+                            !settingsState.isNfcEnabled -> "NFC desactivado"
+                            !isConnected -> stringResource(R.string.bridge_status_disconnected)
+                            isPaused -> stringResource(R.string.nfc_reader_paused)
+                            else -> stringResource(R.string.nfc_reader_active)
                         }
-                    }
-                }
 
-                // 3. ZONA INFERIOR: Botones de Acción Ergonómicos
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (isConnected) {
-                        // Fila de botones Pausar / Modo Reposo (Stitch: sync_conectado / sync_prioridad_usb)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // Botón Pausar / Reanudar
-                            Button(
-                                onClick = { engine.setPaused(!isPaused) },
+                        val subtitleText = when {
+                            !settingsState.isNfcEnabled -> "Activa el sensor NFC en los ajustes rápidos de tu teléfono para comenzar"
+                            !isConnected -> stringResource(R.string.no_computer_desc)
+                            isPaused -> stringResource(R.string.nfc_reader_paused_hint)
+                            else -> stringResource(R.string.nfc_reader_ready_hint)
+                        }
+
+                        NfcRadarSignal(
+                            isActive = isConnected && settingsState.isNfcEnabled,
+                            isPaused = isPaused,
+                            statusText = statusText,
+                            subtitleText = subtitleText
+                        )
+
+                        // Píldora de estado de transporte (Stitch: sync_prioridad_usb)
+                        if (isConnected) {
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isPaused) AmberPauseSoft else NfcTheme.colors.surfaceCard,
-                                    contentColor = if (isPaused) AmberPause else NfcTheme.colors.textPrimary
-                                ),
-                                border = BorderStroke(1.dp, if (isPaused) AmberPause else NfcTheme.colors.outlineGhost)
+                                    .clip(RoundedCornerShape(9999.dp))
+                                    .background(NfcTheme.colors.surfaceCard)
+                                    .border(1.dp, NfcTheme.colors.outlineGhost, RoundedCornerShape(9999.dp))
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                                    imageVector = when (activeProfile?.transportType) {
+                                        TransportType.USB -> Icons.Default.Usb
+                                        TransportType.BLUETOOTH -> Icons.Default.Bluetooth
+                                        TransportType.WIFI_DIRECT -> Icons.Default.WifiTethering
+                                        TransportType.TCP, null -> Icons.Default.Wifi
+                                    },
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = NfcTheme.colors.accent,
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (isPaused) stringResource(R.string.action_resume) else stringResource(R.string.action_pause),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 15.sp
-                                )
-                            }
-
-                            // Botón Modo Reposo
-                            Button(
-                                onClick = { showSleepMode = true },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = NfcTheme.colors.accent.copy(alpha = 0.15f),
-                                    contentColor = NfcTheme.colors.accent
-                                ),
-                                border = BorderStroke(1.2.dp, NfcTheme.colors.accent)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Bedtime,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.sleep_mode_title),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 15.sp
+                                    text = when (activeProfile?.transportType) {
+                                        TransportType.USB -> stringResource(R.string.usb_cable_latency)
+                                        TransportType.BLUETOOTH -> "Bluetooth • 12 ms"
+                                        TransportType.WIFI_DIRECT -> "Wi-Fi Direct • 2 ms"
+                                        TransportType.TCP, null -> "TCP Red Local • 4 ms"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = NfcTheme.colors.textPrimary
                                 )
                             }
                         }
+                    }
 
-                        // Botón de liberación USB o Desconectar estándar
-                        if (isUsbPrioritized) {
-                            Column(
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    // 3. ZONA INFERIOR: Botones de Acción Ergonómicos
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (isConnected) {
+                            // Fila de botones Pausar / Modo Reposo (Stitch: sync_conectado / sync_prioridad_usb)
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                OutlinedButton(
-                                    onClick = { engine.releaseUsbBridge() },
+                                // Botón Pausar / Reanudar
+                                Button(
+                                    onClick = { engine.setPaused(!isPaused) },
                                     modifier = Modifier
-                                        .fillMaxWidth()
+                                        .weight(1f)
                                         .height(52.dp),
                                     shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(1.5.dp, Color(0xFFF59E0B)),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = Color.Transparent,
-                                        contentColor = Color(0xFFF59E0B)
-                                    )
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (isPaused) AmberPauseSoft else NfcTheme.colors.surfaceCard,
+                                        contentColor = if (isPaused) AmberPause else NfcTheme.colors.textPrimary
+                                    ),
+                                    border = BorderStroke(1.dp, if (isPaused) AmberPause else NfcTheme.colors.outlineGhost)
                                 ) {
+                                    Icon(
+                                        imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = stringResource(R.string.usb_priority_release_action),
+                                        text = if (isPaused) stringResource(R.string.action_resume) else stringResource(R.string.action_pause),
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Medium,
                                         fontSize = 15.sp
                                     )
                                 }
 
-                                Text(
-                                    text = stringResource(R.string.usb_priority_release_hint),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = NfcTheme.colors.textMuted,
-                                    textAlign = TextAlign.Center,
-                                    fontSize = 12.5.sp
-                                )
+                                // Botón Modo Reposo
+                                Button(
+                                    onClick = { showSleepMode = true },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(52.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = NfcTheme.colors.accent.copy(alpha = 0.15f),
+                                        contentColor = NfcTheme.colors.accent
+                                    ),
+                                    border = BorderStroke(1.2.dp, NfcTheme.colors.accent)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Bedtime,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = stringResource(R.string.sleep_mode_title),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 15.sp
+                                    )
+                                }
+                            }
+
+                            // Botón de liberación USB o Desconectar estándar
+                            if (isUsbPrioritized) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { engine.releaseUsbBridge() },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(52.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.5.dp, Color(0xFFF59E0B)),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = Color.Transparent,
+                                            contentColor = Color(0xFFF59E0B)
+                                        )
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.usb_priority_release_action),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 15.sp
+                                        )
+                                    }
+
+                                    Text(
+                                        text = stringResource(R.string.usb_priority_release_hint),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = NfcTheme.colors.textMuted,
+                                        textAlign = TextAlign.Center,
+                                        fontSize = 12.5.sp
+                                    )
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { engine.stop() },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, RedDisconnectBorder),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = RedDisconnectSoft,
+                                        contentColor = RedDisconnect
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PowerSettingsNew,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.action_disconnect),
+                                        fontSize = 15.sp
+                                    )
+                                }
                             }
                         } else {
-                            OutlinedButton(
-                                onClick = { engine.stop() },
+                            // Estado Desconectado de un perfil guardado
+                            Button(
+                                onClick = { showPairingSheet = true },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(52.dp),
                                 shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, RedDisconnectBorder),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = RedDisconnectSoft,
-                                    contentColor = RedDisconnect
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = NfcTheme.colors.accent,
+                                    contentColor = NfcTheme.colors.onAccent
                                 )
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.PowerSettingsNew,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = stringResource(R.string.action_disconnect),
-                                    fontSize = 15.sp
+                                    text = stringResource(R.string.pair_computer_button),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 16.sp
                                 )
                             }
-                        }
-                    } else {
-                        // Estado Desconectado: botón grande hacia Vinculación
-                        Button(
-                            onClick = { showPairingSheet = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NfcTheme.colors.accent,
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.pair_computer_button),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp
-                            )
                         }
                     }
                 }

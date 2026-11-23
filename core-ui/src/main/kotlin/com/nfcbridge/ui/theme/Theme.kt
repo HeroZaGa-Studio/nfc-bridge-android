@@ -12,84 +12,126 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * Tema principal de NFC Bridge basado en las especificaciones oficiales de Google Stitch.
- * Soporta modo Oscuro (OLED/Dark #121212), modo Claro (#F8F9FA) y Material You dinámico.
+ * Tema principal de NFC Bridge basado en las especificaciones oficiales de Google Stitch y Material You.
+ * Soporta modo Oscuro, modo Claro, Material You dinámico y modo Negro Puro OLED (#000000).
  */
 @Composable
 fun NfcBridgeTheme(
     customAccent: Color? = null,
     darkTheme: Boolean = true,
     dynamicColor: Boolean = false,
+    pureBlackBackground: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    val isDynamicAvailable = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    val dynamicPrimary = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        if (darkTheme) dynamicDarkColorScheme(context).primary else dynamicLightColorScheme(context).primary
+    val dynamicScheme = if (isDynamicAvailable) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else null
 
-    val activeAccent = if (dynamicColor) (dynamicPrimary ?: ElectricBlue) else (customAccent ?: ElectricBlue)
-    val activeAccentSoft = activeAccent.copy(alpha = 0.2f)
-
-    val customColors = if (darkTheme) {
-        NfcCustomColors(
-            canvasDark = CanvasDark,
-            surfaceCard = SurfaceCard,
-            surfaceElevated = SurfaceElevated,
-            outlineGhost = OutlineGhost,
-            textPrimary = TextPrimary,
-            textMuted = TextMuted,
-            accent = activeAccent,
-            onAccent = OnElectricBlue,
-            accentSoft = activeAccentSoft
-        )
+    val (activeAccent, activeOnAccent) = if (dynamicScheme != null) {
+        dynamicScheme.primary to dynamicScheme.onPrimary
     } else {
-        NfcCustomColors(
-            canvasDark = CanvasLight,
-            surfaceCard = SurfaceCardLight,
-            surfaceElevated = SurfaceElevatedLight,
-            outlineGhost = OutlineGhostLight,
-            textPrimary = TextPrimaryLight,
-            textMuted = TextMutedLight,
-            accent = activeAccent,
-            onAccent = Color.White,
-            accentSoft = activeAccent.copy(alpha = 0.15f)
-        )
+        val accent = customAccent ?: ElectricBlue
+        // Cálculo inteligente de contraste según luminancia de WCAG
+        val luminance = 0.299f * accent.red + 0.587f * accent.green + 0.114f * accent.blue
+        val onAccent = if (luminance > 0.55f) Color(0xFF101211) else Color.White
+        accent to onAccent
+    }
+
+    val activeAccentSoft = activeAccent.copy(alpha = if (darkTheme) 0.22f else 0.15f)
+
+    val customColors = when {
+        dynamicScheme != null -> {
+            if (darkTheme) {
+                NfcCustomColors(
+                    canvasDark = if (pureBlackBackground) Color(0xFF000000) else dynamicScheme.background,
+                    surfaceCard = if (pureBlackBackground) Color(0xFF0D0F0E) else dynamicScheme.surfaceContainer,
+                    surfaceElevated = dynamicScheme.surfaceContainerHigh,
+                    outlineGhost = dynamicScheme.outlineVariant,
+                    textPrimary = dynamicScheme.onBackground,
+                    textMuted = dynamicScheme.onSurfaceVariant,
+                    accent = activeAccent,
+                    onAccent = activeOnAccent,
+                    accentSoft = activeAccentSoft,
+                    isDynamic = true
+                )
+            } else {
+                NfcCustomColors(
+                    canvasDark = dynamicScheme.background,
+                    surfaceCard = dynamicScheme.surfaceContainerLow,
+                    surfaceElevated = dynamicScheme.surfaceContainerHigh,
+                    outlineGhost = dynamicScheme.outlineVariant,
+                    textPrimary = dynamicScheme.onBackground,
+                    textMuted = dynamicScheme.onSurfaceVariant,
+                    accent = activeAccent,
+                    onAccent = activeOnAccent,
+                    accentSoft = activeAccentSoft,
+                    isDynamic = true
+                )
+            }
+        }
+        darkTheme -> {
+            NfcCustomColors(
+                canvasDark = if (pureBlackBackground) Color(0xFF000000) else CanvasDark,
+                surfaceCard = if (pureBlackBackground) Color(0xFF0E0E0E) else SurfaceCard,
+                surfaceElevated = SurfaceElevated,
+                outlineGhost = OutlineGhost,
+                textPrimary = TextPrimary,
+                textMuted = TextMuted,
+                accent = activeAccent,
+                onAccent = activeOnAccent,
+                accentSoft = activeAccentSoft,
+                isDynamic = false
+            )
+        }
+        else -> {
+            NfcCustomColors(
+                canvasDark = CanvasLight,
+                surfaceCard = SurfaceCardLight,
+                surfaceElevated = SurfaceElevatedLight,
+                outlineGhost = OutlineGhostLight,
+                textPrimary = TextPrimaryLight,
+                textMuted = TextMutedLight,
+                accent = activeAccent,
+                onAccent = activeOnAccent,
+                accentSoft = activeAccentSoft,
+                isDynamic = false
+            )
+        }
     }
 
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context)
-            else dynamicLightColorScheme(context)
-        }
+        dynamicScheme != null -> dynamicScheme
         darkTheme -> darkColorScheme(
             primary = activeAccent,
-            onPrimary = OnElectricBlue,
+            onPrimary = activeOnAccent,
             primaryContainer = activeAccentSoft,
-            onPrimaryContainer = TextPrimary,
-            background = CanvasDark,
-            onBackground = TextPrimary,
-            surface = SurfaceCard,
-            onSurface = TextPrimary,
-            surfaceVariant = SurfaceElevated,
-            onSurfaceVariant = TextMuted,
-            outline = OutlineGhost,
+            onPrimaryContainer = customColors.textPrimary,
+            background = customColors.canvasDark,
+            onBackground = customColors.textPrimary,
+            surface = customColors.surfaceCard,
+            onSurface = customColors.textPrimary,
+            surfaceVariant = customColors.surfaceElevated,
+            onSurfaceVariant = customColors.textMuted,
+            outline = customColors.outlineGhost,
             outlineVariant = OutlineVariant,
             error = RedDisconnect,
             onError = Color.Black
         )
         else -> lightColorScheme(
             primary = activeAccent,
-            onPrimary = Color.White,
-            primaryContainer = activeAccent.copy(alpha = 0.15f),
-            onPrimaryContainer = TextPrimaryLight,
-            background = CanvasLight,
-            onBackground = TextPrimaryLight,
-            surface = SurfaceCardLight,
-            onSurface = TextPrimaryLight,
-            surfaceVariant = SurfaceElevatedLight,
-            onSurfaceVariant = TextMutedLight,
-            outline = OutlineGhostLight,
+            onPrimary = activeOnAccent,
+            primaryContainer = activeAccentSoft,
+            onPrimaryContainer = customColors.textPrimary,
+            background = customColors.canvasDark,
+            onBackground = customColors.textPrimary,
+            surface = customColors.surfaceCard,
+            onSurface = customColors.textPrimary,
+            surfaceVariant = customColors.surfaceElevated,
+            onSurfaceVariant = customColors.textMuted,
+            outline = customColors.outlineGhost,
             outlineVariant = OutlineVariantLight,
             error = RedDisconnect,
             onError = Color.White

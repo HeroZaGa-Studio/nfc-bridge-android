@@ -53,6 +53,7 @@ class SettingsRepository(private val context: Context) {
             dynamicColors = prefs.getBoolean("dynamic_colors", false),
             accentColor = accentColor,
             accentHex = accentHex,
+            pureBlackBackground = prefs.getBoolean("pure_black_background", false),
             language = prefs.getString("language", "system") ?: "system",
 
             activateOnFaceDown = prefs.getBoolean("activate_on_face_down", true),
@@ -78,6 +79,7 @@ class SettingsRepository(private val context: Context) {
             .putString("theme_mode", newSettings.themeMode.name)
             .putBoolean("dynamic_colors", newSettings.dynamicColors)
             .putString("accent_hex", newSettings.accentHex)
+            .putBoolean("pure_black_background", newSettings.pureBlackBackground)
             .putString("language", newSettings.language)
             .putBoolean("activate_on_face_down", newSettings.activateOnFaceDown)
             .putBoolean("deactivate_on_face_up", newSettings.deactivateOnFaceUp)

@@ -30,11 +30,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.theme.NfcTheme
-import com.nfcbridge.ui.theme.OutlineGhost
-import com.nfcbridge.ui.theme.SurfaceCard
-import com.nfcbridge.ui.theme.SurfaceElevated
-import com.nfcbridge.ui.theme.TextMuted
-import com.nfcbridge.ui.theme.TextPrimary
 
 @Composable
 fun SettingsTopBar(
@@ -187,14 +182,18 @@ fun SettingsSwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = NfcTheme.colors.accent,
-                checkedBorderColor = Color.Transparent,
-                uncheckedThumbColor = if (isLight) Color(0xFF747775) else Color(0xFFC4C7C5),
-                uncheckedTrackColor = if (isLight) Color(0xFFE1E3DE) else Color(0xFF353535),
-                uncheckedBorderColor = if (isLight) Color(0xFF747775) else Color(0xFF8E918F)
-            )
+            colors = if (NfcTheme.colors.isDynamic) {
+                SwitchDefaults.colors()
+            } else {
+                SwitchDefaults.colors(
+                    checkedThumbColor = NfcTheme.colors.onAccent,
+                    checkedTrackColor = NfcTheme.colors.accent,
+                    checkedBorderColor = Color.Transparent,
+                    uncheckedThumbColor = if (isLight) Color(0xFF747775) else Color(0xFFC4C7C5),
+                    uncheckedTrackColor = if (isLight) Color(0xFFE1E3DE) else Color(0xFF353535),
+                    uncheckedBorderColor = if (isLight) Color(0xFF747775) else Color(0xFF8E918F)
+                )
+            }
         )
     }
 }

@@ -38,7 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,9 +70,10 @@ fun AppearanceSettingsView(
     onAccentColorChange: (Color, String) -> Unit,
     onOpenCustomColorPicker: () -> Unit,
     onLanguageChange: (String) -> Unit = {},
+    onPureBlackBackgroundChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var showLanguageSheet by remember { mutableStateOf(false) }
+    var showLanguageSheet by rememberSaveable { mutableStateOf(false) }
 
     val isLight = MaterialTheme.colorScheme.background.red > 0.5f
 
@@ -136,7 +137,7 @@ fun AppearanceSettingsView(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = NfcTheme.colors.accent,
-                                contentColor = Color.White
+                                contentColor = NfcTheme.colors.onAccent
                             )
                         ) {
                             Icon(
@@ -165,11 +166,15 @@ fun AppearanceSettingsView(
                         Switch(
                             checked = true,
                             onCheckedChange = {},
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = NfcTheme.colors.accent,
-                                checkedBorderColor = Color.Transparent
-                            )
+                            colors = if (NfcTheme.colors.isDynamic) {
+                                SwitchDefaults.colors()
+                            } else {
+                                SwitchDefaults.colors(
+                                    checkedThumbColor = NfcTheme.colors.onAccent,
+                                    checkedTrackColor = NfcTheme.colors.accent,
+                                    checkedBorderColor = Color.Transparent
+                                )
+                            }
                         )
                     }
                 }
@@ -205,6 +210,23 @@ fun AppearanceSettingsView(
                     onClick = { onThemeModeChange(AppThemeMode.DARK) },
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            // Opción de Fondo Negro Puro OLED / AMOLED (disponible en modo oscuro o sistema)
+            if (state.themeMode != AppThemeMode.LIGHT) {
+                Surface(
+                    color = NfcTheme.colors.surfaceCard,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    SettingsSwitchRow(
+                        title = "Fondo negro puro (OLED / AMOLED)",
+                        description = "Usa negro absoluto (#000000) en modo oscuro para máximo ahorro de batería en pantallas AMOLED.",
+                        checked = state.pureBlackBackground,
+                        onCheckedChange = onPureBlackBackgroundChange
+                    )
+                }
             }
         }
 
@@ -251,14 +273,18 @@ fun AppearanceSettingsView(
                         Switch(
                             checked = state.dynamicColors,
                             onCheckedChange = onDynamicColorsChange,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = NfcTheme.colors.accent,
-                                checkedBorderColor = Color.Transparent,
-                                uncheckedThumbColor = if (isLight) Color(0xFF747775) else Color(0xFFC4C7C5),
-                                uncheckedTrackColor = if (isLight) Color(0xFFE1E3DE) else Color(0xFF353535),
-                                uncheckedBorderColor = if (isLight) Color(0xFF747775) else Color(0xFF8E918F)
-                            )
+                            colors = if (NfcTheme.colors.isDynamic) {
+                                SwitchDefaults.colors()
+                            } else {
+                                SwitchDefaults.colors(
+                                    checkedThumbColor = NfcTheme.colors.onAccent,
+                                    checkedTrackColor = NfcTheme.colors.accent,
+                                    checkedBorderColor = Color.Transparent,
+                                    uncheckedThumbColor = if (isLight) Color(0xFF747775) else Color(0xFFC4C7C5),
+                                    uncheckedTrackColor = if (isLight) Color(0xFFE1E3DE) else Color(0xFF353535),
+                                    uncheckedBorderColor = if (isLight) Color(0xFF747775) else Color(0xFF8E918F)
+                                )
+                            }
                         )
                     }
 
@@ -399,7 +425,6 @@ fun AppearanceSettingsView(
             currentLanguageCode = state.language,
             onLanguageSelected = { lang ->
                 onLanguageChange(lang)
-                showLanguageSheet = false
             },
             onDismissRequest = { showLanguageSheet = false }
         )
@@ -459,10 +484,10 @@ private fun ColorSwatchCircle(
             .background(color)
             .clickable(onClick = onClick)
             .then(
-            if (selected) {
-                Modifier.border(2.5.dp, Color.White, CircleShape)
-            } else Modifier
-        ),
+                if (selected) {
+                    Modifier.border(2.5.dp, Color.White, CircleShape)
+                } else Modifier
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (selected) {

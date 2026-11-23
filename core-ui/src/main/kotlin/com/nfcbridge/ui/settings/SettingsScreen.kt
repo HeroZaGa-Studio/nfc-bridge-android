@@ -26,13 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.ui.theme.MonoSmall
-import com.nfcbridge.ui.theme.NfcBridgeTheme
 import com.nfcbridge.ui.theme.NfcTheme
 
 /**
@@ -46,8 +45,8 @@ fun SettingsScreen(
     settingsState: AppSettingsState = AppSettingsState(),
     onSettingsChanged: (AppSettingsState) -> Unit = {}
 ) {
-    var currentSection by remember { mutableStateOf(initialSection) }
-    var showColorDialog by remember { mutableStateOf(false) }
+    var currentSection by rememberSaveable { mutableStateOf(initialSection) }
+    var showColorDialog by rememberSaveable { mutableStateOf(false) }
 
     // Manejo de gestos táctiles de retroceso (Back gesture)
     BackHandler(enabled = true) {
@@ -92,6 +91,9 @@ fun SettingsScreen(
                         onOpenCustomColorPicker = { showColorDialog = true },
                         onLanguageChange = { lang ->
                             onSettingsChanged(settingsState.copy(language = lang))
+                        },
+                        onPureBlackBackgroundChange = { pure ->
+                            onSettingsChanged(settingsState.copy(pureBlackBackground = pure))
                         }
                     )
                 }
