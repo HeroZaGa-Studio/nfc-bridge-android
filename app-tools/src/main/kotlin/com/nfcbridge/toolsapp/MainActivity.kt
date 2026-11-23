@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.nfcbridge.bridge.BridgeEngine
@@ -38,12 +37,8 @@ import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.bridge.ui.BridgeScreenContent
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.settings.AppThemeMode
-import com.nfcbridge.ui.theme.CanvasDark
 import com.nfcbridge.ui.theme.NfcBridgeTheme
 import com.nfcbridge.ui.theme.NfcTheme
-import com.nfcbridge.ui.theme.SurfaceCard
-import com.nfcbridge.ui.theme.TextMuted
-import com.nfcbridge.ui.theme.TextPrimary
 
 enum class ToolsTab(val titleRes: Int, val icon: ImageVector) {
     SYNC(R.string.nav_tab_sync, Icons.Default.Sync),
@@ -87,8 +82,8 @@ class MainActivity : ComponentActivity() {
                     containerColor = NfcTheme.colors.canvasDark,
                     bottomBar = {
                         NavigationBar(
-                            containerColor = SurfaceCard,
-                            contentColor = TextPrimary
+                            containerColor = NfcTheme.colors.surfaceCard,
+                            contentColor = NfcTheme.colors.textPrimary
                         ) {
                             ToolsTab.entries.forEachIndexed { index, tab ->
                                 val isSelected = selectedTabIndex == index
@@ -105,8 +100,8 @@ class MainActivity : ComponentActivity() {
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = NfcTheme.colors.accent,
                                         selectedTextColor = NfcTheme.colors.accent,
-                                        unselectedIconColor = TextMuted,
-                                        unselectedTextColor = TextMuted,
+                                        unselectedIconColor = NfcTheme.colors.textMuted,
+                                        unselectedTextColor = NfcTheme.colors.textMuted,
                                         indicatorColor = NfcTheme.colors.accentSoft
                                     )
                                 )
@@ -166,7 +161,7 @@ private fun PlaceholderScreen(title: String) {
         Text(
             text = title,
             style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
-            color = TextMuted
+            color = NfcTheme.colors.textMuted
         )
     }
 }

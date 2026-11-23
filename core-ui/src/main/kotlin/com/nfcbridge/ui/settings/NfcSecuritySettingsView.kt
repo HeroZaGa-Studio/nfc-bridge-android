@@ -1,5 +1,6 @@
 package com.nfcbridge.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,8 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.nfcbridge.ui.theme.OutlineGhost
-import com.nfcbridge.ui.theme.SurfaceCard
+import com.nfcbridge.ui.theme.NfcTheme
 
 @Composable
 fun NfcSecuritySettingsView(
@@ -45,9 +45,9 @@ fun NfcSecuritySettingsView(
             SettingsSectionHeader(title = "Respuesta y comportamiento")
 
             Surface(
-                color = SurfaceCard,
+                color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
@@ -57,21 +57,21 @@ fun NfcSecuritySettingsView(
                         checked = state.vibrateOnTag,
                         onCheckedChange = onVibrateChange
                     )
-                    HorizontalDivider(color = OutlineGhost)
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsSwitchRow(
                         title = "Sonido de confirmación propio",
                         description = "Tono sutil al detectar una etiqueta (silenciando el sonido estándar del sistema)",
                         checked = state.soundConfirmation,
                         onCheckedChange = onSoundChange
                     )
-                    HorizontalDivider(color = OutlineGhost)
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsSwitchRow(
                         title = "Leer con la app minimizada",
                         description = "Permite lecturas en segundo plano mientras usas otras apps (con pantalla desbloqueada)",
                         checked = state.readWhenMinimized,
                         onCheckedChange = onReadWhenMinimizedChange
                     )
-                    HorizontalDivider(color = OutlineGhost)
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(
                         title = "Ubicar antena NFC",
                         subtitle = "Asistente rápido para encontrar el punto óptimo atrás de tu celular",
@@ -86,9 +86,9 @@ fun NfcSecuritySettingsView(
             SettingsSectionHeader(title = "Seguridad de etiquetas")
 
             Surface(
-                color = SurfaceCard,
+                color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {

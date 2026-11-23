@@ -24,8 +24,12 @@ fun NfcBridgeTheme(
 ) {
     val context = LocalContext.current
 
-    val activeAccent = customAccent ?: ElectricBlue
-    val activeAccentSoft = customAccent?.copy(alpha = 0.2f) ?: ElectricBlueSoft
+    val dynamicPrimary = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (darkTheme) dynamicDarkColorScheme(context).primary else dynamicLightColorScheme(context).primary
+    } else null
+
+    val activeAccent = if (dynamicColor) (dynamicPrimary ?: ElectricBlue) else (customAccent ?: ElectricBlue)
+    val activeAccentSoft = activeAccent.copy(alpha = 0.2f)
 
     val customColors = if (darkTheme) {
         NfcCustomColors(

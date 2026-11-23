@@ -1,5 +1,6 @@
 package com.nfcbridge.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,10 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nfcbridge.ui.theme.CanvasDark
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcBridgeTheme
-import com.nfcbridge.ui.theme.TextMuted
+import com.nfcbridge.ui.theme.NfcTheme
 
 /**
  * Pantalla principal de Configuración de NFC Bridge Lite según los diseños de Google Stitch.
@@ -49,10 +49,19 @@ fun SettingsScreen(
     var currentSection by remember { mutableStateOf(initialSection) }
     var showColorDialog by remember { mutableStateOf(false) }
 
+    // Manejo de gestos táctiles de retroceso (Back gesture)
+    BackHandler(enabled = true) {
+        if (currentSection != SettingsSection.MAIN) {
+            currentSection = SettingsSection.MAIN
+        } else {
+            onDismissRequest()
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(CanvasDark)
+            .background(NfcTheme.colors.canvasDark)
     ) {
         AnimatedContent(
             targetState = currentSection,
@@ -78,9 +87,12 @@ fun SettingsScreen(
                             onSettingsChanged(settingsState.copy(dynamicColors = enabled))
                         },
                         onAccentColorChange = { color, hex ->
-                            onSettingsChanged(settingsState.copy(accentColor = color, accentHex = hex))
+                            onSettingsChanged(settingsState.copy(accentColor = color, accentHex = hex, dynamicColors = false))
                         },
-                        onOpenCustomColorPicker = { showColorDialog = true }
+                        onOpenCustomColorPicker = { showColorDialog = true },
+                        onLanguageChange = { lang ->
+                            onSettingsChanged(settingsState.copy(language = lang))
+                        }
                     )
                 }
                 SettingsSection.SLEEP_MODE -> {
@@ -147,13 +159,14 @@ fun SettingsScreen(
             }
         }
 
-        // Diálogo de color de acento personalizado
+        // Diálogo de color de acento personalizado (BottomSheet de Stitch)
         if (showColorDialog) {
             com.nfcbridge.ui.components.CustomColorPickerDialog(
                 initialColor = settingsState.accentColor,
                 onColorSelected = { color ->
                     val hex = String.format("#%06X", (0xFFFFFF and color.value.toInt()))
-                    onSettingsChanged(settingsState.copy(accentColor = color, accentHex = hex))
+                    onSettingsChanged(settingsState.copy(accentColor = color, accentHex = hex, dynamicColors = false))
+                    showColorDialog = false
                 },
                 onDismissRequest = { showColorDialog = false }
             )
@@ -233,38 +246,8 @@ private fun MainSettingsMenu(
             Text(
                 text = "NFC Bridge Lite ${state.appVersion.substringBefore(" ")} • ID móvil: ${state.mobileId.take(9)}",
                 style = MonoSmall,
-                color = TextMuted
+                color = NfcTheme.colors.textMuted
             )
         }
-    }
-}
-
-@Preview(name = "SettingsScreen - Menú Principal", showBackground = true, backgroundColor = 0xFF121212)
-@Composable
-fun SettingsScreenPreview() {
-    NfcBridgeTheme {
-        SettingsScreen(onDismissRequest = {})
-    }
-}
-
-@Preview(name = "SettingsScreen - Apariencia", showBackground = true, backgroundColor = 0xFF121212)
-@Composable
-fun SettingsAppearancePreview() {
-    NfcBridgeTheme {
-        SettingsScreen(
-            onDismissRequest = {},
-            initialSection = SettingsSection.APPEARANCE
-        )
-    }
-}
-
-@Preview(name = "SettingsScreen - Modo Reposo", showBackground = true, backgroundColor = 0xFF121212)
-@Composable
-fun SettingsSleepModePreview() {
-    NfcBridgeTheme {
-        SettingsScreen(
-            onDismissRequest = {},
-            initialSection = SettingsSection.SLEEP_MODE
-        )
     }
 }

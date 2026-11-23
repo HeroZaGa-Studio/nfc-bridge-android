@@ -1,6 +1,6 @@
 package com.nfcbridge.ui.settings
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,8 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.theme.NfcTheme
-import com.nfcbridge.ui.theme.OutlineGhost
-import com.nfcbridge.ui.theme.SurfaceCard
 
 @Composable
 fun SleepModeSettingsView(
@@ -54,7 +52,7 @@ fun SleepModeSettingsView(
         Surface(
             color = NfcTheme.colors.accent.copy(alpha = 0.15f),
             shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, NfcTheme.colors.accent),
+            border = BorderStroke(1.dp, NfcTheme.colors.accent),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -71,7 +69,7 @@ fun SleepModeSettingsView(
                 Text(
                     text = "Android desactiva el lector NFC al bloquear físicamente el teléfono. El Modo Reposo simula una pantalla apagada manteniendo el lector activo y protegiendo contra toques accidentales.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = NfcTheme.colors.accent,
+                    color = NfcTheme.colors.textPrimary,
                     lineHeight = 20.sp
                 )
             }
@@ -82,9 +80,9 @@ fun SleepModeSettingsView(
             SettingsSectionHeader(title = "Sensores de orientación")
 
             Surface(
-                color = SurfaceCard,
+                color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
@@ -94,7 +92,7 @@ fun SleepModeSettingsView(
                         checked = state.activateOnFaceDown,
                         onCheckedChange = onActivateOnFaceDownChange
                     )
-                    HorizontalDivider(color = OutlineGhost)
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsSwitchRow(
                         title = "Desactivar al voltear boca arriba",
                         description = "Sale del modo reposo automáticamente al levantar el teléfono",
@@ -110,9 +108,9 @@ fun SleepModeSettingsView(
             SettingsSectionHeader(title = "Protección y ahorro OLED")
 
             Surface(
-                color = SurfaceCard,
+                color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
@@ -122,7 +120,7 @@ fun SleepModeSettingsView(
                         checked = state.strictPinning,
                         onCheckedChange = onStrictPinningChange
                     )
-                    HorizontalDivider(color = OutlineGhost)
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsSwitchRow(
                         title = "Pantalla negro absoluto",
                         description = "Oculta todo indicador visual en reposo para máximo ahorro en paneles AMOLED",

@@ -50,11 +50,12 @@ data class AppSettingsState(
     // 4. Conexión y Sistema
     val autoReconnect: Boolean = true,
     val autoUsbPriority: Boolean = true,
-    val deviceName: String = "Galaxy S24",
+    val deviceName: String = "Dispositivo Android",
     val mobileId: String = "A7B2-901C-44D8",
 
     // 5. Diagnóstico y Acerca de
     val appVersion: String = "v1.0.0 (Build 100)",
     val protocolVersion: String = "v1.0",
-    val isNfcHardwareAvailable: Boolean = true
+    val isNfcHardwareAvailable: Boolean = true,
+    val isNfcEnabled: Boolean = true
 )

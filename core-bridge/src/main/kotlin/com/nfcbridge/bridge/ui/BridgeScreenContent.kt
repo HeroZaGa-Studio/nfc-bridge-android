@@ -1,5 +1,8 @@
 package com.nfcbridge.bridge.ui
 
+import android.app.Activity
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -39,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,7 +51,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,27 +62,20 @@ import com.nfcbridge.bridge.transport.ConnectionState
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.BridgePcCard
-import com.nfcbridge.ui.components.CustomColorPickerDialog
 import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.components.NfcRadarSignal
 import com.nfcbridge.ui.components.OledSleepCanvas
 import com.nfcbridge.ui.settings.AppSettingsState
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.AmberPauseSoft
-import com.nfcbridge.ui.theme.CanvasDark
 import com.nfcbridge.ui.theme.NfcTheme
-import com.nfcbridge.ui.theme.OutlineGhost
 import com.nfcbridge.ui.theme.RedDisconnect
 import com.nfcbridge.ui.theme.RedDisconnectBorder
 import com.nfcbridge.ui.theme.RedDisconnectSoft
-import com.nfcbridge.ui.theme.SurfaceCard
-import com.nfcbridge.ui.theme.SurfaceElevated
-import com.nfcbridge.ui.theme.TextMuted
-import com.nfcbridge.ui.theme.TextPrimary
 
 /**
  * Pantalla central del puente compartida entre NFC Bridge Lite y la pestaña Sync de Tools.
- * Diseñada siguiendo estrictamente las maquetas de Google Stitch (Fase L1 y Fase L2).
+ * Diseñada siguiendo estrictamente las maquetas de Google Stitch (Fase L1, L2 y L4).
  */
 @Composable
 fun BridgeScreenContent(
@@ -97,32 +94,45 @@ fun BridgeScreenContent(
 
     var showSleepMode by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var showColorPicker by remember { mutableStateOf(false) }
     var showPairingSheet by remember { mutableStateOf(false) }
     var showComputersSheet by remember { mutableStateOf(false) }
 
     val isInspection = androidx.compose.ui.platform.LocalInspectionMode.current
     val context = androidx.compose.ui.platform.LocalContext.current
 
+    // Control de gestos de retroceso en la pantalla principal (Doble tap para salir)
+    var lastBackPressTime by remember { mutableLongStateOf(0L) }
+    BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet) {
+        val currentTime = System.currentTimeMillis()
+        if (currentTime - lastBackPressTime < 2000) {
+            (context as? Activity)?.finish()
+        } else {
+            lastBackPressTime = currentTime
+            Toast.makeText(context, "Presiona de nuevo para salir", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     if (!isInspection) {
         val haptics = remember(context) { com.nfcbridge.bridge.sensor.HapticFeedbackHelper(context) }
 
-        // Detección automática al poner el teléfono boca abajo sobre la mesa (Acelerómetro + Proximidad)
-        androidx.compose.runtime.DisposableEffect(context) {
-            val detector = com.nfcbridge.bridge.sensor.FaceDownDetector(context) { isFaceDown ->
-                haptics.performSleepToggle()
-                showSleepMode = isFaceDown
-            }
-            detector.startListening()
-            onDispose {
-                detector.stopListening()
+        // Detección automática al poner el teléfono boca abajo sobre la mesa
+        if (settingsState.activateOnFaceDown) {
+            androidx.compose.runtime.DisposableEffect(context) {
+                val detector = com.nfcbridge.bridge.sensor.FaceDownDetector(context) { isFaceDown ->
+                    haptics.performSleepToggle()
+                    showSleepMode = isFaceDown
+                }
+                detector.startListening()
+                onDispose {
+                    detector.stopListening()
+                }
             }
         }
 
-        // Vibración táctil háptica al detectar una tarjeta física NFC
+        // Vibración háptica al detectar una tarjeta física NFC
         androidx.compose.runtime.LaunchedEffect(engine) {
             engine.nfcManager.events.collect { event ->
-                if (event is com.nfcbridge.bridge.nfc.NfcTagEvent.Attached) {
+                if (event is com.nfcbridge.bridge.nfc.NfcTagEvent.Attached && settingsState.vibrateOnTag) {
                     haptics.performTagDetected()
                 }
             }
@@ -130,7 +140,7 @@ fun BridgeScreenContent(
 
         // Sincronización con ForegroundService en segundo plano
         androidx.compose.runtime.LaunchedEffect(connectionState, activeProfile?.name, isPaused) {
-            if (connectionState is ConnectionState.Connected) {
+            if (connectionState is ConnectionState.Connected && activeProfile != null) {
                 com.nfcbridge.bridge.service.BridgeForegroundService.startService(
                     context,
                     activeProfile?.name ?: "PC",
@@ -142,7 +152,7 @@ fun BridgeScreenContent(
         }
     }
 
-    val isConnected = connectionState is ConnectionState.Connected || isInspection
+    val isConnected = ((connectionState is ConnectionState.Connected || activeProfile?.status == LedState.CONNECTED) && activeProfile != null) || isInspection
     val isUsbPrioritized = activeProfile?.isUsbPrioritized == true
 
     val ledState = when (ledStatus) {
@@ -178,20 +188,20 @@ fun BridgeScreenContent(
                             text = stringResource(R.string.app_name_lite),
                             style = MaterialTheme.typography.titleLarge,
                             fontSize = 24.sp,
-                            color = TextPrimary,
+                            color = NfcTheme.colors.textPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
                         IconButton(
                             onClick = { showSettings = true },
-                            colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(
+                            colors = IconButtonDefaults.iconButtonColors(
                                 containerColor = Color.Transparent,
-                                contentColor = TextMuted
+                                contentColor = NfcTheme.colors.textMuted
                             )
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
                                 contentDescription = stringResource(R.string.action_settings),
-                                tint = TextMuted,
+                                tint = NfcTheme.colors.textMuted,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -222,19 +232,25 @@ fun BridgeScreenContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    val statusText = when {
+                        !settingsState.isNfcEnabled -> "NFC desactivado"
+                        !isConnected -> stringResource(R.string.bridge_status_disconnected)
+                        isPaused -> stringResource(R.string.nfc_reader_paused)
+                        else -> stringResource(R.string.nfc_reader_active)
+                    }
+
+                    val subtitleText = when {
+                        !settingsState.isNfcEnabled -> "Activa el sensor NFC en los ajustes rápidos de tu teléfono para comenzar"
+                        !isConnected -> stringResource(R.string.no_computer_desc)
+                        isPaused -> stringResource(R.string.nfc_reader_paused_hint)
+                        else -> stringResource(R.string.nfc_reader_ready_hint)
+                    }
+
                     NfcRadarSignal(
-                        isActive = isConnected,
+                        isActive = isConnected && settingsState.isNfcEnabled,
                         isPaused = isPaused,
-                        statusText = when {
-                            !isConnected -> stringResource(R.string.bridge_status_disconnected)
-                            isPaused -> stringResource(R.string.nfc_reader_paused)
-                            else -> stringResource(R.string.nfc_reader_active)
-                        },
-                        subtitleText = when {
-                            !isConnected -> stringResource(R.string.no_computer_desc)
-                            isPaused -> stringResource(R.string.nfc_reader_paused_hint)
-                            else -> stringResource(R.string.nfc_reader_ready_hint)
-                        }
+                        statusText = statusText,
+                        subtitleText = subtitleText
                     )
 
                     // Píldora de estado de transporte (Stitch: sync_prioridad_usb)
@@ -242,8 +258,8 @@ fun BridgeScreenContent(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(9999.dp))
-                                .background(SurfaceCard)
-                                .border(1.dp, OutlineGhost, RoundedCornerShape(9999.dp))
+                                .background(NfcTheme.colors.surfaceCard)
+                                .border(1.dp, NfcTheme.colors.outlineGhost, RoundedCornerShape(9999.dp))
                                 .padding(horizontal = 14.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -267,7 +283,7 @@ fun BridgeScreenContent(
                                     TransportType.TCP, null -> "TCP Red Local • 4 ms"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = TextPrimary
+                                color = NfcTheme.colors.textPrimary
                             )
                         }
                     }
@@ -292,10 +308,10 @@ fun BridgeScreenContent(
                                     .height(52.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isPaused) AmberPauseSoft else SurfaceCard,
-                                    contentColor = if (isPaused) AmberPause else Color.White
+                                    containerColor = if (isPaused) AmberPauseSoft else NfcTheme.colors.surfaceCard,
+                                    contentColor = if (isPaused) AmberPause else NfcTheme.colors.textPrimary
                                 ),
-                                border = BorderStroke(1.dp, if (isPaused) AmberPause else OutlineGhost)
+                                border = BorderStroke(1.dp, if (isPaused) AmberPause else NfcTheme.colors.outlineGhost)
                             ) {
                                 Icon(
                                     imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
@@ -319,10 +335,10 @@ fun BridgeScreenContent(
                                     .height(52.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF0F1E36),
-                                    contentColor = Color(0xFF60A5FA)
+                                    containerColor = NfcTheme.colors.accent.copy(alpha = 0.15f),
+                                    contentColor = NfcTheme.colors.accent
                                 ),
-                                border = BorderStroke(1.2.dp, Color(0xFF2563EB))
+                                border = BorderStroke(1.2.dp, NfcTheme.colors.accent)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Bedtime,
@@ -369,7 +385,7 @@ fun BridgeScreenContent(
                                 Text(
                                     text = stringResource(R.string.usb_priority_release_hint),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = TextMuted,
+                                    color = NfcTheme.colors.textMuted,
                                     textAlign = TextAlign.Center,
                                     fontSize = 12.5.sp
                                 )
@@ -430,7 +446,8 @@ fun BridgeScreenContent(
                 exit = fadeOut()
             ) {
                 OledSleepCanvas(
-                    onDismissRequest = { showSleepMode = false }
+                    onDismissRequest = { showSleepMode = false },
+                    pcName = activeProfile?.name ?: "Sin PC"
                 )
             }
 
@@ -445,7 +462,8 @@ fun BridgeScreenContent(
                     onSelectTransport = { transportType ->
                         showPairingSheet = false
                         engine.profileRepository.selectTransportType(transportType)
-                    }
+                    },
+                    isNfcEnabled = settingsState.isNfcEnabled
                 )
             }
 
@@ -458,6 +476,9 @@ fun BridgeScreenContent(
                         engine.profileRepository.selectProfile(id)
                         showComputersSheet = false
                     },
+                    onDeleteProfile = { id ->
+                        engine.profileRepository.removeProfile(id)
+                    },
                     onAddPcClick = {
                         showComputersSheet = false
                         showPairingSheet = true
@@ -466,7 +487,7 @@ fun BridgeScreenContent(
                 )
             }
 
-            // Pantalla de Configuración Completa (Fase L4 / Google Stitch)
+            // Pantalla de Configuración Completa
             if (showSettings) {
                 com.nfcbridge.ui.settings.SettingsScreen(
                     onDismissRequest = { showSettings = false },
@@ -474,32 +495,6 @@ fun BridgeScreenContent(
                     onSettingsChanged = onSettingsChanged
                 )
             }
-
-            // Diálogo de Selección de Color de Acento
-            if (showColorPicker) {
-                CustomColorPickerDialog(
-                    initialColor = settingsState.accentColor,
-                    onColorSelected = { newColor ->
-                        val hex = String.format("#%06X", (0xFFFFFF and newColor.toArgb()))
-                        onSettingsChanged(settingsState.copy(accentColor = newColor, accentHex = hex))
-                    },
-                    onDismissRequest = { showColorPicker = false }
-                )
-            }
         }
-    }
-}
-
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212, heightDp = 800)
-@Composable
-private fun BridgeScreenContentFullPreview() {
-    val dummyEngine = remember {
-        BridgeEngine(
-            nfcManager = com.nfcbridge.bridge.nfc.NfcReaderManager(),
-            transport = com.nfcbridge.bridge.transport.UsbBridgeTransport()
-        )
-    }
-    com.nfcbridge.ui.theme.NfcBridgeTheme {
-        BridgeScreenContent(engine = dummyEngine)
     }
 }

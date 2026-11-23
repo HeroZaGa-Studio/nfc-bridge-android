@@ -2,6 +2,8 @@ package com.nfcbridge.bridge.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.ui.graphics.Color
 import com.nfcbridge.ui.settings.AppSettingsState
 import com.nfcbridge.ui.settings.AppThemeMode
@@ -12,12 +14,22 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Repositorio de preferencias persistentes en SharedPreferences para NFC Bridge.
  */
-class SettingsRepository(context: Context) {
+class SettingsRepository(private val context: Context) {
 
     private val prefs: SharedPreferences = context.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
 
     private val _settingsState = MutableStateFlow(loadSettings())
     val settingsState: StateFlow<AppSettingsState> = _settingsState.asStateFlow()
+
+    private fun detectDeviceName(): String {
+        return try {
+            Settings.Global.getString(context.contentResolver, "device_name")
+                ?: Settings.Secure.getString(context.contentResolver, "bluetooth_name")
+                ?: Build.MODEL
+        } catch (_: Exception) {
+            Build.MODEL
+        }
+    }
 
     private fun loadSettings(): AppSettingsState {
         val themeModeStr = prefs.getString("theme_mode", AppThemeMode.DARK.name) ?: AppThemeMode.DARK.name
@@ -33,6 +45,8 @@ class SettingsRepository(context: Context) {
         } catch (_: Exception) {
             Color(0xFF3B82F6)
         }
+
+        val deviceName = prefs.getString("device_name", null) ?: detectDeviceName()
 
         return AppSettingsState(
             themeMode = themeMode,
@@ -53,7 +67,7 @@ class SettingsRepository(context: Context) {
 
             autoReconnect = prefs.getBoolean("auto_reconnect", true),
             autoUsbPriority = prefs.getBoolean("auto_usb_priority", true),
-            deviceName = prefs.getString("device_name", "Galaxy S24") ?: "Galaxy S24",
+            deviceName = deviceName,
             mobileId = prefs.getString("mobile_id", "A7B2-901C-44D8") ?: "A7B2-901C-44D8"
         )
     }
@@ -80,8 +94,15 @@ class SettingsRepository(context: Context) {
             .apply()
     }
 
+    fun updateNfcHardwareState(isAvailable: Boolean, isEnabled: Boolean) {
+        _settingsState.value = _settingsState.value.copy(
+            isNfcHardwareAvailable = isAvailable,
+            isNfcEnabled = isEnabled
+        )
+    }
+
     fun updateAccent(color: Color, hex: String) {
-        val updated = _settingsState.value.copy(accentColor = color, accentHex = hex)
+        val updated = _settingsState.value.copy(accentColor = color, accentHex = hex, dynamicColors = false)
         updateSettings(updated)
     }
 
@@ -92,6 +113,11 @@ class SettingsRepository(context: Context) {
 
     fun updateDynamicColors(enabled: Boolean) {
         val updated = _settingsState.value.copy(dynamicColors = enabled)
+        updateSettings(updated)
+    }
+
+    fun updateLanguage(language: String) {
+        val updated = _settingsState.value.copy(language = language)
         updateSettings(updated)
     }
 }

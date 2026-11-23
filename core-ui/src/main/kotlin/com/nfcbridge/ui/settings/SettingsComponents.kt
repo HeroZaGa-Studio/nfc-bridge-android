@@ -56,13 +56,13 @@ fun SettingsTopBar(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Volver atrás",
-                tint = TextPrimary
+                tint = NfcTheme.colors.textPrimary
             )
         }
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
-            color = TextPrimary,
+            color = NfcTheme.colors.textPrimary,
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -94,7 +94,7 @@ fun SettingsMenuCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(SurfaceCard)
+            .background(NfcTheme.colors.surfaceCard)
             .clickable(onClick = onClick)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -103,19 +103,21 @@ fun SettingsMenuCard(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 16.dp)
         ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(SurfaceElevated),
+                    .background(NfcTheme.colors.surfaceElevated),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = TextPrimary,
+                    tint = NfcTheme.colors.textPrimary,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -124,13 +126,13 @@ fun SettingsMenuCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
+                    color = NfcTheme.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted,
+                    color = NfcTheme.colors.textMuted,
                     lineHeight = 18.sp
                 )
             }
@@ -139,7 +141,7 @@ fun SettingsMenuCard(
         Icon(
             imageVector = Icons.Default.ChevronRight,
             contentDescription = null,
-            tint = TextMuted,
+            tint = NfcTheme.colors.textMuted,
             modifier = Modifier.size(20.dp)
         )
     }
@@ -153,6 +155,8 @@ fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isLight = MaterialTheme.colorScheme.background.red > 0.5f
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -161,19 +165,21 @@ fun SettingsSwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = TextPrimary,
+                color = NfcTheme.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
-                color = TextMuted,
+                color = NfcTheme.colors.textMuted,
                 lineHeight = 18.sp
             )
         }
@@ -184,9 +190,10 @@ fun SettingsSwitchRow(
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = NfcTheme.colors.accent,
-                uncheckedThumbColor = Color(0xFFC4C7C5),
-                uncheckedTrackColor = Color(0xFF353535),
-                uncheckedBorderColor = Color(0xFF8E918F)
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = if (isLight) Color(0xFF747775) else Color(0xFFC4C7C5),
+                uncheckedTrackColor = if (isLight) Color(0xFFE1E3DE) else Color(0xFF353535),
+                uncheckedBorderColor = if (isLight) Color(0xFF747775) else Color(0xFF8E918F)
             )
         )
     }
@@ -209,19 +216,21 @@ fun SettingsActionRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = TextPrimary,
+                color = NfcTheme.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = TextMuted,
+                color = NfcTheme.colors.textMuted,
                 lineHeight = 18.sp
             )
         }
@@ -234,13 +243,13 @@ fun SettingsActionRow(
                 Text(
                     text = trailingText,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextMuted
+                    color = NfcTheme.colors.textMuted
                 )
             }
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = TextMuted,
+                tint = NfcTheme.colors.textMuted,
                 modifier = Modifier.size(20.dp)
             )
         }

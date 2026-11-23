@@ -1,13 +1,19 @@
 package com.nfcbridge.lite
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.nfc.NfcAdapter
+import android.os.Build
 import android.os.Bundle
+import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.Color
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.settings.SettingsRepository
@@ -15,6 +21,7 @@ import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.bridge.ui.BridgeScreenContent
 import com.nfcbridge.ui.settings.AppThemeMode
 import com.nfcbridge.ui.theme.NfcBridgeTheme
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
 
@@ -24,6 +31,24 @@ class MainActivity : ComponentActivity() {
     private lateinit var bridgeEngine: BridgeEngine
     private lateinit var settingsRepository: SettingsRepository
 
+    private val nfcStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == NfcAdapter.ACTION_ADAPTER_STATE_CHANGED) {
+                val state = intent.getIntExtra(NfcAdapter.EXTRA_ADAPTER_STATE, NfcAdapter.STATE_OFF)
+                val isEnabled = (state == NfcAdapter.STATE_ON)
+                settingsRepository.updateNfcHardwareState(
+                    isAvailable = (nfcAdapter != null),
+                    isEnabled = isEnabled
+                )
+                if (isEnabled) {
+                    nfcManager.enableReaderMode(this@MainActivity, nfcAdapter)
+                } else {
+                    nfcManager.disableReaderMode(this@MainActivity, nfcAdapter)
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
@@ -31,8 +56,19 @@ class MainActivity : ComponentActivity() {
         bridgeEngine = BridgeEngine(nfcManager, usbTransport)
         bridgeEngine.start()
 
+        // Sincronizar estado inicial del sensor NFC
+        val isAvailable = (nfcAdapter != null)
+        val isEnabled = (nfcAdapter?.isEnabled == true)
+        settingsRepository.updateNfcHardwareState(isAvailable, isEnabled)
+
         setContent {
             val settingsState by settingsRepository.settingsState.collectAsState()
+
+            // Manejo de idioma de la interfaz
+            LaunchedEffect(settingsState.language) {
+                applyLanguage(settingsState.language)
+            }
+
             val isDarkTheme = when (settingsState.themeMode) {
                 AppThemeMode.SYSTEM -> isSystemInDarkTheme()
                 AppThemeMode.LIGHT -> false
@@ -50,22 +86,52 @@ class MainActivity : ComponentActivity() {
                     onSettingsChanged = { updated ->
                         settingsRepository.updateSettings(updated)
                     },
-                    onOpenPairing = {
-                        // TODO: Abrir pantalla de escaneo QR / vinculación
-                    }
+                    onOpenPairing = {}
                 )
             }
         }
     }
 
+    private fun applyLanguage(languageCode: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val localeManager = getSystemService(android.app.LocaleManager::class.java)
+            val appLocale = when (languageCode) {
+                "es" -> LocaleList.forLanguageTags("es")
+                "en" -> LocaleList.forLanguageTags("en")
+                else -> LocaleList.getEmptyLocaleList()
+            }
+            localeManager?.applicationLocales = appLocale
+        } else {
+            val locale = when (languageCode) {
+                "es" -> Locale("es")
+                "en" -> Locale("en")
+                else -> Locale.getDefault()
+            }
+            Locale.setDefault(locale)
+            val config = resources.configuration
+            config.setLocale(locale)
+            @Suppress("DEPRECATION")
+            resources.updateConfiguration(config, resources.displayMetrics)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
-        nfcManager.enableReaderMode(this, nfcAdapter)
+        val isEnabled = (nfcAdapter?.isEnabled == true)
+        settingsRepository.updateNfcHardwareState(nfcAdapter != null, isEnabled)
+        if (isEnabled) {
+            nfcManager.enableReaderMode(this, nfcAdapter)
+        }
+        val filter = IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED)
+        registerReceiver(nfcStateReceiver, filter)
     }
 
     override fun onPause() {
         super.onPause()
         nfcManager.disableReaderMode(this, nfcAdapter)
+        try {
+            unregisterReceiver(nfcStateReceiver)
+        } catch (_: Exception) {}
     }
 
     override fun onDestroy() {

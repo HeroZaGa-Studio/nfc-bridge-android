@@ -1,5 +1,6 @@
 package com.nfcbridge.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,11 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
-import com.nfcbridge.ui.theme.OutlineGhost
-import com.nfcbridge.ui.theme.SurfaceCard
-import com.nfcbridge.ui.theme.SurfaceElevated
-import com.nfcbridge.ui.theme.TextMuted
-import com.nfcbridge.ui.theme.TextPrimary
+import com.nfcbridge.ui.theme.NfcTheme
+import com.nfcbridge.ui.theme.RedDisconnect
 
 @Composable
 fun DiagnosticsSettingsView(
@@ -63,9 +61,9 @@ fun DiagnosticsSettingsView(
             SettingsSectionHeader(title = "Diagnóstico")
 
             Surface(
-                color = SurfaceCard,
+                color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
@@ -74,7 +72,7 @@ fun DiagnosticsSettingsView(
                         subtitle = "Ver eventos de conexión, latencia y tramas NFC",
                         onClick = onLogsClick
                     )
-                    HorizontalDivider(color = OutlineGhost)
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(
                         title = "Exportar informe técnico",
                         subtitle = "Guarda un archivo .txt con el estado actual para depuración",
@@ -89,9 +87,9 @@ fun DiagnosticsSettingsView(
             SettingsSectionHeader(title = "Información del dispositivo y app")
 
             Surface(
-                color = SurfaceCard,
+                color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -107,17 +105,17 @@ fun DiagnosticsSettingsView(
                         Text(
                             text = "Versión",
                             style = MaterialTheme.typography.titleSmall,
-                            color = TextPrimary,
+                            color = NfcTheme.colors.textPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = state.appVersion,
                             style = MonoSmall,
-                            color = TextMuted
+                            color = NfcTheme.colors.textMuted
                         )
                     }
 
-                    HorizontalDivider(color = OutlineGhost)
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
 
                     // Protocolo NFC Bridge
                     Row(
@@ -128,17 +126,17 @@ fun DiagnosticsSettingsView(
                         Text(
                             text = "Protocolo NFC Bridge",
                             style = MaterialTheme.typography.titleSmall,
-                            color = TextPrimary,
+                            color = NfcTheme.colors.textPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = state.protocolVersion,
                             style = MonoSmall,
-                            color = TextMuted
+                            color = NfcTheme.colors.textMuted
                         )
                     }
 
-                    HorizontalDivider(color = OutlineGhost)
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
 
                     // ID móvil único (con botón de copiar)
                     Row(
@@ -149,7 +147,7 @@ fun DiagnosticsSettingsView(
                         Text(
                             text = "ID móvil único",
                             style = MaterialTheme.typography.titleSmall,
-                            color = TextPrimary,
+                            color = NfcTheme.colors.textPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
 
@@ -160,27 +158,27 @@ fun DiagnosticsSettingsView(
                             Text(
                                 text = state.mobileId,
                                 style = MonoSmall,
-                                color = TextMuted
+                                color = NfcTheme.colors.textMuted
                             )
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(SurfaceElevated)
+                                    .background(NfcTheme.colors.surfaceElevated)
                                     .clickable(onClick = onCopyMobileId),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ContentCopy,
                                     contentDescription = "Copiar ID móvil",
-                                    tint = TextMuted,
+                                    tint = NfcTheme.colors.textMuted,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
                     }
 
-                    HorizontalDivider(color = OutlineGhost)
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
 
                     // Estado del hardware NFC
                     Row(
@@ -191,14 +189,17 @@ fun DiagnosticsSettingsView(
                         Text(
                             text = "Estado del hardware NFC",
                             style = MaterialTheme.typography.titleSmall,
-                            color = TextPrimary,
+                            color = NfcTheme.colors.textPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
 
+                        val isNfcReady = state.isNfcHardwareAvailable && state.isNfcEnabled
+                        val ledColor = if (isNfcReady) LedGreen else RedDisconnect
+
                         Surface(
                             shape = RoundedCornerShape(9999.dp),
-                            color = SurfaceElevated,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, LedGreen)
+                            color = NfcTheme.colors.surfaceElevated,
+                            border = BorderStroke(1.dp, ledColor)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -208,11 +209,13 @@ fun DiagnosticsSettingsView(
                                 Box(
                                     modifier = Modifier
                                         .size(6.dp)
-                                        .background(LedGreen, CircleShape)
+                                        .background(ledColor, CircleShape)
                                 )
                                 Text(
-                                    text = if (state.isNfcHardwareAvailable) "Disponible y activo" else "No disponible",
-                                    color = LedGreen,
+                                    text = if (!state.isNfcHardwareAvailable) "No disponible en dispositivo"
+                                    else if (state.isNfcEnabled) "Disponible y activo"
+                                    else "Desactivado en Ajustes",
+                                    color = ledColor,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium
                                 )

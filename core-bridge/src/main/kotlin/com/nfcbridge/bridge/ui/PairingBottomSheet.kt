@@ -1,5 +1,6 @@
 package com.nfcbridge.bridge.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,14 +40,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.transport.TransportType
-import com.nfcbridge.ui.theme.CanvasDark
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.NfcTheme
-import com.nfcbridge.ui.theme.OutlineGhost
-import com.nfcbridge.ui.theme.SurfaceCard
-import com.nfcbridge.ui.theme.SurfaceElevated
-import com.nfcbridge.ui.theme.TextMuted
-import com.nfcbridge.ui.theme.TextPrimary
+import com.nfcbridge.ui.theme.RedDisconnect
 
 /**
  * BottomSheet de vinculación con la PC según el diseño exacto de Google Stitch (sync_vincular_computadora).
@@ -57,14 +53,15 @@ fun PairingBottomSheet(
     onDismissRequest: () -> Unit,
     onScanQrClick: () -> Unit,
     onSelectTransport: (TransportType) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isNfcEnabled: Boolean = true
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = CanvasDark,
+        containerColor = NfcTheme.colors.canvasDark,
         tonalElevation = 0.dp,
         modifier = modifier
     ) {
@@ -80,14 +77,14 @@ fun PairingBottomSheet(
                 Text(
                     text = "Conectar a una computadora",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+                    color = NfcTheme.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 20.sp
                 )
                 Text(
                     text = "Usa el lector NFC de tu celular en Windows",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextMuted,
+                    color = NfcTheme.colors.textMuted,
                     fontSize = 14.sp
                 )
 
@@ -97,8 +94,8 @@ fun PairingBottomSheet(
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(SurfaceCard)
-                        .border(1.dp, OutlineGhost, CircleShape)
+                        .background(NfcTheme.colors.surfaceCard)
+                        .border(1.dp, NfcTheme.colors.outlineGhost, CircleShape)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -106,12 +103,12 @@ fun PairingBottomSheet(
                     Box(
                         modifier = Modifier
                             .size(8.dp)
-                            .background(LedGreen, CircleShape)
+                            .background(if (isNfcEnabled) LedGreen else RedDisconnect, CircleShape)
                     )
                     Text(
-                        text = "NFC del teléfono activado",
+                        text = if (isNfcEnabled) "NFC del teléfono activado" else "NFC del teléfono desactivado",
                         style = MaterialTheme.typography.labelMedium,
-                        color = TextPrimary,
+                        color = NfcTheme.colors.textPrimary,
                         fontSize = 12.sp
                     )
                 }
@@ -137,8 +134,8 @@ fun PairingBottomSheet(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White.copy(alpha = 0.15f)),
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -180,14 +177,14 @@ fun PairingBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                HorizontalDivider(modifier = Modifier.weight(1f), color = OutlineGhost)
+                HorizontalDivider(modifier = Modifier.weight(1f), color = NfcTheme.colors.outlineGhost)
                 Text(
                     text = "O elige otro método",
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextMuted,
+                    color = NfcTheme.colors.textMuted,
                     fontSize = 12.sp
                 )
-                HorizontalDivider(modifier = Modifier.weight(1f), color = OutlineGhost)
+                HorizontalDivider(modifier = Modifier.weight(1f), color = NfcTheme.colors.outlineGhost)
             }
 
             // 4. Lista vertical de 4 métodos de transporte
@@ -237,9 +234,9 @@ private fun TransportMethodCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
-        color = SurfaceCard,
+        color = NfcTheme.colors.surfaceCard,
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
+        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
         tonalElevation = 0.dp
     ) {
         Row(
@@ -252,13 +249,15 @@ private fun TransportMethodCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 16.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(SurfaceElevated),
+                        .background(NfcTheme.colors.surfaceElevated),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -273,14 +272,14 @@ private fun TransportMethodCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
-                        color = TextPrimary,
+                        color = NfcTheme.colors.textPrimary,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 16.sp
                     )
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted,
+                        color = NfcTheme.colors.textMuted,
                         fontSize = 13.sp,
                         lineHeight = 18.sp
                     )
@@ -290,21 +289,9 @@ private fun TransportMethodCard(
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = TextMuted,
+                tint = NfcTheme.colors.textMuted,
                 modifier = Modifier.size(20.dp)
             )
         }
-    }
-}
-
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212)
-@Composable
-private fun PairingBottomSheetPreview() {
-    com.nfcbridge.ui.theme.NfcBridgeTheme {
-        PairingBottomSheet(
-            onDismissRequest = {},
-            onScanQrClick = {},
-            onSelectTransport = {}
-        )
     }
 }

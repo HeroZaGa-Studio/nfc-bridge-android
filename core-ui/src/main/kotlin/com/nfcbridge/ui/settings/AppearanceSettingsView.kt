@@ -1,5 +1,6 @@
 package com.nfcbridge.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +36,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,13 +47,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nfcbridge.ui.components.LanguageBottomSheet
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
-import com.nfcbridge.ui.theme.OutlineGhost
-import com.nfcbridge.ui.theme.SurfaceCard
-import com.nfcbridge.ui.theme.SurfaceElevated
-import com.nfcbridge.ui.theme.TextMuted
-import com.nfcbridge.ui.theme.TextPrimary
 
 private val presetColors = listOf(
     Color(0xFF3B82F6) to "#3B82F6", // Azul eléctrico
@@ -67,8 +69,19 @@ fun AppearanceSettingsView(
     onDynamicColorsChange: (Boolean) -> Unit,
     onAccentColorChange: (Color, String) -> Unit,
     onOpenCustomColorPicker: () -> Unit,
+    onLanguageChange: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var showLanguageSheet by remember { mutableStateOf(false) }
+
+    val isLight = MaterialTheme.colorScheme.background.red > 0.5f
+
+    val languageLabel = when (state.language) {
+        "es" -> "Español"
+        "en" -> "English"
+        else -> "Idioma del sistema"
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -87,9 +100,9 @@ fun AppearanceSettingsView(
             SettingsSectionHeader(title = "Vista previa en vivo")
 
             Surface(
-                color = SurfaceCard,
+                color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -104,12 +117,12 @@ fun AppearanceSettingsView(
                         Text(
                             text = "Componentes de interfaz",
                             style = MaterialTheme.typography.labelMedium,
-                            color = TextMuted
+                            color = NfcTheme.colors.textMuted
                         )
                         Text(
-                            text = state.accentHex,
+                            text = if (state.dynamicColors) "Material You" else state.accentHex,
                             style = MonoSmall,
-                            color = TextMuted
+                            color = NfcTheme.colors.textMuted
                         )
                     }
 
@@ -122,7 +135,7 @@ fun AppearanceSettingsView(
                             onClick = {},
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = state.accentColor,
+                                containerColor = NfcTheme.colors.accent,
                                 contentColor = Color.White
                             )
                         ) {
@@ -137,12 +150,12 @@ fun AppearanceSettingsView(
 
                         Surface(
                             shape = RoundedCornerShape(9999.dp),
-                            color = state.accentColor.copy(alpha = 0.15f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, state.accentColor)
+                            color = NfcTheme.colors.accent.copy(alpha = 0.15f),
+                            border = BorderStroke(1.dp, NfcTheme.colors.accent)
                         ) {
                             Text(
                                 text = "Activo",
-                                color = state.accentColor,
+                                color = NfcTheme.colors.accent,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -154,7 +167,8 @@ fun AppearanceSettingsView(
                             onCheckedChange = {},
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = state.accentColor
+                                checkedTrackColor = NfcTheme.colors.accent,
+                                checkedBorderColor = Color.Transparent
                             )
                         )
                     }
@@ -199,9 +213,9 @@ fun AppearanceSettingsView(
             SettingsSectionHeader(title = "Color de acento")
 
             Surface(
-                color = SurfaceCard,
+                color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -215,19 +229,21 @@ fun AppearanceSettingsView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
                                 text = "Colores dinámicos",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = TextPrimary,
+                                color = NfcTheme.colors.textPrimary,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "Usa automáticamente la paleta de colores de tu sistema (Material You)",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextMuted,
+                                color = NfcTheme.colors.textMuted,
                                 lineHeight = 16.sp
                             )
                         }
@@ -237,21 +253,22 @@ fun AppearanceSettingsView(
                             onCheckedChange = onDynamicColorsChange,
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = state.accentColor,
-                                uncheckedThumbColor = Color(0xFFC4C7C5),
-                                uncheckedTrackColor = Color(0xFF353535),
-                                uncheckedBorderColor = Color(0xFF8E918F)
+                                checkedTrackColor = NfcTheme.colors.accent,
+                                checkedBorderColor = Color.Transparent,
+                                uncheckedThumbColor = if (isLight) Color(0xFF747775) else Color(0xFFC4C7C5),
+                                uncheckedTrackColor = if (isLight) Color(0xFFE1E3DE) else Color(0xFF353535),
+                                uncheckedBorderColor = if (isLight) Color(0xFF747775) else Color(0xFF8E918F)
                             )
                         )
                     }
 
                     if (!state.dynamicColors) {
-                        androidx.compose.material3.HorizontalDivider(color = OutlineGhost)
+                        HorizontalDivider(color = NfcTheme.colors.outlineGhost)
 
                         Text(
                             text = "Color preestablecido o manual",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextMuted
+                            color = NfcTheme.colors.textMuted
                         )
 
                         // Paleta de colores preestablecidos (2 filas de 4)
@@ -263,7 +280,7 @@ fun AppearanceSettingsView(
                                 presetColors.take(4).forEach { (color, hex) ->
                                     ColorSwatchCircle(
                                         color = color,
-                                        selected = !state.dynamicColors && state.accentHex == hex,
+                                        selected = !state.dynamicColors && state.accentHex.equals(hex, ignoreCase = true),
                                         onClick = { onAccentColorChange(color, hex) }
                                     )
                                 }
@@ -275,24 +292,24 @@ fun AppearanceSettingsView(
                                 presetColors.drop(4).forEach { (color, hex) ->
                                     ColorSwatchCircle(
                                         color = color,
-                                        selected = !state.dynamicColors && state.accentHex == hex,
+                                        selected = !state.dynamicColors && state.accentHex.equals(hex, ignoreCase = true),
                                         onClick = { onAccentColorChange(color, hex) }
                                     )
                                 }
-                                // Botón libre selector personalizado
+                                // Botón libre selector personalizado (BottomSheet Stitch)
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(SurfaceElevated)
-                                        .border(1.dp, OutlineGhost, CircleShape)
+                                        .background(NfcTheme.colors.surfaceElevated)
+                                        .border(1.dp, NfcTheme.colors.outlineGhost, CircleShape)
                                         .clickable(onClick = onOpenCustomColorPicker),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Colorize,
                                         contentDescription = "Color personalizado",
-                                        tint = TextPrimary,
+                                        tint = NfcTheme.colors.textPrimary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -308,10 +325,13 @@ fun AppearanceSettingsView(
             SettingsSectionHeader(title = "Idioma de la aplicación")
 
             Surface(
-                color = SurfaceCard,
+                color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
-                modifier = Modifier.fillMaxWidth()
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { showLanguageSheet = true }
             ) {
                 Row(
                     modifier = Modifier
@@ -322,53 +342,67 @@ fun AppearanceSettingsView(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 16.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(SurfaceElevated),
+                                .background(NfcTheme.colors.surfaceElevated),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Translate,
                                 contentDescription = null,
-                                tint = TextPrimary,
+                                tint = NfcTheme.colors.textPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
 
-                        Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = "Idioma",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = TextPrimary,
+                                color = NfcTheme.colors.textPrimary,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "Elige el idioma de la interfaz",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextMuted
+                                color = NfcTheme.colors.textMuted
                             )
                         }
                     }
 
                     Surface(
-                        color = SurfaceElevated,
+                        color = NfcTheme.colors.surfaceElevated,
                         shape = RoundedCornerShape(8.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost)
+                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost)
                     ) {
                         Text(
-                            text = "Español",
+                            text = languageLabel,
                             style = MaterialTheme.typography.labelMedium,
-                            color = TextPrimary,
+                            color = NfcTheme.colors.textPrimary,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
                 }
             }
         }
+    }
+
+    if (showLanguageSheet) {
+        LanguageBottomSheet(
+            currentLanguageCode = state.language,
+            onLanguageSelected = { lang ->
+                onLanguageChange(lang)
+                showLanguageSheet = false
+            },
+            onDismissRequest = { showLanguageSheet = false }
+        )
     }
 }
 
@@ -384,11 +418,11 @@ private fun ThemeOptionButton(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
-        color = if (selected) NfcTheme.colors.accent.copy(alpha = 0.15f) else SurfaceCard,
+        color = if (selected) NfcTheme.colors.accent.copy(alpha = 0.15f) else NfcTheme.colors.surfaceCard,
         shape = RoundedCornerShape(14.dp),
-        border = androidx.compose.foundation.BorderStroke(
+        border = BorderStroke(
             1.dp,
-            if (selected) NfcTheme.colors.accent else OutlineGhost
+            if (selected) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost
         )
     ) {
         Column(
@@ -399,13 +433,13 @@ private fun ThemeOptionButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (selected) NfcTheme.colors.accent else TextMuted,
+                tint = if (selected) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
                 modifier = Modifier.size(24.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) TextPrimary else TextMuted,
+                color = if (selected) NfcTheme.colors.textPrimary else NfcTheme.colors.textMuted,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
             )
         }
@@ -425,10 +459,10 @@ private fun ColorSwatchCircle(
             .background(color)
             .clickable(onClick = onClick)
             .then(
-                if (selected) {
-                    Modifier.border(2.5.dp, Color.White, CircleShape)
-                } else Modifier
-            ),
+            if (selected) {
+                Modifier.border(2.5.dp, Color.White, CircleShape)
+            } else Modifier
+        ),
         contentAlignment = Alignment.Center
     ) {
         if (selected) {

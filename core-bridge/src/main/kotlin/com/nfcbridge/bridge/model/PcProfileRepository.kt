@@ -8,24 +8,14 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Gestor en memoria y persistente de las computadoras emparejadas.
+ * En un inicio limpio sin PC emparejada, la lista está vacía y el perfil activo es null.
  */
 class PcProfileRepository {
 
-    private val defaultDemoProfile = PcProfile(
-        id = "8F4A-29C1-E07B",
-        name = "Master PC Race",
-        osType = OsType.WINDOWS,
-        lastUsedEndpoint = "127.0.0.1",
-        lastPort = 45362,
-        transportType = TransportType.USB,
-        isUsbPrioritized = true,
-        status = LedState.CONNECTED
-    )
-
-    private val _savedProfiles = MutableStateFlow<List<PcProfile>>(listOf(defaultDemoProfile))
+    private val _savedProfiles = MutableStateFlow<List<PcProfile>>(emptyList())
     val savedProfiles: StateFlow<List<PcProfile>> = _savedProfiles.asStateFlow()
 
-    private val _activeProfile = MutableStateFlow<PcProfile?>(defaultDemoProfile)
+    private val _activeProfile = MutableStateFlow<PcProfile?>(null)
     val activeProfile: StateFlow<PcProfile?> = _activeProfile.asStateFlow()
 
     fun selectProfile(id: String) {
@@ -58,14 +48,16 @@ class PcProfileRepository {
     }
 
     fun setUsbPriority(active: Boolean) {
-        _activeProfile.value = _activeProfile.value?.copy(
+        val current = _activeProfile.value ?: _savedProfiles.value.firstOrNull() ?: DemoProfile
+        _activeProfile.value = current.copy(
             isUsbPrioritized = active,
             transportType = if (active) TransportType.USB else TransportType.TCP
         )
     }
 
     fun selectTransportType(type: TransportType) {
-        _activeProfile.value = _activeProfile.value?.copy(
+        val current = _activeProfile.value ?: _savedProfiles.value.firstOrNull() ?: DemoProfile
+        _activeProfile.value = current.copy(
             transportType = type,
             isUsbPrioritized = (type == TransportType.USB)
         )
@@ -73,5 +65,18 @@ class PcProfileRepository {
 
     fun updateActiveStatus(status: LedState) {
         _activeProfile.value = _activeProfile.value?.copy(status = status)
+    }
+
+    companion object {
+        val DemoProfile = PcProfile(
+            id = "8F4A-29C1-E07B",
+            name = "Master PC Race",
+            osType = OsType.WINDOWS,
+            lastUsedEndpoint = "127.0.0.1",
+            lastPort = 45362,
+            transportType = TransportType.USB,
+            isUsbPrioritized = true,
+            status = LedState.CONNECTED
+        )
     }
 }

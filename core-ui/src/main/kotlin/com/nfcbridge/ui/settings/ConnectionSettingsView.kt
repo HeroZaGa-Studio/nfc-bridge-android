@@ -1,5 +1,6 @@
 package com.nfcbridge.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,8 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.nfcbridge.ui.theme.OutlineGhost
-import com.nfcbridge.ui.theme.SurfaceCard
+import com.nfcbridge.ui.theme.NfcTheme
 
 @Composable
 fun ConnectionSettingsView(
@@ -45,9 +45,9 @@ fun ConnectionSettingsView(
             SettingsSectionHeader(title = "Comportamiento del puente")
 
             Surface(
-                color = SurfaceCard,
+                color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
@@ -57,14 +57,14 @@ fun ConnectionSettingsView(
                         checked = state.autoReconnect,
                         onCheckedChange = onAutoReconnectChange
                     )
-                    HorizontalDivider(color = OutlineGhost)
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsSwitchRow(
                         title = "Prioridad automática al conectar USB",
                         description = "Activa el puente por cable automáticamente con latencia <1 ms al enchufar el celular a la PC",
                         checked = state.autoUsbPriority,
                         onCheckedChange = onAutoUsbPriorityChange
                     )
-                    HorizontalDivider(color = OutlineGhost)
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(
                         title = "Nombre de este dispositivo",
                         subtitle = "ID móvil: ${state.mobileId}",
@@ -80,9 +80,9 @@ fun ConnectionSettingsView(
             SettingsSectionHeader(title = "Integración con Android")
 
             Surface(
-                color = SurfaceCard,
+                color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
@@ -91,7 +91,7 @@ fun ConnectionSettingsView(
                         subtitle = "Añadir acceso rápido (Quick Tile) al panel de ajustes rápidos de Android",
                         onClick = onQuickTileClick
                     )
-                    HorizontalDivider(color = OutlineGhost)
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(
                         title = "Optimización de batería",
                         subtitle = "Excluir la app del ahorro agresivo del sistema para evitar suspensiones en segundo plano",

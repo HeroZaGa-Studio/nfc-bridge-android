@@ -1,5 +1,6 @@
 package com.nfcbridge.bridge.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,11 +19,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -32,28 +34,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.model.OsType
 import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.components.OsLogoIcon
 import com.nfcbridge.ui.theme.AmberPause
-import com.nfcbridge.ui.theme.CanvasDark
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
-import com.nfcbridge.ui.theme.OutlineGhost
 import com.nfcbridge.ui.theme.RedDisconnect
-import com.nfcbridge.ui.theme.SurfaceCard
-import com.nfcbridge.ui.theme.SurfaceElevated
-import com.nfcbridge.ui.theme.TextMuted
-import com.nfcbridge.ui.theme.TextPrimary
 
 /**
  * BottomSheet con la lista de computadoras guardadas según el diseño de Google Stitch.
+ * Permite seleccionar una PC activa, agregar una nueva vía QR/métodos o eliminar una existente.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,6 +60,7 @@ fun ComputersBottomSheet(
     profiles: List<PcProfile>,
     activeProfileId: String?,
     onSelectProfile: (String) -> Unit,
+    onDeleteProfile: (String) -> Unit,
     onAddPcClick: () -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
@@ -81,7 +81,7 @@ fun ComputersBottomSheet(
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Cabecera: Título "Mis computadoras" + Botón azul "Agregar PC"
+            // Cabecera: Título "Mis computadoras" + Botón de acento "Agregar PC"
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -90,7 +90,7 @@ fun ComputersBottomSheet(
                 Text(
                     text = stringResource(R.string.computers_sheet_title),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = TextPrimary,
+                    color = NfcTheme.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
 
@@ -120,14 +120,24 @@ fun ComputersBottomSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 32.dp),
+                        .padding(vertical = 36.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = stringResource(R.string.computers_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextMuted
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.computers_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NfcTheme.colors.textMuted
+                        )
+                        Text(
+                            text = "Presiona 'Agregar PC' para vincular una computadora.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NfcTheme.colors.textMuted
+                        )
+                    }
                 }
             } else {
                 LazyColumn(
@@ -146,34 +156,35 @@ fun ComputersBottomSheet(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable { onSelectProfile(pc.id) },
-                            color = SurfaceCard,
+                            color = NfcTheme.colors.surfaceCard,
                             shape = RoundedCornerShape(14.dp),
-                            border = androidx.compose.foundation.BorderStroke(
+                            border = BorderStroke(
                                 1.dp,
-                                if (isSelected) NfcTheme.colors.accent else OutlineGhost
+                                if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost
                             )
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(14.dp),
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     // Icono SO
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .background(SurfaceElevated, RoundedCornerShape(8.dp)),
+                                            .background(NfcTheme.colors.surfaceElevated, RoundedCornerShape(8.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         OsLogoIcon(
                                             osName = pc.osType.name,
-                                            tint = if (isSelected) NfcTheme.colors.accent else TextMuted,
+                                            tint = if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -186,7 +197,7 @@ fun ComputersBottomSheet(
                                             Text(
                                                 text = pc.name,
                                                 style = MaterialTheme.typography.titleMedium,
-                                                color = TextPrimary,
+                                                color = NfcTheme.colors.textPrimary,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             // Punto LED de estado junto al nombre
@@ -200,23 +211,41 @@ fun ComputersBottomSheet(
                                         Text(
                                             text = "ID: ${pc.id}",
                                             style = MonoSmall,
-                                            color = TextMuted
+                                            color = NfcTheme.colors.textMuted
                                         )
                                     }
                                 }
 
-                                if (isSelected) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .background(NfcTheme.colors.accent, CircleShape),
-                                        contentAlignment = Alignment.Center
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    if (isSelected) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .background(NfcTheme.colors.accent, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = NfcTheme.colors.onAccent,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                    }
+
+                                    IconButton(
+                                        onClick = { onDeleteProfile(pc.id) },
+                                        modifier = Modifier.size(36.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = NfcTheme.colors.onAccent,
-                                            modifier = Modifier.size(16.dp)
+                                            imageVector = Icons.Default.DeleteOutline,
+                                            contentDescription = "Eliminar computadora",
+                                            tint = RedDisconnect,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
@@ -226,24 +255,5 @@ fun ComputersBottomSheet(
                 }
             }
         }
-    }
-}
-
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212)
-@Composable
-private fun ComputersBottomSheetPreview() {
-    val sampleList = listOf(
-        PcProfile(id = "8F4A-29C1-E07B", name = "Master PC Race", osType = OsType.WINDOWS, status = LedState.CONNECTED, isUsbPrioritized = true),
-        PcProfile(id = "C3D4-5E6F-7A8B", name = "Laptop Sala", osType = OsType.WINDOWS, status = LedState.PAUSED),
-        PcProfile(id = "1122-3344-5566", name = "MacBook Pro", osType = OsType.MACOS, status = LedState.DISCONNECTED)
-    )
-    com.nfcbridge.ui.theme.NfcBridgeTheme {
-        ComputersBottomSheet(
-            profiles = sampleList,
-            activeProfileId = "8F4A-29C1-E07B",
-            onSelectProfile = {},
-            onAddPcClick = {},
-            onDismissRequest = {}
-        )
     }
 }

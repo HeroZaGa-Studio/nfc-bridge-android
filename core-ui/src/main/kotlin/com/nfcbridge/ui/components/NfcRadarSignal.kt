@@ -12,7 +12,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -27,17 +29,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.theme.AmberPause
-import com.nfcbridge.ui.theme.ElectricBlue
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
-import com.nfcbridge.ui.theme.TextMuted
-import com.nfcbridge.ui.theme.TextPrimary
 
 /**
  * Radar central que visualiza la actividad del campo NFC con aros de respiración armónica.
+ * Diseñado siguiendo estrictamente las maquetas y espaciados de Google Stitch (Imagen 7).
  */
 @Composable
 fun NfcRadarSignal(
@@ -88,14 +90,14 @@ fun NfcRadarSignal(
     }
 
     Column(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier.size(baseSize * 1.5f),
             contentAlignment = Alignment.Center
         ) {
-            // Anillo exterior difuso 2
+            // Anillo exterior difuso 2 (respiración)
             if (isActive && !isPaused) {
                 Box(
                     modifier = Modifier
@@ -105,7 +107,7 @@ fun NfcRadarSignal(
                 )
             }
 
-            // Anillo exterior difuso 1
+            // Anillo exterior difuso 1 (respiración)
             if (isActive && !isPaused) {
                 Box(
                     modifier = Modifier
@@ -115,7 +117,7 @@ fun NfcRadarSignal(
                 )
             }
 
-            // Núcleo central con icono
+            // Núcleo central con icono rectangular NFC
             Box(
                 modifier = Modifier
                     .size(baseSize)
@@ -133,47 +135,29 @@ fun NfcRadarSignal(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
+        // Título del estado (Stitch Imagen 7)
         Text(
             text = statusText,
-            style = MaterialTheme.typography.titleLarge,
-            color = TextPrimary,
-            fontWeight = FontWeight.SemiBold
+            style = MaterialTheme.typography.headlineSmall,
+            color = NfcTheme.colors.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 22.sp,
+            textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
+        // Descripción con espaciado equilibrado y centrado (Stitch Imagen 7)
         Text(
             text = subtitleText,
             style = MaterialTheme.typography.bodyMedium,
-            color = TextMuted
-        )
-    }
-}
-
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212)
-@Composable
-private fun NfcRadarSignalActivePreview() {
-    com.nfcbridge.ui.theme.NfcBridgeTheme {
-        NfcRadarSignal(
-            isActive = true,
-            isPaused = false,
-            statusText = "Lector NFC activo",
-            subtitleText = "Acerca una etiqueta o pon el celular boca abajo"
-        )
-    }
-}
-
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212)
-@Composable
-private fun NfcRadarSignalPausedPreview() {
-    com.nfcbridge.ui.theme.NfcBridgeTheme {
-        NfcRadarSignal(
-            isActive = true,
-            isPaused = true,
-            statusText = "Lector NFC en pausa",
-            subtitleText = "Toca Reanudar para volver a leer etiquetas"
+            color = NfcTheme.colors.textMuted,
+            textAlign = TextAlign.Center,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            modifier = Modifier.padding(horizontal = 24.dp)
         )
     }
 }

@@ -3,200 +3,432 @@ package com.nfcbridge.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.nfcbridge.ui.R
-import com.nfcbridge.ui.theme.ElectricBlue
+import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
-import com.nfcbridge.ui.theme.OutlineGhost
-import com.nfcbridge.ui.theme.SurfaceCard
-import com.nfcbridge.ui.theme.TextMuted
-import com.nfcbridge.ui.theme.TextPrimary
 
-private val ColorPresets = listOf(
-    Color(0xFF3B82F6), // Electric Blue (Default)
-    Color(0xFF06B6D4), // Cyan
-    Color(0xFF10B981), // Emerald
-    Color(0xFFA855F7), // Purple
-    Color(0xFFF59E0B), // Amber
-    Color(0xFFF43F5E), // Rose
-    Color(0xFF6366F1)  // Indigo
+private val RecentPresets = listOf(
+    Color(0xFF06B6D4), // Cian
+    Color(0xFF10B981), // Esmeralda
+    Color(0xFF8B5CF6), // Violeta
+    Color(0xFFEC4899), // Rosa
+    Color(0xFFF59E0B)  // Ámbar
 )
 
 /**
- * Diálogo modal para selección de color de acento personalizado de Google Stitch.
+ * BottomSheet de Selección de Color Personalizado según el diseño exacto de Google Stitch (Imagen 3).
+ * Incluye caja 2D de Saturación/Brillo, Slider de Tono (Rainbow Hue), visualización HEX/RGB,
+ * indicador de contraste, paleta de recientes y botones de acción.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomColorPickerDialog(
     initialColor: Color,
     onColorSelected: (Color) -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    var selectedColor by remember { mutableStateOf(initialColor) }
-    var hexInput by remember {
-        mutableStateOf(
-            "%06X".format(initialColor.value.toLong() and 0xFFFFFF)
-        )
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val density = LocalDensity.current
+
+    // Descomponer el color inicial en HSV
+    val initialHsv = remember(initialColor) {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(initialColor.toArgb(), hsv)
+        hsv
     }
 
-    AlertDialog(
+    var hue by remember { mutableFloatStateOf(if (initialHsv[0] == 0f && initialHsv[1] == 0f) 217f else initialHsv[0]) }
+    var saturation by remember { mutableFloatStateOf(initialHsv[1].coerceIn(0.1f, 1f)) }
+    var value by remember { mutableFloatStateOf(initialHsv[2].coerceIn(0.2f, 1f)) }
+
+    val currentColor = remember(hue, saturation, value) {
+        Color.hsv(hue, saturation, value)
+    }
+
+    val argb = currentColor.toArgb()
+    val r = (argb shr 16) and 0xFF
+    val g = (argb shr 8) and 0xFF
+    val b = argb and 0xFF
+    val hexString = String.format("#%02X%02X%02X", r, g, b)
+
+    // Cálculo de luminancia para contraste
+    val luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+    val goodContrast = luminance in 0.28..0.85
+
+    var satValBoxSize by remember { mutableStateOf(IntSize.Zero) }
+    var hueSliderSize by remember { mutableStateOf(IntSize.Zero) }
+
+    ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        containerColor = SurfaceCard,
-        shape = RoundedCornerShape(20.dp),
-        title = {
-            Text(
-                text = stringResource(R.string.color_picker_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
-                fontWeight = FontWeight.SemiBold
-            )
-        },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                // Vista previa circular del color
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
+        sheetState = sheetState,
+        containerColor = NfcTheme.colors.canvasDark,
+        tonalElevation = 0.dp,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // 1. Encabezado con Título y Botón Restablecer
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Color personalizado",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = NfcTheme.colors.textPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 20.sp
+                )
+
+                Text(
+                    text = "Restablecer",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = NfcTheme.colors.accent,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            hue = 217f
+                            saturation = 0.76f
+                            value = 0.96f
+                        }
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                )
+            }
+
+            // 2. Caja 2D de Saturación y Valor (Gradiente 2D)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .onSizeChanged { satValBoxSize = it }
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(Color.White, Color.hsv(hue, 1f, 1f))
+                        )
+                    )
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black)
+                        )
+                    )
+                    .pointerInput(Unit) {
+                        detectTapGestures { offset ->
+                            val w = satValBoxSize.width.toFloat()
+                            val h = satValBoxSize.height.toFloat()
+                            if (w > 0f && h > 0f) {
+                                saturation = (offset.x / w).coerceIn(0f, 1f)
+                                value = (1f - (offset.y / h)).coerceIn(0f, 1f)
+                            }
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, _ ->
+                            change.consume()
+                            val w = satValBoxSize.width.toFloat()
+                            val h = satValBoxSize.height.toFloat()
+                            if (w > 0f && h > 0f) {
+                                saturation = (change.position.x / w).coerceIn(0f, 1f)
+                                value = (1f - (change.position.y / h)).coerceIn(0f, 1f)
+                            }
+                        }
+                    }
+            ) {
+                // Selector circular 2D
+                if (satValBoxSize.width > 0 && satValBoxSize.height > 0) {
+                    val thumbRadiusPx = with(density) { 12.dp.toPx() }
+                    val maxXPx = (satValBoxSize.width - 2 * thumbRadiusPx).coerceAtLeast(0f)
+                    val maxYPx = (satValBoxSize.height - 2 * thumbRadiusPx).coerceAtLeast(0f)
+
+                    val offsetX = ((saturation * satValBoxSize.width) - thumbRadiusPx).coerceIn(0f, maxXPx)
+                    val offsetY = (((1f - value) * satValBoxSize.height) - thumbRadiusPx).coerceIn(0f, maxYPx)
+
                     Box(
                         modifier = Modifier
-                            .size(56.dp)
+                            .offset { IntOffset(offsetX.toInt(), offsetY.toInt()) }
+                            .size(24.dp)
                             .clip(CircleShape)
-                            .background(selectedColor)
-                            .border(2.dp, OutlineGhost, CircleShape)
+                            .border(2.5.dp, Color.White, CircleShape)
+                            .background(currentColor)
+                    )
+                }
+            }
+
+            // 3. Slider de Tono (Rainbow Hue)
+            val rainbowColors = remember {
+                listOf(
+                    Color.Red,
+                    Color(0xFFFF7F00),
+                    Color.Yellow,
+                    Color.Green,
+                    Color.Cyan,
+                    Color.Blue,
+                    Color(0xFF8B00FF),
+                    Color.Magenta,
+                    Color.Red
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(20.dp)
+                    .clip(RoundedCornerShape(9999.dp))
+                    .onSizeChanged { hueSliderSize = it }
+                    .background(Brush.horizontalGradient(rainbowColors))
+                    .pointerInput(Unit) {
+                        detectTapGestures { offset ->
+                            val w = hueSliderSize.width.toFloat()
+                            if (w > 0f) {
+                                hue = (offset.x / w * 360f).coerceIn(0f, 360f)
+                            }
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, _ ->
+                            change.consume()
+                            val w = hueSliderSize.width.toFloat()
+                            if (w > 0f) {
+                                hue = (change.position.x / w * 360f).coerceIn(0f, 360f)
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (hueSliderSize.width > 0) {
+                    val thumbRadiusPx = with(density) { 11.dp.toPx() }
+                    val maxXPx = (hueSliderSize.width - 2 * thumbRadiusPx).coerceAtLeast(0f)
+                    val offsetX = ((hue / 360f * hueSliderSize.width) - thumbRadiusPx).coerceIn(0f, maxXPx)
+
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(offsetX.toInt(), 0) }
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .border(2.dp, Color.White, CircleShape)
+                            .background(Color.hsv(hue, 1f, 1f))
+                    )
+                }
+            }
+
+            // 4. Valores: Muestra, HEX y RGB
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Muestra
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(text = "Muestra", style = MaterialTheme.typography.labelSmall, color = NfcTheme.colors.textMuted)
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(currentColor)
+                            .border(1.dp, NfcTheme.colors.outlineGhost, RoundedCornerShape(8.dp))
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                // Campo HEX
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(text = "HEX", style = MaterialTheme.typography.labelSmall, color = NfcTheme.colors.textMuted)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(NfcTheme.colors.surfaceElevated)
+                            .border(1.dp, NfcTheme.colors.outlineGhost, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(text = hexString, style = MonoSmall, color = NfcTheme.colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                    }
+                }
 
-                // Presets populares de Stitch
-                Text(
-                    text = "Paleta Recomendada",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TextMuted
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                // Campo RGB
+                Column(modifier = Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(text = "RGB", style = MaterialTheme.typography.labelSmall, color = NfcTheme.colors.textMuted)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(NfcTheme.colors.surfaceElevated)
+                            .border(1.dp, NfcTheme.colors.outlineGhost, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(text = "$r , $g , $b", style = MonoSmall, color = NfcTheme.colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            // 5. Muestra de Botón, Switch y Contraste
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(NfcTheme.colors.surfaceElevated.copy(alpha = 0.6f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(ColorPresets) { presetColor ->
-                        val isCurrent = presetColor == selectedColor
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(currentColor)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "Botón", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    Switch(
+                        checked = true,
+                        onCheckedChange = {},
+                        modifier = Modifier.size(width = 38.dp, height = 24.dp),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = currentColor,
+                            checkedBorderColor = Color.Transparent
+                        )
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (goodContrast) Color(0xFF10B981) else Color(0xFFF59E0B))
+                    )
+                    Text(
+                        text = if (goodContrast) "Buen contraste en modo oscuro" else "Contraste bajo",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (goodContrast) Color(0xFF10B981) else Color(0xFFF59E0B),
+                        fontSize = 11.5.sp
+                    )
+                }
+            }
+
+            // 6. Recientes
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = "Recientes", style = MaterialTheme.typography.labelSmall, color = NfcTheme.colors.textMuted)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    RecentPresets.forEach { preset ->
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
-                                .background(presetColor)
-                                .border(
-                                    width = if (isCurrent) 2.dp else 1.dp,
-                                    color = if (isCurrent) TextPrimary else OutlineGhost,
-                                    shape = CircleShape
-                                )
+                                .background(preset)
                                 .clickable {
-                                    selectedColor = presetColor
-                                    hexInput = "%06X".format(presetColor.value.toLong() and 0xFFFFFF)
+                                    val hsv = FloatArray(3)
+                                    android.graphics.Color.colorToHSV(preset.toArgb(), hsv)
+                                    hue = hsv[0]
+                                    saturation = hsv[1]
+                                    value = hsv[2]
                                 }
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Campo Hexadecimal
-                OutlinedTextField(
-                    value = hexInput,
-                    onValueChange = { input ->
-                        val filtered = input.take(6).filter { it.isLetterOrDigit() }.uppercase()
-                        hexInput = filtered
-                        if (filtered.length == 6) {
-                            try {
-                                val colorInt = filtered.toLong(16)
-                                selectedColor = Color(0xFF000000 or colorInt)
-                            } catch (_: Exception) {}
-                        }
-                    },
-                    label = { Text(text = "Código Hexadecimal") },
-                    prefix = { Text(text = "#", style = MonoSmall, color = TextMuted) },
-                    textStyle = MonoSmall,
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        focusedBorderColor = NfcTheme.colors.accent,
-                        unfocusedBorderColor = OutlineGhost
-                    ),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onColorSelected(selectedColor)
-                    onDismissRequest()
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = NfcTheme.colors.accent,
-                    contentColor = NfcTheme.colors.onAccent
-                ),
-                shape = RoundedCornerShape(10.dp)
+
+            // 7. Botones de Acción
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(text = stringResource(R.string.action_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(text = stringResource(R.string.action_cancel), color = TextMuted)
+                Button(
+                    onClick = onDismissRequest,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NfcTheme.colors.surfaceElevated,
+                        contentColor = NfcTheme.colors.textPrimary
+                    )
+                ) {
+                    Text(text = "Cancelar", fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                }
+
+                Button(
+                    onClick = {
+                        onColorSelected(currentColor)
+                        onDismissRequest()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NfcTheme.colors.accent,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text(text = "Aplicar color", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                }
             }
         }
-    )
-}
-
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF121212)
-@Composable
-private fun CustomColorPickerDialogPreview() {
-    com.nfcbridge.ui.theme.NfcBridgeTheme {
-        CustomColorPickerDialog(
-            initialColor = ElectricBlue,
-            onColorSelected = {},
-            onDismissRequest = {}
-        )
     }
 }
