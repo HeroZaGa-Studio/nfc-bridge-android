@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,12 +33,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.transport.TransportType
-import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.CanvasDark
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.NfcTheme
@@ -50,7 +49,7 @@ import com.nfcbridge.ui.theme.TextMuted
 import com.nfcbridge.ui.theme.TextPrimary
 
 /**
- * BottomSheet de vinculación con la PC según el diseño de Google Stitch.
+ * BottomSheet de vinculación con la PC según el diseño exacto de Google Stitch (sync_vincular_computadora).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,28 +65,30 @@ fun PairingBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
         containerColor = CanvasDark,
-        tonalElevation = 8.dp,
+        tonalElevation = 0.dp,
         modifier = modifier
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             // 1. Encabezado
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Conectar a una computadora",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 20.sp
                 )
                 Text(
                     text = "Usa el lector NFC de tu celular en Windows",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextMuted
+                    color = TextMuted,
+                    fontSize = 14.sp
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -95,9 +96,9 @@ fun PairingBottomSheet(
                 // Píldora de estado de hardware NFC
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(9999.dp))
+                        .clip(CircleShape)
                         .background(SurfaceCard)
-                        .border(1.dp, OutlineGhost, RoundedCornerShape(9999.dp))
+                        .border(1.dp, OutlineGhost, CircleShape)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -110,7 +111,8 @@ fun PairingBottomSheet(
                     Text(
                         text = "NFC del teléfono activado",
                         style = MaterialTheme.typography.labelMedium,
-                        color = TextPrimary
+                        color = TextPrimary,
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -122,7 +124,8 @@ fun PairingBottomSheet(
                     .clip(RoundedCornerShape(16.dp))
                     .clickable { onScanQrClick() },
                 color = NfcTheme.colors.accent,
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                tonalElevation = 0.dp
             ) {
                 Row(
                     modifier = Modifier
@@ -134,40 +137,44 @@ fun PairingBottomSheet(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .background(NfcTheme.colors.onAccent.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = 0.15f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.QrCodeScanner,
                             contentDescription = null,
-                            tint = NfcTheme.colors.onAccent,
-                            modifier = Modifier.size(28.dp)
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
                         )
                     }
 
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = stringResource(R.string.pairing_scan_qr),
+                            text = "Escanear código QR",
                             style = MaterialTheme.typography.titleMedium,
-                            color = NfcTheme.colors.onAccent,
-                            fontWeight = FontWeight.Bold
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 17.sp
                         )
                         Text(
                             text = "Vinculación instantánea con NFC Bridge en tu PC",
                             style = MaterialTheme.typography.bodySmall,
-                            color = NfcTheme.colors.onAccent.copy(alpha = 0.9f)
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 13.sp
                         )
                     }
 
                     Icon(
                         imageVector = Icons.Default.ChevronRight,
                         contentDescription = null,
-                        tint = NfcTheme.colors.onAccent
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-            // 3. Separador discreto
+            // 3. Separador discreto "O elige otro método"
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -177,7 +184,8 @@ fun PairingBottomSheet(
                 Text(
                     text = "O elige otro método",
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextMuted
+                    color = TextMuted,
+                    fontSize = 12.sp
                 )
                 HorizontalDivider(modifier = Modifier.weight(1f), color = OutlineGhost)
             }
@@ -227,16 +235,17 @@ private fun TransportMethodCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
         color = SurfaceCard,
-        shape = RoundedCornerShape(12.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost)
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, OutlineGhost),
+        tonalElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -248,7 +257,8 @@ private fun TransportMethodCard(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .background(SurfaceElevated, RoundedCornerShape(8.dp)),
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(SurfaceElevated),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -259,17 +269,20 @@ private fun TransportMethodCard(
                     )
                 }
 
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
                         color = TextPrimary,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp
                     )
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted
+                        color = TextMuted,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
                     )
                 }
             }
@@ -277,7 +290,8 @@ private fun TransportMethodCard(
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = TextMuted
+                tint = TextMuted,
+                modifier = Modifier.size(20.dp)
             )
         }
     }

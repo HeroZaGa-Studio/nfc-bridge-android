@@ -237,7 +237,10 @@ fun AppearanceSettingsView(
                             onCheckedChange = onDynamicColorsChange,
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = state.accentColor
+                                checkedTrackColor = state.accentColor,
+                                uncheckedThumbColor = Color(0xFFC4C7C5),
+                                uncheckedTrackColor = Color(0xFF353535),
+                                uncheckedBorderColor = Color(0xFF8E918F)
                             )
                         )
                     }

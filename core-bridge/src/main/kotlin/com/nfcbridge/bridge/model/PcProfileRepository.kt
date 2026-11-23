@@ -64,6 +64,13 @@ class PcProfileRepository {
         )
     }
 
+    fun selectTransportType(type: TransportType) {
+        _activeProfile.value = _activeProfile.value?.copy(
+            transportType = type,
+            isUsbPrioritized = (type == TransportType.USB)
+        )
+    }
+
     fun updateActiveStatus(status: LedState) {
         _activeProfile.value = _activeProfile.value?.copy(status = status)
     }

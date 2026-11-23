@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -181,11 +182,11 @@ fun SettingsSwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = TextPrimary,
+                checkedThumbColor = Color.White,
                 checkedTrackColor = NfcTheme.colors.accent,
-                uncheckedThumbColor = TextMuted,
-                uncheckedTrackColor = SurfaceElevated,
-                uncheckedBorderColor = OutlineGhost
+                uncheckedThumbColor = Color(0xFFC4C7C5),
+                uncheckedTrackColor = Color(0xFF353535),
+                uncheckedBorderColor = Color(0xFF8E918F)
             )
         )
     }

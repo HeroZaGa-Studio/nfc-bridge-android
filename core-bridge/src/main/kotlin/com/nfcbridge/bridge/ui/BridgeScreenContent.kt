@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +61,7 @@ import com.nfcbridge.ui.components.CustomColorPickerDialog
 import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.components.NfcRadarSignal
 import com.nfcbridge.ui.components.OledSleepCanvas
+import com.nfcbridge.ui.settings.AppSettingsState
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.AmberPauseSoft
 import com.nfcbridge.ui.theme.CanvasDark
@@ -82,7 +84,8 @@ fun BridgeScreenContent(
     engine: BridgeEngine,
     onOpenPairing: () -> Unit = {},
     modifier: Modifier = Modifier,
-    onAccentColorChanged: ((Color) -> Unit)? = null
+    settingsState: AppSettingsState = AppSettingsState(),
+    onSettingsChanged: (AppSettingsState) -> Unit = {}
 ) {
     val connectionState by engine.transport.connectionState.collectAsState()
     val ledStatus by engine.ledStatus.collectAsState()
@@ -149,7 +152,7 @@ fun BridgeScreenContent(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = CanvasDark
+        containerColor = NfcTheme.colors.canvasDark
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -248,10 +251,11 @@ fun BridgeScreenContent(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = if (isUsbPrioritized) {
-                                    stringResource(R.string.usb_cable_latency)
-                                } else {
-                                    "TCP Red Local • 4 ms"
+                                text = when (activeProfile?.transportType) {
+                                    TransportType.USB -> stringResource(R.string.usb_cable_latency)
+                                    TransportType.BLUETOOTH -> "Bluetooth • 12 ms"
+                                    TransportType.WIFI_DIRECT -> "Wi-Fi Direct • 2 ms"
+                                    TransportType.TCP, null -> "TCP Red Local • 4 ms"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TextPrimary
@@ -411,7 +415,7 @@ fun BridgeScreenContent(
                     },
                     onSelectTransport = { transportType ->
                         showPairingSheet = false
-                        engine.profileRepository.setUsbPriority(transportType == TransportType.USB)
+                        engine.profileRepository.selectTransportType(transportType)
                     }
                 )
             }
@@ -437,18 +441,18 @@ fun BridgeScreenContent(
             if (showSettings) {
                 com.nfcbridge.ui.settings.SettingsScreen(
                     onDismissRequest = { showSettings = false },
-                    onAccentColorChanged = { newColor ->
-                        onAccentColorChanged?.invoke(newColor)
-                    }
+                    settingsState = settingsState,
+                    onSettingsChanged = onSettingsChanged
                 )
             }
 
             // Diálogo de Selección de Color de Acento
             if (showColorPicker) {
                 CustomColorPickerDialog(
-                    initialColor = NfcTheme.colors.accent,
+                    initialColor = settingsState.accentColor,
                     onColorSelected = { newColor ->
-                        onAccentColorChanged?.invoke(newColor)
+                        val hex = String.format("#%06X", (0xFFFFFF and newColor.toArgb()))
+                        onSettingsChanged(settingsState.copy(accentColor = newColor, accentHex = hex))
                     },
                     onDismissRequest = { showColorPicker = false }
                 )

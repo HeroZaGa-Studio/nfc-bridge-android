@@ -19,6 +19,17 @@ val OutlineVariant = Color(0xFF474646)
 val TextPrimary = Color(0xFFF3F0EF)
 val TextMuted = Color(0xFFADABAA)
 
+// Superficies Claras (Stitch Light Mode)
+val CanvasLight = Color(0xFFF8F9FA)
+val SurfaceCardLight = Color(0xFFFFFFFF)
+val SurfaceElevatedLight = Color(0xFFECEEF2)
+val OutlineGhostLight = Color(0xFFD8DCE3)
+val OutlineVariantLight = Color(0xFFC5CAD4)
+
+// Tipografía Modo Claro
+val TextPrimaryLight = Color(0xFF121316)
+val TextMutedLight = Color(0xFF5C606B)
+
 // Acento Principal: Electric Blue
 val ElectricBlue = Color(0xFF3B82F6)
 val OnElectricBlue = Color(0xFF001A42)

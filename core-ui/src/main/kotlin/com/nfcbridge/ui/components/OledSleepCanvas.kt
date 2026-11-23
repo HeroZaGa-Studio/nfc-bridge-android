@@ -63,7 +63,7 @@ fun OledSleepCanvas(
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 1. Arriba: Punto verde tenue + PC conectada
+            // 1. Arriba: Punto verde + PC conectada
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -72,12 +72,12 @@ fun OledSleepCanvas(
                 Box(
                     modifier = Modifier
                         .size(8.dp)
-                        .background(LedGreen.copy(alpha = 0.55f), CircleShape)
+                        .background(Color(0xFF10B981), CircleShape)
                 )
                 Text(
                     text = "$pcName • NFC Activo",
                     style = MaterialTheme.typography.labelMedium,
-                    color = OledDim,
+                    color = Color(0xFF9E9E9E),
                     fontSize = 13.sp
                 )
             }
@@ -94,7 +94,7 @@ fun OledSleepCanvas(
                 Icon(
                     imageVector = Icons.Default.Nfc,
                     contentDescription = "Lector NFC en espera",
-                    tint = OledDim.copy(alpha = 0.65f),
+                    tint = Color(0xFF9E9E9E),
                     modifier = Modifier.size(32.dp)
                 )
             }
@@ -109,8 +109,8 @@ fun OledSleepCanvas(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
-                        .background(OledSurface)
-                        .border(1.dp, OledOutline, CircleShape)
+                        .background(Color(0xFF141414))
+                        .border(1.dp, Color(0xFF242424), CircleShape)
                         .pointerInput(Unit) {
                             detectTapGestures(
                                 onLongPress = { onDismissRequest() },
@@ -122,7 +122,7 @@ fun OledSleepCanvas(
                     Icon(
                         imageVector = Icons.Default.Lock,
                         contentDescription = "Mantén pulsado para desbloquear",
-                        tint = OledDim,
+                        tint = Color(0xFF9E9E9E),
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -134,13 +134,14 @@ fun OledSleepCanvas(
                     Text(
                         text = "Mantén pulsado para desbloquear",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = OledDim,
-                        fontSize = 15.sp
+                        color = Color(0xFFE0E0E0),
+                        fontSize = 15.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
                     )
                     Text(
                         text = "o voltea el celular boca arriba",
                         style = MaterialTheme.typography.bodySmall,
-                        color = OledDim.copy(alpha = 0.8f),
+                        color = Color(0xFF757575),
                         fontSize = 13.sp
                     )
                 }

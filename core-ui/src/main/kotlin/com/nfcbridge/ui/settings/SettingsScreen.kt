@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.ui.theme.CanvasDark
@@ -44,11 +43,10 @@ fun SettingsScreen(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     initialSection: SettingsSection = SettingsSection.MAIN,
-    initialSettings: AppSettingsState = AppSettingsState(),
-    onAccentColorChanged: ((Color) -> Unit)? = null
+    settingsState: AppSettingsState = AppSettingsState(),
+    onSettingsChanged: (AppSettingsState) -> Unit = {}
 ) {
     var currentSection by remember { mutableStateOf(initialSection) }
-    var settingsState by remember { mutableStateOf(initialSettings) }
     var showColorDialog by remember { mutableStateOf(false) }
 
     Box(
@@ -74,14 +72,13 @@ fun SettingsScreen(
                         state = settingsState,
                         onBackClick = { currentSection = SettingsSection.MAIN },
                         onThemeModeChange = { mode ->
-                            settingsState = settingsState.copy(themeMode = mode)
+                            onSettingsChanged(settingsState.copy(themeMode = mode))
                         },
                         onDynamicColorsChange = { enabled ->
-                            settingsState = settingsState.copy(dynamicColors = enabled)
+                            onSettingsChanged(settingsState.copy(dynamicColors = enabled))
                         },
                         onAccentColorChange = { color, hex ->
-                            settingsState = settingsState.copy(accentColor = color, accentHex = hex)
-                            onAccentColorChanged?.invoke(color)
+                            onSettingsChanged(settingsState.copy(accentColor = color, accentHex = hex))
                         },
                         onOpenCustomColorPicker = { showColorDialog = true }
                     )
@@ -91,16 +88,16 @@ fun SettingsScreen(
                         state = settingsState,
                         onBackClick = { currentSection = SettingsSection.MAIN },
                         onActivateOnFaceDownChange = {
-                            settingsState = settingsState.copy(activateOnFaceDown = it)
+                            onSettingsChanged(settingsState.copy(activateOnFaceDown = it))
                         },
                         onDeactivateOnFaceUpChange = {
-                            settingsState = settingsState.copy(deactivateOnFaceUp = it)
+                            onSettingsChanged(settingsState.copy(deactivateOnFaceUp = it))
                         },
                         onStrictPinningChange = {
-                            settingsState = settingsState.copy(strictPinning = it)
+                            onSettingsChanged(settingsState.copy(strictPinning = it))
                         },
                         onPureBlackOledChange = {
-                            settingsState = settingsState.copy(pureBlackOled = it)
+                            onSettingsChanged(settingsState.copy(pureBlackOled = it))
                         }
                     )
                 }
@@ -109,16 +106,16 @@ fun SettingsScreen(
                         state = settingsState,
                         onBackClick = { currentSection = SettingsSection.MAIN },
                         onVibrateChange = {
-                            settingsState = settingsState.copy(vibrateOnTag = it)
+                            onSettingsChanged(settingsState.copy(vibrateOnTag = it))
                         },
                         onSoundChange = {
-                            settingsState = settingsState.copy(soundConfirmation = it)
+                            onSettingsChanged(settingsState.copy(soundConfirmation = it))
                         },
                         onReadWhenMinimizedChange = {
-                            settingsState = settingsState.copy(readWhenMinimized = it)
+                            onSettingsChanged(settingsState.copy(readWhenMinimized = it))
                         },
                         onReadOnlyModeChange = {
-                            settingsState = settingsState.copy(readOnlyMode = it)
+                            onSettingsChanged(settingsState.copy(readOnlyMode = it))
                         },
                         onLocateAntennaClick = {}
                     )
@@ -128,10 +125,10 @@ fun SettingsScreen(
                         state = settingsState,
                         onBackClick = { currentSection = SettingsSection.MAIN },
                         onAutoReconnectChange = {
-                            settingsState = settingsState.copy(autoReconnect = it)
+                            onSettingsChanged(settingsState.copy(autoReconnect = it))
                         },
                         onAutoUsbPriorityChange = {
-                            settingsState = settingsState.copy(autoUsbPriority = it)
+                            onSettingsChanged(settingsState.copy(autoUsbPriority = it))
                         },
                         onDeviceNameClick = {},
                         onQuickTileClick = {},
@@ -156,8 +153,7 @@ fun SettingsScreen(
                 initialColor = settingsState.accentColor,
                 onColorSelected = { color ->
                     val hex = String.format("#%06X", (0xFFFFFF and color.value.toInt()))
-                    settingsState = settingsState.copy(accentColor = color, accentHex = hex)
-                    onAccentColorChanged?.invoke(color)
+                    onSettingsChanged(settingsState.copy(accentColor = color, accentHex = hex))
                 },
                 onDismissRequest = { showColorDialog = false }
             )

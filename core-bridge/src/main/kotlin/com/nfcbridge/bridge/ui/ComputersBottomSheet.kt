@@ -70,8 +70,8 @@ fun ComputersBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = CanvasDark,
-        tonalElevation = 8.dp,
+        containerColor = NfcTheme.colors.canvasDark,
+        tonalElevation = 0.dp,
         modifier = modifier
     ) {
         Column(

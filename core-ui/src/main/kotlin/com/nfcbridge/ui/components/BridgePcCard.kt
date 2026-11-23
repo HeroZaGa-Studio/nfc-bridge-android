@@ -196,7 +196,7 @@ fun BridgePcCard(
                             )
                         }
 
-                        // Línea 2: ID + Insignia Prioridad USB o detalles de transporte
+                        // Línea 2: ID + Insignia Prioridad USB (según diseño exacto de Stitch)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -218,19 +218,6 @@ fun BridgePcCard(
                                         color = NfcTheme.colors.onAccent,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                         fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            } else if (transportDesc != null) {
-                                Text(
-                                    text = "• $transportDesc",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextMuted
-                                )
-                                if (latencyMs != null && latencyMs >= 0) {
-                                    Text(
-                                        text = "• ${latencyMs} ms",
-                                        style = MonoSmall,
-                                        color = NfcTheme.colors.accent
                                     )
                                 }
                             }
