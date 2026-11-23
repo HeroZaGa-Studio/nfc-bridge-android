@@ -13,7 +13,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.NfcTheme
 
 @Composable
@@ -36,13 +38,13 @@ fun ConnectionSettingsView(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         SettingsTopBar(
-            title = "Conexión y Sistema",
+            title = stringResource(R.string.config_menu_connection_title),
             onBackClick = onBackClick
         )
 
         // 1. Comportamiento del puente
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Comportamiento del puente")
+            SettingsSectionHeader(title = stringResource(R.string.conn_section_behavior))
 
             Surface(
                 color = NfcTheme.colors.surfaceCard,
@@ -52,22 +54,22 @@ fun ConnectionSettingsView(
             ) {
                 Column {
                     SettingsSwitchRow(
-                        title = "Reconexión automática",
-                        description = "Conectar automáticamente con la última PC utilizada al abrir la aplicación",
+                        title = stringResource(R.string.conn_auto_reconnect),
+                        description = stringResource(R.string.conn_auto_reconnect_desc),
                         checked = state.autoReconnect,
                         onCheckedChange = onAutoReconnectChange
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsSwitchRow(
-                        title = "Prioridad automática al conectar USB",
-                        description = "Activa el puente por cable automáticamente con latencia <1 ms al enchufar el celular a la PC",
+                        title = stringResource(R.string.conn_auto_usb_priority),
+                        description = stringResource(R.string.conn_auto_usb_priority_desc),
                         checked = state.autoUsbPriority,
                         onCheckedChange = onAutoUsbPriorityChange
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(
-                        title = "Nombre de este dispositivo",
-                        subtitle = "ID móvil: ${state.mobileId}",
+                        title = stringResource(R.string.conn_device_name),
+                        subtitle = stringResource(R.string.conn_mobile_id_prefix, state.mobileId),
                         trailingText = state.deviceName,
                         onClick = onDeviceNameClick
                     )
@@ -77,7 +79,7 @@ fun ConnectionSettingsView(
 
         // 2. Integración con Android
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Integración con Android")
+            SettingsSectionHeader(title = stringResource(R.string.conn_section_android))
 
             Surface(
                 color = NfcTheme.colors.surfaceCard,
@@ -87,14 +89,14 @@ fun ConnectionSettingsView(
             ) {
                 Column {
                     SettingsActionRow(
-                        title = "Botón en Centro de Notificaciones",
-                        subtitle = "Añadir acceso rápido (Quick Tile) al panel de ajustes rápidos de Android",
+                        title = stringResource(R.string.conn_quick_tile),
+                        subtitle = stringResource(R.string.conn_quick_tile_desc),
                         onClick = onQuickTileClick
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(
-                        title = "Optimización de batería",
-                        subtitle = "Excluir la app del ahorro agresivo del sistema para evitar suspensiones en segundo plano",
+                        title = stringResource(R.string.conn_battery_opt),
+                        subtitle = stringResource(R.string.conn_battery_opt_desc),
                         onClick = onBatteryOptimizationClick
                     )
                 }

@@ -19,13 +19,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Colorize
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Nfc
-import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.Colorize
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -192,21 +192,21 @@ fun AppearanceSettingsView(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 ThemeOptionButton(
-                    icon = Icons.Default.BrightnessAuto,
+                    icon = Icons.Outlined.BrightnessAuto,
                     label = stringResource(R.string.theme_system),
                     selected = state.themeMode == AppThemeMode.SYSTEM,
                     onClick = { onThemeModeChange(AppThemeMode.SYSTEM) },
                     modifier = Modifier.weight(1f)
                 )
                 ThemeOptionButton(
-                    icon = Icons.Default.LightMode,
+                    icon = Icons.Outlined.LightMode,
                     label = stringResource(R.string.theme_light),
                     selected = state.themeMode == AppThemeMode.LIGHT,
                     onClick = { onThemeModeChange(AppThemeMode.LIGHT) },
                     modifier = Modifier.weight(1f)
                 )
                 ThemeOptionButton(
-                    icon = Icons.Default.DarkMode,
+                    icon = Icons.Outlined.DarkMode,
                     label = stringResource(R.string.theme_dark),
                     selected = state.themeMode == AppThemeMode.DARK,
                     onClick = { onThemeModeChange(AppThemeMode.DARK) },
@@ -335,8 +335,8 @@ fun AppearanceSettingsView(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Colorize,
-                                        contentDescription = "Color personalizado",
+                                        imageVector = Icons.Outlined.Colorize,
+                                        contentDescription = stringResource(R.string.custom_color_title),
                                         tint = NfcTheme.colors.textPrimary,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -383,7 +383,7 @@ fun AppearanceSettingsView(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Translate,
+                                imageVector = Icons.Outlined.Translate,
                                 contentDescription = null,
                                 tint = NfcTheme.colors.textPrimary,
                                 modifier = Modifier.size(20.dp)

@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -109,7 +110,7 @@ fun BridgeScreenContent(
             (context as? Activity)?.finish()
         } else {
             lastBackPressTime = currentTime
-            Toast.makeText(context, "Presiona de nuevo para salir", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.bridge_press_back_again_to_exit), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -199,7 +200,7 @@ fun BridgeScreenContent(
                         )
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Settings,
+                            painter = painterResource(R.drawable.ic_symbols_settings),
                             contentDescription = stringResource(R.string.action_settings),
                             tint = NfcTheme.colors.textMuted,
                             modifier = Modifier.size(24.dp)
@@ -236,9 +237,9 @@ fun BridgeScreenContent(
                         pcId = activeProfile?.id,
                         osName = activeProfile?.osType?.name ?: "WINDOWS",
                         transportDesc = when (activeProfile?.transportType) {
-                            TransportType.USB -> "Cable USB"
-                            TransportType.BLUETOOTH -> "Bluetooth"
-                            TransportType.WIFI_DIRECT -> "Wi-Fi Direct"
+                            TransportType.USB -> stringResource(R.string.transport_desc_usb)
+                            TransportType.BLUETOOTH -> stringResource(R.string.transport_desc_bluetooth)
+                            TransportType.WIFI_DIRECT -> stringResource(R.string.transport_desc_wifi_direct)
                             TransportType.TCP, null -> stringResource(R.string.transport_wifi)
                         },
                         latencyMs = if (isUsbPrioritized) 1L else 4L,
@@ -256,14 +257,14 @@ fun BridgeScreenContent(
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         val statusText = when {
-                            !settingsState.isNfcEnabled -> "NFC desactivado"
+                            !settingsState.isNfcEnabled -> stringResource(R.string.bridge_nfc_disabled)
                             !isConnected -> stringResource(R.string.bridge_status_disconnected)
                             isPaused -> stringResource(R.string.nfc_reader_paused)
                             else -> stringResource(R.string.nfc_reader_active)
                         }
 
                         val subtitleText = when {
-                            !settingsState.isNfcEnabled -> "Activa el sensor NFC en los ajustes rápidos de tu teléfono para comenzar"
+                            !settingsState.isNfcEnabled -> stringResource(R.string.bridge_nfc_disabled_hint)
                             !isConnected -> stringResource(R.string.no_computer_desc)
                             isPaused -> stringResource(R.string.nfc_reader_paused_hint)
                             else -> stringResource(R.string.nfc_reader_ready_hint)
@@ -301,9 +302,9 @@ fun BridgeScreenContent(
                                 Text(
                                     text = when (activeProfile?.transportType) {
                                         TransportType.USB -> stringResource(R.string.usb_cable_latency)
-                                        TransportType.BLUETOOTH -> "Bluetooth • 12 ms"
-                                        TransportType.WIFI_DIRECT -> "Wi-Fi Direct • 2 ms"
-                                        TransportType.TCP, null -> "TCP Red Local • 4 ms"
+                                        TransportType.BLUETOOTH -> stringResource(R.string.transport_status_bluetooth)
+                                        TransportType.WIFI_DIRECT -> stringResource(R.string.transport_status_wifi_direct)
+                                        TransportType.TCP, null -> stringResource(R.string.transport_status_tcp)
                                     },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = NfcTheme.colors.textPrimary
@@ -339,7 +340,7 @@ fun BridgeScreenContent(
                                     border = BorderStroke(1.dp, if (isPaused) AmberPause else NfcTheme.colors.outlineGhost)
                                 ) {
                                     Icon(
-                                        imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                                        painter = painterResource(if (isPaused) R.drawable.ic_symbols_play_arrow else R.drawable.ic_symbols_pause),
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -366,7 +367,7 @@ fun BridgeScreenContent(
                                     border = BorderStroke(1.2.dp, NfcTheme.colors.accent)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Bedtime,
+                                        painter = painterResource(R.drawable.ic_symbols_bedtime),
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp)
                                     )

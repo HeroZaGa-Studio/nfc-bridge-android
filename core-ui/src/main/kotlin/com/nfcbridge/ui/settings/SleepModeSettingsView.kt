@@ -21,8 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.NfcTheme
 
 @Composable
@@ -44,7 +46,7 @@ fun SleepModeSettingsView(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         SettingsTopBar(
-            title = "Modo Reposo y Bloqueo táctil",
+            title = stringResource(R.string.config_menu_sleep_title),
             onBackClick = onBackClick
         )
 
@@ -67,7 +69,7 @@ fun SleepModeSettingsView(
                     modifier = Modifier.size(24.dp)
                 )
                 Text(
-                    text = "Android desactiva el lector NFC al bloquear físicamente el teléfono. El Modo Reposo simula una pantalla apagada manteniendo el lector activo y protegiendo contra toques accidentales.",
+                    text = stringResource(R.string.sleep_settings_banner),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NfcTheme.colors.textPrimary,
                     lineHeight = 20.sp
@@ -77,7 +79,7 @@ fun SleepModeSettingsView(
 
         // 1. Sensores de orientación
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Sensores de orientación")
+            SettingsSectionHeader(title = stringResource(R.string.sleep_section_sensors))
 
             Surface(
                 color = NfcTheme.colors.surfaceCard,
@@ -87,15 +89,15 @@ fun SleepModeSettingsView(
             ) {
                 Column {
                     SettingsSwitchRow(
-                        title = "Activar al poner boca abajo",
-                        description = "Activa la pantalla negra con bloqueo táctil automáticamente al voltear el celular sobre la mesa",
+                        title = stringResource(R.string.sleep_activate_face_down),
+                        description = stringResource(R.string.sleep_activate_face_down_desc),
                         checked = state.activateOnFaceDown,
                         onCheckedChange = onActivateOnFaceDownChange
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsSwitchRow(
-                        title = "Desactivar al voltear boca arriba",
-                        description = "Sale del modo reposo automáticamente al levantar el teléfono",
+                        title = stringResource(R.string.sleep_deactivate_face_up),
+                        description = stringResource(R.string.sleep_deactivate_face_up_desc),
                         checked = state.deactivateOnFaceUp,
                         onCheckedChange = onDeactivateOnFaceUpChange
                     )
@@ -105,7 +107,7 @@ fun SleepModeSettingsView(
 
         // 2. Protección y ahorro OLED
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Protección y ahorro OLED")
+            SettingsSectionHeader(title = stringResource(R.string.sleep_section_oled))
 
             Surface(
                 color = NfcTheme.colors.surfaceCard,
@@ -115,15 +117,15 @@ fun SleepModeSettingsView(
             ) {
                 Column {
                     SettingsSwitchRow(
-                        title = "Bloqueo estricto (Fijar pantalla)",
-                        description = "Bloquea también gestos del sistema y la barra de notificaciones en modo reposo",
+                        title = stringResource(R.string.sleep_strict_pinning),
+                        description = stringResource(R.string.sleep_strict_pinning_desc),
                         checked = state.strictPinning,
                         onCheckedChange = onStrictPinningChange
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsSwitchRow(
-                        title = "Pantalla negro absoluto",
-                        description = "Oculta todo indicador visual en reposo para máximo ahorro en paneles AMOLED",
+                        title = stringResource(R.string.sleep_pure_black_oled),
+                        description = stringResource(R.string.sleep_pure_black_oled_desc),
                         checked = state.pureBlackOled,
                         onCheckedChange = onPureBlackOledChange
                     )

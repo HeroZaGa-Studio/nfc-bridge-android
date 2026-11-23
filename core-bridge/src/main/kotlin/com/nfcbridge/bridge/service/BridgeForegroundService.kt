@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import com.nfcbridge.ui.R
 
 /**
  * Servicio en primer plano (Foreground Service) que mantiene la conexión con la PC y
@@ -120,9 +121,9 @@ class BridgeForegroundService : Service() {
         )
 
         val statusText = if (isPaused) {
-            "Lector pausado • $pcName"
+            "${getString(R.string.nfc_reader_paused)} • $pcName"
         } else {
-            "Lector NFC activo • $pcName"
+            "${getString(R.string.nfc_reader_active)} • $pcName"
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
@@ -134,7 +135,7 @@ class BridgeForegroundService : Service() {
             .setOnlyAlertOnce(true)
             .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
-                "Desconectar",
+                getString(R.string.action_disconnect),
                 stopPendingIntent
             )
             .build()

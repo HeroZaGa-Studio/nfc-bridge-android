@@ -133,7 +133,7 @@ fun ComputersBottomSheet(
                             color = NfcTheme.colors.textMuted
                         )
                         Text(
-                            text = "Presiona 'Agregar PC' para vincular una computadora.",
+                            text = stringResource(R.string.computers_empty_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = NfcTheme.colors.textMuted
                         )

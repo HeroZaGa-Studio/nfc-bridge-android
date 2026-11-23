@@ -13,7 +13,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.NfcTheme
 
 @Composable
@@ -36,13 +38,13 @@ fun NfcSecuritySettingsView(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         SettingsTopBar(
-            title = "Lector NFC y Seguridad",
+            title = stringResource(R.string.config_menu_nfc_title),
             onBackClick = onBackClick
         )
 
         // 1. Respuesta y comportamiento
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Respuesta y comportamiento")
+            SettingsSectionHeader(title = stringResource(R.string.nfc_sec_section_response))
 
             Surface(
                 color = NfcTheme.colors.surfaceCard,
@@ -52,29 +54,29 @@ fun NfcSecuritySettingsView(
             ) {
                 Column {
                     SettingsSwitchRow(
-                        title = "Vibrar al leer o escribir",
-                        description = "Confirmación táctil háptica al detectar una etiqueta (útil cuando el celular está boca abajo)",
+                        title = stringResource(R.string.nfc_sec_vibrate),
+                        description = stringResource(R.string.nfc_sec_vibrate_desc),
                         checked = state.vibrateOnTag,
                         onCheckedChange = onVibrateChange
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsSwitchRow(
-                        title = "Sonido de confirmación propio",
-                        description = "Tono sutil al detectar una etiqueta (silenciando el sonido estándar del sistema)",
+                        title = stringResource(R.string.nfc_sec_sound),
+                        description = stringResource(R.string.nfc_sec_sound_desc),
                         checked = state.soundConfirmation,
                         onCheckedChange = onSoundChange
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsSwitchRow(
-                        title = "Leer con la app minimizada",
-                        description = "Permite lecturas en segundo plano mientras usas otras apps (con pantalla desbloqueada)",
+                        title = stringResource(R.string.nfc_sec_minimized),
+                        description = stringResource(R.string.nfc_sec_minimized_desc),
                         checked = state.readWhenMinimized,
                         onCheckedChange = onReadWhenMinimizedChange
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(
-                        title = "Ubicar antena NFC",
-                        subtitle = "Asistente rápido para encontrar el punto óptimo atrás de tu celular",
+                        title = stringResource(R.string.nfc_sec_locate_antenna),
+                        subtitle = stringResource(R.string.nfc_sec_locate_antenna_desc),
                         onClick = onLocateAntennaClick
                     )
                 }
@@ -83,7 +85,7 @@ fun NfcSecuritySettingsView(
 
         // 2. Seguridad de etiquetas
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Seguridad de etiquetas")
+            SettingsSectionHeader(title = stringResource(R.string.nfc_sec_section_security))
 
             Surface(
                 color = NfcTheme.colors.surfaceCard,
@@ -93,8 +95,8 @@ fun NfcSecuritySettingsView(
             ) {
                 Column {
                     SettingsSwitchRow(
-                        title = "Modo Solo Lectura",
-                        description = "Bloquea cualquier comando de escritura desde la PC para proteger tus etiquetas físicas o figuras Amiibo",
+                        title = stringResource(R.string.nfc_sec_readonly),
+                        description = stringResource(R.string.nfc_sec_readonly_desc),
                         checked = state.readOnlyMode,
                         onCheckedChange = onReadOnlyModeChange
                     )

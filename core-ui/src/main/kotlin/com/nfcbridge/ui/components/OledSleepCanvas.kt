@@ -103,7 +103,7 @@ fun OledSleepCanvas(
             ) {
                 Icon(
                     imageVector = Icons.Default.Nfc,
-                    contentDescription = "Lector NFC en espera",
+                    contentDescription = stringResource(R.string.nfc_reader_ready_hint),
                     tint = Color(0xFF9E9E9E),
                     modifier = Modifier.size(32.dp)
                 )

@@ -20,9 +20,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -220,7 +220,7 @@ fun BridgePcCard(
                 // Extremo derecho: Candado (si USB bloquea perfiles) o Chevron '>' (para abrir lista de PCs)
                 if (isUsbPrioritized) {
                     Icon(
-                        imageVector = Icons.Default.Lock,
+                        imageVector = Icons.Outlined.Lock,
                         contentDescription = "Cambio de perfil bloqueado por USB",
                         tint = NfcTheme.colors.textMuted,
                         modifier = Modifier.size(20.dp)
@@ -290,7 +290,7 @@ fun BridgePcCard(
                     )
                 ) {
                     Icon(
-                        imageVector = Icons.Default.QrCodeScanner,
+                        imageVector = Icons.Outlined.QrCodeScanner,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )

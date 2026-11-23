@@ -17,9 +17,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.SettingsSuggest
-import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.SettingsSuggest
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,19 +70,19 @@ fun LanguageBottomSheet(
             code = "system",
             title = stringResource(R.string.language_system),
             subtitle = stringResource(R.string.language_system_desc),
-            icon = Icons.Default.SettingsSuggest
+            icon = Icons.Outlined.SettingsSuggest
         ),
         LanguageOption(
             code = "en",
             title = stringResource(R.string.language_english),
             subtitle = stringResource(R.string.language_english_desc),
-            icon = Icons.Default.Language
+            icon = Icons.Outlined.Language
         ),
         LanguageOption(
             code = "es",
             title = stringResource(R.string.language_spanish),
             subtitle = stringResource(R.string.language_spanish_desc),
-            icon = Icons.Default.Translate
+            icon = Icons.Outlined.Translate
         )
     )
 

@@ -31,7 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 
@@ -198,47 +200,47 @@ private fun MainSettingsMenu(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             SettingsTopBar(
-                title = "Configuración",
+                title = stringResource(R.string.config_topbar_title),
                 onBackClick = onBackClick
             )
 
             // 1. Apariencia
             SettingsMenuCard(
-                icon = Icons.Default.Palette,
-                title = "Apariencia",
-                subtitle = "Tema oscuro/claro, colores dinámicos y color de acento",
+                iconDrawableRes = R.drawable.ic_symbols_palette,
+                title = stringResource(R.string.config_menu_appearance_title),
+                subtitle = stringResource(R.string.config_menu_appearance_subtitle),
                 onClick = { onNavigate(SettingsSection.APPEARANCE) }
             )
 
             // 2. Modo Reposo y Bloqueo táctil
             SettingsMenuCard(
-                icon = Icons.Default.Bedtime,
-                title = "Modo Reposo y Bloqueo táctil",
-                subtitle = "Voltear boca abajo, pantalla negra OLED y bloqueo estricto",
+                iconDrawableRes = R.drawable.ic_symbols_bedtime,
+                title = stringResource(R.string.config_menu_sleep_title),
+                subtitle = stringResource(R.string.config_menu_sleep_subtitle),
                 onClick = { onNavigate(SettingsSection.SLEEP_MODE) }
             )
 
             // 3. Lector NFC y Seguridad
             SettingsMenuCard(
-                icon = Icons.Default.Nfc,
-                title = "Lector NFC y Seguridad",
-                subtitle = "Vibración, sonido, solo lectura y antena",
+                iconDrawableRes = R.drawable.ic_symbols_nfc,
+                title = stringResource(R.string.config_menu_nfc_title),
+                subtitle = stringResource(R.string.config_menu_nfc_subtitle),
                 onClick = { onNavigate(SettingsSection.NFC_SECURITY) }
             )
 
             // 4. Conexión y Sistema
             SettingsMenuCard(
-                icon = Icons.Default.Sync,
-                title = "Conexión y Sistema",
-                subtitle = "Reconexión automática, botón rápido (Quick Tile) y batería",
+                iconDrawableRes = R.drawable.ic_symbols_sync,
+                title = stringResource(R.string.config_menu_connection_title),
+                subtitle = stringResource(R.string.config_menu_connection_subtitle),
                 onClick = { onNavigate(SettingsSection.CONNECTION) }
             )
 
             // 5. Diagnóstico y Acerca de
             SettingsMenuCard(
-                icon = Icons.Default.Terminal,
-                title = "Diagnóstico y Acerca de",
-                subtitle = "Registro técnico (Logs), ID móvil y versión",
+                iconDrawableRes = R.drawable.ic_symbols_terminal,
+                title = stringResource(R.string.config_menu_diagnostics_title),
+                subtitle = stringResource(R.string.config_menu_diagnostics_subtitle),
                 onClick = { onNavigate(SettingsSection.DIAGNOSTICS) }
             )
         }
@@ -251,7 +253,12 @@ private fun MainSettingsMenu(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "NFC Bridge Lite ${state.appVersion.substringBefore(" ")} • ID móvil: ${state.mobileId.take(9)}",
+                text = stringResource(
+                    R.string.config_footer_info,
+                    "NFC Bridge Lite",
+                    state.appVersion.substringBefore(" "),
+                    state.mobileId.take(9)
+                ),
                 style = MonoSmall,
                 color = NfcTheme.colors.textMuted
             )

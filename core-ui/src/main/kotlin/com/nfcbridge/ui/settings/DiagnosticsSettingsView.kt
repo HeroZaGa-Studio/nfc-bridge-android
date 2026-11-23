@@ -26,9 +26,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -52,13 +54,13 @@ fun DiagnosticsSettingsView(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         SettingsTopBar(
-            title = "Diagnóstico y Acerca de",
+            title = stringResource(R.string.config_menu_diagnostics_title),
             onBackClick = onBackClick
         )
 
         // 1. Sección: Diagnóstico
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Diagnóstico")
+            SettingsSectionHeader(title = stringResource(R.string.diag_section_diagnostics))
 
             Surface(
                 color = NfcTheme.colors.surfaceCard,
@@ -68,14 +70,14 @@ fun DiagnosticsSettingsView(
             ) {
                 Column {
                     SettingsActionRow(
-                        title = "Registro de actividad (Logs)",
-                        subtitle = "Ver eventos de conexión, latencia y tramas NFC",
+                        title = stringResource(R.string.diag_activity_logs),
+                        subtitle = stringResource(R.string.diag_activity_logs_desc),
                         onClick = onLogsClick
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(
-                        title = "Exportar informe técnico",
-                        subtitle = "Guarda un archivo .txt con el estado actual para depuración",
+                        title = stringResource(R.string.diag_export_report),
+                        subtitle = stringResource(R.string.diag_export_report_desc),
                         onClick = onExportReportClick
                     )
                 }
@@ -84,7 +86,7 @@ fun DiagnosticsSettingsView(
 
         // 2. Sección: Información del dispositivo y app
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Información del dispositivo y app")
+            SettingsSectionHeader(title = stringResource(R.string.diag_section_device_info))
 
             Surface(
                 color = NfcTheme.colors.surfaceCard,
@@ -103,7 +105,7 @@ fun DiagnosticsSettingsView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Versión",
+                            text = stringResource(R.string.diag_version),
                             style = MaterialTheme.typography.titleSmall,
                             color = NfcTheme.colors.textPrimary,
                             fontWeight = FontWeight.SemiBold
@@ -124,7 +126,7 @@ fun DiagnosticsSettingsView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Protocolo NFC Bridge",
+                            text = stringResource(R.string.diag_protocol),
                             style = MaterialTheme.typography.titleSmall,
                             color = NfcTheme.colors.textPrimary,
                             fontWeight = FontWeight.SemiBold
@@ -145,7 +147,7 @@ fun DiagnosticsSettingsView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "ID móvil único",
+                            text = stringResource(R.string.diag_unique_mobile_id),
                             style = MaterialTheme.typography.titleSmall,
                             color = NfcTheme.colors.textPrimary,
                             fontWeight = FontWeight.SemiBold
@@ -170,7 +172,7 @@ fun DiagnosticsSettingsView(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ContentCopy,
-                                    contentDescription = "Copiar ID móvil",
+                                    contentDescription = stringResource(R.string.diag_copy_mobile_id_desc),
                                     tint = NfcTheme.colors.textMuted,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -187,7 +189,7 @@ fun DiagnosticsSettingsView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Estado del hardware NFC",
+                            text = stringResource(R.string.diag_nfc_hw_status),
                             style = MaterialTheme.typography.titleSmall,
                             color = NfcTheme.colors.textPrimary,
                             fontWeight = FontWeight.SemiBold
@@ -212,9 +214,9 @@ fun DiagnosticsSettingsView(
                                         .background(ledColor, CircleShape)
                                 )
                                 Text(
-                                    text = if (!state.isNfcHardwareAvailable) "No disponible en dispositivo"
-                                    else if (state.isNfcEnabled) "Disponible y activo"
-                                    else "Desactivado en Ajustes",
+                                    text = if (!state.isNfcHardwareAvailable) stringResource(R.string.diag_hw_not_available)
+                                    else if (state.isNfcEnabled) stringResource(R.string.diag_hw_available_active)
+                                    else stringResource(R.string.diag_hw_disabled_settings),
                                     color = ledColor,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium
