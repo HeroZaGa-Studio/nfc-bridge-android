@@ -92,6 +92,7 @@ fun BridgeScreenContent(
     val savedProfiles by engine.profileRepository.savedProfiles.collectAsState()
 
     var showSleepMode by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var showColorPicker by remember { mutableStateOf(false) }
     var showPairingSheet by remember { mutableStateOf(false) }
     var showComputersSheet by remember { mutableStateOf(false) }
@@ -175,7 +176,7 @@ fun BridgeScreenContent(
                             color = TextPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
-                        IconButton(onClick = { showColorPicker = true }) {
+                        IconButton(onClick = { showSettings = true }) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
                                 contentDescription = stringResource(R.string.action_settings),
@@ -429,6 +430,16 @@ fun BridgeScreenContent(
                         showPairingSheet = true
                     },
                     onDismissRequest = { showComputersSheet = false }
+                )
+            }
+
+            // Pantalla de Configuración Completa (Fase L4 / Google Stitch)
+            if (showSettings) {
+                com.nfcbridge.ui.settings.SettingsScreen(
+                    onDismissRequest = { showSettings = false },
+                    onAccentColorChanged = { newColor ->
+                        onAccentColorChanged?.invoke(newColor)
+                    }
                 )
             }
 
