@@ -40,11 +40,13 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 
@@ -93,9 +95,10 @@ fun CustomColorPickerDialog(
     val b = argb and 0xFF
     val hexString = String.format("#%02X%02X%02X", r, g, b)
 
-    // Cálculo de luminancia para contraste
+    // Cálculo de luminancia para contraste inteligente WCAG
     val luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
     val goodContrast = luminance in 0.28..0.85
+    val onCurrentColor = if (luminance > 0.55) Color(0xFF101211) else Color.White
 
     var satValBoxSize by remember { mutableStateOf(IntSize.Zero) }
     var hueSliderSize by remember { mutableStateOf(IntSize.Zero) }
@@ -121,7 +124,7 @@ fun CustomColorPickerDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Color personalizado",
+                    text = stringResource(R.string.custom_color_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = NfcTheme.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
@@ -129,7 +132,7 @@ fun CustomColorPickerDialog(
                 )
 
                 Text(
-                    text = "Restablecer",
+                    text = stringResource(R.string.custom_color_reset),
                     style = MaterialTheme.typography.labelLarge,
                     color = NfcTheme.colors.accent,
                     fontWeight = FontWeight.SemiBold,
@@ -268,7 +271,7 @@ fun CustomColorPickerDialog(
             ) {
                 // Muestra
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(text = "Muestra", style = MaterialTheme.typography.labelSmall, color = NfcTheme.colors.textMuted)
+                    Text(text = stringResource(R.string.custom_color_sample), style = MaterialTheme.typography.labelSmall, color = NfcTheme.colors.textMuted)
                     Box(
                         modifier = Modifier
                             .size(38.dp)
@@ -334,7 +337,7 @@ fun CustomColorPickerDialog(
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(text = "Botón", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = stringResource(R.string.custom_color_button_sample), color = onCurrentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
 
                     Switch(
@@ -342,7 +345,7 @@ fun CustomColorPickerDialog(
                         onCheckedChange = {},
                         modifier = Modifier.size(width = 38.dp, height = 24.dp),
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
+                            checkedThumbColor = onCurrentColor,
                             checkedTrackColor = currentColor,
                             checkedBorderColor = Color.Transparent
                         )
@@ -360,7 +363,7 @@ fun CustomColorPickerDialog(
                             .background(if (goodContrast) Color(0xFF10B981) else Color(0xFFF59E0B))
                     )
                     Text(
-                        text = if (goodContrast) "Buen contraste en modo oscuro" else "Contraste bajo",
+                        text = if (goodContrast) stringResource(R.string.custom_color_good_contrast) else stringResource(R.string.custom_color_low_contrast),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (goodContrast) Color(0xFF10B981) else Color(0xFFF59E0B),
                         fontSize = 11.5.sp
@@ -370,7 +373,7 @@ fun CustomColorPickerDialog(
 
             // 6. Recientes
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = "Recientes", style = MaterialTheme.typography.labelSmall, color = NfcTheme.colors.textMuted)
+                Text(text = stringResource(R.string.custom_color_recent), style = MaterialTheme.typography.labelSmall, color = NfcTheme.colors.textMuted)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -409,7 +412,7 @@ fun CustomColorPickerDialog(
                         contentColor = NfcTheme.colors.textPrimary
                     )
                 ) {
-                    Text(text = "Cancelar", fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                    Text(text = stringResource(R.string.action_cancel), fontWeight = FontWeight.Medium, fontSize = 15.sp)
                 }
 
                 Button(
@@ -423,10 +426,10 @@ fun CustomColorPickerDialog(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = NfcTheme.colors.accent,
-                        contentColor = Color.White
+                        contentColor = NfcTheme.colors.onAccent
                     )
                 ) {
-                    Text(text = "Aplicar color", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(text = stringResource(R.string.custom_color_apply), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
             }
         }

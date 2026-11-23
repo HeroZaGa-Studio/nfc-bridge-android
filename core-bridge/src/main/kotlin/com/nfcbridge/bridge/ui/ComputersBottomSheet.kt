@@ -109,7 +109,7 @@ fun ComputersBottomSheet(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Agregar PC",
+                        text = stringResource(R.string.computers_add_pc),
                         style = MaterialTheme.typography.labelMedium
                     )
                 }

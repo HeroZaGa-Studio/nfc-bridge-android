@@ -8,12 +8,16 @@ import android.nfc.NfcAdapter
 import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.settings.SettingsRepository
@@ -64,9 +68,31 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settingsState by settingsRepository.settingsState.collectAsState()
 
-            // Manejo de idioma de la interfaz
-            LaunchedEffect(settingsState.language) {
-                applyLanguage(settingsState.language)
+            val currentLocale = remember(settingsState.language) {
+                when (settingsState.language) {
+                    "es" -> Locale("es")
+                    "en" -> Locale("en")
+                    else -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            resources.configuration.locales[0]
+                        } else {
+                            @Suppress("DEPRECATION")
+                            resources.configuration.locale
+                        }
+                    }
+                }.also {
+                    Locale.setDefault(it)
+                }
+            }
+
+            val localizedConfiguration = remember(currentLocale) {
+                Configuration(resources.configuration).apply {
+                    setLocale(currentLocale)
+                }
+            }
+
+            val localizedContext = remember(currentLocale) {
+                createConfigurationContext(localizedConfiguration)
             }
 
             val isDarkTheme = when (settingsState.themeMode) {
@@ -75,20 +101,25 @@ class MainActivity : ComponentActivity() {
                 AppThemeMode.DARK -> true
             }
 
-            NfcBridgeTheme(
-                darkTheme = isDarkTheme,
-                dynamicColor = settingsState.dynamicColors,
-                customAccent = if (settingsState.dynamicColors) null else settingsState.accentColor,
-                pureBlackBackground = settingsState.pureBlackBackground
+            CompositionLocalProvider(
+                LocalConfiguration provides localizedConfiguration,
+                LocalContext provides localizedContext
             ) {
-                BridgeScreenContent(
-                    engine = bridgeEngine,
-                    settingsState = settingsState,
-                    onSettingsChanged = { updated ->
-                        settingsRepository.updateSettings(updated)
-                    },
-                    onOpenPairing = {}
-                )
+                NfcBridgeTheme(
+                    darkTheme = isDarkTheme,
+                    dynamicColor = settingsState.dynamicColors,
+                    customAccent = if (settingsState.dynamicColors) null else settingsState.accentColor,
+                    pureBlackBackground = settingsState.pureBlackBackground
+                ) {
+                    BridgeScreenContent(
+                        engine = bridgeEngine,
+                        settingsState = settingsState,
+                        onSettingsChanged = { updated ->
+                            settingsRepository.updateSettings(updated)
+                        },
+                        onOpenPairing = {}
+                    )
+                }
             }
         }
     }

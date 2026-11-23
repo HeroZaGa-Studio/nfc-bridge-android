@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -166,7 +167,11 @@ fun SettingsScreen(
             com.nfcbridge.ui.components.CustomColorPickerDialog(
                 initialColor = settingsState.accentColor,
                 onColorSelected = { color ->
-                    val hex = String.format("#%06X", (0xFFFFFF and color.value.toInt()))
+                    val argb = color.toArgb()
+                    val r = (argb shr 16) and 0xFF
+                    val g = (argb shr 8) and 0xFF
+                    val b = argb and 0xFF
+                    val hex = String.format("#%02X%02X%02X", r, g, b)
                     onSettingsChanged(settingsState.copy(accentColor = color, accentHex = hex, dynamicColors = false))
                     showColorDialog = false
                 },

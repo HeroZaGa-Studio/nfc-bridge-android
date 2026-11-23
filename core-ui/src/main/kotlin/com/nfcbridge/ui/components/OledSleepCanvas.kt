@@ -32,10 +32,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.NfcBridgeTheme
 import com.nfcbridge.ui.theme.OledBlack
 import kotlinx.coroutines.launch
@@ -178,14 +180,14 @@ fun OledSleepCanvas(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Desliza el candado hacia arriba para desbloquear",
+                        text = stringResource(R.string.sleep_swipe_unlock),
                         style = MaterialTheme.typography.bodyLarge,
                         color = Color(0xFFE0E0E0),
                         fontSize = 15.sp,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
                     )
                     Text(
-                        text = "o voltea el celular boca arriba",
+                        text = stringResource(R.string.sleep_or_flip),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF757575),
                         fontSize = 13.sp

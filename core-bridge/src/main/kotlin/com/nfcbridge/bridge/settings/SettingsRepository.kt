@@ -54,7 +54,7 @@ class SettingsRepository(private val context: Context) {
             accentColor = accentColor,
             accentHex = accentHex,
             pureBlackBackground = prefs.getBoolean("pure_black_background", false),
-            language = prefs.getString("language", "system") ?: "system",
+            language = prefs.getString("language", "en") ?: "en",
 
             activateOnFaceDown = prefs.getBoolean("activate_on_face_down", true),
             deactivateOnFaceUp = prefs.getBoolean("deactivate_on_face_up", true),
@@ -93,7 +93,7 @@ class SettingsRepository(private val context: Context) {
             .putBoolean("auto_usb_priority", newSettings.autoUsbPriority)
             .putString("device_name", newSettings.deviceName)
             .putString("mobile_id", newSettings.mobileId)
-            .apply()
+            .commit()
     }
 
     fun updateNfcHardwareState(isAvailable: Boolean, isEnabled: Boolean) {

@@ -1,6 +1,8 @@
 package com.nfcbridge.toolsapp
 
+import android.content.res.Configuration
 import android.nfc.NfcAdapter
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,6 +23,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,6 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import java.util.Locale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.nfcbridge.bridge.BridgeEngine
@@ -66,18 +72,50 @@ class MainActivity : ComponentActivity() {
         setContent {
             var selectedTabIndex by remember { mutableIntStateOf(0) }
             val settingsState by settingsRepository.settingsState.collectAsState()
+
+            val currentLocale = remember(settingsState.language) {
+                when (settingsState.language) {
+                    "es" -> Locale("es")
+                    "en" -> Locale("en")
+                    else -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            resources.configuration.locales[0]
+                        } else {
+                            @Suppress("DEPRECATION")
+                            resources.configuration.locale
+                        }
+                    }
+                }.also {
+                    Locale.setDefault(it)
+                }
+            }
+
+            val localizedConfiguration = remember(currentLocale) {
+                Configuration(resources.configuration).apply {
+                    setLocale(currentLocale)
+                }
+            }
+
+            val localizedContext = remember(currentLocale) {
+                createConfigurationContext(localizedConfiguration)
+            }
+
             val isDarkTheme = when (settingsState.themeMode) {
                 AppThemeMode.SYSTEM -> isSystemInDarkTheme()
                 AppThemeMode.LIGHT -> false
                 AppThemeMode.DARK -> true
             }
 
-            NfcBridgeTheme(
-                darkTheme = isDarkTheme,
-                dynamicColor = settingsState.dynamicColors,
-                customAccent = if (settingsState.dynamicColors) null else settingsState.accentColor,
-                pureBlackBackground = settingsState.pureBlackBackground
+            CompositionLocalProvider(
+                LocalConfiguration provides localizedConfiguration,
+                LocalContext provides localizedContext
             ) {
+                NfcBridgeTheme(
+                    darkTheme = isDarkTheme,
+                    dynamicColor = settingsState.dynamicColors,
+                    customAccent = if (settingsState.dynamicColors) null else settingsState.accentColor,
+                    pureBlackBackground = settingsState.pureBlackBackground
+                ) {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = NfcTheme.colors.canvasDark,
@@ -135,6 +173,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
     }
 
     override fun onResume() {

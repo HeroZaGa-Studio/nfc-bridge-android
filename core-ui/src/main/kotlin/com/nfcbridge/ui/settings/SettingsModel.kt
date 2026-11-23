@@ -34,7 +34,7 @@ data class AppSettingsState(
     val accentColor: Color = ElectricBlue,
     val accentHex: String = "#3B82F6",
     val pureBlackBackground: Boolean = false,
-    val language: String = "system",
+    val language: String = "en",
 
     // 2. Modo Reposo y Bloqueo táctil
     val activateOnFaceDown: Boolean = true,

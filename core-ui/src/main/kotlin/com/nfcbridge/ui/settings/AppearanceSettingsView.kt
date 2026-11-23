@@ -44,9 +44,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.LanguageBottomSheet
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -78,9 +80,9 @@ fun AppearanceSettingsView(
     val isLight = MaterialTheme.colorScheme.background.red > 0.5f
 
     val languageLabel = when (state.language) {
-        "es" -> "Español"
-        "en" -> "English"
-        else -> "Idioma del sistema"
+        "es" -> stringResource(R.string.language_spanish)
+        "en" -> stringResource(R.string.language_english)
+        else -> stringResource(R.string.language_system)
     }
 
     Column(
@@ -92,13 +94,13 @@ fun AppearanceSettingsView(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         SettingsTopBar(
-            title = "Apariencia",
+            title = stringResource(R.string.appearance_title),
             onBackClick = onBackClick
         )
 
         // 1. Vista previa en vivo
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Vista previa en vivo")
+            SettingsSectionHeader(title = stringResource(R.string.appearance_live_preview))
 
             Surface(
                 color = NfcTheme.colors.surfaceCard,
@@ -116,12 +118,12 @@ fun AppearanceSettingsView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Componentes de interfaz",
+                            text = stringResource(R.string.appearance_ui_components),
                             style = MaterialTheme.typography.labelMedium,
                             color = NfcTheme.colors.textMuted
                         )
                         Text(
-                            text = if (state.dynamicColors) "Material You" else state.accentHex,
+                            text = if (state.dynamicColors) stringResource(R.string.appearance_material_you) else state.accentHex,
                             style = MonoSmall,
                             color = NfcTheme.colors.textMuted
                         )
@@ -146,7 +148,7 @@ fun AppearanceSettingsView(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.size(6.dp))
-                            Text("Vista previa", fontSize = 13.sp)
+                            Text(stringResource(R.string.appearance_preview_button), fontSize = 13.sp)
                         }
 
                         Surface(
@@ -155,7 +157,7 @@ fun AppearanceSettingsView(
                             border = BorderStroke(1.dp, NfcTheme.colors.accent)
                         ) {
                             Text(
-                                text = "Activo",
+                                text = stringResource(R.string.appearance_active_badge),
                                 color = NfcTheme.colors.accent,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
@@ -183,7 +185,7 @@ fun AppearanceSettingsView(
 
         // 2. Tema de la aplicación (Sistema, Claro, Oscuro)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Tema de la aplicación")
+            SettingsSectionHeader(title = stringResource(R.string.appearance_app_theme))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -191,21 +193,21 @@ fun AppearanceSettingsView(
             ) {
                 ThemeOptionButton(
                     icon = Icons.Default.BrightnessAuto,
-                    label = "Sistema",
+                    label = stringResource(R.string.theme_system),
                     selected = state.themeMode == AppThemeMode.SYSTEM,
                     onClick = { onThemeModeChange(AppThemeMode.SYSTEM) },
                     modifier = Modifier.weight(1f)
                 )
                 ThemeOptionButton(
                     icon = Icons.Default.LightMode,
-                    label = "Claro",
+                    label = stringResource(R.string.theme_light),
                     selected = state.themeMode == AppThemeMode.LIGHT,
                     onClick = { onThemeModeChange(AppThemeMode.LIGHT) },
                     modifier = Modifier.weight(1f)
                 )
                 ThemeOptionButton(
                     icon = Icons.Default.DarkMode,
-                    label = "Oscuro",
+                    label = stringResource(R.string.theme_dark),
                     selected = state.themeMode == AppThemeMode.DARK,
                     onClick = { onThemeModeChange(AppThemeMode.DARK) },
                     modifier = Modifier.weight(1f)
@@ -221,8 +223,8 @@ fun AppearanceSettingsView(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     SettingsSwitchRow(
-                        title = "Fondo negro puro (OLED / AMOLED)",
-                        description = "Usa negro absoluto (#000000) en modo oscuro para máximo ahorro de batería en pantallas AMOLED.",
+                        title = stringResource(R.string.pure_black_title),
+                        description = stringResource(R.string.pure_black_desc),
                         checked = state.pureBlackBackground,
                         onCheckedChange = onPureBlackBackgroundChange
                     )
@@ -232,7 +234,7 @@ fun AppearanceSettingsView(
 
         // 3. Color de acento
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Color de acento")
+            SettingsSectionHeader(title = stringResource(R.string.accent_color_title))
 
             Surface(
                 color = NfcTheme.colors.surfaceCard,
@@ -257,13 +259,13 @@ fun AppearanceSettingsView(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = "Colores dinámicos",
+                                text = stringResource(R.string.dynamic_colors_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = NfcTheme.colors.textPrimary,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Usa automáticamente la paleta de colores de tu sistema (Material You)",
+                                text = stringResource(R.string.dynamic_colors_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = NfcTheme.colors.textMuted,
                                 lineHeight = 16.sp
@@ -292,7 +294,7 @@ fun AppearanceSettingsView(
                         HorizontalDivider(color = NfcTheme.colors.outlineGhost)
 
                         Text(
-                            text = "Color preestablecido o manual",
+                            text = stringResource(R.string.preset_or_manual_color),
                             style = MaterialTheme.typography.labelSmall,
                             color = NfcTheme.colors.textMuted
                         )
@@ -348,7 +350,7 @@ fun AppearanceSettingsView(
 
         // 4. Idioma de la aplicación
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Idioma de la aplicación")
+            SettingsSectionHeader(title = stringResource(R.string.app_language_title))
 
             Surface(
                 color = NfcTheme.colors.surfaceCard,
@@ -390,13 +392,13 @@ fun AppearanceSettingsView(
 
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Idioma",
+                                text = stringResource(R.string.app_language_item),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = NfcTheme.colors.textPrimary,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Elige el idioma de la interfaz",
+                                text = stringResource(R.string.app_language_item_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = NfcTheme.colors.textMuted
                             )
@@ -477,6 +479,9 @@ private fun ColorSwatchCircle(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val swatchLuminance = 0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
+    val swatchOnColor = if (swatchLuminance > 0.55f) Color(0xFF101211) else Color.White
+
     Box(
         modifier = Modifier
             .size(44.dp)
@@ -485,7 +490,7 @@ private fun ColorSwatchCircle(
             .clickable(onClick = onClick)
             .then(
                 if (selected) {
-                    Modifier.border(2.5.dp, Color.White, CircleShape)
+                    Modifier.border(2.5.dp, swatchOnColor, CircleShape)
                 } else Modifier
             ),
         contentAlignment = Alignment.Center
@@ -494,7 +499,7 @@ private fun ColorSwatchCircle(
             Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = null,
-                tint = Color.White,
+                tint = swatchOnColor,
                 modifier = Modifier.size(20.dp)
             )
         }

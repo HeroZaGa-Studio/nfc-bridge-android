@@ -33,9 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.OutlineGhost
 import com.nfcbridge.ui.theme.SurfaceCard
@@ -50,27 +52,6 @@ data class LanguageOption(
     val icon: ImageVector
 )
 
-val AvailableLanguages = listOf(
-    LanguageOption(
-        code = "system",
-        title = "Idioma del sistema",
-        subtitle = "Sigue la configuración predeterminada de Android",
-        icon = Icons.Default.SettingsSuggest
-    ),
-    LanguageOption(
-        code = "es",
-        title = "Español",
-        subtitle = "Español (Latinoamérica / España)",
-        icon = Icons.Default.Translate
-    ),
-    LanguageOption(
-        code = "en",
-        title = "English",
-        subtitle = "English (United States)",
-        icon = Icons.Default.Language
-    )
-)
-
 /**
  * Panel inferior (BottomSheet) para la selección de idioma de la aplicación.
  */
@@ -83,6 +64,27 @@ fun LanguageBottomSheet(
     modifier: Modifier = Modifier
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val availableLanguages = listOf(
+        LanguageOption(
+            code = "system",
+            title = stringResource(R.string.language_system),
+            subtitle = stringResource(R.string.language_system_desc),
+            icon = Icons.Default.SettingsSuggest
+        ),
+        LanguageOption(
+            code = "en",
+            title = stringResource(R.string.language_english),
+            subtitle = stringResource(R.string.language_english_desc),
+            icon = Icons.Default.Language
+        ),
+        LanguageOption(
+            code = "es",
+            title = stringResource(R.string.language_spanish),
+            subtitle = stringResource(R.string.language_spanish_desc),
+            icon = Icons.Default.Translate
+        )
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -101,14 +103,14 @@ fun LanguageBottomSheet(
             // Encabezado
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Idioma de la aplicación",
+                    text = stringResource(R.string.language_sheet_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = NfcTheme.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 20.sp
                 )
                 Text(
-                    text = "Elige el idioma preferido para la interfaz",
+                    text = stringResource(R.string.language_sheet_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NfcTheme.colors.textMuted,
                     fontSize = 14.sp
@@ -119,7 +121,7 @@ fun LanguageBottomSheet(
 
             // Lista de opciones
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AvailableLanguages.forEach { option ->
+                availableLanguages.forEach { option ->
                     val isSelected = option.code.equals(currentLanguageCode, ignoreCase = true)
 
                     Surface(
@@ -128,7 +130,6 @@ fun LanguageBottomSheet(
                             .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 onLanguageSelected(option.code)
-                                onDismissRequest()
                             },
                         color = if (isSelected) NfcTheme.colors.accent.copy(alpha = 0.12f) else NfcTheme.colors.surfaceCard,
                         shape = RoundedCornerShape(14.dp),
@@ -192,7 +193,7 @@ fun LanguageBottomSheet(
                                     Icon(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = "Seleccionado",
-                                        tint = Color.White,
+                                        tint = NfcTheme.colors.onAccent,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }

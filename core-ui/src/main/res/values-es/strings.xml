@@ -40,6 +40,8 @@
     <string name="sleep_mode_active_notice">Modo Reposo Activo</string>
     <string name="sleep_mode_unlock_hint">Toca dos veces para desbloquear la pantalla</string>
     <string name="sleep_mode_face_down_hint">Coloca el teléfono boca abajo sobre la mesa para activar el reposo automático.</string>
+    <string name="sleep_swipe_unlock">Desliza el candado hacia arriba para desbloquear</string>
+    <string name="sleep_or_flip">o voltea el celular boca arriba</string>
 
     <!-- Prioridad USB y Detalles -->
     <string name="usb_priority_title">Prioridad USB</string>
@@ -66,13 +68,30 @@
 
     <!-- Vinculación QR y Mis Computadoras -->
     <string name="pairing_title">Conectar a una computadora</string>
+    <string name="pairing_subtitle">Usa el lector NFC de tu celular en Windows</string>
+    <string name="pairing_nfc_active">NFC del teléfono activado</string>
+    <string name="pairing_nfc_inactive">NFC del teléfono desactivado</string>
     <string name="pairing_scan_qr">Escanear código QR</string>
+    <string name="pairing_scan_qr_desc">Vinculación instantánea con NFC Bridge en tu PC</string>
     <string name="pairing_manual_pin">Ingresar PIN manual</string>
     <string name="pairing_waiting_confirmation">Esperando confirmación de la PC...</string>
     <string name="pairing_success">¡Computadora vinculada con éxito!</string>
+    <string name="pairing_or_choose_method">O elige otro método</string>
+    <string name="pairing_usb_cable">Cable USB</string>
+    <string name="pairing_usb_desc">Conexión automática de prioridad máxima</string>
+    <string name="pairing_bluetooth">Bluetooth</string>
+    <string name="pairing_bluetooth_desc">Empareja sin necesidad de red Wi-Fi</string>
+    <string name="pairing_tcp">Red Local (TCP)</string>
+    <string name="pairing_tcp_desc">Buscar PC en la red o ingresar IP manual</string>
+    <string name="pairing_wifi_direct">Wi-Fi Direct</string>
+    <string name="pairing_wifi_direct_desc">Conexión inalámbrica directa sin router</string>
+
+    <!-- Computadoras BottomSheet -->
     <string name="computers_sheet_title">Mis Computadoras</string>
     <string name="computers_empty">No tienes computadoras guardadas.</string>
     <string name="computers_forget">Olvidar computadora</string>
+    <string name="computers_add_pc">Agregar PC</string>
+    <string name="computers_delete">Eliminar computadora</string>
 
     <!-- Advertencias de Hardware -->
     <string name="nfc_disabled_title">NFC Desactivado</string>
@@ -96,12 +115,49 @@
     <string name="config_diagnostics_desc">Monitor de latencia, paquetes transmitidos y versión</string>
 
     <!-- Selector de Color / Apariencia -->
+    <string name="appearance_title">Apariencia</string>
+    <string name="appearance_live_preview">Vista previa en vivo</string>
+    <string name="appearance_ui_components">Componentes de interfaz</string>
+    <string name="appearance_preview_button">Vista previa</string>
+    <string name="appearance_active_badge">Activo</string>
+    <string name="appearance_app_theme">Tema de la aplicación</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="pure_black_title">Fondo negro puro (OLED / AMOLED)</string>
+    <string name="pure_black_desc">Usa negro absoluto (#000000) en modo oscuro para máximo ahorro de batería en pantallas AMOLED.</string>
+    <string name="accent_color_title">Color de acento</string>
+    <string name="dynamic_colors_title">Colores dinámicos</string>
+    <string name="dynamic_colors_desc">Usa automáticamente la paleta de colores de tu sistema (Material You)</string>
+    <string name="preset_or_manual_color">Color preestablecido o manual</string>
     <string name="appearance_dark_theme">Modo Oscuro</string>
     <string name="appearance_material_you">Color Dinámico (Material You)</string>
     <string name="appearance_custom_accent">Color de Acento Personalizado</string>
     <string name="color_picker_title">Seleccionar Color</string>
     <string name="color_picker_hex">Código Hexadecimal: #%1$s</string>
 
+    <!-- Color Personalizado -->
+    <string name="custom_color_title">Color personalizado</string>
+    <string name="custom_color_reset">Restablecer</string>
+    <string name="custom_color_sample">Muestra</string>
+    <string name="custom_color_button_sample">Botón</string>
+    <string name="custom_color_good_contrast">Buen contraste</string>
+    <string name="custom_color_low_contrast">Contraste bajo</string>
+    <string name="custom_color_recent">Recientes</string>
+    <string name="custom_color_apply">Aplicar color</string>
+
+    <!-- Selección de Idioma -->
+    <string name="app_language_title">Idioma de la aplicación</string>
+    <string name="app_language_item">Idioma</string>
+    <string name="app_language_item_desc">Elige el idioma de la interfaz</string>
+    <string name="language_sheet_title">Idioma de la aplicación</string>
+    <string name="language_sheet_desc">Elige el idioma preferido para la interfaz</string>
+    <string name="language_system">Idioma del sistema</string>
+    <string name="language_system_desc">Sigue la configuración predeterminada de Android</string>
+    <string name="language_spanish">Español</string>
+    <string name="language_spanish_desc">Español (Latinoamérica / España)</string>
+    <string name="language_english">English</string>
+    <string name="language_english_desc">Inglés (Estados Unidos)</string>
 
     <!-- ======================================================= -->
     <!-- 2. TEXTOS EXCLUSIVOS DE NFC BRIDGE LITE                 -->
@@ -109,7 +165,6 @@
     <string name="app_name_lite">NFC Bridge Lite</string>
     <string name="lite_tagline">Puente NFC de ultra baja latencia para tu PC</string>
     <string name="lite_footer_info">Versión ligera optimizada para puente de hardware continuo.</string>
-
 
     <!-- ======================================================= -->
     <!-- 3. TEXTOS EXCLUSIVOS DE NFC BRIDGE TOOLS                -->

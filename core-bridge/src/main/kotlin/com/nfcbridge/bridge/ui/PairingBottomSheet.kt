@@ -36,10 +36,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.transport.TransportType
+import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
@@ -75,14 +77,14 @@ fun PairingBottomSheet(
             // 1. Encabezado
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Conectar a una computadora",
+                    text = stringResource(R.string.pairing_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = NfcTheme.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 20.sp
                 )
                 Text(
-                    text = "Usa el lector NFC de tu celular en Windows",
+                    text = stringResource(R.string.pairing_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NfcTheme.colors.textMuted,
                     fontSize = 14.sp
@@ -106,7 +108,7 @@ fun PairingBottomSheet(
                             .background(if (isNfcEnabled) LedGreen else RedDisconnect, CircleShape)
                     )
                     Text(
-                        text = if (isNfcEnabled) "NFC del teléfono activado" else "NFC del teléfono desactivado",
+                        text = if (isNfcEnabled) stringResource(R.string.pairing_nfc_active) else stringResource(R.string.pairing_nfc_inactive),
                         style = MaterialTheme.typography.labelMedium,
                         color = NfcTheme.colors.textPrimary,
                         fontSize = 12.sp
@@ -135,29 +137,29 @@ fun PairingBottomSheet(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color.White.copy(alpha = 0.18f)),
+                            .background(NfcTheme.colors.onAccent.copy(alpha = 0.15f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.QrCodeScanner,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = NfcTheme.colors.onAccent,
                             modifier = Modifier.size(26.dp)
                         )
                     }
 
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Escanear código QR",
+                            text = stringResource(R.string.pairing_scan_qr),
                             style = MaterialTheme.typography.titleMedium,
-                            color = Color.White,
+                            color = NfcTheme.colors.onAccent,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 17.sp
                         )
                         Text(
-                            text = "Vinculación instantánea con NFC Bridge en tu PC",
+                            text = stringResource(R.string.pairing_scan_qr_desc),
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = NfcTheme.colors.onAccent.copy(alpha = 0.85f),
                             fontSize = 13.sp
                         )
                     }
@@ -165,7 +167,7 @@ fun PairingBottomSheet(
                     Icon(
                         imageVector = Icons.Default.ChevronRight,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = NfcTheme.colors.onAccent,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -179,7 +181,7 @@ fun PairingBottomSheet(
             ) {
                 HorizontalDivider(modifier = Modifier.weight(1f), color = NfcTheme.colors.outlineGhost)
                 Text(
-                    text = "O elige otro método",
+                    text = stringResource(R.string.pairing_or_choose_method),
                     style = MaterialTheme.typography.labelSmall,
                     color = NfcTheme.colors.textMuted,
                     fontSize = 12.sp
@@ -191,29 +193,29 @@ fun PairingBottomSheet(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TransportMethodCard(
                     icon = Icons.Default.Usb,
-                    title = "Cable USB",
-                    subtitle = "Conexión automática de prioridad máxima",
+                    title = stringResource(R.string.pairing_usb_cable),
+                    subtitle = stringResource(R.string.pairing_usb_desc),
                     onClick = { onSelectTransport(TransportType.USB) }
                 )
 
                 TransportMethodCard(
                     icon = Icons.Default.Bluetooth,
-                    title = "Bluetooth",
-                    subtitle = "Empareja sin necesidad de red Wi-Fi",
+                    title = stringResource(R.string.pairing_bluetooth),
+                    subtitle = stringResource(R.string.pairing_bluetooth_desc),
                     onClick = { onSelectTransport(TransportType.BLUETOOTH) }
                 )
 
                 TransportMethodCard(
                     icon = Icons.Default.Wifi,
-                    title = "Red Local (TCP)",
-                    subtitle = "Buscar PC en la red o ingresar IP manual",
+                    title = stringResource(R.string.pairing_tcp),
+                    subtitle = stringResource(R.string.pairing_tcp_desc),
                     onClick = { onSelectTransport(TransportType.TCP) }
                 )
 
                 TransportMethodCard(
                     icon = Icons.Default.WifiTethering,
-                    title = "Wi-Fi Direct",
-                    subtitle = "Conexión inalámbrica directa sin router",
+                    title = stringResource(R.string.pairing_wifi_direct),
+                    subtitle = stringResource(R.string.pairing_wifi_direct_desc),
                     onClick = { onSelectTransport(TransportType.WIFI_DIRECT) }
                 )
             }

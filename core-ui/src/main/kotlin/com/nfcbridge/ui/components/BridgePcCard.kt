@@ -206,7 +206,7 @@ fun BridgePcCard(
                                     Text(
                                         text = stringResource(R.string.usb_priority_badge),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White,
+                                        color = NfcTheme.colors.onAccent,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp
