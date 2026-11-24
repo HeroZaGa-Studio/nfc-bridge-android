@@ -51,16 +51,30 @@ fun NfcRadarSignal(
     subtitleText: String,
     modifier: Modifier = Modifier,
     isNfcEnabled: Boolean = true,
+    isTagPresent: Boolean = false,
     baseSize: Dp = 140.dp
 ) {
+    val tagDetectedColor = Color(0xFF10B981) // Verde esmeralda vibrante para tarjeta detectada
+
     val activeColor by animateColorAsState(
         targetValue = when {
             !isNfcEnabled -> RedDisconnect
             isPaused -> AmberPause
             !isActive -> RedDisconnect
+            isTagPresent -> tagDetectedColor
             else -> NfcTheme.colors.accent
         },
+        animationSpec = tween(durationMillis = 300),
         label = "RadarColorAnimation"
+    )
+
+    val tagPulseScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isTagPresent) 1.15f else 1.0f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessLow
+        ),
+        label = "TagDetectedPulse"
     )
 
     val infiniteTransition = rememberInfiniteTransition(label = "RadarPulseTransition")
@@ -101,33 +115,45 @@ fun NfcRadarSignal(
             modifier = Modifier.size(baseSize * 1.5f),
             contentAlignment = Alignment.Center
         ) {
-            // Anillo exterior difuso 2 (respiración)
+            // Anillo exterior difuso 2 (respiración / pulso de tarjeta)
             if (isActive && !isPaused) {
                 Box(
                     modifier = Modifier
-                        .size(baseSize * pulseScale2)
+                        .size(baseSize * pulseScale2 * (if (isTagPresent) 1.12f else 1.0f))
                         .clip(CircleShape)
-                        .border(1.dp, activeColor.copy(alpha = 0.15f), CircleShape)
+                        .border(
+                            if (isTagPresent) 2.dp else 1.dp,
+                            activeColor.copy(alpha = if (isTagPresent) 0.35f else 0.15f),
+                            CircleShape
+                        )
                 )
             }
 
-            // Anillo exterior difuso 1 (respiración)
+            // Anillo exterior difuso 1 (respiración / pulso de tarjeta)
             if (isActive && !isPaused) {
                 Box(
                     modifier = Modifier
-                        .size(baseSize * pulseScale1)
+                        .size(baseSize * pulseScale1 * (if (isTagPresent) 1.08f else 1.0f))
                         .clip(CircleShape)
-                        .border(1.5.dp, activeColor.copy(alpha = 0.30f), CircleShape)
+                        .border(
+                            if (isTagPresent) 2.5.dp else 1.5.dp,
+                            activeColor.copy(alpha = if (isTagPresent) 0.55f else 0.30f),
+                            CircleShape
+                        )
                 )
             }
 
             // Núcleo central con icono rectangular NFC (o nfc_off si está desactivado)
             Box(
                 modifier = Modifier
-                    .size(baseSize)
+                    .size(baseSize * tagPulseScale)
                     .clip(CircleShape)
-                    .background(activeColor.copy(alpha = 0.12f))
-                    .border(2.dp, activeColor.copy(alpha = 0.60f), CircleShape),
+                    .background(activeColor.copy(alpha = if (isTagPresent) 0.22f else 0.12f))
+                    .border(
+                        if (isTagPresent) 3.dp else 2.dp,
+                        activeColor.copy(alpha = if (isTagPresent) 0.90f else 0.60f),
+                        CircleShape
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 if (!isNfcEnabled) {

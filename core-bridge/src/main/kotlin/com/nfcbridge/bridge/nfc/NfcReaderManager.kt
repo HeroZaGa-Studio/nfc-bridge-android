@@ -46,17 +46,14 @@ class NfcReaderManager(
 
     /**
      * Habilita el modo lector exclusivo sobre la Activity.
+     * Sin demoras artificiales de presence check para máxima velocidad de respuesta física.
      */
     fun enableReaderMode(activity: Activity, nfcAdapter: NfcAdapter?) {
         if (nfcAdapter == null || !nfcAdapter.isEnabled) return
 
-        val options = Bundle().apply {
-            putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 125)
-        }
-
         nfcAdapter.enableReaderMode(activity, { tag ->
             scope.launch { onTagDiscovered(tag) }
-        }, readerFlags, options)
+        }, readerFlags, null)
     }
 
     /**
@@ -90,30 +87,36 @@ class NfcReaderManager(
             var sak: Byte = 0
             var historicalBytes = ByteArray(0)
 
-            // Intentar conectar NfcA
+            // 1. Obtener ATQA y SAK de NfcA si está disponible (sin conectarse aún para no adueñarse del socket si es IsoDep)
             val nfcA = NfcA.get(tag)
             if (nfcA != null) {
                 try {
-                    nfcA.connect()
-                    nfcA.timeout = 1000
-                    activeNfcA = nfcA
                     atqa = ByteBufferToShort(nfcA.atqa)
                     sak = nfcA.sak.toByte()
-                } catch (e: Exception) {
-                    // Fallback a IsoDep si NfcA falla
-                }
+                } catch (_: Exception) {}
             }
 
-            // Si es IsoDep (smartcard / APDU)
+            // 2. Priorizar conexión IsoDep (tarjetas de crédito, débito, transporte, DNIe, smartcards y APDU)
             val isoDep = IsoDep.get(tag)
-            if (isoDep != null && activeNfcA == null) {
+            if (isoDep != null) {
                 try {
                     isoDep.connect()
                     isoDep.timeout = 2000
                     activeIsoDep = isoDep
                     historicalBytes = isoDep.historicalBytes ?: ByteArray(0)
                 } catch (e: Exception) {
-                    // Ignorar error de conexión inicial
+                    // Fallback a NfcA si falla conexión IsoDep
+                }
+            }
+
+            // 3. Si no es IsoDep o falló la conexión IsoDep, conectar NfcA directo (Mifare Classic, Ultralight, NTAG)
+            if (activeIsoDep == null && nfcA != null) {
+                try {
+                    nfcA.connect()
+                    nfcA.timeout = 1000
+                    activeNfcA = nfcA
+                } catch (e: Exception) {
+                    // Fallback
                 }
             }
 

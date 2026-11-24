@@ -56,6 +56,8 @@
     <!-- NFC Reader Screen States -->
     <string name="nfc_reader_active">NFC Reader active</string>
     <string name="nfc_reader_ready_hint">Hold a tag near or place phone face down</string>
+    <string name="nfc_tag_detected_title">NFC Tag Detected</string>
+    <string name="nfc_tag_detected_hint">Transmitting data with PC...</string>
     <string name="nfc_reader_paused">NFC Reader paused</string>
     <string name="nfc_reader_paused_hint">Tap Resume to read tags again</string>
     <string name="no_computer_connected">No computer connected</string>

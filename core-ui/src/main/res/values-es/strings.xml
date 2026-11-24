@@ -56,6 +56,8 @@
     <!-- Estados de Pantalla del Lector NFC -->
     <string name="nfc_reader_active">Lector NFC activo</string>
     <string name="nfc_reader_ready_hint">Acerca una etiqueta o pon el celular boca abajo</string>
+    <string name="nfc_tag_detected_title">Tarjeta detectada</string>
+    <string name="nfc_tag_detected_hint">Transmitiendo con la PC...</string>
     <string name="nfc_reader_paused">Lector NFC en pausa</string>
     <string name="nfc_reader_paused_hint">Toca Reanudar para volver a leer etiquetas</string>
     <string name="no_computer_connected">Ninguna computadora conectada</string>

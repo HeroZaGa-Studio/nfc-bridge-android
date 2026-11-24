@@ -316,17 +316,6 @@ fun BridgePcCard(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-
-                TextButton(
-                    onClick = onPairClick,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = stringResource(R.string.view_connection_methods),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = NfcTheme.colors.textMuted
-                    )
-                }
             }
         }
     }

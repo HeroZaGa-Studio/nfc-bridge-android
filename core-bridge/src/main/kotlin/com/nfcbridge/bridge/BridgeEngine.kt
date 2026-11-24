@@ -50,6 +50,9 @@ class BridgeEngine(
     private val _isPaused = MutableStateFlow(false)
     val isPaused: StateFlow<Boolean> = _isPaused.asStateFlow()
 
+    private val _isTagPresent = MutableStateFlow(false)
+    val isTagPresent: StateFlow<Boolean> = _isTagPresent.asStateFlow()
+
     var isReadOnlyMode: Boolean = false
     var vibrateOnTag: Boolean = true
     var soundConfirmation: Boolean = true
@@ -73,6 +76,7 @@ class BridgeEngine(
 
     fun disconnect() {
         scope.launch {
+            _isTagPresent.value = false
             transport.disconnect()
             profileRepository.updateActiveStatus(LedState.DISCONNECTED)
             _ledStatus.value = LedStatus.RED
@@ -120,6 +124,7 @@ class BridgeEngine(
 
                 when (event) {
                     is NfcTagEvent.Attached -> {
+                        _isTagPresent.value = true
                         if (context != null) {
                             val haptics = com.nfcbridge.bridge.sensor.HapticFeedbackHelper(context)
                             if (vibrateOnTag) haptics.performTagDetected()
@@ -134,6 +139,7 @@ class BridgeEngine(
                         transport.sendFrame(frame)
                     }
                     is NfcTagEvent.Detached -> {
+                        _isTagPresent.value = false
                         val frame = NfcBridgeFrame(
                             type = MessageType.TAG_DETACHED,
                             sequenceId = nextSeq()
@@ -141,6 +147,7 @@ class BridgeEngine(
                         transport.sendFrame(frame)
                     }
                     is NfcTagEvent.Error -> {
+                        _isTagPresent.value = false
                         // Manejo de error de hardware
                     }
                 }
@@ -156,6 +163,7 @@ class BridgeEngine(
     }
 
     fun stop() {
+        _isTagPresent.value = false
         tagJob?.cancel()
         incomingFramesJob?.cancel()
         connectionJob?.cancel()
@@ -180,6 +188,7 @@ class BridgeEngine(
      */
     fun releaseUsbBridge() {
         scope.launch {
+            _isTagPresent.value = false
             if (transport is UsbBridgeTransport) {
                 (transport as UsbBridgeTransport).releaseUsbBridge()
             } else {

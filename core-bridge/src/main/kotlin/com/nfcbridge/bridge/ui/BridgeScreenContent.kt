@@ -27,10 +27,12 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiTethering
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -284,10 +286,13 @@ fun BridgeScreenContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                        val isTagPresent by engine.isTagPresent.collectAsState()
+
                         val statusText = when {
                             !settingsState.isNfcEnabled -> stringResource(R.string.bridge_nfc_disabled)
                             !hasActiveSession -> stringResource(R.string.bridge_status_disconnected)
                             isPaused -> stringResource(R.string.nfc_reader_paused)
+                            isTagPresent -> stringResource(R.string.nfc_tag_detected_title)
                             else -> stringResource(R.string.nfc_reader_active)
                         }
 
@@ -295,6 +300,7 @@ fun BridgeScreenContent(
                             !settingsState.isNfcEnabled -> stringResource(R.string.bridge_nfc_disabled_hint)
                             !hasActiveSession -> stringResource(R.string.no_computer_desc)
                             isPaused -> stringResource(R.string.nfc_reader_paused_hint)
+                            isTagPresent -> stringResource(R.string.nfc_tag_detected_hint)
                             else -> stringResource(R.string.nfc_reader_ready_hint)
                         }
 
@@ -302,6 +308,7 @@ fun BridgeScreenContent(
                             isActive = hasActiveSession && settingsState.isNfcEnabled,
                             isPaused = isPaused,
                             isNfcEnabled = settingsState.isNfcEnabled,
+                            isTagPresent = isTagPresent,
                             statusText = statusText,
                             subtitleText = subtitleText
                         )
@@ -473,24 +480,32 @@ fun BridgeScreenContent(
                         } else {
                             // Estado Desconectado o interrumpido
                             if (activeProfile != null) {
-                                Row(
+                                Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Button(
+                                    // Arriba: Botón Reconectar al estilo de "desconectar" (borde de acento, fondo sutil, icono refresh)
+                                    OutlinedButton(
                                         onClick = {
-                                            val profile = activeProfile ?: return@Button
+                                            val profile = activeProfile ?: return@OutlinedButton
                                             engine.connect(profile.lastUsedEndpoint, profile.lastPort)
                                         },
                                         modifier = Modifier
-                                            .weight(1.1f)
-                                            .height(52.dp),
+                                            .fillMaxWidth()
+                                            .height(50.dp),
                                         shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = NfcTheme.colors.accent,
-                                            contentColor = NfcTheme.colors.onAccent
+                                        border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.5f)),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = NfcTheme.colors.accent.copy(alpha = 0.08f),
+                                            contentColor = NfcTheme.colors.accent
                                         )
                                     ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Refresh,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             text = stringResource(R.string.action_reconnect),
                                             style = MaterialTheme.typography.labelLarge,
@@ -499,23 +514,29 @@ fun BridgeScreenContent(
                                         )
                                     }
 
-                                    OutlinedButton(
-                                        onClick = { showComputersSheet = true },
+                                    // Abajo: Botón Vincular computadora con icono de escáner QR
+                                    Button(
+                                        onClick = { showPairingSheet = true },
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .height(52.dp),
+                                            .fillMaxWidth()
+                                            .height(50.dp),
                                         shape = RoundedCornerShape(14.dp),
-                                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = NfcTheme.colors.surfaceCard,
-                                            contentColor = NfcTheme.colors.textPrimary
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = NfcTheme.colors.accent,
+                                            contentColor = NfcTheme.colors.onAccent
                                         )
                                     ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.QrCodeScanner,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = stringResource(R.string.action_choose_other_pc),
+                                            text = stringResource(R.string.pair_computer_button),
                                             style = MaterialTheme.typography.labelLarge,
-                                            fontSize = 13.5.sp,
-                                            maxLines = 1
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 15.sp
                                         )
                                     }
                                 }
@@ -589,9 +610,12 @@ fun BridgeScreenContent(
                                 showUsbWarningDialog = true
                             } else {
                                 scope.launch {
-                                    val connected = engine.transport.connect("127.0.0.1", 45362)
-                                    if (connected) {
-                                        engine.profileRepository.setUsbPriority(true)
+                                    val isReachable = com.nfcbridge.bridge.transport.UsbBridgeTransport.probeUsbBridgeReachable()
+                                    if (isReachable) {
+                                        val connected = engine.transport.connect("127.0.0.1", 45362)
+                                        if (connected) {
+                                            engine.profileRepository.setUsbPriority(true)
+                                        }
                                     } else {
                                         usbWarningTitle = context.getString(R.string.warn_no_sync_pc_title)
                                         usbWarningMessage = context.getString(R.string.warn_no_sync_pc_desc)

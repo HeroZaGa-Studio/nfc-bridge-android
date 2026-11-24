@@ -20,34 +20,35 @@ class HapticFeedbackHelper(private val context: Context) {
         context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
 
-    /**
-     * Vibración física clara de confirmación al detectar o escribir una etiqueta NFC.
-     * En Android 10+ (API 29+) utiliza el efecto háptico nativo de click del sistema con fallback a OneShot de 80ms.
-     */
-    fun performTagDetected() {
-        if (vibrator == null || !vibrator.hasVibrator()) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
-                return
-            } catch (_: Exception) {}
-        }
-        vibrate(80, 220)
+    private var toneGenerator: android.media.ToneGenerator? = null
+
+    init {
+        try {
+            toneGenerator = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 85)
+        } catch (_: Exception) {}
     }
 
     /**
-     * Emite un sonido audible de confirmación (tono de notificación del sistema o click).
+     * Vibración física directa e inequívoca al detectar o escribir una etiqueta NFC.
+     * Utiliza createOneShot(100ms, 255) a nivel de motor de hardware para garantizar
+     * respuesta física incluso si los efectos hápticos de UI táctil están silenciados en MIUI/HyperOS/Android.
+     */
+    fun performTagDetected() {
+        if (vibrator == null || !vibrator.hasVibrator()) return
+        vibrate(100, 255)
+    }
+
+    /**
+     * Emite un sonido audible de confirmación (tono de notificación o beep de transcepción).
      */
     fun playConfirmationSound() {
+        var played = false
         try {
-            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
-            audioManager?.playSoundEffect(android.media.AudioManager.FX_KEY_CLICK, 1.0f)
+            toneGenerator?.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 120)
+            played = true
         } catch (_: Exception) {}
 
-        try {
-            val toneG = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 85)
-            toneG.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 100)
-        } catch (_: Exception) {
+        if (!played) {
             try {
                 val notificationUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
                 val ringtone = android.media.RingtoneManager.getRingtone(context, notificationUri)

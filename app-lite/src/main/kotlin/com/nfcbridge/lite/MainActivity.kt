@@ -90,9 +90,12 @@ class MainActivity : ComponentActivity() {
                 val isHost = UsbBridgeTransport.isUsbConnectedToHost(ctx)
                 if (isHost && settingsRepository.settingsState.value.autoUsbPriority) {
                     bridgeEngine.scope.launch {
-                        val ok = bridgeEngine.transport.connect("127.0.0.1", 45362)
-                        if (ok) {
-                            bridgeEngine.profileRepository.setUsbPriority(true)
+                        val isReachable = UsbBridgeTransport.probeUsbBridgeReachable()
+                        if (isReachable) {
+                            val ok = bridgeEngine.transport.connect("127.0.0.1", 45362)
+                            if (ok) {
+                                bridgeEngine.profileRepository.setUsbPriority(true)
+                            }
                         }
                     }
                 } else if (!isHost && bridgeEngine.profileRepository.activeProfile.value?.isUsbPrioritized == true) {

@@ -61,6 +61,21 @@ class UsbBridgeTransport(
                 return false
             }
         }
+
+        /**
+         * Comprueba de manera no destructiva (sin cerrar sockets existentes) si el daemon
+         * NFC Bridge en la PC está respondiendo a través del túnel USB local (127.0.0.1:45362).
+         */
+        fun probeUsbBridgeReachable(port: Int = 45362, timeoutMs: Int = 1200): Boolean {
+            return try {
+                val sock = java.net.Socket()
+                sock.connect(java.net.InetSocketAddress("127.0.0.1", port), timeoutMs)
+                sock.close()
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 
     override val transportType: TransportType = TransportType.USB
