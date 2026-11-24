@@ -137,10 +137,7 @@ fun SettingsScreen(
                         state = settingsState,
                         onBackClick = { currentSection = SettingsSection.MAIN },
                         onActivateOnFaceDownChange = {
-                            onSettingsChanged(settingsState.copy(activateOnFaceDown = it))
-                        },
-                        onDeactivateOnFaceUpChange = {
-                            onSettingsChanged(settingsState.copy(deactivateOnFaceUp = it))
+                            onSettingsChanged(settingsState.copy(activateOnFaceDown = it, deactivateOnFaceUp = it))
                         },
                         onStrictPinningChange = {
                             onSettingsChanged(settingsState.copy(strictPinning = it))

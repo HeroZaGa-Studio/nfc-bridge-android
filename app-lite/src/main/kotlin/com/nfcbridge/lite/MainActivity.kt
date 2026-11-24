@@ -16,10 +16,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.nfcbridge.bridge.BridgeEngine
+import com.nfcbridge.bridge.LedStatus
 import com.nfcbridge.bridge.model.PcProfileRepository
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.settings.SettingsRepository
@@ -60,6 +63,22 @@ class MainActivity : ComponentActivity() {
     private val usbTransport = UsbBridgeTransport()
     private lateinit var bridgeEngine: BridgeEngine
     private lateinit var settingsRepository: SettingsRepository
+    private var isActivityResumed by mutableStateOf(false)
+
+    private fun syncNfcReaderMode() {
+        val hasProfile = bridgeEngine.profileRepository.activeProfile.value != null
+        val isConnected = bridgeEngine.ledStatus.value == LedStatus.GREEN
+        val isPaused = bridgeEngine.isPaused.value
+        val settings = settingsRepository.settingsState.value
+        val nfcEnabled = (nfcAdapter?.isEnabled == true)
+        val shouldRead = hasProfile && isConnected && !isPaused && nfcEnabled && (isActivityResumed || settings.readWhenMinimized)
+
+        if (shouldRead) {
+            nfcManager.enableReaderMode(this, nfcAdapter)
+        } else {
+            nfcManager.disableReaderMode(this, nfcAdapter)
+        }
+    }
 
     private val nfcStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -70,11 +89,7 @@ class MainActivity : ComponentActivity() {
                     isAvailable = (nfcAdapter != null),
                     isEnabled = isEnabled
                 )
-                if (isEnabled) {
-                    nfcManager.enableReaderMode(this@MainActivity, nfcAdapter)
-                } else {
-                    nfcManager.disableReaderMode(this@MainActivity, nfcAdapter)
-                }
+                syncNfcReaderMode()
             }
         }
     }
@@ -127,6 +142,20 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settingsState by settingsRepository.settingsState.collectAsState()
+            val activeProfile by bridgeEngine.profileRepository.activeProfile.collectAsState()
+            val ledStatus by bridgeEngine.ledStatus.collectAsState()
+            val isPaused by bridgeEngine.isPaused.collectAsState()
+
+            LaunchedEffect(
+                activeProfile,
+                ledStatus,
+                isPaused,
+                settingsState.isNfcEnabled,
+                settingsState.readWhenMinimized,
+                isActivityResumed
+            ) {
+                syncNfcReaderMode()
+            }
 
             LaunchedEffect(settingsState.language) {
                 updateLocaleConfiguration(settingsState.language)
@@ -224,6 +253,11 @@ class MainActivity : ComponentActivity() {
 
     private fun handleNfcIntent(intent: Intent?) {
         if (intent == null) return
+        val hasProfile = bridgeEngine.profileRepository.activeProfile.value != null
+        val isConnected = bridgeEngine.ledStatus.value == LedStatus.GREEN
+        val isPaused = bridgeEngine.isPaused.value
+        if (!hasProfile || !isConnected || isPaused) return
+
         val action = intent.action
         if (action == NfcAdapter.ACTION_TECH_DISCOVERED ||
             action == NfcAdapter.ACTION_TAG_DISCOVERED ||
@@ -237,7 +271,7 @@ class MainActivity : ComponentActivity() {
             }
             if (tag != null) {
                 bridgeEngine.scope.launch {
-                    nfcManager.onTagDiscovered(tag, nfcAdapter)
+                    nfcManager.onTagDiscovered(tag)
                 }
             }
         }
@@ -267,12 +301,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        isActivityResumed = true
         settingsRepository.refreshDeviceName()
         val isEnabled = (nfcAdapter?.isEnabled == true)
         settingsRepository.updateNfcHardwareState(nfcAdapter != null, isEnabled)
-        if (isEnabled) {
-            nfcManager.enableReaderMode(this, nfcAdapter)
-        }
+        syncNfcReaderMode()
         val filter = IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED)
         registerReceiver(nfcStateReceiver, filter)
 
@@ -288,9 +321,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        if (!settingsRepository.settingsState.value.readWhenMinimized) {
-            nfcManager.disableReaderMode(this, nfcAdapter)
-        }
+        isActivityResumed = false
+        syncNfcReaderMode()
         try {
             unregisterReceiver(nfcStateReceiver)
         } catch (_: Exception) {}

@@ -7,15 +7,13 @@ import android.nfc.TagLostException
 import android.nfc.tech.IsoDep
 import android.nfc.tech.MifareUltralight
 import android.nfc.tech.NfcA
-import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import com.nfcbridge.protocol.model.TagInfo
 import com.nfcbridge.protocol.model.TechnologyFlags
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -24,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
+import java.lang.ref.WeakReference
 
 /**
  * Gestor del lector de hardware NFC con ReaderMode exclusivo de baja latencia.
@@ -39,7 +38,10 @@ class NfcReaderManager(
     private var activeNfcA: NfcA? = null
     private var activeIsoDep: IsoDep? = null
     private var currentAdapter: NfcAdapter? = null
+    private var activeActivityRef: WeakReference<Activity>? = null
+    private var isReaderActive: Boolean = false
     private var activeUidHex: String? = null
+    private var presenceJob: Job? = null
 
     /**
      * Banderas optimizadas para lectura de hardware pura sin interrupción de sonidos ni chequeo NDEF del SO.
@@ -53,26 +55,40 @@ class NfcReaderManager(
 
     /**
      * Habilita el modo lector exclusivo sobre la Activity.
-     * Con EXTRA_READER_PRESENCE_CHECK_DELAY calibrado para detección instantánea de presencia y retiro.
+     * Con EXTRA_READER_PRESENCE_CHECK_DELAY calibrado para detección continua mientras la tarjeta siga apoyada.
      */
     fun enableReaderMode(activity: Activity, nfcAdapter: NfcAdapter?) {
         if (nfcAdapter == null || !nfcAdapter.isEnabled) return
+        if (isReaderActive && currentAdapter === nfcAdapter && activeActivityRef?.get() === activity) {
+            return
+        }
         this.currentAdapter = nfcAdapter
+        this.activeActivityRef = WeakReference(activity)
+        this.isReaderActive = true
 
         val options = Bundle().apply {
-            putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 200)
+            putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 250)
         }
 
-        nfcAdapter.enableReaderMode(activity, { tag ->
-            scope.launch { onTagDiscovered(tag, nfcAdapter) }
-        }, readerFlags, options)
+        try {
+            nfcAdapter.enableReaderMode(activity, { tag ->
+                scope.launch { onTagDiscovered(tag) }
+            }, readerFlags, options)
+        } catch (_: Exception) {
+            isReaderActive = false
+        }
     }
 
     /**
-     * Deshabilita el modo lector al pausar o destruir la Activity.
+     * Deshabilita el modo lector al pausar, desconectar o destruir la Activity.
      */
     fun disableReaderMode(activity: Activity, nfcAdapter: NfcAdapter?) {
-        nfcAdapter?.disableReaderMode(activity)
+        if (!isReaderActive && activeTag == null) return
+        isReaderActive = false
+        activeActivityRef = null
+        try {
+            nfcAdapter?.disableReaderMode(activity)
+        } catch (_: Exception) {}
         currentAdapter = null
         scope.launch { resetActiveTag() }
     }
@@ -80,13 +96,14 @@ class NfcReaderManager(
     /**
      * Procesa una etiqueta NFC detectada y extrae su información técnica.
      */
-    suspend fun onTagDiscovered(tag: Tag, adapter: NfcAdapter? = currentAdapter) {
+    suspend fun onTagDiscovered(tag: Tag) {
         tagMutex.withLock {
             val newUidHex = tag.id.joinToString("") { "%02X".format(it) }
 
-            // Deduplicación estricta: Si es exactamente la misma tarjeta física y ya está activa,
+            // Deduplicación estricta: Si es exactamente la misma tarjeta física y sigue conectada,
             // no redisparamos vibración, sonido ni reinicio de animación.
-            if (newUidHex == activeUidHex && activeTag != null) {
+            val currentStillConnected = (activeIsoDep?.isConnected == true) || (activeNfcA?.isConnected == true)
+            if (newUidHex == activeUidHex && activeTag != null && currentStillConnected) {
                 return
             }
 
@@ -94,21 +111,6 @@ class NfcReaderManager(
             resetActiveTagInternal()
             activeTag = tag
             activeUidHex = newUidHex
-
-            // 1. Escuchar la desconexión física de la etiqueta usando la API nativa de Android a nivel hardware
-            val nfc = adapter ?: currentAdapter
-            if (nfc != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                try {
-                    nfc.ignore(tag, 1000, NfcAdapter.OnTagRemovedListener {
-                        scope.launch {
-                            tagMutex.withLock {
-                                resetActiveTagInternal()
-                                _events.emit(NfcTagEvent.Detached)
-                            }
-                        }
-                    }, Handler(Looper.getMainLooper()))
-                } catch (_: Exception) {}
-            }
 
             var techMask: Short = 0
             val techList = tag.techList
@@ -125,7 +127,7 @@ class NfcReaderManager(
             var sak: Byte = 0
             var historicalBytes = ByteArray(0)
 
-            // 2. Obtener ATQA y SAK de NfcA si está disponible (sin conectarse aún para no adueñarse del socket si es IsoDep)
+            // 1. Obtener ATQA y SAK de NfcA si está disponible
             val nfcA = NfcA.get(tag)
             if (nfcA != null) {
                 try {
@@ -134,7 +136,7 @@ class NfcReaderManager(
                 } catch (_: Exception) {}
             }
 
-            // 3. Priorizar conexión IsoDep (tarjetas de crédito, débito, transporte, DNIe, smartcards y APDU)
+            // 2. Priorizar conexión IsoDep (tarjetas de crédito, débito, transporte, DNIe, smartcards y APDU)
             val isoDep = IsoDep.get(tag)
             if (isoDep != null) {
                 try {
@@ -142,18 +144,18 @@ class NfcReaderManager(
                     isoDep.timeout = 2000
                     activeIsoDep = isoDep
                     historicalBytes = isoDep.historicalBytes ?: ByteArray(0)
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     // Fallback a NfcA si falla conexión IsoDep
                 }
             }
 
-            // 4. Si no es IsoDep o falló la conexión IsoDep, conectar NfcA directo (Mifare Classic, Ultralight, NTAG)
+            // 3. Si no es IsoDep o falló la conexión IsoDep, conectar NfcA directo (Mifare Classic, Ultralight, NTAG)
             if (activeIsoDep == null && nfcA != null) {
                 try {
                     nfcA.connect()
                     nfcA.timeout = 1000
                     activeNfcA = nfcA
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     // Fallback
                 }
             }
@@ -167,6 +169,41 @@ class NfcReaderManager(
             )
 
             _events.emit(NfcTagEvent.Attached(tag, tagInfo))
+
+            // 4. Monitorear presencia física continua (isPresent a través de isConnected)
+            // SIN usar nfc.ignore(), para no desconectar el chip mientras siga apoyado.
+            val hasConnectedTech = activeIsoDep != null || activeNfcA != null
+            if (hasConnectedTech) {
+                startPresenceMonitorLocked(newUidHex)
+            }
+        }
+    }
+
+    private fun startPresenceMonitorLocked(monitoredUid: String) {
+        presenceJob?.cancel()
+        presenceJob = scope.launch {
+            while (isActive) {
+                delay(300L)
+                var detached = false
+                tagMutex.withLock {
+                    if (activeTag == null || activeUidHex != monitoredUid) {
+                        return@launch
+                    }
+                    val stillConnected = try {
+                        (activeIsoDep?.isConnected == true) || (activeNfcA?.isConnected == true)
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (!stillConnected) {
+                        resetActiveTagInternal()
+                        detached = true
+                    }
+                }
+                if (detached) {
+                    _events.emit(NfcTagEvent.Detached)
+                    break
+                }
+            }
         }
     }
 
@@ -192,6 +229,8 @@ class NfcReaderManager(
                     val response = isoDep.transceive(command)
                     return@withLock TransceiveResult.Success(response)
                 } else {
+                    resetActiveTagInternal()
+                    _events.emit(NfcTagEvent.Detached)
                     return@withLock TransceiveResult.TagLost
                 }
             } catch (e: TagLostException) {
@@ -210,13 +249,21 @@ class NfcReaderManager(
      * Libera la conexión con la tarjeta activa.
      */
     suspend fun resetActiveTag() {
+        var wasActive = false
         tagMutex.withLock {
+            if (activeTag != null) {
+                wasActive = true
+            }
             resetActiveTagInternal()
+        }
+        if (wasActive) {
             _events.emit(NfcTagEvent.Detached)
         }
     }
 
     private fun resetActiveTagInternal() {
+        presenceJob?.cancel()
+        presenceJob = null
         activeUidHex = null
         try { activeNfcA?.close() } catch (_: Exception) {}
         try { activeIsoDep?.close() } catch (_: Exception) {}

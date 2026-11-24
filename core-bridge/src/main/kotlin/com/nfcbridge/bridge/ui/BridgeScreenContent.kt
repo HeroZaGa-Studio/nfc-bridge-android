@@ -135,15 +135,25 @@ fun BridgeScreenContent(
         }
     }
 
+    val hasActiveSession = ((connectionState is ConnectionState.Connected || activeProfile?.status == LedState.CONNECTED || (isPaused && activeProfile?.status == LedState.PAUSED)) && activeProfile != null && (ledStatus == LedStatus.GREEN || (isPaused && ledStatus == LedStatus.AMBER))) || isInspection
+    val canUseSleepMode = !isInspection && activeProfile != null && connectionState is ConnectionState.Connected && ledStatus == LedStatus.GREEN && settingsState.isNfcEnabled
+    val isUsbPrioritized = activeProfile?.isUsbPrioritized == true
+
     if (!isInspection) {
         val haptics = remember(context) { com.nfcbridge.bridge.sensor.HapticFeedbackHelper(context) }
 
         val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
 
-        // Detección automática al poner el teléfono boca abajo sobre la mesa
-        // (SOLO activo si la app está en primer plano, no minimizada y con pantalla desbloqueada)
-        if (settingsState.activateOnFaceDown) {
-            androidx.compose.runtime.DisposableEffect(lifecycleOwner, context) {
+        androidx.compose.runtime.LaunchedEffect(canUseSleepMode) {
+            if (!canUseSleepMode) {
+                showSleepMode = false
+            }
+        }
+
+        // Detección automática al poner el teléfono boca abajo y desactivación al voltear boca arriba
+        // (SOLO activo si hay PC conectada, NFC encendido, app en primer plano y pantalla desbloqueada)
+        if (settingsState.activateOnFaceDown && canUseSleepMode) {
+            androidx.compose.runtime.DisposableEffect(lifecycleOwner, context, canUseSleepMode) {
                 val detector = com.nfcbridge.bridge.sensor.FaceDownDetector(context) { isFaceDown ->
                     haptics.performSleepToggle()
                     showSleepMode = isFaceDown
@@ -202,9 +212,6 @@ fun BridgeScreenContent(
             }
         }
     }
-
-    val hasActiveSession = ((connectionState is ConnectionState.Connected || activeProfile?.status == LedState.CONNECTED || (isPaused && activeProfile?.status == LedState.PAUSED)) && activeProfile != null && (ledStatus == LedStatus.GREEN || (isPaused && ledStatus == LedStatus.AMBER))) || isInspection
-    val isUsbPrioritized = activeProfile?.isUsbPrioritized == true
 
     val ledState = when (ledStatus) {
         LedStatus.GREEN -> LedState.CONNECTED
@@ -439,16 +446,22 @@ fun BridgeScreenContent(
 
                                 // Botón Modo Reposo
                                 Button(
-                                    onClick = { showSleepMode = true },
+                                    onClick = { if (canUseSleepMode) showSleepMode = true },
+                                    enabled = canUseSleepMode,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(52.dp),
                                     shape = RoundedCornerShape(14.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = NfcTheme.colors.accent.copy(alpha = 0.15f),
-                                        contentColor = NfcTheme.colors.accent
+                                        contentColor = NfcTheme.colors.accent,
+                                        disabledContainerColor = NfcTheme.colors.surfaceCard.copy(alpha = 0.45f),
+                                        disabledContentColor = NfcTheme.colors.textMuted.copy(alpha = 0.5f)
                                     ),
-                                    border = BorderStroke(1.2.dp, NfcTheme.colors.accent)
+                                    border = BorderStroke(
+                                        1.2.dp,
+                                        if (canUseSleepMode) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost.copy(alpha = 0.4f)
+                                    )
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_symbols_bedtime),
@@ -646,17 +659,25 @@ fun BridgeScreenContent(
                 PairingBottomSheet(
                     onDismissRequest = { showPairingSheet = false },
                     onScanQrClick = {
-                        showPairingSheet = false
+                        // Mantener el panel "Conectar a una computadora" abierto debajo del escáner
+                        // para que al cancelar / pulsar X / retroceder con gesto regrese al mismo panel.
                         launchQrCodeScanner(
                             context = context,
                             onProfileScanned = { profile ->
+                                showPairingSheet = false
                                 engine.profileRepository.addOrUpdateProfile(profile)
                                 engine.profileRepository.selectProfile(profile.id)
                                 engine.connect(profile.lastUsedEndpoint, profile.lastPort)
                             },
-                            onError = {
-                                Toast.makeText(context, context.getString(R.string.warn_no_sync_pc_title), Toast.LENGTH_SHORT).show()
-                                showTcpPairingSheet = true
+                            onCanceled = {
+                                // El panel "Conectar a una computadora" permanece abierto tal como estaba
+                            },
+                            onError = { err ->
+                                Toast.makeText(
+                                    context,
+                                    err.localizedMessage ?: context.getString(R.string.warn_no_sync_pc_title),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         )
                     },

@@ -84,8 +84,10 @@
     <string name="pairing_usb_requires_pc">Bloqueado (conecta el cable a una PC para activar)</string>
     <string name="pairing_bluetooth">Bluetooth</string>
     <string name="pairing_bluetooth_desc">Empareja sin necesidad de red Wi-Fi</string>
+    <string name="pairing_bluetooth_requires_bt">Bloqueado (activa el Bluetooth para activar)</string>
     <string name="pairing_tcp">Red Local (TCP)</string>
     <string name="pairing_tcp_desc">Buscar PC en la red o ingresar IP manual</string>
+    <string name="pairing_wifi_requires_wifi">Bloqueado (activa el Wi-Fi para activar)</string>
     <string name="pairing_wifi_direct">Wi-Fi Direct</string>
     <string name="pairing_wifi_direct_desc">Conexión inalámbrica directa sin router</string>
 
@@ -249,8 +251,8 @@
     <string name="config_footer_info">%1$s v%2$s • ID móvil: %3$s</string>
     <string name="sleep_settings_banner">Android desactiva el lector NFC al bloquear físicamente el teléfono. El Modo Reposo simula una pantalla apagada manteniendo el lector activo y protegiendo contra toques accidentales.</string>
     <string name="sleep_section_sensors">Sensores de orientación</string>
-    <string name="sleep_activate_face_down">Activar al poner boca abajo</string>
-    <string name="sleep_activate_face_down_desc">Activa la pantalla negra con bloqueo táctil automáticamente al voltear el celular sobre la mesa</string>
+    <string name="sleep_activate_face_down">Activar y desactivar por orientación</string>
+    <string name="sleep_activate_face_down_desc">Activa el modo reposo automáticamente al poner el celular boca abajo y lo desactiva al voltearlo boca arriba</string>
     <string name="sleep_deactivate_face_up">Desactivar al voltear boca arriba</string>
     <string name="sleep_deactivate_face_up_desc">Sale del modo reposo automáticamente al levantar el teléfono</string>
     <string name="sleep_section_oled">Protección y ahorro OLED</string>

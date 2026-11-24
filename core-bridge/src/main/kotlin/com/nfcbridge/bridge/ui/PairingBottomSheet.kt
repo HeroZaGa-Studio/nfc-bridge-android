@@ -1,9 +1,12 @@
 package com.nfcbridge.bridge.ui
 
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.wifi.WifiManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,7 +32,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiTethering
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -83,11 +85,43 @@ fun PairingBottomSheet(
     var isUsbHostConnected by remember {
         mutableStateOf(UsbBridgeTransport.isUsbConnectedToHost(parentContext))
     }
+    var isBluetoothEnabled by remember {
+        mutableStateOf(
+            try {
+                val btMgr = parentContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+                btMgr?.adapter?.isEnabled == true
+            } catch (_: Exception) {
+                false
+            }
+        )
+    }
+    var isWifiEnabled by remember {
+        mutableStateOf(
+            try {
+                val wifiMgr = parentContext.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                wifiMgr?.isWifiEnabled == true
+            } catch (_: Exception) {
+                false
+            }
+        )
+    }
 
     DisposableEffect(parentContext) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                isUsbHostConnected = UsbBridgeTransport.isUsbConnectedToHost(parentContext)
+                when (intent?.action) {
+                    BluetoothAdapter.ACTION_STATE_CHANGED -> {
+                        val btState = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                        isBluetoothEnabled = (btState == BluetoothAdapter.STATE_ON)
+                    }
+                    WifiManager.WIFI_STATE_CHANGED_ACTION -> {
+                        val wifiState = intent.getIntExtra(WifiManager.EXTRA_WIFI_STATE, WifiManager.WIFI_STATE_UNKNOWN)
+                        isWifiEnabled = (wifiState == WifiManager.WIFI_STATE_ENABLED)
+                    }
+                    else -> {
+                        isUsbHostConnected = UsbBridgeTransport.isUsbConnectedToHost(parentContext)
+                    }
+                }
             }
         }
         val filter = IntentFilter().apply {
@@ -95,6 +129,8 @@ fun PairingBottomSheet(
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
         }
         parentContext.registerReceiver(receiver, filter)
         onDispose {
@@ -259,21 +295,36 @@ fun PairingBottomSheet(
                 TransportMethodCard(
                     icon = Icons.Default.Bluetooth,
                     title = stringResource(R.string.pairing_bluetooth),
-                    subtitle = stringResource(R.string.pairing_bluetooth_desc),
+                    subtitle = if (isBluetoothEnabled) {
+                        stringResource(R.string.pairing_bluetooth_desc)
+                    } else {
+                        stringResource(R.string.pairing_bluetooth_requires_bt)
+                    },
+                    enabled = isBluetoothEnabled,
                     onClick = { onSelectTransport(TransportType.BLUETOOTH) }
                 )
 
                 TransportMethodCard(
                     icon = Icons.Default.Wifi,
                     title = stringResource(R.string.pairing_tcp),
-                    subtitle = stringResource(R.string.pairing_tcp_desc),
+                    subtitle = if (isWifiEnabled) {
+                        stringResource(R.string.pairing_tcp_desc)
+                    } else {
+                        stringResource(R.string.pairing_wifi_requires_wifi)
+                    },
+                    enabled = isWifiEnabled,
                     onClick = { onSelectTransport(TransportType.TCP) }
                 )
 
                 TransportMethodCard(
                     icon = Icons.Default.WifiTethering,
                     title = stringResource(R.string.pairing_wifi_direct),
-                    subtitle = stringResource(R.string.pairing_wifi_direct_desc),
+                    subtitle = if (isWifiEnabled) {
+                        stringResource(R.string.pairing_wifi_direct_desc)
+                    } else {
+                        stringResource(R.string.pairing_wifi_requires_wifi)
+                    },
+                    enabled = isWifiEnabled,
                     onClick = { onSelectTransport(TransportType.WIFI_DIRECT) }
                 )
             }
@@ -352,7 +403,7 @@ private fun TransportMethodCard(
             }
 
             Icon(
-                imageVector = if (enabled) Icons.Default.ChevronRight else Icons.Outlined.Lock,
+                imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
                 tint = if (enabled) NfcTheme.colors.textMuted else NfcTheme.colors.textMuted.copy(alpha = 0.4f),
                 modifier = Modifier.size(20.dp)

@@ -127,7 +127,11 @@ fun launchQrCodeScanner(
                         }
                     } catch (_: Exception) {}
                     onProfileScanned(profile)
+                } else {
+                    onError?.invoke(IllegalArgumentException("QR no válido para NFC Bridge"))
                 }
+            } else {
+                onCanceled?.invoke()
             }
         }
         .addOnCanceledListener {
