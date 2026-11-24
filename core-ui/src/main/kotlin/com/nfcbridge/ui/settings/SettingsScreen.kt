@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.DeviceNameBottomSheet
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 
@@ -181,17 +182,35 @@ fun SettingsScreen(
                             }
                         },
                         onBatteryOptimizationClick = {
+                            var launched = false
                             try {
-                                val intent = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                val intent = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                    data = android.net.Uri.parse("package:${context.packageName}")
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                }
                                 context.startActivity(intent)
-                            } catch (_: Exception) {
+                                launched = true
+                            } catch (_: Exception) {}
+
+                            if (!launched) {
                                 try {
-                                    val intent = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                    val intent = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                    }
+                                    context.startActivity(intent)
+                                    launched = true
+                                } catch (_: Exception) {}
+                            }
+
+                            if (!launched) {
+                                try {
+                                    val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                                         data = android.net.Uri.parse("package:${context.packageName}")
+                                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
                                     }
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }
@@ -203,25 +222,33 @@ fun SettingsScreen(
                         onBackClick = { currentSection = SettingsSection.MAIN },
                         onLogsClick = { showLogsDialog = true },
                         onExportReportClick = {
-                            val report = buildString {
-                                appendLine("=== NFC Bridge Diagnostic Report ===")
-                                appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
-                                appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
-                                appendLine("Mobile ID: ${settingsState.mobileId}")
-                                appendLine("Device Name: ${settingsState.deviceName}")
-                                appendLine("NFC Hardware Available: ${settingsState.isNfcHardwareAvailable}")
-                                appendLine("NFC Hardware Enabled: ${settingsState.isNfcEnabled}")
-                                appendLine("Theme Mode: ${settingsState.themeMode.name}")
-                                appendLine("Dynamic Colors: ${settingsState.dynamicColors}")
-                                appendLine("Language: ${settingsState.language}")
-                                appendLine("=====================================")
+                            try {
+                                val report = buildString {
+                                    appendLine("=== NFC Bridge Diagnostic Report ===")
+                                    appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+                                    appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+                                    appendLine("Mobile ID: ${settingsState.mobileId}")
+                                    appendLine("Device Name: ${settingsState.deviceName}")
+                                    appendLine("NFC Hardware Available: ${settingsState.isNfcHardwareAvailable}")
+                                    appendLine("NFC Hardware Enabled: ${settingsState.isNfcEnabled}")
+                                    appendLine("Theme Mode: ${settingsState.themeMode.name}")
+                                    appendLine("Dynamic Colors: ${settingsState.dynamicColors}")
+                                    appendLine("Language: ${settingsState.language}")
+                                    appendLine("=====================================")
+                                }
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "NFC Bridge Diagnostic Report")
+                                    putExtra(Intent.EXTRA_TEXT, report)
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                }
+                                val chooser = Intent.createChooser(sendIntent, context.getString(R.string.diag_export_report)).apply {
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                }
+                                context.startActivity(chooser)
+                            } catch (e: Exception) {
+                                Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_SHORT).show()
                             }
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "NFC Bridge Diagnostic Report")
-                                putExtra(Intent.EXTRA_TEXT, report)
-                            }
-                            context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.diag_export_report)))
                         },
                         onCopyMobileId = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
@@ -251,35 +278,15 @@ fun SettingsScreen(
             )
         }
 
-        // Diálogo para cambiar el nombre de este dispositivo
+        // Diálogo para cambiar el nombre de este dispositivo (BottomSheet deslizante)
         if (showDeviceNameDialog) {
-            AlertDialog(
-                onDismissRequest = { showDeviceNameDialog = false },
-                title = { Text(text = stringResource(R.string.dialog_device_name_title), color = NfcTheme.colors.textPrimary) },
-                text = {
-                    OutlinedTextField(
-                        value = editedDeviceName,
-                        onValueChange = { editedDeviceName = it },
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.dialog_device_name_hint)) }
-                    )
+            DeviceNameBottomSheet(
+                initialName = editedDeviceName,
+                onSaveName = { newName ->
+                    onSettingsChanged(settingsState.copy(deviceName = newName))
+                    showDeviceNameDialog = false
                 },
-                confirmButton = {
-                    TextButton(onClick = {
-                        if (editedDeviceName.isNotBlank()) {
-                            onSettingsChanged(settingsState.copy(deviceName = editedDeviceName.trim()))
-                        }
-                        showDeviceNameDialog = false
-                    }) {
-                        Text(stringResource(R.string.action_save), color = NfcTheme.colors.accent)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDeviceNameDialog = false }) {
-                        Text(stringResource(R.string.action_cancel), color = NfcTheme.colors.textMuted)
-                    }
-                },
-                containerColor = NfcTheme.colors.surfaceCard
+                onDismissRequest = { showDeviceNameDialog = false }
             )
         }
 

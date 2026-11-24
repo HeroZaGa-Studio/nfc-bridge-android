@@ -318,6 +318,7 @@
     <string name="selected_label">Seleccionado</string>
     <string name="nfc_active_label">NFC Activo</string>
     <string name="dialog_device_name_title">Nombre del dispositivo</string>
+    <string name="dialog_device_name_desc">Elige un nombre reconocible para que tu PC identifique este celular.</string>
     <string name="dialog_device_name_hint">Ingresa el nombre del dispositivo</string>
     <string name="antenna_loc_title">Ubicación de antena NFC</string>
     <string name="antenna_loc_desc">En la mayoría de celulares, la antena NFC se ubica en el tercio superior de la parte trasera, cerca del módulo de cámaras. Apoya las etiquetas sobre esa zona para una detección óptima.</string>

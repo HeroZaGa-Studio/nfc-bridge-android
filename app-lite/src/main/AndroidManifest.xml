@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <uses-feature
         android:name="android.hardware.nfc"
@@ -40,7 +41,7 @@
 
         <service
             android:name="com.nfcbridge.bridge.service.BridgeTileService"
-            android:icon="@android:drawable/stat_sys_data_bluetooth"
+            android:icon="@drawable/ic_symbols_nfc"
             android:label="NFC Bridge"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">

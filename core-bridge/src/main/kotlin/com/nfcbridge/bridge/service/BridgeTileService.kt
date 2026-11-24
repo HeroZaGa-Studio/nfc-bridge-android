@@ -52,6 +52,7 @@ class BridgeTileService : TileService() {
 
     private fun updateTileState(isActive: Boolean) {
         val tile = qsTile ?: return
+        tile.icon = android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_symbols_nfc)
         tile.state = if (isActive) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = "NFC Bridge"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
