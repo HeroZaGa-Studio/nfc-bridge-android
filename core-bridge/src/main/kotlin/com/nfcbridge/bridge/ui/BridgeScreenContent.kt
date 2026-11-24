@@ -354,38 +354,45 @@ fun BridgeScreenContent(
                             subtitleText = subtitleText
                         )
 
-                        // Píldora de estado de transporte (Stitch: sync_prioridad_usb)
-                        if (hasActiveSession) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(9999.dp))
-                                    .background(NfcTheme.colors.surfaceCard)
-                                    .border(1.dp, NfcTheme.colors.outlineGhost, RoundedCornerShape(9999.dp))
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = when (activeProfile?.transportType) {
-                                        TransportType.USB -> Icons.Default.Usb
-                                        TransportType.BLUETOOTH -> Icons.Default.Bluetooth
-                                        TransportType.WIFI_DIRECT -> Icons.Default.WifiTethering
-                                        TransportType.TCP, null -> Icons.Default.Wifi
-                                    },
-                                    contentDescription = null,
-                                    tint = NfcTheme.colors.accent,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = when (activeProfile?.transportType) {
-                                        TransportType.USB -> stringResource(R.string.usb_cable_latency)
-                                        TransportType.BLUETOOTH -> stringResource(R.string.transport_status_bluetooth)
-                                        TransportType.WIFI_DIRECT -> stringResource(R.string.transport_status_wifi_direct)
-                                        TransportType.TCP, null -> stringResource(R.string.transport_status_tcp)
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = NfcTheme.colors.textPrimary
-                                )
+                        // Contenedor de altura fija para la píldora de transporte.
+                        // Mantiene la geometría vertical idéntica tanto si está conectado como desconectado,
+                        // asegurando que el círculo central del radar no sufra ningún desplazamiento.
+                        Box(
+                            modifier = Modifier.height(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (hasActiveSession) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(9999.dp))
+                                        .background(NfcTheme.colors.surfaceCard)
+                                        .border(1.dp, NfcTheme.colors.outlineGhost, RoundedCornerShape(9999.dp))
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = when (activeProfile?.transportType) {
+                                            TransportType.USB -> Icons.Default.Usb
+                                            TransportType.BLUETOOTH -> Icons.Default.Bluetooth
+                                            TransportType.WIFI_DIRECT -> Icons.Default.WifiTethering
+                                            TransportType.TCP, null -> Icons.Default.Wifi
+                                        },
+                                        contentDescription = null,
+                                        tint = NfcTheme.colors.accent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = when (activeProfile?.transportType) {
+                                            TransportType.USB -> stringResource(R.string.usb_cable_latency)
+                                            TransportType.BLUETOOTH -> stringResource(R.string.transport_status_bluetooth)
+                                            TransportType.WIFI_DIRECT -> stringResource(R.string.transport_status_wifi_direct)
+                                            TransportType.TCP, null -> stringResource(R.string.transport_status_tcp)
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = NfcTheme.colors.textPrimary
+                                    )
+                                }
                             }
                         }
                     }
@@ -533,7 +540,7 @@ fun BridgeScreenContent(
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(50.dp),
+                                            .height(52.dp),
                                         shape = RoundedCornerShape(14.dp),
                                         border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.5f)),
                                         colors = ButtonDefaults.outlinedButtonColors(
@@ -560,7 +567,7 @@ fun BridgeScreenContent(
                                         onClick = { showPairingSheet = true },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(50.dp),
+                                            .height(52.dp),
                                         shape = RoundedCornerShape(14.dp),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = NfcTheme.colors.accent,

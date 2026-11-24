@@ -21,29 +21,56 @@ class SettingsRepository(private val context: Context) {
     private val _settingsState = MutableStateFlow(loadSettings())
     val settingsState: StateFlow<AppSettingsState> = _settingsState.asStateFlow()
 
+    private fun getSystemProperty(key: String): String? {
+        return try {
+            val propClass = Class.forName("android.os.SystemProperties")
+            val getMethod = propClass.getMethod("get", String::class.java)
+            val value = getMethod.invoke(null, key) as? String
+            if (!value.isNullOrBlank()) value else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun detectDeviceName(): String {
-        // 1. Nombre asignado en Ajustes de Bluetooth o conexión
+        // 1. Xiaomi / HyperOS / MIUI: nombre personalizado por el usuario (Ajustes > Acerca del teléfono > Nombre del dispositivo)
+        try {
+            val sysName = Settings.System.getString(context.contentResolver, "device_name")
+            if (!sysName.isNullOrBlank()) return sysName
+        } catch (_: Exception) {}
+
+        // 2. Propiedad de sistema persistente de Xiaomi/MIUI para el nombre del dispositivo
+        val persistName = getSystemProperty("persist.sys.device_name")
+        if (!persistName.isNullOrBlank()) return persistName
+
+        // 3. Nombre asignado en Ajustes de Bluetooth o conexión
         try {
             val btAdapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
             val btName = btAdapter?.name
             if (!btName.isNullOrBlank()) return btName
         } catch (_: Exception) {}
 
-        // 2. Settings.Global "device_name"
-        try {
-            val name = Settings.Global.getString(context.contentResolver, "device_name")
-            if (!name.isNullOrBlank()) return name
-        } catch (_: Exception) {}
-
-        // 3. Settings.Secure "bluetooth_name"
+        // 4. Settings.Secure "bluetooth_name"
         try {
             val name = Settings.Secure.getString(context.contentResolver, "bluetooth_name")
             if (!name.isNullOrBlank()) return name
         } catch (_: Exception) {}
 
-        // 4. Settings.System "bluetooth_name"
+        // 5. Settings.System "bluetooth_name"
         try {
             val name = Settings.System.getString(context.contentResolver, "bluetooth_name")
+            if (!name.isNullOrBlank()) return name
+        } catch (_: Exception) {}
+
+        // 6. Settings.Global "device_name" (Estándar AOSP)
+        try {
+            val name = Settings.Global.getString(context.contentResolver, "device_name")
+            if (!name.isNullOrBlank()) return name
+        } catch (_: Exception) {}
+
+        // 7. Settings.Secure "device_name"
+        try {
+            val name = Settings.Secure.getString(context.contentResolver, "device_name")
             if (!name.isNullOrBlank()) return name
         } catch (_: Exception) {}
 
@@ -51,7 +78,11 @@ class SettingsRepository(private val context: Context) {
     }
 
     private fun detectDeviceModel(): String {
-        // En Xiaomi / POCO (HyperOS / MIUI), el nombre comercial ("POCO X6 Pro 5G") se encuentra en market_name
+        // 1. Propiedad de hardware comercial de Xiaomi/MIUI/HyperOS (ej: "POCO X6 Pro 5G")
+        val marketProp = getSystemProperty("ro.product.marketname")
+        if (!marketProp.isNullOrBlank()) return marketProp
+
+        // 2. En Xiaomi / POCO (HyperOS / MIUI), el nombre comercial también puede estar en market_name
         try {
             val marketName = Settings.Global.getString(context.contentResolver, "market_name")
             if (!marketName.isNullOrBlank()) return marketName
@@ -60,6 +91,15 @@ class SettingsRepository(private val context: Context) {
         try {
             val systemMarketName = Settings.System.getString(context.contentResolver, "market_name")
             if (!systemMarketName.isNullOrBlank()) return systemMarketName
+        } catch (_: Exception) {}
+
+        // 3. Si en Settings.Global.device_name viene el nombre comercial ("POCO X6 Pro 5G"), usarlo si difiere del nombre de usuario
+        try {
+            val globalName = Settings.Global.getString(context.contentResolver, "device_name")
+            val userName = Settings.System.getString(context.contentResolver, "device_name")
+            if (!globalName.isNullOrBlank() && globalName != userName && globalName.contains("POCO", ignoreCase = true)) {
+                return globalName
+            }
         } catch (_: Exception) {}
 
         val brand = Build.BRAND.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
@@ -86,8 +126,24 @@ class SettingsRepository(private val context: Context) {
             Color(0xFF3B82F6)
         }
 
-        val deviceName = prefs.getString("device_name", null) ?: detectDeviceName()
-        val deviceModel = detectDeviceModel()
+        val detectedModel = detectDeviceModel()
+        val detectedName = detectDeviceName()
+        val savedName = prefs.getString("device_name", null)
+
+        // Si el valor guardado es el modelo genérico o no está inicializado, actualizarlo con el nombre personalizado del usuario
+        val isGenericOrModel = savedName.isNullOrBlank() ||
+                savedName.equals(detectedModel, ignoreCase = true) ||
+                savedName.equals(Build.MODEL, ignoreCase = true) ||
+                savedName.equals("POCO X6 Pro 5G", ignoreCase = true) ||
+                savedName == "Mi Celular Android"
+
+        val deviceName = if (isGenericOrModel && detectedName.isNotBlank() && detectedName != "Mi Celular Android") {
+            detectedName
+        } else {
+            savedName ?: detectedName
+        }
+
+        val deviceModel = detectedModel
 
         return AppSettingsState(
             themeMode = themeMode,
