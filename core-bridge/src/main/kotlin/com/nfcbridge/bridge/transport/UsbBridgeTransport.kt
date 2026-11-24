@@ -5,10 +5,12 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import com.nfcbridge.protocol.model.NfcBridgeFrame
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
 /**
  * Transporte directo por cable USB (Prioridad Máxima en NFC Bridge).
@@ -66,16 +68,17 @@ class UsbBridgeTransport(
          * Comprueba de manera no destructiva (sin cerrar sockets existentes) si el daemon
          * NFC Bridge en la PC está respondiendo a través del túnel USB local (127.0.0.1:45362).
          */
-        fun probeUsbBridgeReachable(port: Int = 45362, timeoutMs: Int = 1200): Boolean {
-            return try {
-                val sock = java.net.Socket()
-                sock.connect(java.net.InetSocketAddress("127.0.0.1", port), timeoutMs)
-                sock.close()
-                true
-            } catch (_: Exception) {
-                false
+        suspend fun probeUsbBridgeReachable(port: Int = 45362, timeoutMs: Int = 1200): Boolean =
+            withContext(Dispatchers.IO) {
+                try {
+                    val sock = java.net.Socket()
+                    sock.connect(java.net.InetSocketAddress("127.0.0.1", port), timeoutMs)
+                    sock.close()
+                    true
+                } catch (_: Exception) {
+                    false
+                }
             }
-        }
     }
 
     override val transportType: TransportType = TransportType.USB

@@ -701,6 +701,7 @@ fun BridgeScreenContent(
                                 scope.launch {
                                     val isReachable = com.nfcbridge.bridge.transport.UsbBridgeTransport.probeUsbBridgeReachable()
                                     if (isReachable) {
+                                        engine.ensureStarted()
                                         val connected = engine.transport.connect("127.0.0.1", 45362)
                                         if (connected) {
                                             engine.profileRepository.setUsbPriority(true)
