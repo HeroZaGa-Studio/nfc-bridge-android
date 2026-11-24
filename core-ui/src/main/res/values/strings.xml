@@ -268,6 +268,8 @@
     <string name="conn_auto_usb_priority">Automatic priority on USB connection</string>
     <string name="conn_auto_usb_priority_desc">Automatically activates cable bridge with &lt;1 ms latency when plugging phone into PC</string>
     <string name="conn_device_name">This device name</string>
+    <string name="conn_device_model">Device model</string>
+    <string name="conn_device_model_desc">Hardware commercial model</string>
     <string name="conn_mobile_id_prefix">Mobile ID: %1$s</string>
     <string name="conn_section_android">Android integration</string>
     <string name="conn_quick_tile">Notification Center Quick Tile</string>

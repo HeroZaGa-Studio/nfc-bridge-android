@@ -52,6 +52,7 @@ data class AppSettingsState(
     val autoReconnect: Boolean = true,
     val autoUsbPriority: Boolean = true,
     val deviceName: String = "Dispositivo Android",
+    val deviceModel: String = "POCO X6 Pro 5G",
     val mobileId: String = "A7B2-901C-44D8",
 
     // 5. Diagnóstico y Acerca de

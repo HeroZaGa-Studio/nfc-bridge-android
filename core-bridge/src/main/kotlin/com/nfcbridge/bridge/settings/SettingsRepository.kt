@@ -22,12 +22,52 @@ class SettingsRepository(private val context: Context) {
     val settingsState: StateFlow<AppSettingsState> = _settingsState.asStateFlow()
 
     private fun detectDeviceName(): String {
-        return try {
-            Settings.Global.getString(context.contentResolver, "device_name")
-                ?: Settings.Secure.getString(context.contentResolver, "bluetooth_name")
-                ?: Build.MODEL
-        } catch (_: Exception) {
-            Build.MODEL
+        // 1. Nombre asignado en Ajustes de Bluetooth o conexión
+        try {
+            val btAdapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+            val btName = btAdapter?.name
+            if (!btName.isNullOrBlank()) return btName
+        } catch (_: Exception) {}
+
+        // 2. Settings.Global "device_name"
+        try {
+            val name = Settings.Global.getString(context.contentResolver, "device_name")
+            if (!name.isNullOrBlank()) return name
+        } catch (_: Exception) {}
+
+        // 3. Settings.Secure "bluetooth_name"
+        try {
+            val name = Settings.Secure.getString(context.contentResolver, "bluetooth_name")
+            if (!name.isNullOrBlank()) return name
+        } catch (_: Exception) {}
+
+        // 4. Settings.System "bluetooth_name"
+        try {
+            val name = Settings.System.getString(context.contentResolver, "bluetooth_name")
+            if (!name.isNullOrBlank()) return name
+        } catch (_: Exception) {}
+
+        return "Mi Celular Android"
+    }
+
+    private fun detectDeviceModel(): String {
+        // En Xiaomi / POCO (HyperOS / MIUI), el nombre comercial ("POCO X6 Pro 5G") se encuentra en market_name
+        try {
+            val marketName = Settings.Global.getString(context.contentResolver, "market_name")
+            if (!marketName.isNullOrBlank()) return marketName
+        } catch (_: Exception) {}
+
+        try {
+            val systemMarketName = Settings.System.getString(context.contentResolver, "market_name")
+            if (!systemMarketName.isNullOrBlank()) return systemMarketName
+        } catch (_: Exception) {}
+
+        val brand = Build.BRAND.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        val model = Build.MODEL
+        return if (model.startsWith(brand, ignoreCase = true)) {
+            model
+        } else {
+            "$brand $model"
         }
     }
 
@@ -47,6 +87,7 @@ class SettingsRepository(private val context: Context) {
         }
 
         val deviceName = prefs.getString("device_name", null) ?: detectDeviceName()
+        val deviceModel = detectDeviceModel()
 
         return AppSettingsState(
             themeMode = themeMode,
@@ -69,6 +110,7 @@ class SettingsRepository(private val context: Context) {
             autoReconnect = prefs.getBoolean("auto_reconnect", true),
             autoUsbPriority = prefs.getBoolean("auto_usb_priority", true),
             deviceName = deviceName,
+            deviceModel = deviceModel,
             mobileId = prefs.getString("mobile_id", "A7B2-901C-44D8") ?: "A7B2-901C-44D8"
         )
     }

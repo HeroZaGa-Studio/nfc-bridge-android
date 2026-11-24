@@ -53,8 +53,11 @@ class BridgeEngine(
     private val _isTagPresent = MutableStateFlow(false)
     val isTagPresent: StateFlow<Boolean> = _isTagPresent.asStateFlow()
 
+    @Volatile
     var isReadOnlyMode: Boolean = false
+    @Volatile
     var vibrateOnTag: Boolean = true
+    @Volatile
     var soundConfirmation: Boolean = true
 
     private var tagJob: Job? = null

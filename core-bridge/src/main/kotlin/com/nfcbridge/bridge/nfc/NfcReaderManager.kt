@@ -12,9 +12,11 @@ import com.nfcbridge.protocol.model.TagInfo
 import com.nfcbridge.protocol.model.TechnologyFlags
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,6 +35,7 @@ class NfcReaderManager(
     private var activeTag: Tag? = null
     private var activeNfcA: NfcA? = null
     private var activeIsoDep: IsoDep? = null
+    private var presenceCheckJob: Job? = null
 
     /**
      * Banderas optimizadas para lectura de hardware pura sin interrupción de sonidos ni chequeo NDEF del SO.
@@ -129,6 +132,52 @@ class NfcReaderManager(
             )
 
             _events.emit(NfcTagEvent.Attached(tag, tagInfo))
+            startPresenceCheck()
+        }
+    }
+
+    private fun startPresenceCheck() {
+        presenceCheckJob?.cancel()
+        presenceCheckJob = scope.launch {
+            while (isActive) {
+                kotlinx.coroutines.delay(350)
+                tagMutex.withLock {
+                    val nfcA = activeNfcA
+                    val isoDep = activeIsoDep
+
+                    if (nfcA == null && isoDep == null) {
+                        return@launch
+                    }
+
+                    try {
+                        if (isoDep != null) {
+                            if (!isoDep.isConnected) {
+                                resetActiveTagInternal()
+                                _events.emit(NfcTagEvent.Detached)
+                                return@launch
+                            }
+                            isoDep.timeout = 200
+                            isoDep.transceive(byteArrayOf(0x00, 0x00))
+                        } else if (nfcA != null) {
+                            if (!nfcA.isConnected) {
+                                resetActiveTagInternal()
+                                _events.emit(NfcTagEvent.Detached)
+                                return@launch
+                            }
+                            nfcA.timeout = 200
+                            nfcA.transceive(byteArrayOf(0x30, 0x00))
+                        }
+                    } catch (_: TagLostException) {
+                        resetActiveTagInternal()
+                        _events.emit(NfcTagEvent.Detached)
+                        return@launch
+                    } catch (_: IOException) {
+                        resetActiveTagInternal()
+                        _events.emit(NfcTagEvent.Detached)
+                        return@launch
+                    } catch (_: Exception) {}
+                }
+            }
         }
     }
 
@@ -179,6 +228,8 @@ class NfcReaderManager(
     }
 
     private fun resetActiveTagInternal() {
+        presenceCheckJob?.cancel()
+        presenceCheckJob = null
         try { activeNfcA?.close() } catch (_: Exception) {}
         try { activeIsoDep?.close() } catch (_: Exception) {}
         activeNfcA = null

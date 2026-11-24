@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,15 +38,18 @@ import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -89,6 +94,7 @@ import com.nfcbridge.ui.theme.RedDisconnectSoft
  * Pantalla central del puente compartida entre NFC Bridge Lite y la pestaña Sync de Tools.
  * Diseñada siguiendo estrictamente las maquetas de Google Stitch (Fase L1, L2 y L4).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BridgeScreenContent(
     engine: BridgeEngine,
@@ -631,47 +637,84 @@ fun BridgeScreenContent(
                 )
             }
 
-            // Diálogo de Vinculación Manual por IP / QR
+            // Panel BottomSheet de Vinculación Manual por IP / TCP
             if (showManualPairDialog) {
                 var inputPcName by rememberSaveable { mutableStateOf("Mi PC Windows") }
                 var inputPcIp by rememberSaveable { mutableStateOf("192.168.1.") }
                 var inputPort by rememberSaveable { mutableStateOf("45362") }
+                val tcpSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-                AlertDialog(
+                ModalBottomSheet(
                     onDismissRequest = { showManualPairDialog = false },
-                    title = {
-                        Text(
-                            text = stringResource(R.string.pair_manual_ip_title),
-                            color = NfcTheme.colors.textPrimary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OutlinedTextField(
-                                value = inputPcName,
-                                onValueChange = { inputPcName = it },
-                                label = { Text(stringResource(R.string.pair_pc_name_hint)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                    sheetState = tcpSheetState,
+                    containerColor = NfcTheme.colors.canvasDark,
+                    tonalElevation = 0.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = stringResource(R.string.pair_manual_ip_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = NfcTheme.colors.textPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 20.sp
                             )
+                            Text(
+                                text = stringResource(R.string.pairing_tcp_desc),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = NfcTheme.colors.textMuted,
+                                fontSize = 14.sp
+                            )
+                        }
+
+                        OutlinedTextField(
+                            value = inputPcName,
+                            onValueChange = { inputPcName = it },
+                            label = { Text(stringResource(R.string.pair_pc_name_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             OutlinedTextField(
                                 value = inputPcIp,
                                 onValueChange = { inputPcIp = it },
                                 label = { Text(stringResource(R.string.pair_manual_ip_hint)) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(2f)
+                            )
+                            OutlinedTextField(
+                                value = inputPort,
+                                onValueChange = { inputPort = it },
+                                label = { Text("Puerto") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                    },
-                    confirmButton = {
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
                         Button(
                             onClick = {
                                 if (inputPcIp.isNotBlank()) {
                                     val port = inputPort.toIntOrNull() ?: 45362
                                     val newProfile = PcProfile(
                                         id = UUID.randomUUID().toString().take(8).uppercase(),
-                                        name = inputPcName.ifBlank { "Mi PC" },
+                                        name = inputPcName.ifBlank { "Mi PC Windows" },
                                         osType = OsType.WINDOWS,
                                         transportType = TransportType.TCP,
                                         lastUsedEndpoint = inputPcIp.trim(),
@@ -685,21 +728,24 @@ fun BridgeScreenContent(
                                     showManualPairDialog = false
                                 }
                             },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = NfcTheme.colors.accent,
                                 contentColor = NfcTheme.colors.onAccent
                             )
                         ) {
-                            Text(stringResource(R.string.pair_connect_button))
+                            Text(
+                                text = stringResource(R.string.pair_connect_button),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.sp
+                            )
                         }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showManualPairDialog = false }) {
-                            Text(stringResource(R.string.action_cancel), color = NfcTheme.colors.textMuted)
-                        }
-                    },
-                    containerColor = NfcTheme.colors.surfaceCard
-                )
+                    }
+                }
             }
 
             // Diálogo de Advertencia USB

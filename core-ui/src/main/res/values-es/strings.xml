@@ -273,6 +273,8 @@
     <string name="conn_auto_usb_priority">Prioridad automática al conectar USB</string>
     <string name="conn_auto_usb_priority_desc">Activa el puente por cable automáticamente con latencia &lt;1 ms al enchufar el celular a la PC</string>
     <string name="conn_device_name">Nombre de este dispositivo</string>
+    <string name="conn_device_model">Modelo de este dispositivo</string>
+    <string name="conn_device_model_desc">Modelo comercial de hardware</string>
     <string name="conn_mobile_id_prefix">ID móvil: %1$s</string>
     <string name="conn_section_android">Integración con Android</string>
     <string name="conn_quick_tile">Botón en Centro de Notificaciones</string>

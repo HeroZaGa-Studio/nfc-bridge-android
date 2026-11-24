@@ -75,6 +75,13 @@ fun ConnectionSettingsView(
                         trailingText = state.deviceName,
                         onClick = onDeviceNameClick
                     )
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                    SettingsActionRow(
+                        title = stringResource(R.string.conn_device_model),
+                        subtitle = stringResource(R.string.conn_device_model_desc),
+                        trailingText = state.deviceModel,
+                        onClick = {}
+                    )
                 }
             }
         }

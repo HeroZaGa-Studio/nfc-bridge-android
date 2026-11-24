@@ -30,12 +30,12 @@ class HapticFeedbackHelper(private val context: Context) {
 
     /**
      * Vibración física directa e inequívoca al detectar o escribir una etiqueta NFC.
-     * Utiliza createOneShot(100ms, 255) a nivel de motor de hardware para garantizar
-     * respuesta física incluso si los efectos hápticos de UI táctil están silenciados en MIUI/HyperOS/Android.
+     * Utiliza USAGE_ALARM en VibrationAttributes para asegurar que el motor háptico físico
+     * responda en Xiaomi / POCO (HyperOS / MIUI) incluso si los efectos táctiles de UI están silenciados.
      */
     fun performTagDetected() {
         if (vibrator == null || !vibrator.hasVibrator()) return
-        vibrate(100, 255)
+        vibrateHardware(120)
     }
 
     /**
@@ -61,7 +61,7 @@ class HapticFeedbackHelper(private val context: Context) {
      * Pulsación suave al entrar o salir del Modo Reposo automáticamente (boca abajo).
      */
     fun performSleepToggle() {
-        vibrate(50, 120)
+        vibrateHardware(60)
     }
 
     /**
@@ -78,19 +78,40 @@ class HapticFeedbackHelper(private val context: Context) {
         }
     }
 
-    private fun vibrate(durationMs: Long, amplitude: Int) {
+    private fun vibrateHardware(durationMs: Long) {
         if (vibrator == null || !vibrator.hasVibrator()) return
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(
-                VibrationEffect.createOneShot(
-                    durationMs,
-                    amplitude.coerceIn(1, 255)
-                )
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(durationMs)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val effect = VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE)
+                val attrs = android.os.VibrationAttributes.Builder()
+                    .setUsage(android.os.VibrationAttributes.USAGE_ALARM)
+                    .build()
+                vibrator.vibrate(effect, attrs)
+                return
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val effect = VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE)
+                val audioAttrs = android.media.AudioAttributes.Builder()
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                    .build()
+                vibrator.vibrate(effect, audioAttrs)
+                return
+            }
+        } catch (_: Exception) {}
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(durationMs)
+            }
+        } catch (_: Exception) {
+            try {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(longArrayOf(0, durationMs), -1)
+            } catch (_: Exception) {}
         }
     }
 }
