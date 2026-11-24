@@ -138,16 +138,46 @@ fun BridgeScreenContent(
     if (!isInspection) {
         val haptics = remember(context) { com.nfcbridge.bridge.sensor.HapticFeedbackHelper(context) }
 
+        val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+
         // Detección automática al poner el teléfono boca abajo sobre la mesa
+        // (SOLO activo si la app está en primer plano, no minimizada y con pantalla desbloqueada)
         if (settingsState.activateOnFaceDown) {
-            androidx.compose.runtime.DisposableEffect(context) {
+            androidx.compose.runtime.DisposableEffect(lifecycleOwner, context) {
                 val detector = com.nfcbridge.bridge.sensor.FaceDownDetector(context) { isFaceDown ->
                     haptics.performSleepToggle()
                     showSleepMode = isFaceDown
                 }
-                detector.startListening()
+
+                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                    when (event) {
+                        androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                            val keyguardManager = context.getSystemService(android.app.KeyguardManager::class.java)
+                            if (keyguardManager?.isKeyguardLocked != true) {
+                                detector.startListening()
+                            }
+                        }
+                        androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
+                        androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                            detector.stopListening(notify = false)
+                            showSleepMode = false
+                        }
+                        else -> {}
+                    }
+                }
+
+                lifecycleOwner.lifecycle.addObserver(observer)
+
+                if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                    val keyguardManager = context.getSystemService(android.app.KeyguardManager::class.java)
+                    if (keyguardManager?.isKeyguardLocked != true) {
+                        detector.startListening()
+                    }
+                }
+
                 onDispose {
-                    detector.stopListening()
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                    detector.stopListening(notify = false)
                 }
             }
         }

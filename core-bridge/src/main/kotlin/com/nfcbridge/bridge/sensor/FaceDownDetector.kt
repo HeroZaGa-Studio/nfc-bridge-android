@@ -1,5 +1,6 @@
 package com.nfcbridge.bridge.sensor
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -15,6 +16,7 @@ import kotlin.math.abs
  * se coloca boca abajo sobre una mesa o superficie plana (dejando la antena NFC trasera hacia arriba).
  *
  * Utiliza la combinación del Acelerómetro (eje Z negativo) y el Sensor de Proximidad.
+ * Solo activo mientras el dispositivo está desbloqueado y en primer plano dentro de la app.
  */
 class FaceDownDetector(
     context: Context,
@@ -22,6 +24,7 @@ class FaceDownDetector(
 ) : SensorEventListener {
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    private val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
     private val accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val proximitySensor = sensorManager?.getDefaultSensor(Sensor.TYPE_PROXIMITY)
 
@@ -37,6 +40,7 @@ class FaceDownDetector(
 
     fun startListening() {
         if (!isEnabled || sensorManager == null) return
+        if (keyguardManager?.isKeyguardLocked == true) return
 
         accelerometer?.let {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
@@ -46,9 +50,13 @@ class FaceDownDetector(
         }
     }
 
-    fun stopListening() {
+    fun stopListening(notify: Boolean = false) {
         sensorManager?.unregisterListener(this)
-        updateFaceDownState(false)
+        if (notify) {
+            updateFaceDownState(false)
+        } else {
+            _isFaceDown.value = false
+        }
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
@@ -75,6 +83,11 @@ class FaceDownDetector(
     }
 
     private fun evaluateOrientation() {
+        if (keyguardManager?.isKeyguardLocked == true) {
+            updateFaceDownState(false)
+            return
+        }
+
         // Cuando el teléfono está boca abajo sobre una mesa:
         // El eje Z de la gravedad es negativo (< -7.0 m/s²), y los ejes X e Y son cercanos a 0.
         // Si el sensor de proximidad está presente y detecta cercanía, o si el acelerómetro es concluyente.
