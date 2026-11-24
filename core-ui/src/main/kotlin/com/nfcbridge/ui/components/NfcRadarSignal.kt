@@ -28,11 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
@@ -48,13 +50,15 @@ fun NfcRadarSignal(
     statusText: String,
     subtitleText: String,
     modifier: Modifier = Modifier,
+    isNfcEnabled: Boolean = true,
     baseSize: Dp = 140.dp
 ) {
     val activeColor by animateColorAsState(
         targetValue = when {
+            !isNfcEnabled -> RedDisconnect
+            !isActive -> RedDisconnect
             isPaused -> AmberPause
-            isActive -> NfcTheme.colors.accent
-            else -> RedDisconnect
+            else -> NfcTheme.colors.accent
         },
         label = "RadarColorAnimation"
     )
@@ -117,7 +121,7 @@ fun NfcRadarSignal(
                 )
             }
 
-            // Núcleo central con icono rectangular NFC
+            // Núcleo central con icono rectangular NFC (o nfc_off si está desactivado)
             Box(
                 modifier = Modifier
                     .size(baseSize)
@@ -126,12 +130,21 @@ fun NfcRadarSignal(
                     .border(2.dp, activeColor.copy(alpha = 0.60f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Nfc,
-                    contentDescription = null,
-                    tint = activeColor,
-                    modifier = Modifier.size(baseSize * 0.45f)
-                )
+                if (!isNfcEnabled) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_symbols_nfc_off),
+                        contentDescription = null,
+                        tint = activeColor,
+                        modifier = Modifier.size(baseSize * 0.45f)
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_symbols_nfc),
+                        contentDescription = null,
+                        tint = activeColor,
+                        modifier = Modifier.size(baseSize * 0.45f)
+                    )
+                }
             }
         }
 

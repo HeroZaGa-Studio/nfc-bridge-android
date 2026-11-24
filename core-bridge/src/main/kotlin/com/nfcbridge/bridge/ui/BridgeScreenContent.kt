@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiTethering
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -38,14 +39,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,8 +64,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.LedStatus
+import com.nfcbridge.bridge.model.OsType
+import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.transport.ConnectionState
 import com.nfcbridge.bridge.transport.TransportType
+import kotlinx.coroutines.launch
+import java.util.UUID
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.BridgePcCard
 import com.nfcbridge.ui.components.LedState
@@ -98,13 +106,15 @@ fun BridgeScreenContent(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showComputersSheet by rememberSaveable { mutableStateOf(false) }
+    var showManualPairDialog by rememberSaveable { mutableStateOf(false) }
 
+    val scope = rememberCoroutineScope()
     val isInspection = androidx.compose.ui.platform.LocalInspectionMode.current
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Control de gestos de retroceso en la pantalla principal (Doble tap para salir)
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
-    BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet) {
+    BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet && !showManualPairDialog) {
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastBackPressTime < 2000) {
             (context as? Activity)?.finish()
@@ -131,13 +141,26 @@ fun BridgeScreenContent(
             }
         }
 
-        // Vibración háptica al detectar una tarjeta física NFC
-        androidx.compose.runtime.LaunchedEffect(engine) {
+        // Vibración háptica y sonido de confirmación al detectar una tarjeta física NFC
+        androidx.compose.runtime.LaunchedEffect(engine, settingsState.vibrateOnTag, settingsState.soundConfirmation) {
             engine.nfcManager.events.collect { event ->
-                if (event is com.nfcbridge.bridge.nfc.NfcTagEvent.Attached && settingsState.vibrateOnTag) {
-                    haptics.performTagDetected()
+                if (event is com.nfcbridge.bridge.nfc.NfcTagEvent.Attached) {
+                    if (settingsState.vibrateOnTag) {
+                        haptics.performTagDetected()
+                    }
+                    if (settingsState.soundConfirmation) {
+                        try {
+                            val toneG = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80)
+                            toneG.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 80)
+                        } catch (_: Exception) {}
+                    }
                 }
             }
+        }
+
+        // Sincronización del Modo Solo Lectura
+        androidx.compose.runtime.LaunchedEffect(settingsState.readOnlyMode) {
+            engine.isReadOnlyMode = settingsState.readOnlyMode
         }
 
         // Sincronización con ForegroundService en segundo plano
@@ -273,6 +296,7 @@ fun BridgeScreenContent(
                         NfcRadarSignal(
                             isActive = isConnected && settingsState.isNfcEnabled,
                             isPaused = isPaused,
+                            isNfcEnabled = settingsState.isNfcEnabled,
                             statusText = statusText,
                             subtitleText = subtitleText
                         )
@@ -478,19 +502,122 @@ fun BridgeScreenContent(
                 )
             }
 
+            // Fijación estricta de pantalla (App Pinning) en Modo Reposo
+            androidx.compose.runtime.LaunchedEffect(showSleepMode, settingsState.strictPinning) {
+                val activity = context as? Activity
+                if (activity != null && settingsState.strictPinning) {
+                    try {
+                        if (showSleepMode) {
+                            activity.startLockTask()
+                        } else {
+                            activity.stopLockTask()
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+
             // BottomSheet de Vinculación y Métodos
             if (showPairingSheet) {
                 PairingBottomSheet(
                     onDismissRequest = { showPairingSheet = false },
                     onScanQrClick = {
                         showPairingSheet = false
-                        onOpenPairing()
+                        showManualPairDialog = true
                     },
                     onSelectTransport = { transportType ->
                         showPairingSheet = false
-                        engine.profileRepository.selectTransportType(transportType)
+                        if (transportType == TransportType.USB) {
+                            val usbProfile = PcProfile(
+                                id = "USB-" + UUID.randomUUID().toString().take(6).uppercase(),
+                                name = "PC (USB)",
+                                osType = OsType.WINDOWS,
+                                transportType = TransportType.USB,
+                                lastUsedEndpoint = "127.0.0.1",
+                                lastPort = 45362,
+                                isUsbPrioritized = true
+                            )
+                            engine.profileRepository.addOrUpdateProfile(usbProfile)
+                            engine.profileRepository.selectProfile(usbProfile.id)
+                            scope.launch {
+                                engine.transport.connect("127.0.0.1", 45362)
+                            }
+                        } else {
+                            showManualPairDialog = true
+                        }
                     },
                     isNfcEnabled = settingsState.isNfcEnabled
+                )
+            }
+
+            // Diálogo de Vinculación Manual por IP / QR
+            if (showManualPairDialog) {
+                var inputPcName by rememberSaveable { mutableStateOf("Mi PC Windows") }
+                var inputPcIp by rememberSaveable { mutableStateOf("192.168.1.") }
+                var inputPort by rememberSaveable { mutableStateOf("45362") }
+
+                AlertDialog(
+                    onDismissRequest = { showManualPairDialog = false },
+                    title = {
+                        Text(
+                            text = stringResource(R.string.pair_manual_ip_title),
+                            color = NfcTheme.colors.textPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedTextField(
+                                value = inputPcName,
+                                onValueChange = { inputPcName = it },
+                                label = { Text(stringResource(R.string.pair_pc_name_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = inputPcIp,
+                                onValueChange = { inputPcIp = it },
+                                label = { Text(stringResource(R.string.pair_manual_ip_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                if (inputPcIp.isNotBlank()) {
+                                    val port = inputPort.toIntOrNull() ?: 45362
+                                    val newProfile = PcProfile(
+                                        id = UUID.randomUUID().toString().take(8).uppercase(),
+                                        name = inputPcName.ifBlank { "Mi PC" },
+                                        osType = OsType.WINDOWS,
+                                        transportType = TransportType.TCP,
+                                        lastUsedEndpoint = inputPcIp.trim(),
+                                        lastPort = port,
+                                        isUsbPrioritized = false
+                                    )
+                                    engine.profileRepository.addOrUpdateProfile(newProfile)
+                                    engine.profileRepository.selectProfile(newProfile.id)
+                                    scope.launch {
+                                        engine.transport.connect(newProfile.lastUsedEndpoint, newProfile.lastPort)
+                                    }
+                                    showManualPairDialog = false
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NfcTheme.colors.accent,
+                                contentColor = NfcTheme.colors.onAccent
+                            )
+                        ) {
+                            Text(stringResource(R.string.pair_connect_button))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showManualPairDialog = false }) {
+                            Text(stringResource(R.string.action_cancel), color = NfcTheme.colors.textMuted)
+                        }
+                    },
+                    containerColor = NfcTheme.colors.surfaceCard
                 )
             }
 

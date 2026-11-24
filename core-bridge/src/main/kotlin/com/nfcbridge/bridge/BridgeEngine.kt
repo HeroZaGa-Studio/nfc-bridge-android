@@ -49,6 +49,8 @@ class BridgeEngine(
     private val _isPaused = MutableStateFlow(false)
     val isPaused: StateFlow<Boolean> = _isPaused.asStateFlow()
 
+    var isReadOnlyMode: Boolean = false
+
     private var tagJob: Job? = null
     private var incomingFramesJob: Job? = null
     private var connectionJob: Job? = null
@@ -165,6 +167,13 @@ class BridgeEngine(
                 }
 
                 val (timeoutMs, commandData) = req
+
+                // Si el Modo Solo Lectura está activo, bloqueamos comandos de escritura en tags físicos
+                if (isReadOnlyMode && isWriteCommand(commandData)) {
+                    sendTransceiveResponse(frame.sequenceId, TransceiveStatus.TRANSCEIVE_FAILED, byteArrayOf(0x69.toByte(), 0x82.toByte()))
+                    return
+                }
+
                 val result = nfcManager.transceive(commandData, timeoutMs)
 
                 when (result) {
@@ -212,6 +221,15 @@ class BridgeEngine(
             payload = payload
         )
         transport.sendFrame(response)
+    }
+
+    private fun isWriteCommand(data: ByteArray): Boolean {
+        if (data.isEmpty()) return false
+        val ins = data.getOrNull(1)?.toInt()?.and(0xFF) ?: 0
+        val cmd = data[0].toInt().and(0xFF)
+        // ISO 7816 INS: 0xD6 (UPDATE BINARY), 0xD0 (WRITE BINARY), 0xD2 (WRITE RECORD), 0xDC (UPDATE RECORD)
+        // Mifare commands: 0xA2 (Ultralight Write), 0xA0 (Classic Write)
+        return ins in listOf(0xD6, 0xD0, 0xD2, 0xDC) || cmd in listOf(0xA2, 0xA0)
     }
 
     private fun nextSeq(): Short = (sequenceGenerator.getAndIncrement() and 0x7FFF).toShort()

@@ -312,4 +312,14 @@
     <string name="profile_switch_blocked_usb">Profile switching locked by USB</string>
     <string name="selected_label">Selected</string>
     <string name="nfc_active_label">NFC Active</string>
+    <string name="dialog_device_name_title">Device Name</string>
+    <string name="dialog_device_name_hint">Enter device name</string>
+    <string name="antenna_loc_title">NFC Antenna Location</string>
+    <string name="antenna_loc_desc">On most smartphones, the NFC antenna is located in the upper third of the rear panel, near or around the camera module. Hold tags against this area for optimal detection.</string>
+    <string name="logs_dialog_title">Activity Logs</string>
+    <string name="logs_empty">No recent events recorded yet.</string>
+    <string name="pair_manual_ip_title">Pair PC via IP</string>
+    <string name="pair_manual_ip_hint">PC IP Address (e.g. 192.168.1.50)</string>
+    <string name="pair_pc_name_hint">PC Name (e.g. My Windows PC)</string>
+    <string name="pair_connect_button">Pair &amp; Connect</string>
 </resources>

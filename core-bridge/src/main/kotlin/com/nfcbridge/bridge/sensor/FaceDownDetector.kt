@@ -76,14 +76,10 @@ class FaceDownDetector(
 
     private fun evaluateOrientation() {
         // Cuando el teléfono está boca abajo sobre una mesa:
-        // El eje Z de la gravedad es negativo (< -7.5 m/s²), y los ejes X e Y son cercanos a 0.
-        // Si hay sensor de proximidad disponible, debe detectar cercanía.
-        val zIsFacingDown = currentZ < -7.5f && abs(currentX) < 4.5f && abs(currentY) < 4.5f
-        val faceDownResult = if (proximitySensor != null) {
-            zIsFacingDown && isProximityNear
-        } else {
-            zIsFacingDown
-        }
+        // El eje Z de la gravedad es negativo (< -7.0 m/s²), y los ejes X e Y son cercanos a 0.
+        // Si el sensor de proximidad está presente y detecta cercanía, o si el acelerómetro es concluyente.
+        val zIsFacingDown = currentZ < -7.0f && abs(currentX) < 5.0f && abs(currentY) < 5.0f
+        val faceDownResult = zIsFacingDown && (isProximityNear || proximitySensor == null || abs(currentZ) > 8.5f)
 
         updateFaceDownState(faceDownResult)
     }

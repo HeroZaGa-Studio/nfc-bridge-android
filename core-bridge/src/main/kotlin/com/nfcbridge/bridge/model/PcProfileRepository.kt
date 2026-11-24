@@ -48,15 +48,29 @@ class PcProfileRepository {
     }
 
     fun setUsbPriority(active: Boolean) {
-        val current = _activeProfile.value ?: _savedProfiles.value.firstOrNull() ?: DemoProfile
-        _activeProfile.value = current.copy(
-            isUsbPrioritized = active,
-            transportType = if (active) TransportType.USB else TransportType.TCP
-        )
+        val current = _activeProfile.value ?: _savedProfiles.value.firstOrNull()
+        if (current != null) {
+            _activeProfile.value = current.copy(
+                isUsbPrioritized = active,
+                transportType = if (active) TransportType.USB else TransportType.TCP
+            )
+        } else if (active) {
+            val usbProfile = PcProfile(
+                id = "USB-DEVICE",
+                name = "PC (USB)",
+                osType = OsType.WINDOWS,
+                lastUsedEndpoint = "127.0.0.1",
+                lastPort = 45362,
+                transportType = TransportType.USB,
+                isUsbPrioritized = true,
+                status = LedState.CONNECTED
+            )
+            addOrUpdateProfile(usbProfile)
+        }
     }
 
     fun selectTransportType(type: TransportType) {
-        val current = _activeProfile.value ?: _savedProfiles.value.firstOrNull() ?: DemoProfile
+        val current = _activeProfile.value ?: _savedProfiles.value.firstOrNull() ?: return
         _activeProfile.value = current.copy(
             transportType = type,
             isUsbPrioritized = (type == TransportType.USB)

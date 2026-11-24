@@ -46,9 +46,9 @@ val OnAmberPause = Color(0xFF2A1700)
 val AmberPauseSoft = Color(0xFF2A1F0A)
 val AmberGlow = Color(0x73F59E0B)
 
-val RedDisconnect = Color(0xFFFF8982)
-val RedDisconnectBorder = Color(0xFF7F2929)
-val RedDisconnectSoft = Color(0xFF241414)
+val RedDisconnect = Color(0xFFEF4444)
+val RedDisconnectBorder = Color(0xFF991B1B)
+val RedDisconnectSoft = Color(0xFF2D1212)
 val RedGlow = Color(0x73EF4444)
 
 // Modo Reposo AMOLED (Negro Absoluto)
