@@ -152,23 +152,6 @@ fun BridgeScreenContent(
             }
         }
 
-        // Vibración háptica y sonido de confirmación al detectar una tarjeta física NFC
-        androidx.compose.runtime.LaunchedEffect(engine, settingsState.vibrateOnTag, settingsState.soundConfirmation) {
-            engine.nfcManager.events.collect { event ->
-                if (event is com.nfcbridge.bridge.nfc.NfcTagEvent.Attached) {
-                    if (settingsState.vibrateOnTag) {
-                        haptics.performTagDetected()
-                    }
-                    if (settingsState.soundConfirmation) {
-                        try {
-                            val toneG = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80)
-                            toneG.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 80)
-                        } catch (_: Exception) {}
-                    }
-                }
-            }
-        }
-
         // Sincronización del Modo Solo Lectura, Vibración y Sonido
         androidx.compose.runtime.LaunchedEffect(settingsState.readOnlyMode, settingsState.vibrateOnTag, settingsState.soundConfirmation) {
             engine.isReadOnlyMode = settingsState.readOnlyMode

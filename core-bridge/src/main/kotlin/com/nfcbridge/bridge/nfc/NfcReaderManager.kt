@@ -38,8 +38,8 @@ class NfcReaderManager(
     private var activeTag: Tag? = null
     private var activeNfcA: NfcA? = null
     private var activeIsoDep: IsoDep? = null
-    private var presenceCheckJob: Job? = null
     private var currentAdapter: NfcAdapter? = null
+    private var activeUidHex: String? = null
 
     /**
      * Banderas optimizadas para lectura de hardware pura sin interrupción de sonidos ni chequeo NDEF del SO.
@@ -82,15 +82,24 @@ class NfcReaderManager(
      */
     suspend fun onTagDiscovered(tag: Tag, adapter: NfcAdapter? = currentAdapter) {
         tagMutex.withLock {
+            val newUidHex = tag.id.joinToString("") { "%02X".format(it) }
+
+            // Deduplicación estricta: Si es exactamente la misma tarjeta física y ya está activa,
+            // no redisparamos vibración, sonido ni reinicio de animación.
+            if (newUidHex == activeUidHex && activeTag != null) {
+                return
+            }
+
+            // Nueva tarjeta física presentada: resetear sesión anterior de forma limpia
             resetActiveTagInternal()
             activeTag = tag
+            activeUidHex = newUidHex
 
             // 1. Escuchar la desconexión física de la etiqueta usando la API nativa de Android a nivel hardware
             val nfc = adapter ?: currentAdapter
-            var ignoreRegistered = false
             if (nfc != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 try {
-                    ignoreRegistered = nfc.ignore(tag, 250, NfcAdapter.OnTagRemovedListener {
+                    nfc.ignore(tag, 1000, NfcAdapter.OnTagRemovedListener {
                         scope.launch {
                             tagMutex.withLock {
                                 resetActiveTagInternal()
@@ -98,9 +107,7 @@ class NfcReaderManager(
                             }
                         }
                     }, Handler(Looper.getMainLooper()))
-                } catch (_: Exception) {
-                    ignoreRegistered = false
-                }
+                } catch (_: Exception) {}
             }
 
             var techMask: Short = 0
@@ -160,56 +167,6 @@ class NfcReaderManager(
             )
 
             _events.emit(NfcTagEvent.Attached(tag, tagInfo))
-
-            // Si el hardware no soportó ignore() o falló su registro, iniciar verificación periódica por software
-            if (!ignoreRegistered) {
-                startPresenceCheck()
-            }
-        }
-    }
-
-    private fun startPresenceCheck() {
-        presenceCheckJob?.cancel()
-        presenceCheckJob = scope.launch {
-            while (isActive) {
-                kotlinx.coroutines.delay(350)
-                tagMutex.withLock {
-                    val nfcA = activeNfcA
-                    val isoDep = activeIsoDep
-
-                    if (nfcA == null && isoDep == null) {
-                        return@launch
-                    }
-
-                    try {
-                        if (isoDep != null) {
-                            if (!isoDep.isConnected) {
-                                resetActiveTagInternal()
-                                _events.emit(NfcTagEvent.Detached)
-                                return@launch
-                            }
-                            isoDep.timeout = 200
-                            isoDep.transceive(byteArrayOf(0x00, 0xC0.toByte(), 0x00, 0x00, 0x00))
-                        } else if (nfcA != null) {
-                            if (!nfcA.isConnected) {
-                                resetActiveTagInternal()
-                                _events.emit(NfcTagEvent.Detached)
-                                return@launch
-                            }
-                            nfcA.timeout = 200
-                            nfcA.transceive(byteArrayOf(0x30, 0x00))
-                        }
-                    } catch (_: TagLostException) {
-                        resetActiveTagInternal()
-                        _events.emit(NfcTagEvent.Detached)
-                        return@launch
-                    } catch (_: IOException) {
-                        resetActiveTagInternal()
-                        _events.emit(NfcTagEvent.Detached)
-                        return@launch
-                    } catch (_: Exception) {}
-                }
-            }
         }
     }
 
@@ -260,8 +217,7 @@ class NfcReaderManager(
     }
 
     private fun resetActiveTagInternal() {
-        presenceCheckJob?.cancel()
-        presenceCheckJob = null
+        activeUidHex = null
         try { activeNfcA?.close() } catch (_: Exception) {}
         try { activeIsoDep?.close() } catch (_: Exception) {}
         activeNfcA = null
