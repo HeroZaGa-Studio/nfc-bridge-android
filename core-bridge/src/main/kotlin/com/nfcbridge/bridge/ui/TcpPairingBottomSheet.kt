@@ -29,9 +29,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
@@ -139,14 +142,18 @@ fun TcpPairingBottomSheet(
         containerColor = NfcTheme.colors.canvasDark,
         tonalElevation = 0.dp,
         modifier = modifier
+            .statusBarsPadding()
+            .padding(top = 16.dp)
     ) {
         CompositionLocalProvider(
             LocalConfiguration provides parentConfig,
             LocalContext provides parentContext
         ) {
+            val scrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(scrollState)
                     .animateContentSize(
                         animationSpec = spring(
                             dampingRatio = 0.82f,
