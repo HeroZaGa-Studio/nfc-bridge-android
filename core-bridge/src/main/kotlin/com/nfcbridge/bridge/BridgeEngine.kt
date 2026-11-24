@@ -61,11 +61,9 @@ class BridgeEngine(
             transport.connectionState.collect { state ->
                 when (state) {
                     is ConnectionState.Connected -> {
-                        val status = if (_isPaused.value) LedStatus.AMBER else LedStatus.GREEN
-                        _ledStatus.value = status
-                        profileRepository.updateActiveStatus(
-                            if (_isPaused.value) LedState.PAUSED else LedState.CONNECTED
-                        )
+                        // El socket está abierto, pero esperamos HELLO_ACK para confirmar enlace 100%
+                        _ledStatus.value = LedStatus.AMBER
+                        profileRepository.updateActiveStatus(LedState.PAUSED)
                         sendHello()
                     }
                     is ConnectionState.Connecting -> {
@@ -73,8 +71,11 @@ class BridgeEngine(
                         profileRepository.updateActiveStatus(LedState.PAUSED)
                     }
                     is ConnectionState.Disconnected -> {
-                        _ledStatus.value = LedStatus.RED
-                        profileRepository.updateActiveStatus(LedState.DISCONNECTED)
+                        val wasConnected = _ledStatus.value == LedStatus.GREEN
+                        _ledStatus.value = if (wasConnected) LedStatus.AMBER else LedStatus.RED
+                        profileRepository.updateActiveStatus(
+                            if (wasConnected) LedState.PAUSED else LedState.DISCONNECTED
+                        )
                     }
                     is ConnectionState.Error -> {
                         _ledStatus.value = LedStatus.RED
@@ -190,6 +191,24 @@ class BridgeEngine(
                         sendTransceiveResponse(frame.sequenceId, TransceiveStatus.TRANSCEIVE_FAILED, ByteArray(0))
                     }
                 }
+            }
+            MessageType.HELLO_ACK -> {
+                // Handshake bidireccional confirmado: extraer nombre de la PC del payload
+                val payloadStr = frame.payload.toString(Charsets.UTF_8)
+                val pcName = Regex(""""pc_name"\s*:\s*"([^"]+)"""")
+                    .find(payloadStr)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?.takeIf { it.isNotBlank() }
+
+                if (pcName != null) {
+                    profileRepository.updateActiveName(pcName)
+                }
+                val finalStatus = if (_isPaused.value) LedStatus.AMBER else LedStatus.GREEN
+                _ledStatus.value = finalStatus
+                profileRepository.updateActiveStatus(
+                    if (_isPaused.value) LedState.PAUSED else LedState.CONNECTED
+                )
             }
             MessageType.HEARTBEAT -> {
                 // Responder con HEARTBEAT_ACK reflejando el mismo sequenceId

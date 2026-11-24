@@ -60,7 +60,7 @@ class BridgeEngineTest {
     }
 
     @Test
-    fun `when transport connects LED turns GREEN and sends HELLO_SYN`() = testScope.runTest {
+    fun `when transport connects LED turns AMBER and sends HELLO_SYN, turns GREEN on HELLO_ACK`() = testScope.runTest {
         val fakeTransport = FakeBridgeTransport()
         val nfcManager = NfcReaderManager(scope = this)
         val engine = BridgeEngine(nfcManager, fakeTransport, scope = this)
@@ -68,12 +68,23 @@ class BridgeEngineTest {
         engine.start()
         assertThat(engine.ledStatus.value).isEqualTo(LedStatus.RED)
 
-        // Simular conexión establecida
+        // Simular conexión establecida (esperando handshake)
         fakeTransport._state.value = ConnectionState.Connected("192.168.1.100:45362")
 
-        assertThat(engine.ledStatus.value).isEqualTo(LedStatus.GREEN)
+        assertThat(engine.ledStatus.value).isEqualTo(LedStatus.AMBER)
         assertThat(fakeTransport.sentFrames).hasSize(1)
         assertThat(fakeTransport.sentFrames[0].type).isEqualTo(MessageType.HELLO_SYN)
+
+        // Simular respuesta HELLO_ACK desde PC
+        val helloAck = NfcBridgeFrame(
+            type = MessageType.HELLO_ACK,
+            sequenceId = 1,
+            payload = """{"pc_name":"Master PC Race","status":"ready"}""".toByteArray(Charsets.UTF_8)
+        )
+        fakeTransport._incoming.emit(helloAck)
+
+        assertThat(engine.ledStatus.value).isEqualTo(LedStatus.GREEN)
+        assertThat(engine.profileRepository.activeProfile.value?.name).isEqualTo("Master PC Race")
 
         engine.stop()
     }
@@ -86,6 +97,13 @@ class BridgeEngineTest {
 
         engine.start()
         fakeTransport._state.value = ConnectionState.Connected("127.0.0.1:45362")
+        fakeTransport._incoming.emit(
+            NfcBridgeFrame(
+                type = MessageType.HELLO_ACK,
+                sequenceId = 1,
+                payload = """{"pc_name":"Master PC Race","status":"ready"}""".toByteArray(Charsets.UTF_8)
+            )
+        )
         assertThat(engine.ledStatus.value).isEqualTo(LedStatus.GREEN)
 
         engine.setPaused(true)

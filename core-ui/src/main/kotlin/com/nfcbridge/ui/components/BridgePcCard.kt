@@ -187,7 +187,7 @@ fun BridgePcCard(
                             )
                         }
 
-                        // Línea 2: ID + Insignia Prioridad USB (diseño exacto y altura compacta)
+                        // Línea 2: ID + Píldora del método de vinculación / transporte
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -204,11 +204,26 @@ fun BridgePcCard(
                                     shape = RoundedCornerShape(9999.dp)
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.usb_priority_badge),
+                                        text = stringResource(R.string.transport_badge_usb),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = NfcTheme.colors.onAccent,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                         fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            } else if (!transportDesc.isNullOrBlank()) {
+                                Surface(
+                                    color = NfcTheme.colors.accent.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(9999.dp),
+                                    border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.35f))
+                                ) {
+                                    Text(
+                                        text = transportDesc,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = NfcTheme.colors.accent,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        fontWeight = FontWeight.Medium,
                                         fontSize = 11.sp
                                     )
                                 }

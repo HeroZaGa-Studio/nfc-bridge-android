@@ -18,6 +18,8 @@ class PcProfileRepository {
     private val _activeProfile = MutableStateFlow<PcProfile?>(null)
     val activeProfile: StateFlow<PcProfile?> = _activeProfile.asStateFlow()
 
+    private var previousProfileBeforeUsb: PcProfile? = null
+
     fun selectProfile(id: String) {
         val found = _savedProfiles.value.find { it.id == id }
         if (found != null) {
@@ -48,37 +50,77 @@ class PcProfileRepository {
     }
 
     fun setUsbPriority(active: Boolean) {
-        val current = _activeProfile.value ?: _savedProfiles.value.firstOrNull()
-        if (current != null) {
-            _activeProfile.value = current.copy(
-                isUsbPrioritized = active,
-                transportType = if (active) TransportType.USB else TransportType.TCP
-            )
-        } else if (active) {
-            val usbProfile = PcProfile(
-                id = "USB-DEVICE",
-                name = "PC (USB)",
-                osType = OsType.WINDOWS,
+        if (active) {
+            if (_activeProfile.value?.isUsbPrioritized != true) {
+                previousProfileBeforeUsb = _activeProfile.value
+            }
+            val existing = _activeProfile.value
+            val usbSession = PcProfile(
+                id = existing?.id ?: "USB-SESSION",
+                name = existing?.name ?: "PC (USB)",
+                osType = existing?.osType ?: OsType.WINDOWS,
                 lastUsedEndpoint = "127.0.0.1",
                 lastPort = 45362,
                 transportType = TransportType.USB,
                 isUsbPrioritized = true,
                 status = LedState.CONNECTED
             )
-            addOrUpdateProfile(usbProfile)
+            _activeProfile.value = usbSession
+        } else {
+            val restored = previousProfileBeforeUsb ?: _savedProfiles.value.firstOrNull() ?: _activeProfile.value?.copy(isUsbPrioritized = false)
+            previousProfileBeforeUsb = null
+            _activeProfile.value = restored?.copy(isUsbPrioritized = false)
         }
     }
 
     fun selectTransportType(type: TransportType) {
         val current = _activeProfile.value ?: _savedProfiles.value.firstOrNull() ?: return
-        _activeProfile.value = current.copy(
+        val updated = current.copy(
             transportType = type,
             isUsbPrioritized = (type == TransportType.USB)
         )
+        _activeProfile.value = updated
+        val list = _savedProfiles.value.toMutableList()
+        val index = list.indexOfFirst { it.id == updated.id }
+        if (index != -1) {
+            list[index] = updated
+            _savedProfiles.value = list
+        }
     }
 
     fun updateActiveStatus(status: LedState) {
-        _activeProfile.value = _activeProfile.value?.copy(status = status)
+        val current = _activeProfile.value ?: return
+        val updated = current.copy(status = status)
+        _activeProfile.value = updated
+        val list = _savedProfiles.value.toMutableList()
+        val index = list.indexOfFirst { it.id == updated.id }
+        if (index != -1) {
+            list[index] = updated
+            _savedProfiles.value = list
+        }
+    }
+
+    fun updateActiveName(name: String) {
+        if (name.isBlank()) return
+        val current = _activeProfile.value
+        val updated = if (current != null) {
+            current.copy(name = name)
+        } else {
+            PcProfile(
+                id = java.util.UUID.randomUUID().toString().take(8).uppercase(),
+                name = name,
+                osType = OsType.WINDOWS,
+                transportType = TransportType.TCP,
+                status = LedState.CONNECTED
+            )
+        }
+        _activeProfile.value = updated
+        val list = _savedProfiles.value.toMutableList()
+        val index = list.indexOfFirst { it.id == updated.id }
+        if (index != -1) {
+            list[index] = updated
+            _savedProfiles.value = list
+        }
     }
 
     companion object {

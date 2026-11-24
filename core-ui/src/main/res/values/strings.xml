@@ -323,4 +323,13 @@
     <string name="pair_manual_ip_hint">PC IP Address (e.g. 192.168.1.50)</string>
     <string name="pair_pc_name_hint">PC Name (e.g. My Windows PC)</string>
     <string name="pair_connect_button">Pair &amp; Connect</string>
+    <string name="action_reconnect">Reconnect</string>
+    <string name="action_choose_other_pc">Choose another PC</string>
+    <string name="warn_no_sync_pc_title">NFC Bridge not detected on PC</string>
+    <string name="warn_no_sync_pc_desc">Make sure NFC Bridge Sync is open on your PC and the driver is installed.</string>
+    <string name="warn_connect_usb_cable">Connect the USB cable between your phone and PC.</string>
+    <string name="transport_badge_usb">USB Cable • &lt;1 ms</string>
+    <string name="transport_badge_tcp">Local Network (TCP)</string>
+    <string name="transport_badge_bluetooth">Bluetooth</string>
+    <string name="transport_badge_wifi_direct">Wi-Fi Direct</string>
 </resources>

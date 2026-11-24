@@ -14,6 +14,11 @@ import com.nfcbridge.ui.R
 @RequiresApi(Build.VERSION_CODES.N)
 class BridgeTileService : TileService() {
 
+    override fun onTileAdded() {
+        super.onTileAdded()
+        updateTileState(isActive = false)
+    }
+
     override fun onStartListening() {
         super.onStartListening()
         updateTileState(isActive = false)

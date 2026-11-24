@@ -107,6 +107,9 @@ fun BridgeScreenContent(
     var showPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showComputersSheet by rememberSaveable { mutableStateOf(false) }
     var showManualPairDialog by rememberSaveable { mutableStateOf(false) }
+    var showUsbWarningDialog by rememberSaveable { mutableStateOf(false) }
+    var usbWarningTitle by rememberSaveable { mutableStateOf("") }
+    var usbWarningMessage by rememberSaveable { mutableStateOf("") }
 
     val scope = rememberCoroutineScope()
     val isInspection = androidx.compose.ui.platform.LocalInspectionMode.current
@@ -177,7 +180,7 @@ fun BridgeScreenContent(
         }
     }
 
-    val isConnected = ((connectionState is ConnectionState.Connected || activeProfile?.status == LedState.CONNECTED) && activeProfile != null) || isInspection
+    val isConnected = ((connectionState is ConnectionState.Connected || activeProfile?.status == LedState.CONNECTED) && activeProfile != null && ledStatus == LedStatus.GREEN) || isInspection
     val isUsbPrioritized = activeProfile?.isUsbPrioritized == true
 
     val ledState = when (ledStatus) {
@@ -466,24 +469,75 @@ fun BridgeScreenContent(
                                 }
                             }
                         } else {
-                            // Estado Desconectado de un perfil guardado
-                            Button(
-                                onClick = { showPairingSheet = true },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(52.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = NfcTheme.colors.accent,
-                                    contentColor = NfcTheme.colors.onAccent
-                                )
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.pair_computer_button),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 16.sp
-                                )
+                            // Estado Desconectado o interrumpido
+                            if (activeProfile != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            val profile = activeProfile ?: return@Button
+                                            scope.launch {
+                                                engine.transport.connect(profile.lastUsedEndpoint, profile.lastPort)
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .weight(1.1f)
+                                            .height(52.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = NfcTheme.colors.accent,
+                                            contentColor = NfcTheme.colors.onAccent
+                                        )
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.action_reconnect),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 15.sp
+                                        )
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { showComputersSheet = true },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(52.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = NfcTheme.colors.surfaceCard,
+                                            contentColor = NfcTheme.colors.textPrimary
+                                        )
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.action_choose_other_pc),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontSize = 13.5.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            } else {
+                                Button(
+                                    onClick = { showPairingSheet = true },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = NfcTheme.colors.accent,
+                                        contentColor = NfcTheme.colors.onAccent
+                                    )
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.pair_computer_button),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 16.sp
+                                    )
+                                }
                             }
                         }
                     }
@@ -527,19 +581,25 @@ fun BridgeScreenContent(
                     onSelectTransport = { transportType ->
                         showPairingSheet = false
                         if (transportType == TransportType.USB) {
-                            val usbProfile = PcProfile(
-                                id = "USB-" + UUID.randomUUID().toString().take(6).uppercase(),
-                                name = "PC (USB)",
-                                osType = OsType.WINDOWS,
-                                transportType = TransportType.USB,
-                                lastUsedEndpoint = "127.0.0.1",
-                                lastPort = 45362,
-                                isUsbPrioritized = true
-                            )
-                            engine.profileRepository.addOrUpdateProfile(usbProfile)
-                            engine.profileRepository.selectProfile(usbProfile.id)
-                            scope.launch {
-                                engine.transport.connect("127.0.0.1", 45362)
+                            val batteryIntent = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+                            val plugged = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, -1) ?: -1
+                            val isPlugged = (plugged == android.os.BatteryManager.BATTERY_PLUGGED_USB || plugged == android.os.BatteryManager.BATTERY_PLUGGED_AC)
+
+                            if (!isPlugged) {
+                                usbWarningTitle = context.getString(R.string.pairing_usb_cable)
+                                usbWarningMessage = context.getString(R.string.warn_connect_usb_cable)
+                                showUsbWarningDialog = true
+                            } else {
+                                scope.launch {
+                                    val connected = engine.transport.connect("127.0.0.1", 45362)
+                                    if (connected) {
+                                        engine.profileRepository.setUsbPriority(true)
+                                    } else {
+                                        usbWarningTitle = context.getString(R.string.warn_no_sync_pc_title)
+                                        usbWarningMessage = context.getString(R.string.warn_no_sync_pc_desc)
+                                        showUsbWarningDialog = true
+                                    }
+                                }
                             }
                         } else {
                             showManualPairDialog = true
@@ -594,7 +654,8 @@ fun BridgeScreenContent(
                                         transportType = TransportType.TCP,
                                         lastUsedEndpoint = inputPcIp.trim(),
                                         lastPort = port,
-                                        isUsbPrioritized = false
+                                        isUsbPrioritized = false,
+                                        status = LedState.DISCONNECTED
                                     )
                                     engine.profileRepository.addOrUpdateProfile(newProfile)
                                     engine.profileRepository.selectProfile(newProfile.id)
@@ -621,6 +682,38 @@ fun BridgeScreenContent(
                 )
             }
 
+            // Diálogo de Advertencia USB
+            if (showUsbWarningDialog) {
+                AlertDialog(
+                    onDismissRequest = { showUsbWarningDialog = false },
+                    title = {
+                        Text(
+                            text = usbWarningTitle,
+                            color = NfcTheme.colors.textPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = usbWarningMessage,
+                            color = NfcTheme.colors.textMuted
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = { showUsbWarningDialog = false },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NfcTheme.colors.accent,
+                                contentColor = NfcTheme.colors.onAccent
+                            )
+                        ) {
+                            Text(stringResource(R.string.action_accept))
+                        }
+                    },
+                    containerColor = NfcTheme.colors.surfaceCard
+                )
+            }
+
             // BottomSheet "Mis Computadoras"
             if (showComputersSheet) {
                 ComputersBottomSheet(
@@ -628,6 +721,12 @@ fun BridgeScreenContent(
                     activeProfileId = activeProfile?.id,
                     onSelectProfile = { id ->
                         engine.profileRepository.selectProfile(id)
+                        val target = savedProfiles.find { it.id == id }
+                        if (target != null) {
+                            scope.launch {
+                                engine.transport.connect(target.lastUsedEndpoint, target.lastPort)
+                            }
+                        }
                         showComputersSheet = false
                     },
                     onDeleteProfile = { id ->
