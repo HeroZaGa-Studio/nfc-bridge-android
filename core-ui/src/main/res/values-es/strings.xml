@@ -279,6 +279,10 @@
     <string name="conn_section_android">Integración con Android</string>
     <string name="conn_quick_tile">Botón en Centro de Notificaciones</string>
     <string name="conn_quick_tile_desc">Añadir acceso rápido (Quick Tile) al panel de ajustes rápidos de Android</string>
+    <string name="quick_tile_dialog_title">Acceso rápido en Notificaciones</string>
+    <string name="quick_tile_dialog_desc">Puedes activar o pausar el lector NFC directamente desde el Centro de Control o panel de ajustes rápidos de Android sin tener que abrir la aplicación.\n\nPara añadirlo manualmente:\n1. Desliza hacia abajo la barra de notificaciones.\n2. Toca el icono de editar (lápiz).\n3. Arrastra la tarjeta \"NFC Bridge\" a tus accesos activos.</string>
+    <string name="quick_tile_preview_subtitle">Acceso rápido</string>
+    <string name="quick_tile_btn_request">Añadir automáticamente</string>
     <string name="conn_battery_opt">Optimización de batería</string>
     <string name="conn_battery_opt_desc">Excluir la app del ahorro agresivo del sistema para evitar suspensiones en segundo plano</string>
     <string name="diag_section_diagnostics">Diagnóstico</string>

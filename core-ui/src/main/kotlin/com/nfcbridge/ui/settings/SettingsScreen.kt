@@ -9,14 +9,19 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
@@ -25,8 +30,12 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,7 +48,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.DeviceNameBottomSheet
@@ -64,6 +75,7 @@ fun SettingsScreen(
     var editedDeviceName by rememberSaveable { mutableStateOf(settingsState.deviceName) }
     var showAntennaDialog by rememberSaveable { mutableStateOf(false) }
     var showLogsDialog by rememberSaveable { mutableStateOf(false) }
+    var showQuickTileDialog by rememberSaveable { mutableStateOf(false) }
 
     // Manejo de gestos táctiles de retroceso (Back gesture)
     BackHandler(enabled = true) {
@@ -166,20 +178,7 @@ fun SettingsScreen(
                             showDeviceNameDialog = true
                         },
                         onQuickTileClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                try {
-                                    val statusBarManager = context.getSystemService(android.app.StatusBarManager::class.java)
-                                    val component = android.content.ComponentName(context, "com.nfcbridge.bridge.service.BridgeTileService")
-                                    statusBarManager?.requestAddTileService(
-                                        component,
-                                        "NFC Bridge",
-                                        android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_symbols_nfc),
-                                        context.mainExecutor
-                                    ) {}
-                                } catch (_: Exception) {}
-                            } else {
-                                Toast.makeText(context, context.getString(R.string.conn_quick_tile_desc), Toast.LENGTH_LONG).show()
-                            }
+                            showQuickTileDialog = true
                         },
                         onBatteryOptimizationClick = {
                             var launched = false
@@ -327,6 +326,121 @@ fun SettingsScreen(
                 confirmButton = {
                     TextButton(onClick = { showLogsDialog = false }) {
                         Text(stringResource(R.string.action_close), color = NfcTheme.colors.accent)
+                    }
+                },
+                containerColor = NfcTheme.colors.surfaceCard
+            )
+        }
+
+        // Diálogo informativo y de configuración para el Quick Tile
+        if (showQuickTileDialog) {
+            AlertDialog(
+                onDismissRequest = { showQuickTileDialog = false },
+                title = {
+                    Text(
+                        text = stringResource(R.string.quick_tile_dialog_title),
+                        color = NfcTheme.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                text = {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.padding(top = 4.dp)
+                    ) {
+                        // Tarjeta de vista previa con diseño oscuro nativo de la app
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = NfcTheme.colors.surfaceElevated,
+                            border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .background(NfcTheme.colors.accentSoft, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_symbols_nfc),
+                                        contentDescription = null,
+                                        tint = NfcTheme.colors.accent,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "NFC Bridge",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NfcTheme.colors.textPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.quick_tile_preview_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NfcTheme.colors.textMuted
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(R.string.quick_tile_dialog_desc),
+                            color = NfcTheme.colors.textMuted,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                },
+                confirmButton = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Button(
+                            onClick = {
+                                showQuickTileDialog = false
+                                try {
+                                    val statusBarManager = context.getSystemService(android.app.StatusBarManager::class.java)
+                                    val component = android.content.ComponentName(context, "com.nfcbridge.bridge.service.BridgeTileService")
+                                    statusBarManager?.requestAddTileService(
+                                        component,
+                                        "NFC Bridge",
+                                        android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_symbols_nfc),
+                                        context.mainExecutor
+                                    ) {}
+                                } catch (_: Exception) {}
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NfcTheme.colors.accent,
+                                contentColor = NfcTheme.colors.onAccent
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(stringResource(R.string.quick_tile_btn_request))
+                        }
+                    } else {
+                        Button(
+                            onClick = { showQuickTileDialog = false },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NfcTheme.colors.accent,
+                                contentColor = NfcTheme.colors.onAccent
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(stringResource(R.string.action_accept))
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showQuickTileDialog = false }) {
+                        Text(
+                            text = stringResource(R.string.action_close),
+                            color = NfcTheme.colors.textMuted
+                        )
                     }
                 },
                 containerColor = NfcTheme.colors.surfaceCard

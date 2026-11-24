@@ -273,6 +273,10 @@
     <string name="conn_section_android">Android integration</string>
     <string name="conn_quick_tile">Notification Center Quick Tile</string>
     <string name="conn_quick_tile_desc">Add shortcut to Android quick settings panel</string>
+    <string name="quick_tile_dialog_title">Quick Settings Tile</string>
+    <string name="quick_tile_dialog_desc">You can activate or pause the NFC reader directly from your Android Quick Settings panel without opening the app.\n\nTo add it manually:\n1. Swipe down the notification shade.\n2. Tap the edit (pencil) icon.\n3. Drag the \"NFC Bridge\" tile into your active tiles.</string>
+    <string name="quick_tile_preview_subtitle">Quick Setting</string>
+    <string name="quick_tile_btn_request">Add automatically</string>
     <string name="conn_battery_opt">Battery optimization</string>
     <string name="conn_battery_opt_desc">Exclude app from aggressive system power saving to prevent background drops</string>
     <string name="diag_section_diagnostics">Diagnostics</string>

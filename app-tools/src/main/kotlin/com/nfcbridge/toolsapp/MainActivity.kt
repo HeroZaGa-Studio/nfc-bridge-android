@@ -190,6 +190,18 @@ class MainActivity : ComponentActivity() {
                 AppThemeMode.DARK -> true
             }
 
+            LaunchedEffect(settingsState.pureBlackBackground, isDarkTheme) {
+                val window = this@MainActivity.window
+                if (settingsState.pureBlackBackground && isDarkTheme) {
+                    window.statusBarColor = android.graphics.Color.BLACK
+                    window.navigationBarColor = android.graphics.Color.BLACK
+                } else {
+                    val barColor = if (isDarkTheme) android.graphics.Color.parseColor("#0A0D14") else android.graphics.Color.parseColor("#F8F9FA")
+                    window.statusBarColor = barColor
+                    window.navigationBarColor = barColor
+                }
+            }
+
             CompositionLocalProvider(
                 LocalConfiguration provides localizedConfiguration,
                 LocalContext provides localizedContext

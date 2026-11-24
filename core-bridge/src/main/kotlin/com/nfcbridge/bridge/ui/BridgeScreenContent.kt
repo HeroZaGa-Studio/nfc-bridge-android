@@ -199,19 +199,41 @@ fun BridgeScreenContent(
         LedStatus.RED -> LedState.DISCONNECTED
     }
 
+    val activity = context as? Activity
+    androidx.compose.runtime.DisposableEffect(showSleepMode) {
+        val window = activity?.window
+        if (window != null) {
+            val originalStatusBarColor = window.statusBarColor
+            val originalNavBarColor = window.navigationBarColor
+            if (showSleepMode) {
+                window.statusBarColor = android.graphics.Color.BLACK
+                window.navigationBarColor = android.graphics.Color.BLACK
+            }
+            onDispose {
+                window.statusBarColor = originalStatusBarColor
+                window.navigationBarColor = originalNavBarColor
+            }
+        } else {
+            onDispose {}
+        }
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = NfcTheme.colors.canvasDark
+        containerColor = if (showSleepMode) Color.Black else NfcTheme.colors.canvasDark
     ) { innerPadding ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+            modifier = Modifier.fillMaxSize()
         ) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(innerPadding)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = if (activeProfile == null) Arrangement.Top else Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -571,19 +593,21 @@ fun BridgeScreenContent(
                 }
             }
 
-            // Capa de Modo Reposo AMOLED
+            // Capa de Modo Reposo AMOLED (Cubre el 100% absoluto de la pantalla de borde a borde)
             AnimatedVisibility(
                 visible = showSleepMode,
                 enter = fadeIn(),
-                exit = fadeOut()
+                exit = fadeOut(),
+                modifier = Modifier.fillMaxSize()
             ) {
                 OledSleepCanvas(
                     onDismissRequest = { showSleepMode = false },
                     pcName = activeProfile?.name ?: "Sin PC"
                 )
             }
+        }
 
-            // Fijación estricta de pantalla (App Pinning) en Modo Reposo
+        // Fijación estricta de pantalla (App Pinning) en Modo Reposo
             androidx.compose.runtime.LaunchedEffect(showSleepMode, settingsState.strictPinning) {
                 val activity = context as? Activity
                 if (activity != null && settingsState.strictPinning) {
