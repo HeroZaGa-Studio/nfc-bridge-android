@@ -269,6 +269,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        settingsRepository.refreshDeviceName()
         val isEnabled = (nfcAdapter?.isEnabled == true)
         settingsRepository.updateNfcHardwareState(nfcAdapter != null, isEnabled)
         if (isEnabled) {

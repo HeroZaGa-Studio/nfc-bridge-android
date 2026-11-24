@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -76,20 +77,42 @@ fun DeviceNameBottomSheet(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Encabezado
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = stringResource(R.string.dialog_device_name_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = NfcTheme.colors.textPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 20.sp
-                    )
-                    Text(
-                        text = stringResource(R.string.dialog_device_name_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NfcTheme.colors.textMuted,
-                        fontSize = 14.sp
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dialog_device_name_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = NfcTheme.colors.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 20.sp
+                        )
+                        Text(
+                            text = stringResource(R.string.dialog_device_name_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NfcTheme.colors.textMuted,
+                            fontSize = 14.sp
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            onSaveName("")
+                            onDismissRequest()
+                        }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.custom_color_reset),
+                            color = NfcTheme.colors.accent,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))

@@ -32,49 +32,94 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    private fun detectDeviceName(): String {
-        // 1. Xiaomi / HyperOS / MIUI: nombre personalizado por el usuario (Ajustes > Acerca del teléfono > Nombre del dispositivo)
-        try {
-            val sysName = Settings.System.getString(context.contentResolver, "device_name")
-            if (!sysName.isNullOrBlank()) return sysName
-        } catch (_: Exception) {}
+    private fun isGenericModel(name: String?): Boolean {
+        if (name.isNullOrBlank()) return true
+        val trimmed = name.trim()
+        if (trimmed.equals("Mi Celular Android", ignoreCase = true)) return true
+        if (trimmed.equals(Build.MODEL, ignoreCase = true)) return true
+        if (trimmed.equals(Build.DEVICE, ignoreCase = true)) return true
+        if (trimmed.equals(Build.PRODUCT, ignoreCase = true)) return true
+        if (trimmed.equals("POCO X6 Pro 5G", ignoreCase = true)) return true
+        if (trimmed.equals("POCO 2311DRK48G", ignoreCase = true)) return true
+        if (trimmed.equals("2311DRK48G", ignoreCase = true)) return true
+        val brand = Build.BRAND
+        if (trimmed.equals(brand, ignoreCase = true)) return true
+        val marketProp = getSystemProperty("ro.product.marketname")
+        if (!marketProp.isNullOrBlank() && trimmed.equals(marketProp, ignoreCase = true)) return true
+        return false
+    }
 
-        // 2. Propiedad de sistema persistente de Xiaomi/MIUI para el nombre del dispositivo
-        val persistName = getSystemProperty("persist.sys.device_name")
-        if (!persistName.isNullOrBlank()) return persistName
-
-        // 3. Nombre asignado en Ajustes de Bluetooth o conexión
+    fun detectDeviceName(): String {
+        // 1. BluetoothAdapter local name (nombre configurado en Ajustes de Bluetooth de Android)
         try {
             val btAdapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
             val btName = btAdapter?.name
-            if (!btName.isNullOrBlank()) return btName
+            if (!btName.isNullOrBlank() && !isGenericModel(btName)) return btName.trim()
         } catch (_: Exception) {}
 
-        // 4. Settings.Secure "bluetooth_name"
-        try {
-            val name = Settings.Secure.getString(context.contentResolver, "bluetooth_name")
-            if (!name.isNullOrBlank()) return name
-        } catch (_: Exception) {}
-
-        // 5. Settings.System "bluetooth_name"
+        // 2. Settings.System "bluetooth_name"
         try {
             val name = Settings.System.getString(context.contentResolver, "bluetooth_name")
-            if (!name.isNullOrBlank()) return name
+            if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
         } catch (_: Exception) {}
 
-        // 6. Settings.Global "device_name" (Estándar AOSP)
+        // 3. Settings.Secure "bluetooth_name"
+        try {
+            val name = Settings.Secure.getString(context.contentResolver, "bluetooth_name")
+            if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
+        } catch (_: Exception) {}
+
+        // 4. Settings.Global "bluetooth_name"
+        try {
+            val name = Settings.Global.getString(context.contentResolver, "bluetooth_name")
+            if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
+        } catch (_: Exception) {}
+
+        // 5. System Properties de Bluetooth (Android bluetooth stack)
+        val netBtName = getSystemProperty("net.bt.name")
+        if (!netBtName.isNullOrBlank() && !isGenericModel(netBtName)) return netBtName.trim()
+
+        val persistBtName = getSystemProperty("persist.bluetooth.name")
+        if (!persistBtName.isNullOrBlank() && !isGenericModel(persistBtName)) return persistBtName.trim()
+
+        // 6. Settings.Global "device_name" (Estándar AOSP donde escribe BluetoothSettings)
         try {
             val name = Settings.Global.getString(context.contentResolver, "device_name")
-            if (!name.isNullOrBlank()) return name
+            if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
         } catch (_: Exception) {}
 
-        // 7. Settings.Secure "device_name"
+        // 7. Settings.System "device_name" (Xiaomi / HyperOS / MIUI Ajustes del sistema)
+        try {
+            val name = Settings.System.getString(context.contentResolver, "device_name")
+            if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
+        } catch (_: Exception) {}
+
+        // 8. Propiedad de sistema persistente de Xiaomi/MIUI/HyperOS
+        val persistName = getSystemProperty("persist.sys.device_name")
+        if (!persistName.isNullOrBlank() && !isGenericModel(persistName)) return persistName.trim()
+
+        // 9. Settings.Secure "device_name"
         try {
             val name = Settings.Secure.getString(context.contentResolver, "device_name")
-            if (!name.isNullOrBlank()) return name
+            if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
         } catch (_: Exception) {}
 
-        return "Mi Celular Android"
+        // 10. Fallback: cualquier valor no vacío obtenido de los proveedores de ajustes
+        try {
+            val btName = Settings.System.getString(context.contentResolver, "bluetooth_name")
+            if (!btName.isNullOrBlank()) return btName.trim()
+        } catch (_: Exception) {}
+        try {
+            val sysName = Settings.System.getString(context.contentResolver, "device_name")
+            if (!sysName.isNullOrBlank()) return sysName.trim()
+        } catch (_: Exception) {}
+        try {
+            val globalName = Settings.Global.getString(context.contentResolver, "device_name")
+            if (!globalName.isNullOrBlank()) return globalName.trim()
+        } catch (_: Exception) {}
+
+        val fallback = detectDeviceModel()
+        return if (fallback.isNotBlank()) fallback else "Mi Celular Android"
     }
 
     private fun detectDeviceModel(): String {
@@ -128,19 +173,13 @@ class SettingsRepository(private val context: Context) {
 
         val detectedModel = detectDeviceModel()
         val detectedName = detectDeviceName()
+        val isCustomOverride = prefs.getBoolean("device_name_custom_override", false)
         val savedName = prefs.getString("device_name", null)
 
-        // Si el valor guardado es el modelo genérico o no está inicializado, actualizarlo con el nombre personalizado del usuario
-        val isGenericOrModel = savedName.isNullOrBlank() ||
-                savedName.equals(detectedModel, ignoreCase = true) ||
-                savedName.equals(Build.MODEL, ignoreCase = true) ||
-                savedName.equals("POCO X6 Pro 5G", ignoreCase = true) ||
-                savedName == "Mi Celular Android"
-
-        val deviceName = if (isGenericOrModel && detectedName.isNotBlank() && detectedName != "Mi Celular Android") {
-            detectedName
+        val deviceName = if (isCustomOverride && !savedName.isNullOrBlank() && !isGenericModel(savedName)) {
+            savedName
         } else {
-            savedName ?: detectedName
+            detectedName
         }
 
         val deviceModel = detectedModel
@@ -181,27 +220,51 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun updateSettings(newSettings: AppSettingsState) {
-        _settingsState.value = newSettings
-        prefs.edit()
-            .putString("theme_mode", newSettings.themeMode.name)
-            .putBoolean("dynamic_colors", newSettings.dynamicColors)
-            .putString("accent_hex", newSettings.accentHex)
-            .putBoolean("pure_black_background", newSettings.pureBlackBackground)
-            .putString("language", newSettings.language)
-            .putBoolean("activate_on_face_down", newSettings.activateOnFaceDown)
-            .putBoolean("deactivate_on_face_up", newSettings.deactivateOnFaceUp)
-            .putBoolean("strict_pinning", newSettings.strictPinning)
-            .putBoolean("pure_black_oled", newSettings.pureBlackOled)
-            .putBoolean("vibrate_on_tag", newSettings.vibrateOnTag)
-            .putBoolean("sound_confirmation", newSettings.soundConfirmation)
-            .putBoolean("read_when_minimized", newSettings.readWhenMinimized)
-            .putBoolean("read_only_mode", newSettings.readOnlyMode)
-            .putBoolean("auto_reconnect", newSettings.autoReconnect)
-            .putBoolean("auto_usb_priority", newSettings.autoUsbPriority)
-            .putString("device_name", newSettings.deviceName)
-            .putString("mobile_id", newSettings.mobileId)
-            .putString("recent_colors", newSettings.recentColors.joinToString(","))
-            .commit()
+        val detected = detectDeviceName()
+        val isCustom = newSettings.deviceName.isNotBlank() &&
+                !newSettings.deviceName.equals(detected, ignoreCase = true) &&
+                !isGenericModel(newSettings.deviceName)
+
+        val finalDeviceName = if (isCustom) newSettings.deviceName.trim() else detected
+        val updatedState = newSettings.copy(deviceName = finalDeviceName)
+        _settingsState.value = updatedState
+
+        val editor = prefs.edit()
+            .putString("theme_mode", updatedState.themeMode.name)
+            .putBoolean("dynamic_colors", updatedState.dynamicColors)
+            .putString("accent_hex", updatedState.accentHex)
+            .putBoolean("pure_black_background", updatedState.pureBlackBackground)
+            .putString("language", updatedState.language)
+            .putBoolean("activate_on_face_down", updatedState.activateOnFaceDown)
+            .putBoolean("deactivate_on_face_up", updatedState.deactivateOnFaceUp)
+            .putBoolean("strict_pinning", updatedState.strictPinning)
+            .putBoolean("pure_black_oled", updatedState.pureBlackOled)
+            .putBoolean("vibrate_on_tag", updatedState.vibrateOnTag)
+            .putBoolean("sound_confirmation", updatedState.soundConfirmation)
+            .putBoolean("read_when_minimized", updatedState.readWhenMinimized)
+            .putBoolean("read_only_mode", updatedState.readOnlyMode)
+            .putBoolean("auto_reconnect", updatedState.autoReconnect)
+            .putBoolean("auto_usb_priority", updatedState.autoUsbPriority)
+            .putBoolean("device_name_custom_override", isCustom)
+            .putString("mobile_id", updatedState.mobileId)
+            .putString("recent_colors", updatedState.recentColors.joinToString(","))
+
+        if (isCustom) {
+            editor.putString("device_name", finalDeviceName)
+        } else {
+            editor.remove("device_name")
+        }
+        editor.commit()
+    }
+
+    fun refreshDeviceName() {
+        val isCustomOverride = prefs.getBoolean("device_name_custom_override", false)
+        if (!isCustomOverride) {
+            val detected = detectDeviceName()
+            if (detected.isNotBlank() && detected != _settingsState.value.deviceName) {
+                _settingsState.value = _settingsState.value.copy(deviceName = detected)
+            }
+        }
     }
 
     fun addRecentColor(hex: String) {

@@ -326,6 +326,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        settingsRepository.refreshDeviceName()
         nfcManager.enableReaderMode(this, nfcAdapter)
         val usbFilter = IntentFilter().apply {
             addAction("android.hardware.usb.action.USB_STATE")
