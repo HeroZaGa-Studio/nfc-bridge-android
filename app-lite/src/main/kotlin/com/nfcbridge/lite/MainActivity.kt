@@ -4,11 +4,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.nfc.NfcAdapter
+import android.nfc.Tag
 import android.os.Build
 import android.os.Bundle
-import android.os.LocaleList
-import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -20,12 +20,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.nfcbridge.bridge.BridgeEngine
+import com.nfcbridge.bridge.model.PcProfileRepository
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.settings.SettingsRepository
+import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.bridge.ui.BridgeScreenContent
 import com.nfcbridge.ui.settings.AppThemeMode
 import com.nfcbridge.ui.theme.NfcBridgeTheme
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -76,11 +79,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val usbReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val action = intent?.action
+            if (action == "android.hardware.usb.action.USB_STATE") {
+                val connected = intent.getBooleanExtra("connected", false)
+                if (connected && settingsRepository.settingsState.value.autoUsbPriority) {
+                    bridgeEngine.scope.launch {
+                        val ok = bridgeEngine.transport.connect("127.0.0.1", 45362)
+                        if (ok) {
+                            bridgeEngine.profileRepository.setUsbPriority(true)
+                        }
+                    }
+                } else if (!connected && bridgeEngine.profileRepository.activeProfile.value?.isUsbPrioritized == true) {
+                    bridgeEngine.releaseUsbBridge()
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         settingsRepository = SettingsRepository(this)
-        bridgeEngine = BridgeEngine(nfcManager, usbTransport)
+        val profileRepository = PcProfileRepository(this)
+        bridgeEngine = BridgeEngine(
+            nfcManager = nfcManager,
+            transport = usbTransport,
+            profileRepository = profileRepository,
+            context = this
+        )
         bridgeEngine.start()
 
         // Sincronizar estado inicial del sensor NFC
@@ -88,11 +116,28 @@ class MainActivity : ComponentActivity() {
         val isEnabled = (nfcAdapter?.isEnabled == true)
         settingsRepository.updateNfcHardwareState(isAvailable, isEnabled)
 
+        handleNfcIntent(intent)
+
         setContent {
             val settingsState by settingsRepository.settingsState.collectAsState()
 
             LaunchedEffect(settingsState.language) {
                 updateLocaleConfiguration(settingsState.language)
+            }
+
+            LaunchedEffect(settingsState.autoReconnect) {
+                if (settingsState.autoReconnect) {
+                    val active = bridgeEngine.profileRepository.activeProfile.value
+                    if (active != null && active.transportType != TransportType.USB) {
+                        bridgeEngine.connect(active.lastUsedEndpoint, active.lastPort)
+                    }
+                }
+            }
+
+            LaunchedEffect(settingsState.vibrateOnTag, settingsState.soundConfirmation, settingsState.readOnlyMode) {
+                bridgeEngine.vibrateOnTag = settingsState.vibrateOnTag
+                bridgeEngine.soundConfirmation = settingsState.soundConfirmation
+                bridgeEngine.isReadOnlyMode = settingsState.readOnlyMode
             }
 
             val currentLocale = remember(settingsState.language) {
@@ -151,6 +196,33 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNfcIntent(intent)
+    }
+
+    private fun handleNfcIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action
+        if (action == NfcAdapter.ACTION_TECH_DISCOVERED ||
+            action == NfcAdapter.ACTION_TAG_DISCOVERED ||
+            action == NfcAdapter.ACTION_NDEF_DISCOVERED
+        ) {
+            val tag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(NfcAdapter.EXTRA_TAG, Tag::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(NfcAdapter.EXTRA_TAG)
+            }
+            if (tag != null) {
+                bridgeEngine.scope.launch {
+                    nfcManager.onTagDiscovered(tag)
+                }
+            }
+        }
+    }
+
     private fun updateLocaleConfiguration(languageCode: String) {
         val locale = when (languageCode) {
             "es" -> Locale("es")
@@ -182,13 +254,23 @@ class MainActivity : ComponentActivity() {
         }
         val filter = IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED)
         registerReceiver(nfcStateReceiver, filter)
+
+        val usbFilter = IntentFilter("android.hardware.usb.action.USB_STATE")
+        registerReceiver(usbReceiver, usbFilter)
+
+        handleNfcIntent(intent)
     }
 
     override fun onPause() {
         super.onPause()
-        nfcManager.disableReaderMode(this, nfcAdapter)
+        if (!settingsRepository.settingsState.value.readWhenMinimized) {
+            nfcManager.disableReaderMode(this, nfcAdapter)
+        }
         try {
             unregisterReceiver(nfcStateReceiver)
+        } catch (_: Exception) {}
+        try {
+            unregisterReceiver(usbReceiver)
         } catch (_: Exception) {}
     }
 

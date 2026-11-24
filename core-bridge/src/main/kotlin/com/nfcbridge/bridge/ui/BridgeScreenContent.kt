@@ -161,9 +161,11 @@ fun BridgeScreenContent(
             }
         }
 
-        // Sincronización del Modo Solo Lectura
-        androidx.compose.runtime.LaunchedEffect(settingsState.readOnlyMode) {
+        // Sincronización del Modo Solo Lectura, Vibración y Sonido
+        androidx.compose.runtime.LaunchedEffect(settingsState.readOnlyMode, settingsState.vibrateOnTag, settingsState.soundConfirmation) {
             engine.isReadOnlyMode = settingsState.readOnlyMode
+            engine.vibrateOnTag = settingsState.vibrateOnTag
+            engine.soundConfirmation = settingsState.soundConfirmation
         }
 
         // Sincronización con ForegroundService en segundo plano
@@ -180,7 +182,7 @@ fun BridgeScreenContent(
         }
     }
 
-    val isConnected = ((connectionState is ConnectionState.Connected || activeProfile?.status == LedState.CONNECTED) && activeProfile != null && ledStatus == LedStatus.GREEN) || isInspection
+    val hasActiveSession = ((connectionState is ConnectionState.Connected || activeProfile?.status == LedState.CONNECTED || (isPaused && activeProfile?.status == LedState.PAUSED)) && activeProfile != null && (ledStatus == LedStatus.GREEN || (isPaused && ledStatus == LedStatus.AMBER))) || isInspection
     val isUsbPrioritized = activeProfile?.isUsbPrioritized == true
 
     val ledState = when (ledStatus) {
@@ -284,20 +286,20 @@ fun BridgeScreenContent(
                     ) {
                         val statusText = when {
                             !settingsState.isNfcEnabled -> stringResource(R.string.bridge_nfc_disabled)
-                            !isConnected -> stringResource(R.string.bridge_status_disconnected)
+                            !hasActiveSession -> stringResource(R.string.bridge_status_disconnected)
                             isPaused -> stringResource(R.string.nfc_reader_paused)
                             else -> stringResource(R.string.nfc_reader_active)
                         }
 
                         val subtitleText = when {
                             !settingsState.isNfcEnabled -> stringResource(R.string.bridge_nfc_disabled_hint)
-                            !isConnected -> stringResource(R.string.no_computer_desc)
+                            !hasActiveSession -> stringResource(R.string.no_computer_desc)
                             isPaused -> stringResource(R.string.nfc_reader_paused_hint)
                             else -> stringResource(R.string.nfc_reader_ready_hint)
                         }
 
                         NfcRadarSignal(
-                            isActive = isConnected && settingsState.isNfcEnabled,
+                            isActive = hasActiveSession && settingsState.isNfcEnabled,
                             isPaused = isPaused,
                             isNfcEnabled = settingsState.isNfcEnabled,
                             statusText = statusText,
@@ -305,7 +307,7 @@ fun BridgeScreenContent(
                         )
 
                         // Píldora de estado de transporte (Stitch: sync_prioridad_usb)
-                        if (isConnected) {
+                        if (hasActiveSession) {
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(9999.dp))
@@ -347,7 +349,7 @@ fun BridgeScreenContent(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        if (isConnected) {
+                        if (hasActiveSession) {
                             // Fila de botones Pausar / Modo Reposo (Stitch: sync_conectado / sync_prioridad_usb)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -445,7 +447,7 @@ fun BridgeScreenContent(
                                 }
                             } else {
                                 OutlinedButton(
-                                    onClick = { engine.stop() },
+                                    onClick = { engine.disconnect() },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(52.dp),
@@ -478,9 +480,7 @@ fun BridgeScreenContent(
                                     Button(
                                         onClick = {
                                             val profile = activeProfile ?: return@Button
-                                            scope.launch {
-                                                engine.transport.connect(profile.lastUsedEndpoint, profile.lastPort)
-                                            }
+                                            engine.connect(profile.lastUsedEndpoint, profile.lastPort)
                                         },
                                         modifier = Modifier
                                             .weight(1.1f)
@@ -659,9 +659,7 @@ fun BridgeScreenContent(
                                     )
                                     engine.profileRepository.addOrUpdateProfile(newProfile)
                                     engine.profileRepository.selectProfile(newProfile.id)
-                                    scope.launch {
-                                        engine.transport.connect(newProfile.lastUsedEndpoint, newProfile.lastPort)
-                                    }
+                                    engine.connect(newProfile.lastUsedEndpoint, newProfile.lastPort)
                                     showManualPairDialog = false
                                 }
                             },

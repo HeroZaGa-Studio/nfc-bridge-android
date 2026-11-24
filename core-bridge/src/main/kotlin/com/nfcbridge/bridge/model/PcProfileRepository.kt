@@ -1,5 +1,7 @@
 package com.nfcbridge.bridge.model
 
+import android.content.Context
+import android.content.SharedPreferences
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.components.LedState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -7,10 +9,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Gestor en memoria y persistente de las computadoras emparejadas.
- * En un inicio limpio sin PC emparejada, la lista está vacía y el perfil activo es null.
+ * Gestor persistente en SharedPreferences de las computadoras emparejadas.
+ * Carga las sesiones guardadas al iniciar y las almacena automáticamente.
  */
-class PcProfileRepository {
+class PcProfileRepository(context: Context? = null) {
+
+    private val prefs: SharedPreferences? = context?.getSharedPreferences("nfc_bridge_profiles_prefs", Context.MODE_PRIVATE)
 
     private val _savedProfiles = MutableStateFlow<List<PcProfile>>(emptyList())
     val savedProfiles: StateFlow<List<PcProfile>> = _savedProfiles.asStateFlow()
@@ -20,14 +24,78 @@ class PcProfileRepository {
 
     private var previousProfileBeforeUsb: PcProfile? = null
 
+    init {
+        loadFromPrefs()
+    }
+
+    private fun loadFromPrefs() {
+        val raw = prefs?.getString("saved_profiles_json", null) ?: return
+        try {
+            val list = mutableListOf<PcProfile>()
+            val matches = Regex("""\{[^{}]+\}""").findAll(raw)
+            for (m in matches) {
+                val p = deserializeProfile(m.value)
+                if (p != null && p.transportType != TransportType.USB) {
+                    list.add(p)
+                }
+            }
+            _savedProfiles.value = list
+            val activeId = prefs.getString("active_profile_id", null)
+            _activeProfile.value = list.find { it.id == activeId } ?: list.firstOrNull()
+        } catch (_: Exception) {}
+    }
+
+    private fun persistProfiles() {
+        val p = prefs ?: return
+        val nonUsbProfiles = _savedProfiles.value.filter { it.transportType != TransportType.USB }
+        val jsonArray = nonUsbProfiles.joinToString(prefix = "[", postfix = "]") { serializeProfile(it) }
+        p.edit()
+            .putString("saved_profiles_json", jsonArray)
+            .putString("active_profile_id", _activeProfile.value?.id)
+            .apply()
+    }
+
+    private fun serializeProfile(p: PcProfile): String {
+        val safeName = p.name.replace("\"", "\\\"")
+        return """{"id":"${p.id}","name":"$safeName","osType":"${p.osType.name}","endpoint":"${p.lastUsedEndpoint}","port":${p.lastPort},"transport":"${p.transportType.name}"}"""
+    }
+
+    private fun deserializeProfile(json: String): PcProfile? {
+        val id = Regex(""""id"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.getOrNull(1) ?: return null
+        val name = Regex(""""name"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.getOrNull(1) ?: "PC"
+        val osTypeStr = Regex(""""osType"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.getOrNull(1) ?: "WINDOWS"
+        val endpoint = Regex(""""endpoint"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.getOrNull(1) ?: "127.0.0.1"
+        val port = Regex(""""port"\s*:\s*(\d+)""").find(json)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 45362
+        val transportStr = Regex(""""transport"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.getOrNull(1) ?: "TCP"
+
+        val osType = try { OsType.valueOf(osTypeStr) } catch (_: Exception) { OsType.WINDOWS }
+        val transport = try { TransportType.valueOf(transportStr) } catch (_: Exception) { TransportType.TCP }
+
+        return PcProfile(
+            id = id,
+            name = name,
+            osType = osType,
+            lastUsedEndpoint = endpoint,
+            lastPort = port,
+            transportType = transport,
+            isUsbPrioritized = false,
+            status = LedState.DISCONNECTED
+        )
+    }
+
     fun selectProfile(id: String) {
         val found = _savedProfiles.value.find { it.id == id }
         if (found != null) {
             _activeProfile.value = found
+            persistProfiles()
         }
     }
 
     fun addOrUpdateProfile(profile: PcProfile) {
+        if (profile.transportType == TransportType.USB) {
+            _activeProfile.value = profile
+            return
+        }
         val current = _savedProfiles.value.toMutableList()
         val index = current.indexOfFirst { it.id == profile.id }
         if (index != -1) {
@@ -39,6 +107,7 @@ class PcProfileRepository {
         if (_activeProfile.value?.id == profile.id || _activeProfile.value == null) {
             _activeProfile.value = profile
         }
+        persistProfiles()
     }
 
     fun removeProfile(id: String) {
@@ -47,6 +116,7 @@ class PcProfileRepository {
         if (_activeProfile.value?.id == id) {
             _activeProfile.value = current.firstOrNull()
         }
+        persistProfiles()
     }
 
     fun setUsbPriority(active: Boolean) {
@@ -85,6 +155,7 @@ class PcProfileRepository {
         if (index != -1) {
             list[index] = updated
             _savedProfiles.value = list
+            persistProfiles()
         }
     }
 
@@ -115,11 +186,16 @@ class PcProfileRepository {
             )
         }
         _activeProfile.value = updated
-        val list = _savedProfiles.value.toMutableList()
-        val index = list.indexOfFirst { it.id == updated.id }
-        if (index != -1) {
-            list[index] = updated
+        if (updated.transportType != TransportType.USB) {
+            val list = _savedProfiles.value.toMutableList()
+            val index = list.indexOfFirst { it.id == updated.id }
+            if (index != -1) {
+                list[index] = updated
+            } else {
+                list.add(updated)
+            }
             _savedProfiles.value = list
+            persistProfiles()
         }
     }
 

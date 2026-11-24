@@ -39,7 +39,8 @@ class BridgeEngine(
     val nfcManager: NfcReaderManager,
     var transport: BridgeTransport,
     val profileRepository: PcProfileRepository = PcProfileRepository(),
-    private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
+    val context: android.content.Context? = null,
+    val scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
 ) {
     private val sequenceGenerator = AtomicInteger(1)
 
@@ -50,12 +51,39 @@ class BridgeEngine(
     val isPaused: StateFlow<Boolean> = _isPaused.asStateFlow()
 
     var isReadOnlyMode: Boolean = false
+    var vibrateOnTag: Boolean = true
+    var soundConfirmation: Boolean = true
 
     private var tagJob: Job? = null
     private var incomingFramesJob: Job? = null
     private var connectionJob: Job? = null
 
+    fun ensureStarted() {
+        if (connectionJob?.isActive != true || incomingFramesJob?.isActive != true || tagJob?.isActive != true) {
+            start()
+        }
+    }
+
+    fun connect(target: String, port: Int) {
+        ensureStarted()
+        scope.launch {
+            transport.connect(target, port)
+        }
+    }
+
+    fun disconnect() {
+        scope.launch {
+            transport.disconnect()
+            profileRepository.updateActiveStatus(LedState.DISCONNECTED)
+            _ledStatus.value = LedStatus.RED
+        }
+    }
+
     fun start() {
+        tagJob?.cancel()
+        incomingFramesJob?.cancel()
+        connectionJob?.cancel()
+
         // 1. Observar estado de conexión
         connectionJob = scope.launch {
             transport.connectionState.collect { state ->
@@ -92,6 +120,11 @@ class BridgeEngine(
 
                 when (event) {
                     is NfcTagEvent.Attached -> {
+                        if (context != null) {
+                            val haptics = com.nfcbridge.bridge.sensor.HapticFeedbackHelper(context)
+                            if (vibrateOnTag) haptics.performTagDetected()
+                            if (soundConfirmation) haptics.playConfirmationSound()
+                        }
                         val payload = FrameCodec.encodeTagAttachedPayload(event.tagInfo)
                         val frame = NfcBridgeFrame(
                             type = MessageType.TAG_ATTACHED,
@@ -179,6 +212,11 @@ class BridgeEngine(
 
                 when (result) {
                     is TransceiveResult.Success -> {
+                        if (isWriteCommand(commandData) && context != null) {
+                            val haptics = com.nfcbridge.bridge.sensor.HapticFeedbackHelper(context)
+                            if (vibrateOnTag) haptics.performTagDetected()
+                            if (soundConfirmation) haptics.playConfirmationSound()
+                        }
                         sendTransceiveResponse(frame.sequenceId, TransceiveStatus.SUCCESS, result.response)
                     }
                     is TransceiveResult.Timeout -> {

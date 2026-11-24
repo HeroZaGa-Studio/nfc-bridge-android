@@ -56,8 +56,8 @@ fun NfcRadarSignal(
     val activeColor by animateColorAsState(
         targetValue = when {
             !isNfcEnabled -> RedDisconnect
-            !isActive -> RedDisconnect
             isPaused -> AmberPause
+            !isActive -> RedDisconnect
             else -> NfcTheme.colors.accent
         },
         label = "RadarColorAnimation"
