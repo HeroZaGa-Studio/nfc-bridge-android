@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
             }
             if (tag != null) {
                 bridgeEngine.scope.launch {
-                    nfcManager.onTagDiscovered(tag)
+                    nfcManager.onTagDiscovered(tag, nfcAdapter)
                 }
             }
         }
