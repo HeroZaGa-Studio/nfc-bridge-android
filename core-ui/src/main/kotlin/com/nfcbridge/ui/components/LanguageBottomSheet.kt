@@ -28,11 +28,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -64,6 +67,8 @@ fun LanguageBottomSheet(
     modifier: Modifier = Modifier
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val parentConfig = LocalConfiguration.current
+    val parentContext = LocalContext.current
 
     val availableLanguages = listOf(
         LanguageOption(
@@ -93,13 +98,17 @@ fun LanguageBottomSheet(
         tonalElevation = 0.dp,
         modifier = modifier
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        CompositionLocalProvider(
+            LocalConfiguration provides parentConfig,
+            LocalContext provides parentContext
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .padding(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             // Encabezado
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -192,7 +201,7 @@ fun LanguageBottomSheet(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Check,
-                                        contentDescription = "Seleccionado",
+                                        contentDescription = stringResource(R.string.selected_label),
                                         tint = NfcTheme.colors.onAccent,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -202,6 +211,7 @@ fun LanguageBottomSheet(
                     }
                 }
             }
+        }
         }
     }
 }

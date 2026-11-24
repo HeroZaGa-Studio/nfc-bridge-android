@@ -221,14 +221,14 @@ fun BridgePcCard(
                 if (isUsbPrioritized) {
                     Icon(
                         imageVector = Icons.Outlined.Lock,
-                        contentDescription = "Cambio de perfil bloqueado por USB",
+                        contentDescription = stringResource(R.string.profile_switch_blocked_usb),
                         tint = NfcTheme.colors.textMuted,
                         modifier = Modifier.size(20.dp)
                     )
                 } else {
                     Icon(
                         imageVector = Icons.Default.ChevronRight,
-                        contentDescription = "Mis computadoras",
+                        contentDescription = stringResource(R.string.computers_sheet_title),
                         tint = NfcTheme.colors.textMuted,
                         modifier = Modifier.size(22.dp)
                     )

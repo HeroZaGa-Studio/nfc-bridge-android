@@ -1,5 +1,6 @@
 package com.nfcbridge.toolsapp
 
+import android.content.Context
 import android.content.res.Configuration
 import android.nfc.NfcAdapter
 import android.os.Build
@@ -24,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,6 +58,28 @@ enum class ToolsTab(val titleRes: Int, val icon: ImageVector) {
 
 class MainActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: Context) {
+        val prefs = newBase.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
+        val lang = prefs.getString("language", "en") ?: "en"
+        val locale = when (lang) {
+            "es" -> Locale("es")
+            "en" -> Locale("en")
+            else -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    android.content.res.Resources.getSystem().configuration.locales[0]
+                } else {
+                    @Suppress("DEPRECATION")
+                    android.content.res.Resources.getSystem().configuration.locale
+                }
+            }
+        }
+        Locale.setDefault(locale)
+        val config = Configuration(newBase.resources.configuration)
+        config.setLocale(locale)
+        val context = newBase.createConfigurationContext(config)
+        super.attachBaseContext(context)
+    }
+
     private var nfcAdapter: NfcAdapter? = null
     private val nfcManager = NfcReaderManager()
     private val usbTransport = UsbBridgeTransport()
@@ -72,6 +96,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             var selectedTabIndex by remember { mutableIntStateOf(0) }
             val settingsState by settingsRepository.settingsState.collectAsState()
+
+            LaunchedEffect(settingsState.language) {
+                updateLocaleConfiguration(settingsState.language)
+            }
 
             val currentLocale = remember(settingsState.language) {
                 when (settingsState.language) {
@@ -174,6 +202,28 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    }
+
+    private fun updateLocaleConfiguration(languageCode: String) {
+        val locale = when (languageCode) {
+            "es" -> Locale("es")
+            "en" -> Locale("en")
+            else -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    android.content.res.Resources.getSystem().configuration.locales[0]
+                } else {
+                    @Suppress("DEPRECATION")
+                    android.content.res.Resources.getSystem().configuration.locale
+                }
+            }
+        }
+        Locale.setDefault(locale)
+        val config = Configuration(resources.configuration)
+        config.setLocale(locale)
+        @Suppress("DEPRECATION")
+        resources.updateConfiguration(config, resources.displayMetrics)
+        @Suppress("DEPRECATION")
+        applicationContext.resources.updateConfiguration(config, applicationContext.resources.displayMetrics)
     }
 
     override fun onResume() {

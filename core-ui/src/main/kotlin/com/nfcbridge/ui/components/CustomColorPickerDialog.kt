@@ -26,6 +26,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -103,6 +106,9 @@ fun CustomColorPickerDialog(
     var satValBoxSize by remember { mutableStateOf(IntSize.Zero) }
     var hueSliderSize by remember { mutableStateOf(IntSize.Zero) }
 
+    val parentConfig = LocalConfiguration.current
+    val parentContext = LocalContext.current
+
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
@@ -110,13 +116,17 @@ fun CustomColorPickerDialog(
         tonalElevation = 0.dp,
         modifier = modifier
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        CompositionLocalProvider(
+            LocalConfiguration provides parentConfig,
+            LocalContext provides parentContext
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .padding(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             // 1. Encabezado con Título y Botón Restablecer
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -432,6 +442,7 @@ fun CustomColorPickerDialog(
                     Text(text = stringResource(R.string.custom_color_apply), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
             }
+        }
         }
     }
 }

@@ -5,6 +5,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.annotation.RequiresApi
+import com.nfcbridge.ui.R
 
 /**
  * Quick Settings Tile para activar o pausar NFC Bridge con un solo toque
@@ -54,7 +55,7 @@ class BridgeTileService : TileService() {
         tile.state = if (isActive) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = "NFC Bridge"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = if (isActive) "Conectado" else "Desactivado"
+            tile.subtitle = if (isActive) getString(R.string.tile_connected) else getString(R.string.tile_disconnected)
         }
         tile.updateTile()
     }

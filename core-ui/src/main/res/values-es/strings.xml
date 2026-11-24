@@ -309,4 +309,12 @@
     <string name="diag_hw_available_active">Disponible y activo</string>
     <string name="diag_hw_disabled_settings">Desactivado en Ajustes</string>
     <string name="computers_empty_hint">Presiona \'Agregar PC\' para vincular una computadora.</string>
+    <string name="notification_channel_name">Conexión de NFC Bridge</string>
+    <string name="notification_channel_desc">Mantiene activo el enlace transparente de NFC con la PC</string>
+    <string name="tile_connected">Conectado</string>
+    <string name="tile_disconnected">Desactivado</string>
+    <string name="computers_delete_pc">Eliminar computadora</string>
+    <string name="profile_switch_blocked_usb">Cambio de perfil bloqueado por USB</string>
+    <string name="selected_label">Seleccionado</string>
+    <string name="nfc_active_label">NFC Activo</string>
 </resources>

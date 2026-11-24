@@ -31,10 +31,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,6 +69,8 @@ fun ComputersBottomSheet(
     modifier: Modifier = Modifier
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val parentConfig = LocalConfiguration.current
+    val parentContext = LocalContext.current
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -74,13 +79,17 @@ fun ComputersBottomSheet(
         tonalElevation = 0.dp,
         modifier = modifier
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        CompositionLocalProvider(
+            LocalConfiguration provides parentConfig,
+            LocalContext provides parentContext
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .padding(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             // Cabecera: Título "Mis computadoras" + Botón de acento "Agregar PC"
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -243,7 +252,7 @@ fun ComputersBottomSheet(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.DeleteOutline,
-                                            contentDescription = "Eliminar computadora",
+                                            contentDescription = stringResource(R.string.computers_delete_pc),
                                             tint = RedDisconnect,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -254,6 +263,7 @@ fun ComputersBottomSheet(
                     }
                 }
             }
+        }
         }
     }
 }

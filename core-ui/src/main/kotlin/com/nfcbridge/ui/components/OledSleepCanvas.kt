@@ -85,7 +85,7 @@ fun OledSleepCanvas(
                         .background(Color(0xFF10B981), CircleShape)
                 )
                 Text(
-                    text = "$pcName • NFC Activo",
+                    text = "$pcName • ${stringResource(R.string.nfc_active_label)}",
                     style = MaterialTheme.typography.labelMedium,
                     color = Color(0xFF9E9E9E),
                     fontSize = 13.sp
@@ -169,7 +169,7 @@ fun OledSleepCanvas(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Lock,
-                        contentDescription = "Desliza hacia arriba para desbloquear",
+                        contentDescription = stringResource(R.string.sleep_swipe_unlock),
                         tint = Color(0xFFB0B0B0),
                         modifier = Modifier.size(22.dp)
                     )

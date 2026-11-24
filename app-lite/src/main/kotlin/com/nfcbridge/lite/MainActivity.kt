@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +29,28 @@ import com.nfcbridge.ui.theme.NfcBridgeTheme
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        val prefs = newBase.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
+        val lang = prefs.getString("language", "en") ?: "en"
+        val locale = when (lang) {
+            "es" -> Locale("es")
+            "en" -> Locale("en")
+            else -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    android.content.res.Resources.getSystem().configuration.locales[0]
+                } else {
+                    @Suppress("DEPRECATION")
+                    android.content.res.Resources.getSystem().configuration.locale
+                }
+            }
+        }
+        Locale.setDefault(locale)
+        val config = Configuration(newBase.resources.configuration)
+        config.setLocale(locale)
+        val context = newBase.createConfigurationContext(config)
+        super.attachBaseContext(context)
+    }
 
     private var nfcAdapter: NfcAdapter? = null
     private val nfcManager = NfcReaderManager()
@@ -67,6 +90,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settingsState by settingsRepository.settingsState.collectAsState()
+
+            LaunchedEffect(settingsState.language) {
+                updateLocaleConfiguration(settingsState.language)
+            }
 
             val currentLocale = remember(settingsState.language) {
                 when (settingsState.language) {
@@ -124,27 +151,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun applyLanguage(languageCode: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val localeManager = getSystemService(android.app.LocaleManager::class.java)
-            val appLocale = when (languageCode) {
-                "es" -> LocaleList.forLanguageTags("es")
-                "en" -> LocaleList.forLanguageTags("en")
-                else -> LocaleList.getEmptyLocaleList()
+    private fun updateLocaleConfiguration(languageCode: String) {
+        val locale = when (languageCode) {
+            "es" -> Locale("es")
+            "en" -> Locale("en")
+            else -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    android.content.res.Resources.getSystem().configuration.locales[0]
+                } else {
+                    @Suppress("DEPRECATION")
+                    android.content.res.Resources.getSystem().configuration.locale
+                }
             }
-            localeManager?.applicationLocales = appLocale
-        } else {
-            val locale = when (languageCode) {
-                "es" -> Locale("es")
-                "en" -> Locale("en")
-                else -> Locale.getDefault()
-            }
-            Locale.setDefault(locale)
-            val config = resources.configuration
-            config.setLocale(locale)
-            @Suppress("DEPRECATION")
-            resources.updateConfiguration(config, resources.displayMetrics)
         }
+        Locale.setDefault(locale)
+        val config = Configuration(resources.configuration)
+        config.setLocale(locale)
+        @Suppress("DEPRECATION")
+        resources.updateConfiguration(config, resources.displayMetrics)
+        @Suppress("DEPRECATION")
+        applicationContext.resources.updateConfiguration(config, applicationContext.resources.displayMetrics)
     }
 
     override fun onResume() {
