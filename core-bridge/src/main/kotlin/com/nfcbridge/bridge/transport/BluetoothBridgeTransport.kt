@@ -56,7 +56,7 @@ class BluetoothBridgeTransport : BridgeTransport {
             startReading()
             true
         } catch (e: Exception) {
-            _connectionState.value = ConnectionState.Error("Error Bluetooth: ${e.message}")
+            _connectionState.value = ConnectionState.Error("Bluetooth error: ${e.message}")
             disconnect()
             false
         }

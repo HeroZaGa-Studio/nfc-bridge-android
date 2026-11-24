@@ -199,9 +199,9 @@ class NfcReaderManager(
                 _events.emit(NfcTagEvent.Detached)
                 return@withLock TransceiveResult.TagLost
             } catch (e: IOException) {
-                return@withLock TransceiveResult.Failure(e.message ?: "Error de E/S en transcepción")
+                return@withLock TransceiveResult.Failure(e.message ?: "Transceive I/O error")
             } catch (e: Exception) {
-                return@withLock TransceiveResult.Failure(e.message ?: "Error desconocido")
+                return@withLock TransceiveResult.Failure(e.message ?: "Unknown error")
             }
         }
     }

@@ -71,7 +71,7 @@ class TcpBridgeTransport(
 
             true
         } catch (e: Exception) {
-            _connectionState.value = ConnectionState.Error(e.message ?: "Fallo al conectar socket TCP")
+            _connectionState.value = ConnectionState.Error(e.message ?: "Failed to connect TCP socket")
             false
         }
     }

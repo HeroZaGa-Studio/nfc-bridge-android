@@ -330,10 +330,10 @@ fun SettingsScreen(
                 title = { Text(text = stringResource(R.string.logs_dialog_title), color = NfcTheme.colors.textPrimary) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("• [NFC] Subsystem active and initialized", style = MonoSmall, color = NfcTheme.colors.textPrimary)
-                        Text("• [Sensor] Accelerometer orientation listener ready", style = MonoSmall, color = NfcTheme.colors.textPrimary)
-                        Text("• [Transport] USB / TCP Bridge socket listening", style = MonoSmall, color = NfcTheme.colors.textPrimary)
-                        Text("• [Profile] Active Mobile ID: ${settingsState.mobileId}", style = MonoSmall, color = NfcTheme.colors.textMuted)
+                        Text(stringResource(R.string.diag_log_nfc_subsystem), style = MonoSmall, color = NfcTheme.colors.textPrimary)
+                        Text(stringResource(R.string.diag_log_sensor_listener), style = MonoSmall, color = NfcTheme.colors.textPrimary)
+                        Text(stringResource(R.string.diag_log_transport_socket), style = MonoSmall, color = NfcTheme.colors.textPrimary)
+                        Text(stringResource(R.string.diag_log_active_mobile_id, settingsState.mobileId), style = MonoSmall, color = NfcTheme.colors.textMuted)
                     }
                 },
                 confirmButton = {

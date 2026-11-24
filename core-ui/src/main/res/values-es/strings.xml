@@ -165,6 +165,7 @@
     <!-- ======================================================= -->
     <!-- 2. TEXTOS EXCLUSIVOS DE NFC BRIDGE LITE                 -->
     <!-- ======================================================= -->
+    <string name="app_name">NFC Bridge</string>
     <string name="app_name_lite">NFC Bridge Lite</string>
     <string name="lite_tagline">Puente NFC de ultra baja latencia para tu PC</string>
     <string name="lite_footer_info">Versión ligera optimizada para puente de hardware continuo.</string>
@@ -354,4 +355,11 @@
     <string name="qr_scan_success">¡Computadora vinculada con éxito!</string>
     <string name="qr_scan_invalid">El código QR escaneado no es válido para NFC Bridge.</string>
     <string name="qr_torch_toggle">Alternar linterna</string>
+    <string name="diag_log_nfc_subsystem">• [NFC] Subsistema activo e inicializado</string>
+    <string name="diag_log_sensor_listener">• [Sensor] Escuchador de acelerómetro y orientación listo</string>
+    <string name="diag_log_transport_socket">• [Transporte] Socket de puente USB / TCP en escucha</string>
+    <string name="diag_log_active_mobile_id">• [Perfil] ID Móvil activo: %1$s</string>
+    <string name="bridge_no_pc">Sin PC</string>
+    <string name="pair_default_pc_name">Mi PC Windows</string>
+    <string name="pair_port_label">Puerto</string>
 </resources>

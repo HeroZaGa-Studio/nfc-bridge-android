@@ -127,7 +127,7 @@ class BridgeForegroundService : Service() {
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("NFC Bridge")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(statusText)
             .setSmallIcon(R.drawable.ic_symbols_nfc)
             .setContentIntent(contentPendingIntent)

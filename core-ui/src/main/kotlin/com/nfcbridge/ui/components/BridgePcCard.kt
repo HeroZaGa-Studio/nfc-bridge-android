@@ -113,7 +113,7 @@ fun OsLogoIcon(
 @Composable
 fun BridgePcCard(
     pcName: String?,
-    pcId: String? = "8F4A-29C1-E07B",
+    pcId: String? = null,
     osName: String = "WINDOWS",
     transportDesc: String? = null,
     latencyMs: Long? = null,
@@ -192,11 +192,13 @@ fun BridgePcCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "ID: ${pcId ?: "8F4A-29C1-E07B"}",
-                                style = MonoSmall,
-                                color = NfcTheme.colors.textMuted
-                            )
+                            if (!pcId.isNullOrBlank()) {
+                                Text(
+                                    text = "ID: $pcId",
+                                    style = MonoSmall,
+                                    color = NfcTheme.colors.textMuted
+                                )
+                            }
 
                             if (isUsbPrioritized) {
                                 Surface(

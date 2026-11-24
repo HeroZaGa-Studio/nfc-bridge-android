@@ -55,7 +55,7 @@ import kotlin.math.roundToInt
 fun OledSleepCanvas(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    pcName: String = "Master PC Race"
+    pcName: String = ""
 ) {
     val coroutineScope = rememberCoroutineScope()
     val dragOffsetY = remember { Animatable(0f) }

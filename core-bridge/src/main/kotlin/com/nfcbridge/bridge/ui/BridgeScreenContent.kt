@@ -623,7 +623,7 @@ fun BridgeScreenContent(
             ) {
                 OledSleepCanvas(
                     onDismissRequest = { showSleepMode = false },
-                    pcName = activeProfile?.name ?: "Sin PC"
+                    pcName = activeProfile?.name ?: stringResource(R.string.bridge_no_pc)
                 )
             }
         }
@@ -697,7 +697,8 @@ fun BridgeScreenContent(
 
             // Panel BottomSheet de Vinculación Manual por IP / TCP
             if (showManualPairDialog) {
-                var inputPcName by rememberSaveable { mutableStateOf("Mi PC Windows") }
+                val defaultPcName = stringResource(R.string.pair_default_pc_name)
+                var inputPcName by rememberSaveable { mutableStateOf(defaultPcName) }
                 var inputPcIp by rememberSaveable { mutableStateOf("192.168.1.") }
                 var inputPort by rememberSaveable { mutableStateOf("45362") }
                 val tcpSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -757,7 +758,7 @@ fun BridgeScreenContent(
                             OutlinedTextField(
                                 value = inputPort,
                                 onValueChange = { inputPort = it },
-                                label = { Text("Puerto") },
+                                label = { Text(stringResource(R.string.pair_port_label)) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
@@ -772,7 +773,7 @@ fun BridgeScreenContent(
                                     val port = inputPort.toIntOrNull() ?: 45362
                                     val newProfile = PcProfile(
                                         id = UUID.randomUUID().toString().take(8).uppercase(),
-                                        name = inputPcName.ifBlank { "Mi PC Windows" },
+                                        name = inputPcName.ifBlank { defaultPcName },
                                         osType = OsType.WINDOWS,
                                         transportType = TransportType.TCP,
                                         lastUsedEndpoint = inputPcIp.trim(),
