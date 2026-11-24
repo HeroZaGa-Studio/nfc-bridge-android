@@ -44,6 +44,7 @@ fun DiagnosticsSettingsView(
     onLogsClick: () -> Unit,
     onExportReportClick: () -> Unit,
     onCopyMobileId: () -> Unit,
+    onDebugDeviceNameClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -81,6 +82,12 @@ fun DiagnosticsSettingsView(
                         title = stringResource(R.string.diag_export_report),
                         subtitle = stringResource(R.string.diag_export_report_desc),
                         onClick = onExportReportClick
+                    )
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                    SettingsActionRow(
+                        title = stringResource(R.string.diag_debug_device_name),
+                        subtitle = stringResource(R.string.diag_debug_device_name_desc),
+                        onClick = onDebugDeviceNameClick
                     )
                 }
             }

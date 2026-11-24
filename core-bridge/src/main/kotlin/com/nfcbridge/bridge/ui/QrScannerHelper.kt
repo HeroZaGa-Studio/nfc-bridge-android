@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -102,6 +103,7 @@ fun parseQrPayload(raw: String): PcProfile? {
 fun launchQrCodeScanner(
     context: Context,
     onProfileScanned: (PcProfile) -> Unit,
+    onInvalidQr: (() -> Unit)? = null,
     onCanceled: (() -> Unit)? = null,
     onError: ((Exception) -> Unit)? = null
 ) {
@@ -128,7 +130,7 @@ fun launchQrCodeScanner(
                     } catch (_: Exception) {}
                     onProfileScanned(profile)
                 } else {
-                    onError?.invoke(IllegalArgumentException("QR no válido para NFC Bridge"))
+                    onInvalidQr?.invoke()
                 }
             } else {
                 onCanceled?.invoke()
@@ -138,6 +140,21 @@ fun launchQrCodeScanner(
             onCanceled?.invoke()
         }
         .addOnFailureListener { e ->
-            onError?.invoke(e)
+            // En varios ROMs (incluyendo HyperOS/MIUI), el gesto táctil de retroceso dentro de
+            // GmsBarcodeScanning dispara addOnFailureListener con "Failed to scan code." o
+            // CODE_SCANNER_CANCELLED / CANCELLED / ABORTED en lugar de addOnCanceledListener.
+            val isUserCancelOrBack = (e is MlKitException && (
+                e.errorCode == MlKitException.CODE_SCANNER_CANCELLED ||
+                    e.errorCode == MlKitException.CANCELLED ||
+                    e.errorCode == MlKitException.ABORTED
+                )) ||
+                e.message?.contains("Failed to scan code", ignoreCase = true) == true ||
+                e.message?.contains("cancel", ignoreCase = true) == true
+
+            if (isUserCancelOrBack) {
+                onCanceled?.invoke()
+            } else {
+                onError?.invoke(e)
+            }
         }
 }

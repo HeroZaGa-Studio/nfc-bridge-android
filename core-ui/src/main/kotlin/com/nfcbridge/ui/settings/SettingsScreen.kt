@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -79,6 +81,7 @@ fun SettingsScreen(
     var showAntennaDialog by rememberSaveable { mutableStateOf(false) }
     var showLogsDialog by rememberSaveable { mutableStateOf(false) }
     var showQuickTileDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeviceNameDebugDialog by rememberSaveable { mutableStateOf(false) }
 
     // Manejo de gestos táctiles de retroceso (Back gesture)
     BackHandler(enabled = true) {
@@ -257,6 +260,9 @@ fun SettingsScreen(
                             val clip = android.content.ClipData.newPlainText("Mobile ID", settingsState.mobileId)
                             clipboard?.setPrimaryClip(clip)
                             Toast.makeText(context, context.getString(R.string.diag_id_copied), Toast.LENGTH_SHORT).show()
+                        },
+                        onDebugDeviceNameClick = {
+                            showDeviceNameDebugDialog = true
                         }
                     )
                 }
@@ -337,6 +343,69 @@ fun SettingsScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { showLogsDialog = false }) {
+                        Text(stringResource(R.string.action_close), color = NfcTheme.colors.accent)
+                    }
+                },
+                containerColor = NfcTheme.colors.surfaceCard
+            )
+        }
+
+        // Diálogo de Depuración de Nombre de Dispositivo
+        if (showDeviceNameDebugDialog) {
+            val probes = remember(showDeviceNameDebugDialog) {
+                DeviceNameDebugHelper.collectAllProbes(context)
+            }
+            AlertDialog(
+                onDismissRequest = { showDeviceNameDebugDialog = false },
+                title = {
+                    Text(
+                        text = stringResource(R.string.diag_debug_device_name_title),
+                        color = NfcTheme.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        probes.forEachIndexed { index, item ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = item.source,
+                                    style = MonoSmall,
+                                    color = NfcTheme.colors.accent
+                                )
+                                Text(
+                                    text = item.value,
+                                    style = MonoSmall,
+                                    color = if (item.value == "<null/empty>") NfcTheme.colors.textMuted else NfcTheme.colors.textPrimary
+                                )
+                            }
+                            if (index < probes.lastIndex) {
+                                HorizontalDivider(color = NfcTheme.colors.outlineGhost.copy(alpha = 0.5f))
+                            }
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            val report = DeviceNameDebugHelper.formatReport(probes)
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            val clip = android.content.ClipData.newPlainText("Device Name Debug", report)
+                            clipboard?.setPrimaryClip(clip)
+                            Toast.makeText(context, context.getString(R.string.diag_debug_copied), Toast.LENGTH_SHORT).show()
+                        }
+                    ) {
+                        Text(stringResource(R.string.diag_debug_copy_all), color = NfcTheme.colors.accent)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showDeviceNameDebugDialog = false }) {
                         Text(stringResource(R.string.action_close), color = NfcTheme.colors.accent)
                     }
                 },

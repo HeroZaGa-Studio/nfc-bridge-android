@@ -669,13 +669,20 @@ fun BridgeScreenContent(
                                 engine.profileRepository.selectProfile(profile.id)
                                 engine.connect(profile.lastUsedEndpoint, profile.lastPort)
                             },
+                            onInvalidQr = {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.qr_scan_invalid),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            },
                             onCanceled = {
                                 // El panel "Conectar a una computadora" permanece abierto tal como estaba
                             },
-                            onError = { err ->
+                            onError = {
                                 Toast.makeText(
                                     context,
-                                    err.localizedMessage ?: context.getString(R.string.warn_no_sync_pc_title),
+                                    context.getString(R.string.qr_scanner_error),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }

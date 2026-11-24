@@ -370,4 +370,10 @@
     <string name="tcp_discovered_pcs_header">Detected computers</string>
     <string name="tcp_saved_pcs_header">Saved computers</string>
     <string name="tcp_discovery_available">Ready to connect</string>
+    <string name="qr_scanner_error">Could not open the QR scanner.</string>
+    <string name="diag_debug_device_name">Debug device name</string>
+    <string name="diag_debug_device_name_desc">Query all system keys and properties to inspect the reported phone name</string>
+    <string name="diag_debug_device_name_title">Device Name Inspector</string>
+    <string name="diag_debug_copy_all">Copy all</string>
+    <string name="diag_debug_copied">Debug list copied to clipboard</string>
 </resources>

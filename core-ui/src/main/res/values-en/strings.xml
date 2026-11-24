@@ -84,8 +84,10 @@
     <string name="pairing_usb_requires_pc">Locked (connect cable to a PC to enable)</string>
     <string name="pairing_bluetooth">Bluetooth</string>
     <string name="pairing_bluetooth_desc">Pair without needing Wi-Fi</string>
+    <string name="pairing_bluetooth_requires_bt">Locked (turn on Bluetooth to enable)</string>
     <string name="pairing_tcp">Local Network (TCP)</string>
     <string name="pairing_tcp_desc">Search for PC on network or enter manual IP</string>
+    <string name="pairing_wifi_requires_wifi">Locked (turn on Wi-Fi to enable)</string>
     <string name="pairing_wifi_direct">Wi-Fi Direct</string>
     <string name="pairing_wifi_direct_desc">Direct wireless connection without router</string>
 
@@ -244,8 +246,8 @@
     <string name="config_footer_info">%1$s v%2$s • Mobile ID: %3$s</string>
     <string name="sleep_settings_banner">Android disables the NFC reader when physically locking the phone. Sleep Mode simulates an off screen while keeping the reader active and protecting against accidental touches.</string>
     <string name="sleep_section_sensors">Orientation sensors</string>
-    <string name="sleep_activate_face_down">Activate when face down</string>
-    <string name="sleep_activate_face_down_desc">Automatically turns on black screen with touch lock when placing phone face down on the table</string>
+    <string name="sleep_activate_face_down">Auto-toggle by orientation</string>
+    <string name="sleep_activate_face_down_desc">Automatically activates Sleep Mode when placing the phone face down and deactivates it when flipped face up</string>
     <string name="sleep_deactivate_face_up">Deactivate when face up</string>
     <string name="sleep_deactivate_face_up_desc">Automatically exits sleep mode when lifting the phone</string>
     <string name="sleep_section_oled">OLED protection and savings</string>
@@ -368,4 +370,10 @@
     <string name="tcp_discovered_pcs_header">Detected computers</string>
     <string name="tcp_saved_pcs_header">Saved computers</string>
     <string name="tcp_discovery_available">Ready to connect</string>
+    <string name="qr_scanner_error">Could not open the QR scanner.</string>
+    <string name="diag_debug_device_name">Debug device name</string>
+    <string name="diag_debug_device_name_desc">Query all system keys and properties to inspect the reported phone name</string>
+    <string name="diag_debug_device_name_title">Device Name Inspector</string>
+    <string name="diag_debug_copy_all">Copy all</string>
+    <string name="diag_debug_copied">Debug list copied to clipboard</string>
 </resources>
