@@ -268,13 +268,22 @@ fun SettingsScreen(
         if (showColorDialog) {
             com.nfcbridge.ui.components.CustomColorPickerDialog(
                 initialColor = settingsState.accentColor,
+                recentColors = settingsState.recentColors,
                 onColorSelected = { color ->
                     val argb = color.toArgb()
                     val r = (argb shr 16) and 0xFF
                     val g = (argb shr 8) and 0xFF
                     val b = argb and 0xFF
                     val hex = String.format("#%02X%02X%02X", r, g, b)
-                    onSettingsChanged(settingsState.copy(accentColor = color, accentHex = hex, dynamicColors = false))
+                    val updatedRecents = (listOf(hex) + settingsState.recentColors.filterNot { it.equals(hex, ignoreCase = true) }).take(5)
+                    onSettingsChanged(
+                        settingsState.copy(
+                            accentColor = color,
+                            accentHex = hex,
+                            dynamicColors = false,
+                            recentColors = updatedRecents
+                        )
+                    )
                     showColorDialog = false
                 },
                 onDismissRequest = { showColorDialog = false }

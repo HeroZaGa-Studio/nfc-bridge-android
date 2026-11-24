@@ -346,4 +346,12 @@
     <string name="transport_badge_tcp">Red Local (TCP)</string>
     <string name="transport_badge_bluetooth">Bluetooth</string>
     <string name="transport_badge_wifi_direct">Wi-Fi Direct</string>
+    <string name="qr_scanner_title">Escanear Código QR</string>
+    <string name="qr_scanner_desc">Apunta la cámara al código QR mostrado en NFC Bridge en tu PC</string>
+    <string name="camera_permission_required_title">Permiso de cámara requerido</string>
+    <string name="camera_permission_required_desc">Para escanear el código QR de vinculación, NFC Bridge necesita acceso a la cámara.</string>
+    <string name="camera_permission_grant">Conceder permiso</string>
+    <string name="qr_scan_success">¡Computadora vinculada con éxito!</string>
+    <string name="qr_scan_invalid">El código QR escaneado no es válido para NFC Bridge.</string>
+    <string name="qr_torch_toggle">Alternar linterna</string>
 </resources>

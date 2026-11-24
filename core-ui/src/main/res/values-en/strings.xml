@@ -340,4 +340,12 @@
     <string name="transport_badge_tcp">Local Network (TCP)</string>
     <string name="transport_badge_bluetooth">Bluetooth</string>
     <string name="transport_badge_wifi_direct">Wi-Fi Direct</string>
+    <string name="qr_scanner_title">Scan QR Code</string>
+    <string name="qr_scanner_desc">Point your camera at the QR code shown in NFC Bridge on your PC</string>
+    <string name="camera_permission_required_title">Camera Permission Required</string>
+    <string name="camera_permission_required_desc">NFC Bridge needs camera access to scan the pairing QR code from your computer screen.</string>
+    <string name="camera_permission_grant">Grant Permission</string>
+    <string name="qr_scan_success">Computer paired successfully!</string>
+    <string name="qr_scan_invalid">The scanned QR code is not a valid NFC Bridge pairing code.</string>
+    <string name="qr_torch_toggle">Toggle flashlight</string>
 </resources>

@@ -72,7 +72,8 @@ fun CustomColorPickerDialog(
     initialColor: Color,
     onColorSelected: (Color) -> Unit,
     onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    recentColors: List<String> = emptyList()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val density = LocalDensity.current
@@ -338,13 +339,13 @@ fun CustomColorPickerDialog(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .background(currentColor)
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(text = stringResource(R.string.custom_color_button_sample), color = onCurrentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -382,18 +383,37 @@ fun CustomColorPickerDialog(
             }
 
             // 6. Recientes
+            val displayedRecents = remember(recentColors) {
+                if (recentColors.isNotEmpty()) {
+                    recentColors.mapNotNull { hex ->
+                        try {
+                            Color(android.graphics.Color.parseColor(hex))
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                } else {
+                    RecentPresets
+                }
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text = stringResource(R.string.custom_color_recent), style = MaterialTheme.typography.labelSmall, color = NfcTheme.colors.textMuted)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    RecentPresets.forEach { preset ->
+                    displayedRecents.forEach { preset ->
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
                                 .background(preset)
+                                .border(
+                                    1.dp,
+                                    if (currentColor == preset) Color.White else Color.Transparent,
+                                    CircleShape
+                                )
                                 .clickable {
                                     val hsv = FloatArray(3)
                                     android.graphics.Color.colorToHSV(preset.toArgb(), hsv)

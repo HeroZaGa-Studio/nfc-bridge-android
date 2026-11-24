@@ -145,6 +145,14 @@ class SettingsRepository(private val context: Context) {
 
         val deviceModel = detectedModel
 
+        val recentRaw = prefs.getString("recent_colors", null)
+        val defaultRecent = listOf("#06B6D4", "#10B981", "#8B5CF6", "#EC4899", "#F59E0B")
+        val recentColors = if (!recentRaw.isNullOrBlank()) {
+            recentRaw.split(",").filter { it.isNotBlank() }
+        } else {
+            defaultRecent
+        }
+
         return AppSettingsState(
             themeMode = themeMode,
             dynamicColors = prefs.getBoolean("dynamic_colors", false),
@@ -152,6 +160,7 @@ class SettingsRepository(private val context: Context) {
             accentHex = accentHex,
             pureBlackBackground = prefs.getBoolean("pure_black_background", false),
             language = prefs.getString("language", "en") ?: "en",
+            recentColors = recentColors,
 
             activateOnFaceDown = prefs.getBoolean("activate_on_face_down", true),
             deactivateOnFaceUp = prefs.getBoolean("deactivate_on_face_up", true),
@@ -191,7 +200,17 @@ class SettingsRepository(private val context: Context) {
             .putBoolean("auto_usb_priority", newSettings.autoUsbPriority)
             .putString("device_name", newSettings.deviceName)
             .putString("mobile_id", newSettings.mobileId)
+            .putString("recent_colors", newSettings.recentColors.joinToString(","))
             .commit()
+    }
+
+    fun addRecentColor(hex: String) {
+        val current = _settingsState.value.recentColors.toMutableList()
+        current.removeAll { it.equals(hex, ignoreCase = true) }
+        current.add(0, hex)
+        val trimmed = current.take(5)
+        val updated = _settingsState.value.copy(recentColors = trimmed)
+        updateSettings(updated)
     }
 
     fun updateNfcHardwareState(isAvailable: Boolean, isEnabled: Boolean) {

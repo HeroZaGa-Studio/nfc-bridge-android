@@ -148,20 +148,21 @@ class MainActivity : ComponentActivity() {
             }
 
             val currentLocale = remember(settingsState.language) {
-                when (settingsState.language) {
+                val loc = when (settingsState.language) {
                     "es" -> Locale("es")
                     "en" -> Locale("en")
                     else -> {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                            resources.configuration.locales[0]
+                            android.content.res.Resources.getSystem().configuration.locales[0]
                         } else {
                             @Suppress("DEPRECATION")
-                            resources.configuration.locale
+                            android.content.res.Resources.getSystem().configuration.locale
                         }
                     }
-                }.also {
-                    Locale.setDefault(it)
                 }
+                Locale.setDefault(loc)
+                updateLocaleConfiguration(settingsState.language)
+                loc
             }
 
             val localizedConfiguration = remember(currentLocale) {
@@ -202,14 +203,16 @@ class MainActivity : ComponentActivity() {
                     customAccent = if (settingsState.dynamicColors) null else settingsState.accentColor,
                     pureBlackBackground = settingsState.pureBlackBackground
                 ) {
-                    BridgeScreenContent(
-                        engine = bridgeEngine,
-                        settingsState = settingsState,
-                        onSettingsChanged = { updated ->
-                            settingsRepository.updateSettings(updated)
-                        },
-                        onOpenPairing = {}
-                    )
+                    androidx.compose.runtime.key(settingsState.language) {
+                        BridgeScreenContent(
+                            engine = bridgeEngine,
+                            settingsState = settingsState,
+                            onSettingsChanged = { updated ->
+                                settingsRepository.updateSettings(updated)
+                            },
+                            onOpenPairing = {}
+                        )
+                    }
                 }
             }
         }

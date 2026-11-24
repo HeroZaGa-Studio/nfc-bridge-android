@@ -35,6 +35,7 @@ data class AppSettingsState(
     val accentHex: String = "#3B82F6",
     val pureBlackBackground: Boolean = false,
     val language: String = "en",
+    val recentColors: List<String> = listOf("#06B6D4", "#10B981", "#8B5CF6", "#EC4899", "#F59E0B"),
 
     // 2. Modo Reposo y Bloqueo táctil
     val activateOnFaceDown: Boolean = true,

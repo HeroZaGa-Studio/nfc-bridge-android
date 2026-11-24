@@ -115,6 +115,7 @@ fun BridgeScreenContent(
     var showPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showComputersSheet by rememberSaveable { mutableStateOf(false) }
     var showManualPairDialog by rememberSaveable { mutableStateOf(false) }
+    var showQrScannerSheet by rememberSaveable { mutableStateOf(false) }
     var showUsbWarningDialog by rememberSaveable { mutableStateOf(false) }
     var usbWarningTitle by rememberSaveable { mutableStateOf("") }
     var usbWarningMessage by rememberSaveable { mutableStateOf("") }
@@ -125,7 +126,7 @@ fun BridgeScreenContent(
 
     // Control de gestos de retroceso en la pantalla principal (Doble tap para salir)
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
-    BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet && !showManualPairDialog) {
+    BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet && !showManualPairDialog && !showQrScannerSheet) {
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastBackPressTime < 2000) {
             (context as? Activity)?.finish()
@@ -647,7 +648,7 @@ fun BridgeScreenContent(
                     onDismissRequest = { showPairingSheet = false },
                     onScanQrClick = {
                         showPairingSheet = false
-                        showManualPairDialog = true
+                        showQrScannerSheet = true
                     },
                     onSelectTransport = { transportType ->
                         showPairingSheet = false
@@ -678,6 +679,19 @@ fun BridgeScreenContent(
                         }
                     },
                     isNfcEnabled = settingsState.isNfcEnabled
+                )
+            }
+
+            // BottomSheet de Escáner QR de Vinculación
+            if (showQrScannerSheet) {
+                QrScannerBottomSheet(
+                    onDismissRequest = { showQrScannerSheet = false },
+                    onProfileScanned = { profile ->
+                        showQrScannerSheet = false
+                        engine.profileRepository.addOrUpdateProfile(profile)
+                        engine.profileRepository.selectProfile(profile.id)
+                        engine.connect(profile.lastUsedEndpoint, profile.lastPort)
+                    }
                 )
             }
 
