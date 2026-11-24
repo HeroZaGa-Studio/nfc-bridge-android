@@ -114,7 +114,7 @@ fun BridgeScreenContent(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showComputersSheet by rememberSaveable { mutableStateOf(false) }
-    var showManualPairDialog by rememberSaveable { mutableStateOf(false) }
+    var showTcpPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showUsbWarningDialog by rememberSaveable { mutableStateOf(false) }
     var usbWarningTitle by rememberSaveable { mutableStateOf("") }
     var usbWarningMessage by rememberSaveable { mutableStateOf("") }
@@ -125,7 +125,7 @@ fun BridgeScreenContent(
 
     // Control de gestos de retroceso en la pantalla principal (Doble tap para salir)
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
-    BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet && !showManualPairDialog) {
+    BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet && !showTcpPairingSheet) {
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastBackPressTime < 2000) {
             (context as? Activity)?.finish()
@@ -656,7 +656,7 @@ fun BridgeScreenContent(
                             },
                             onError = {
                                 Toast.makeText(context, context.getString(R.string.warn_no_sync_pc_title), Toast.LENGTH_SHORT).show()
-                                showManualPairDialog = true
+                                showTcpPairingSheet = true
                             }
                         )
                     },
@@ -685,123 +685,42 @@ fun BridgeScreenContent(
                                 }
                             }
                         } else {
-                            showManualPairDialog = true
+                            showTcpPairingSheet = true
                         }
                     },
                     isNfcEnabled = settingsState.isNfcEnabled
                 )
             }
 
-            // Panel BottomSheet de Vinculación Manual por IP / TCP
-            if (showManualPairDialog) {
-                val defaultPcName = stringResource(R.string.pair_default_pc_name)
-                var inputPcName by rememberSaveable { mutableStateOf(defaultPcName) }
-                var inputPcIp by rememberSaveable { mutableStateOf("192.168.1.") }
-                var inputPort by rememberSaveable { mutableStateOf("45362") }
-                val tcpSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-                ModalBottomSheet(
-                    onDismissRequest = { showManualPairDialog = false },
-                    sheetState = tcpSheetState,
-                    containerColor = NfcTheme.colors.canvasDark,
-                    tonalElevation = 0.dp
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp)
-                            .navigationBarsPadding()
-                            .imePadding()
-                            .padding(bottom = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = stringResource(R.string.pair_manual_ip_title),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = NfcTheme.colors.textPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 20.sp
-                            )
-                            Text(
-                                text = stringResource(R.string.pairing_tcp_desc),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = NfcTheme.colors.textMuted,
-                                fontSize = 14.sp
-                            )
-                        }
-
-                        OutlinedTextField(
-                            value = inputPcName,
-                            onValueChange = { inputPcName = it },
-                            label = { Text(stringResource(R.string.pair_pc_name_hint)) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
+            // Panel BottomSheet Unificado de Búsqueda y Vinculación TCP/Wi-Fi
+            if (showTcpPairingSheet) {
+                TcpPairingBottomSheet(
+                    discoveryService = engine.discoveryService,
+                    savedProfiles = savedProfiles,
+                    onConnectToProfile = { profile ->
+                        engine.profileRepository.addOrUpdateProfile(profile)
+                        engine.profileRepository.selectProfile(profile.id)
+                        engine.connect(profile.lastUsedEndpoint, profile.lastPort)
+                        showTcpPairingSheet = false
+                    },
+                    onConnectManual = { name, ip, port ->
+                        val newProfile = PcProfile(
+                            id = UUID.randomUUID().toString().take(8).uppercase(),
+                            name = name,
+                            osType = OsType.WINDOWS,
+                            transportType = TransportType.TCP,
+                            lastUsedEndpoint = ip,
+                            lastPort = port,
+                            isUsbPrioritized = false,
+                            status = LedState.DISCONNECTED
                         )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = inputPcIp,
-                                onValueChange = { inputPcIp = it },
-                                label = { Text(stringResource(R.string.pair_manual_ip_hint)) },
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(2f)
-                            )
-                            OutlinedTextField(
-                                value = inputPort,
-                                onValueChange = { inputPort = it },
-                                label = { Text(stringResource(R.string.pair_port_label)) },
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Button(
-                            onClick = {
-                                if (inputPcIp.isNotBlank()) {
-                                    val port = inputPort.toIntOrNull() ?: 45362
-                                    val newProfile = PcProfile(
-                                        id = UUID.randomUUID().toString().take(8).uppercase(),
-                                        name = inputPcName.ifBlank { defaultPcName },
-                                        osType = OsType.WINDOWS,
-                                        transportType = TransportType.TCP,
-                                        lastUsedEndpoint = inputPcIp.trim(),
-                                        lastPort = port,
-                                        isUsbPrioritized = false,
-                                        status = LedState.DISCONNECTED
-                                    )
-                                    engine.profileRepository.addOrUpdateProfile(newProfile)
-                                    engine.profileRepository.selectProfile(newProfile.id)
-                                    engine.connect(newProfile.lastUsedEndpoint, newProfile.lastPort)
-                                    showManualPairDialog = false
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NfcTheme.colors.accent,
-                                contentColor = NfcTheme.colors.onAccent
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.pair_connect_button),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp
-                            )
-                        }
-                    }
-                }
+                        engine.profileRepository.addOrUpdateProfile(newProfile)
+                        engine.profileRepository.selectProfile(newProfile.id)
+                        engine.connect(newProfile.lastUsedEndpoint, newProfile.lastPort)
+                        showTcpPairingSheet = false
+                    },
+                    onDismissRequest = { showTcpPairingSheet = false }
+                )
             }
 
             // Diálogo de Advertencia USB

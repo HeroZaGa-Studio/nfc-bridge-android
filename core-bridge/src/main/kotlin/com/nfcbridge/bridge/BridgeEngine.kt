@@ -1,5 +1,6 @@
 package com.nfcbridge.bridge
 
+import com.nfcbridge.bridge.discovery.LanDiscoveryService
 import com.nfcbridge.bridge.model.PcProfileRepository
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.nfc.NfcTagEvent
@@ -40,7 +41,8 @@ class BridgeEngine(
     var transport: BridgeTransport,
     val profileRepository: PcProfileRepository = PcProfileRepository(),
     val context: android.content.Context? = null,
-    val scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
+    val scope: CoroutineScope = CoroutineScope(Dispatchers.IO),
+    val discoveryService: LanDiscoveryService = LanDiscoveryService(context, scope)
 ) {
     private val sequenceGenerator = AtomicInteger(1)
 

@@ -119,7 +119,8 @@ fun SettingsScreen(
                             onSettingsChanged(settingsState.copy(dynamicColors = enabled))
                         },
                         onAccentColorChange = { color, hex ->
-                            onSettingsChanged(settingsState.copy(accentColor = color, accentHex = hex, dynamicColors = false))
+                            val updatedRecents = (listOf(hex) + settingsState.recentColors.filterNot { it.equals(hex, ignoreCase = true) }).take(5)
+                            onSettingsChanged(settingsState.copy(accentColor = color, accentHex = hex, dynamicColors = false, recentColors = updatedRecents))
                         },
                         onOpenCustomColorPicker = { showColorDialog = true },
                         onLanguageChange = { lang ->

@@ -357,4 +357,15 @@
     <string name="bridge_no_pc">No PC</string>
     <string name="pair_default_pc_name">My Windows PC</string>
     <string name="pair_port_label">Port</string>
+    <string name="tcp_discovery_title">Search PC on network</string>
+    <string name="tcp_discovery_desc">Detecting computers with NFC Bridge Sync on your Wi-Fi network…</string>
+    <string name="tcp_discovery_searching">Searching on Wi-Fi network…</string>
+    <string name="tcp_discovery_no_pcs_title">No computers found</string>
+    <string name="tcp_discovery_no_pcs_desc">Make sure NFC Bridge Sync is open on your computer and connected to the same Wi-Fi network.</string>
+    <string name="tcp_discovery_refresh">Search again</string>
+    <string name="tcp_discovery_manual_btn">Enter IP manually</string>
+    <string name="tcp_discovery_back_to_search">Back to network search</string>
+    <string name="tcp_discovered_pcs_header">Detected computers</string>
+    <string name="tcp_saved_pcs_header">Saved computers</string>
+    <string name="tcp_discovery_available">Ready to connect</string>
 </resources>
