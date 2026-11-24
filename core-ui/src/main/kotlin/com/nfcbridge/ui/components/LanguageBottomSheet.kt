@@ -67,29 +67,6 @@ fun LanguageBottomSheet(
     modifier: Modifier = Modifier
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val parentConfig = LocalConfiguration.current
-    val parentContext = LocalContext.current
-
-    val availableLanguages = listOf(
-        LanguageOption(
-            code = "system",
-            title = stringResource(R.string.language_system),
-            subtitle = stringResource(R.string.language_system_desc),
-            icon = Icons.Outlined.SettingsSuggest
-        ),
-        LanguageOption(
-            code = "en",
-            title = stringResource(R.string.language_english),
-            subtitle = stringResource(R.string.language_english_desc),
-            icon = Icons.Outlined.Language
-        ),
-        LanguageOption(
-            code = "es",
-            title = stringResource(R.string.language_spanish),
-            subtitle = stringResource(R.string.language_spanish_desc),
-            icon = Icons.Outlined.Translate
-        )
-    )
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -98,55 +75,80 @@ fun LanguageBottomSheet(
         tonalElevation = 0.dp,
         modifier = modifier
     ) {
+        val currentConfig = LocalConfiguration.current
+        val currentContext = LocalContext.current
+
         CompositionLocalProvider(
-            LocalConfiguration provides parentConfig,
-            LocalContext provides parentContext
+            LocalConfiguration provides currentConfig,
+            LocalContext provides currentContext
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .padding(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-            // Encabezado
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.language_sheet_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = NfcTheme.colors.textPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 20.sp
+            androidx.compose.runtime.key(currentLanguageCode) {
+                val availableLanguages = listOf(
+                    LanguageOption(
+                        code = "system",
+                        title = stringResource(R.string.language_system),
+                        subtitle = stringResource(R.string.language_system_desc),
+                        icon = Icons.Outlined.SettingsSuggest
+                    ),
+                    LanguageOption(
+                        code = "en",
+                        title = stringResource(R.string.language_english),
+                        subtitle = stringResource(R.string.language_english_desc),
+                        icon = Icons.Outlined.Language
+                    ),
+                    LanguageOption(
+                        code = "es",
+                        title = stringResource(R.string.language_spanish),
+                        subtitle = stringResource(R.string.language_spanish_desc),
+                        icon = Icons.Outlined.Translate
+                    )
                 )
-                Text(
-                    text = stringResource(R.string.language_sheet_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = NfcTheme.colors.textMuted,
-                    fontSize = 14.sp
-                )
-            }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Lista de opciones
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                availableLanguages.forEach { option ->
-                    val isSelected = option.code.equals(currentLanguageCode, ignoreCase = true)
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable {
-                                onLanguageSelected(option.code)
-                            },
-                        color = if (isSelected) NfcTheme.colors.accent.copy(alpha = 0.12f) else NfcTheme.colors.surfaceCard,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .padding(bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // Encabezado
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(R.string.language_sheet_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = NfcTheme.colors.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 20.sp
                         )
-                    ) {
+                        Text(
+                            text = stringResource(R.string.language_sheet_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NfcTheme.colors.textMuted,
+                            fontSize = 14.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Lista de opciones
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        availableLanguages.forEach { option ->
+                            val isSelected = option.code.equals(currentLanguageCode, ignoreCase = true)
+
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        onLanguageSelected(option.code)
+                                    },
+                                color = if (isSelected) NfcTheme.colors.accent.copy(alpha = 0.12f) else NfcTheme.colors.surfaceCard,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost
+                                )
+                            ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -212,6 +214,8 @@ fun LanguageBottomSheet(
                 }
             }
         }
-        }
     }
 }
+}
+}
+

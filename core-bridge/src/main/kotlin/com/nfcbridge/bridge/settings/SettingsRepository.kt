@@ -35,15 +35,18 @@ class SettingsRepository(private val context: Context) {
     private fun isGenericModel(name: String?): Boolean {
         if (name.isNullOrBlank()) return true
         val trimmed = name.trim()
+        if (trimmed.equals("Android", ignoreCase = true)) return true
+        if (trimmed.startsWith("Android", ignoreCase = true) && trimmed.length <= 10) return true
         if (trimmed.equals("Mi Celular Android", ignoreCase = true)) return true
+        if (trimmed.equals("Unknown", ignoreCase = true)) return true
         if (trimmed.equals(Build.MODEL, ignoreCase = true)) return true
         if (trimmed.equals(Build.DEVICE, ignoreCase = true)) return true
         if (trimmed.equals(Build.PRODUCT, ignoreCase = true)) return true
+        if (trimmed.equals(Build.BRAND, ignoreCase = true)) return true
+        if (trimmed.equals(Build.MANUFACTURER, ignoreCase = true)) return true
         if (trimmed.equals("POCO X6 Pro 5G", ignoreCase = true)) return true
         if (trimmed.equals("POCO 2311DRK48G", ignoreCase = true)) return true
         if (trimmed.equals("2311DRK48G", ignoreCase = true)) return true
-        val brand = Build.BRAND
-        if (trimmed.equals(brand, ignoreCase = true)) return true
         val marketProp = getSystemProperty("ro.product.marketname")
         if (!marketProp.isNullOrBlank() && trimmed.equals(marketProp, ignoreCase = true)) return true
         return false
@@ -53,71 +56,62 @@ class SettingsRepository(private val context: Context) {
         // 1. BluetoothAdapter local name (nombre configurado en Ajustes de Bluetooth de Android)
         try {
             val btAdapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
-            val btName = btAdapter?.name
-            if (!btName.isNullOrBlank() && !isGenericModel(btName)) return btName.trim()
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                val btName = btAdapter?.name
+                if (!btName.isNullOrBlank() && !isGenericModel(btName)) return btName.trim()
+            }
         } catch (_: Exception) {}
 
-        // 2. Settings.System "bluetooth_name"
+        // 2. Settings.System "device_name" (Xiaomi / HyperOS / MIUI Ajustes del sistema)
+        try {
+            val name = Settings.System.getString(context.contentResolver, "device_name")
+            if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
+        } catch (_: Exception) {}
+
+        // 3. Settings.System "bluetooth_name"
         try {
             val name = Settings.System.getString(context.contentResolver, "bluetooth_name")
             if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
         } catch (_: Exception) {}
 
-        // 3. Settings.Secure "bluetooth_name"
+        // 4. Settings.Secure "bluetooth_name"
         try {
             val name = Settings.Secure.getString(context.contentResolver, "bluetooth_name")
             if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
         } catch (_: Exception) {}
 
-        // 4. Settings.Global "bluetooth_name"
+        // 5. Settings.Global "bluetooth_name"
         try {
             val name = Settings.Global.getString(context.contentResolver, "bluetooth_name")
             if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
         } catch (_: Exception) {}
 
-        // 5. System Properties de Bluetooth (Android bluetooth stack)
+        // 6. Propiedad de sistema persistente de Xiaomi/MIUI/HyperOS
+        val persistName = getSystemProperty("persist.sys.device_name")
+        if (!persistName.isNullOrBlank() && !isGenericModel(persistName)) return persistName.trim()
+
+        // 7. System Properties de Bluetooth (Android bluetooth stack)
         val netBtName = getSystemProperty("net.bt.name")
         if (!netBtName.isNullOrBlank() && !isGenericModel(netBtName)) return netBtName.trim()
 
         val persistBtName = getSystemProperty("persist.bluetooth.name")
         if (!persistBtName.isNullOrBlank() && !isGenericModel(persistBtName)) return persistBtName.trim()
 
-        // 6. Settings.Global "device_name" (Estándar AOSP donde escribe BluetoothSettings)
-        try {
-            val name = Settings.Global.getString(context.contentResolver, "device_name")
-            if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
-        } catch (_: Exception) {}
-
-        // 7. Settings.System "device_name" (Xiaomi / HyperOS / MIUI Ajustes del sistema)
-        try {
-            val name = Settings.System.getString(context.contentResolver, "device_name")
-            if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
-        } catch (_: Exception) {}
-
-        // 8. Propiedad de sistema persistente de Xiaomi/MIUI/HyperOS
-        val persistName = getSystemProperty("persist.sys.device_name")
-        if (!persistName.isNullOrBlank() && !isGenericModel(persistName)) return persistName.trim()
-
-        // 9. Settings.Secure "device_name"
+        // 8. Settings.Secure "device_name"
         try {
             val name = Settings.Secure.getString(context.contentResolver, "device_name")
             if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
         } catch (_: Exception) {}
 
-        // 10. Fallback: cualquier valor no vacío obtenido de los proveedores de ajustes
+        // 9. Settings.Global "device_name" (Estándar AOSP donde escribe BluetoothSettings)
         try {
-            val btName = Settings.System.getString(context.contentResolver, "bluetooth_name")
-            if (!btName.isNullOrBlank()) return btName.trim()
-        } catch (_: Exception) {}
-        try {
-            val sysName = Settings.System.getString(context.contentResolver, "device_name")
-            if (!sysName.isNullOrBlank()) return sysName.trim()
-        } catch (_: Exception) {}
-        try {
-            val globalName = Settings.Global.getString(context.contentResolver, "device_name")
-            if (!globalName.isNullOrBlank()) return globalName.trim()
+            val name = Settings.Global.getString(context.contentResolver, "device_name")
+            if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
         } catch (_: Exception) {}
 
+        // 10. Fallback: modelo de hardware comercial real (ej: "POCO X6 Pro 5G")
         val fallback = detectDeviceModel()
         return if (fallback.isNotBlank()) fallback else "Mi Celular Android"
     }

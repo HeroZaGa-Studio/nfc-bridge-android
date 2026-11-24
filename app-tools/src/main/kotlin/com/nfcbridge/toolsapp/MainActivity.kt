@@ -175,13 +175,13 @@ class MainActivity : ComponentActivity() {
                 loc
             }
 
-            val localizedConfiguration = remember(currentLocale) {
+            val localizedConfiguration = remember(currentLocale, settingsState.language) {
                 Configuration(resources.configuration).apply {
                     setLocale(currentLocale)
                 }
             }
 
-            val localizedContext = remember(currentLocale) {
+            val localizedContext = remember(currentLocale, settingsState.language) {
                 createConfigurationContext(localizedConfiguration)
             }
 
@@ -213,60 +213,58 @@ class MainActivity : ComponentActivity() {
                     customAccent = if (settingsState.dynamicColors) null else settingsState.accentColor,
                     pureBlackBackground = settingsState.pureBlackBackground
                 ) {
-                    androidx.compose.runtime.key(settingsState.language) {
-                        Scaffold(
-                            modifier = Modifier.fillMaxSize(),
-                            containerColor = NfcTheme.colors.canvasDark,
-                            bottomBar = {
-                                NavigationBar(
-                                    containerColor = NfcTheme.colors.surfaceCard,
-                                    contentColor = NfcTheme.colors.textPrimary
-                                ) {
-                                    ToolsTab.entries.forEachIndexed { index, tab ->
-                                        val isSelected = selectedTabIndex == index
-                                        NavigationBarItem(
-                                            selected = isSelected,
-                                            onClick = { selectedTabIndex = index },
-                                            icon = {
-                                                Icon(
-                                                    imageVector = tab.icon,
-                                                    contentDescription = stringResource(tab.titleRes)
-                                                )
-                                            },
-                                            label = { Text(text = stringResource(tab.titleRes)) },
-                                            colors = NavigationBarItemDefaults.colors(
-                                                selectedIconColor = NfcTheme.colors.accent,
-                                                selectedTextColor = NfcTheme.colors.accent,
-                                                unselectedIconColor = NfcTheme.colors.textMuted,
-                                                unselectedTextColor = NfcTheme.colors.textMuted,
-                                                indicatorColor = NfcTheme.colors.accentSoft
+                    Scaffold(
+                        modifier = Modifier.fillMaxSize(),
+                        containerColor = NfcTheme.colors.canvasDark,
+                        bottomBar = {
+                            NavigationBar(
+                                containerColor = NfcTheme.colors.surfaceCard,
+                                contentColor = NfcTheme.colors.textPrimary
+                            ) {
+                                ToolsTab.entries.forEachIndexed { index, tab ->
+                                    val isSelected = selectedTabIndex == index
+                                    NavigationBarItem(
+                                        selected = isSelected,
+                                        onClick = { selectedTabIndex = index },
+                                        icon = {
+                                            Icon(
+                                                imageVector = tab.icon,
+                                                contentDescription = stringResource(tab.titleRes)
                                             )
+                                        },
+                                        label = { Text(text = stringResource(tab.titleRes)) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = NfcTheme.colors.accent,
+                                            selectedTextColor = NfcTheme.colors.accent,
+                                            unselectedIconColor = NfcTheme.colors.textMuted,
+                                            unselectedTextColor = NfcTheme.colors.textMuted,
+                                            indicatorColor = NfcTheme.colors.accentSoft
                                         )
-                                    }
+                                    )
                                 }
                             }
-                        ) { innerPadding ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(innerPadding)
-                            ) {
-                                when (ToolsTab.entries[selectedTabIndex]) {
-                                    ToolsTab.SYNC -> {
-                                        BridgeScreenContent(
-                                            engine = bridgeEngine,
-                                            settingsState = settingsState,
-                                            onSettingsChanged = { updated ->
-                                                settingsRepository.updateSettings(updated)
-                                            },
-                                            onOpenPairing = {}
-                                        )
-                                    }
-                                    ToolsTab.READ -> PlaceholderScreen(title = stringResource(R.string.nav_tab_read))
-                                    ToolsTab.WRITE -> PlaceholderScreen(title = stringResource(R.string.nav_tab_write))
-                                    ToolsTab.OTHER -> PlaceholderScreen(title = stringResource(R.string.nav_tab_other))
-                                    ToolsTab.TASKS -> PlaceholderScreen(title = stringResource(R.string.nav_tab_tasks))
+                        }
+                    ) { innerPadding ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                        ) {
+                            when (ToolsTab.entries[selectedTabIndex]) {
+                                ToolsTab.SYNC -> {
+                                    BridgeScreenContent(
+                                        engine = bridgeEngine,
+                                        settingsState = settingsState,
+                                        onSettingsChanged = { updated ->
+                                            settingsRepository.updateSettings(updated)
+                                        },
+                                        onOpenPairing = {}
+                                    )
                                 }
+                                ToolsTab.READ -> PlaceholderScreen(title = stringResource(R.string.nav_tab_read))
+                                ToolsTab.WRITE -> PlaceholderScreen(title = stringResource(R.string.nav_tab_write))
+                                ToolsTab.OTHER -> PlaceholderScreen(title = stringResource(R.string.nav_tab_other))
+                                ToolsTab.TASKS -> PlaceholderScreen(title = stringResource(R.string.nav_tab_tasks))
                             }
                         }
                     }

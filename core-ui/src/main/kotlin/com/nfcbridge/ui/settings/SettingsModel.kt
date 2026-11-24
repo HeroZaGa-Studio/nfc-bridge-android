@@ -52,8 +52,8 @@ data class AppSettingsState(
     // 4. Conexión y Sistema
     val autoReconnect: Boolean = true,
     val autoUsbPriority: Boolean = true,
-    val deviceName: String = "Android",
-    val deviceModel: String = "Android",
+    val deviceName: String = "",
+    val deviceModel: String = "",
     val mobileId: String = "A7B2-901C-44D8",
 
     // 5. Diagnóstico y Acerca de

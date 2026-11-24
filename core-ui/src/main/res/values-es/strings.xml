@@ -257,7 +257,7 @@
     <string name="sleep_strict_pinning">Bloqueo estricto (Fijar pantalla)</string>
     <string name="sleep_strict_pinning_desc">Bloquea también gestos del sistema y la barra de notificaciones en modo reposo</string>
     <string name="nfc_sec_section_response">Respuesta y comportamiento</string>
-    <string name="nfc_sec_vibrate">Vibrate on read or write</string>
+    <string name="nfc_sec_vibrate">Vibrar al leer o escribir</string>
     <string name="nfc_sec_vibrate_desc">Confirmación táctil háptica al detectar una etiqueta (útil cuando el celular está boca abajo)</string>
     <string name="nfc_sec_sound">Sonido de confirmación propio</string>
     <string name="nfc_sec_sound_desc">Tono sutil al detectar una etiqueta (silenciando el sonido estándar del sistema)</string>

@@ -165,13 +165,13 @@ class MainActivity : ComponentActivity() {
                 loc
             }
 
-            val localizedConfiguration = remember(currentLocale) {
+            val localizedConfiguration = remember(currentLocale, settingsState.language) {
                 Configuration(resources.configuration).apply {
                     setLocale(currentLocale)
                 }
             }
 
-            val localizedContext = remember(currentLocale) {
+            val localizedContext = remember(currentLocale, settingsState.language) {
                 createConfigurationContext(localizedConfiguration)
             }
 
@@ -203,16 +203,14 @@ class MainActivity : ComponentActivity() {
                     customAccent = if (settingsState.dynamicColors) null else settingsState.accentColor,
                     pureBlackBackground = settingsState.pureBlackBackground
                 ) {
-                    androidx.compose.runtime.key(settingsState.language) {
-                        BridgeScreenContent(
-                            engine = bridgeEngine,
-                            settingsState = settingsState,
-                            onSettingsChanged = { updated ->
-                                settingsRepository.updateSettings(updated)
-                            },
-                            onOpenPairing = {}
-                        )
-                    }
+                    BridgeScreenContent(
+                        engine = bridgeEngine,
+                        settingsState = settingsState,
+                        onSettingsChanged = { updated ->
+                            settingsRepository.updateSettings(updated)
+                        },
+                        onOpenPairing = {}
+                    )
                 }
             }
         }
