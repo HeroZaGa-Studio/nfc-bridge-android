@@ -453,31 +453,31 @@ private fun DiscoveryContent(
             }
         }
 
-        // Botón para cambiar a Vinculación Manual por IP
-        OutlinedButton(
+        // Botón para cambiar a Vinculación Manual por IP (Estilo idéntico a "Pair computer")
+        Button(
             onClick = onSwitchToManual,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .height(52.dp),
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = NfcTheme.colors.surfaceCard,
-                contentColor = NfcTheme.colors.textPrimary
+            colors = ButtonDefaults.buttonColors(
+                containerColor = NfcTheme.colors.accent,
+                contentColor = NfcTheme.colors.onAccent
             )
         ) {
             Icon(
                 imageVector = Icons.Outlined.Edit,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = NfcTheme.colors.accent
+                tint = NfcTheme.colors.onAccent
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.tcp_discovery_manual_btn),
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
-                fontSize = 15.sp
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                color = NfcTheme.colors.onAccent
             )
         }
     }
@@ -667,7 +667,7 @@ private fun ManualContent(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Encabezado con flecha de retorno y título
+        // Encabezado con flecha de retorno y título (Estilo limpio sin círculo, idéntico a Configuración)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -675,16 +675,13 @@ private fun ManualContent(
         ) {
             IconButton(
                 onClick = onBackToDiscovery,
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(NfcTheme.colors.surfaceElevated)
+                modifier = Modifier.size(40.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.tcp_discovery_back_to_search),
                     tint = NfcTheme.colors.textPrimary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
 
