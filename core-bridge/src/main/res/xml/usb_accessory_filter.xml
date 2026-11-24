@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <usb-accessory
+        manufacturer="NFC Bridge"
+        model="NFC Bridge Host"
+        version="1.0" />
+</resources>

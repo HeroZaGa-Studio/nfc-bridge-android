@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.hardware.usb.UsbAccessory
+import android.hardware.usb.UsbManager
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Build
@@ -96,25 +98,42 @@ class MainActivity : ComponentActivity() {
 
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            val action = intent?.action
-            if (action == "android.hardware.usb.action.USB_STATE" ||
-                action == Intent.ACTION_POWER_CONNECTED ||
-                action == Intent.ACTION_POWER_DISCONNECTED
-            ) {
-                val ctx = context ?: return
-                val isHost = UsbBridgeTransport.isUsbConnectedToHost(ctx)
-                if (isHost && settingsRepository.settingsState.value.autoUsbPriority) {
-                    bridgeEngine.scope.launch {
-                        val isReachable = UsbBridgeTransport.probeUsbBridgeReachable()
-                        if (isReachable) {
-                            val ok = bridgeEngine.transport.connect("127.0.0.1", 45362)
-                            if (ok) {
-                                bridgeEngine.profileRepository.setUsbPriority(true)
+            val action = intent?.action ?: return
+            val ctx = context ?: return
+
+            when (action) {
+                UsbManager.ACTION_USB_ACCESSORY_ATTACHED -> {
+                    val accessory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY)
+                    }
+                    if (settingsRepository.settingsState.value.autoUsbPriority) {
+                        bridgeEngine.scope.launch {
+                            bridgeEngine.connectUsbAoa(ctx, accessory)
+                        }
+                    }
+                }
+                UsbManager.ACTION_USB_ACCESSORY_DETACHED -> {
+                    if (bridgeEngine.profileRepository.activeProfile.value?.isUsbPrioritized == true) {
+                        bridgeEngine.releaseUsbBridge()
+                    }
+                }
+                "android.hardware.usb.action.USB_STATE",
+                Intent.ACTION_POWER_CONNECTED,
+                Intent.ACTION_POWER_DISCONNECTED -> {
+                    val isHost = UsbBridgeTransport.isUsbConnectedToHost(ctx)
+                    if (!isHost && bridgeEngine.profileRepository.activeProfile.value?.isUsbPrioritized == true) {
+                        bridgeEngine.releaseUsbBridge()
+                    } else if (isHost && settingsRepository.settingsState.value.autoUsbPriority) {
+                        val accessory = UsbBridgeTransport.findMatchingAccessory(ctx)
+                        if (accessory != null) {
+                            bridgeEngine.scope.launch {
+                                bridgeEngine.connectUsbAoa(ctx, accessory)
                             }
                         }
                     }
-                } else if (!isHost && bridgeEngine.profileRepository.activeProfile.value?.isUsbPrioritized == true) {
-                    bridgeEngine.releaseUsbBridge()
                 }
             }
         }
@@ -139,6 +158,7 @@ class MainActivity : ComponentActivity() {
         settingsRepository.updateNfcHardwareState(isAvailable, isEnabled)
 
         handleNfcIntent(intent)
+        handleUsbAccessoryIntent(intent)
 
         setContent {
             val settingsState by settingsRepository.settingsState.collectAsState()
@@ -165,6 +185,7 @@ class MainActivity : ComponentActivity() {
                 if (settingsState.autoReconnect) {
                     val active = bridgeEngine.profileRepository.activeProfile.value
                     if (active != null && active.transportType != TransportType.USB) {
+                        bridgeEngine.switchTransport(bridgeEngine.tcpTransport)
                         bridgeEngine.connect(active.lastUsedEndpoint, active.lastPort)
                     }
                 }
@@ -249,6 +270,22 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleNfcIntent(intent)
+        handleUsbAccessoryIntent(intent)
+    }
+
+    private fun handleUsbAccessoryIntent(intent: Intent?) {
+        if (intent?.action != UsbManager.ACTION_USB_ACCESSORY_ATTACHED) return
+        val accessory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY)
+        }
+        if (accessory != null && settingsRepository.settingsState.value.autoUsbPriority) {
+            bridgeEngine.scope.launch {
+                bridgeEngine.connectUsbAoa(this@MainActivity, accessory)
+            }
+        }
     }
 
     private fun handleNfcIntent(intent: Intent?) {
@@ -310,6 +347,8 @@ class MainActivity : ComponentActivity() {
         registerReceiver(nfcStateReceiver, filter)
 
         val usbFilter = IntentFilter().apply {
+            addAction(UsbManager.ACTION_USB_ACCESSORY_ATTACHED)
+            addAction(UsbManager.ACTION_USB_ACCESSORY_DETACHED)
             addAction("android.hardware.usb.action.USB_STATE")
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)

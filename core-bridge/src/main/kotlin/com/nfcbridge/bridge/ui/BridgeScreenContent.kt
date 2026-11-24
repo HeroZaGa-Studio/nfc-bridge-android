@@ -103,7 +103,7 @@ fun BridgeScreenContent(
     settingsState: AppSettingsState = AppSettingsState(),
     onSettingsChanged: (AppSettingsState) -> Unit = {}
 ) {
-    val connectionState by engine.transport.connectionState.collectAsState()
+    val connectionState by engine.connectionState.collectAsState()
     val ledStatus by engine.ledStatus.collectAsState()
     val isPaused by engine.isPaused.collectAsState()
 
@@ -549,7 +549,14 @@ fun BridgeScreenContent(
                                     OutlinedButton(
                                         onClick = {
                                             val profile = activeProfile ?: return@OutlinedButton
-                                            engine.connect(profile.lastUsedEndpoint, profile.lastPort)
+                                            scope.launch {
+                                                if (profile.transportType == TransportType.USB) {
+                                                    engine.connectUsbAoa(context)
+                                                } else {
+                                                    engine.switchTransport(engine.tcpTransport)
+                                                    engine.connect(profile.lastUsedEndpoint, profile.lastPort)
+                                                }
+                                            }
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -665,9 +672,12 @@ fun BridgeScreenContent(
                             context = context,
                             onProfileScanned = { profile ->
                                 showPairingSheet = false
-                                engine.profileRepository.addOrUpdateProfile(profile)
-                                engine.profileRepository.selectProfile(profile.id)
-                                engine.connect(profile.lastUsedEndpoint, profile.lastPort)
+                                scope.launch {
+                                    engine.switchTransport(engine.tcpTransport)
+                                    engine.profileRepository.addOrUpdateProfile(profile)
+                                    engine.profileRepository.selectProfile(profile.id)
+                                    engine.connect(profile.lastUsedEndpoint, profile.lastPort)
+                                }
                             },
                             onInvalidQr = {
                                 Toast.makeText(
@@ -699,14 +709,8 @@ fun BridgeScreenContent(
                                 showUsbWarningDialog = true
                             } else {
                                 scope.launch {
-                                    val isReachable = com.nfcbridge.bridge.transport.UsbBridgeTransport.probeUsbBridgeReachable()
-                                    if (isReachable) {
-                                        engine.ensureStarted()
-                                        val connected = engine.transport.connect("127.0.0.1", 45362)
-                                        if (connected) {
-                                            engine.profileRepository.setUsbPriority(true)
-                                        }
-                                    } else {
+                                    val connected = engine.connectUsbAoa(context)
+                                    if (!connected) {
                                         usbWarningTitle = context.getString(R.string.warn_no_sync_pc_title)
                                         usbWarningMessage = context.getString(R.string.warn_no_sync_pc_desc)
                                         showUsbWarningDialog = true
@@ -727,9 +731,12 @@ fun BridgeScreenContent(
                     discoveryService = engine.discoveryService,
                     savedProfiles = savedProfiles,
                     onConnectToProfile = { profile ->
-                        engine.profileRepository.addOrUpdateProfile(profile)
-                        engine.profileRepository.selectProfile(profile.id)
-                        engine.connect(profile.lastUsedEndpoint, profile.lastPort)
+                        scope.launch {
+                            engine.switchTransport(engine.tcpTransport)
+                            engine.profileRepository.addOrUpdateProfile(profile)
+                            engine.profileRepository.selectProfile(profile.id)
+                            engine.connect(profile.lastUsedEndpoint, profile.lastPort)
+                        }
                         showTcpPairingSheet = false
                     },
                     onConnectManual = { name, ip, port ->
@@ -743,9 +750,12 @@ fun BridgeScreenContent(
                             isUsbPrioritized = false,
                             status = LedState.DISCONNECTED
                         )
-                        engine.profileRepository.addOrUpdateProfile(newProfile)
-                        engine.profileRepository.selectProfile(newProfile.id)
-                        engine.connect(newProfile.lastUsedEndpoint, newProfile.lastPort)
+                        scope.launch {
+                            engine.switchTransport(engine.tcpTransport)
+                            engine.profileRepository.addOrUpdateProfile(newProfile)
+                            engine.profileRepository.selectProfile(newProfile.id)
+                            engine.connect(newProfile.lastUsedEndpoint, newProfile.lastPort)
+                        }
                         showTcpPairingSheet = false
                     },
                     onDismissRequest = { showTcpPairingSheet = false }
@@ -794,7 +804,8 @@ fun BridgeScreenContent(
                         val target = savedProfiles.find { it.id == id }
                         if (target != null) {
                             scope.launch {
-                                engine.transport.connect(target.lastUsedEndpoint, target.lastPort)
+                                engine.switchTransport(engine.tcpTransport)
+                                engine.connect(target.lastUsedEndpoint, target.lastPort)
                             }
                         }
                         showComputersSheet = false

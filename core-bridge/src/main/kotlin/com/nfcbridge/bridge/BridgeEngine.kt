@@ -7,6 +7,7 @@ import com.nfcbridge.bridge.nfc.NfcTagEvent
 import com.nfcbridge.bridge.nfc.TransceiveResult
 import com.nfcbridge.bridge.transport.BridgeTransport
 import com.nfcbridge.bridge.transport.ConnectionState
+import com.nfcbridge.bridge.transport.TcpBridgeTransport
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.protocol.codec.FrameCodec
 import com.nfcbridge.protocol.model.MessageType
@@ -46,6 +47,9 @@ class BridgeEngine(
 ) {
     private val sequenceGenerator = AtomicInteger(1)
 
+    private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
+    val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
+
     private val _ledStatus = MutableStateFlow(LedStatus.RED)
     val ledStatus: StateFlow<LedStatus> = _ledStatus.asStateFlow()
 
@@ -54,6 +58,14 @@ class BridgeEngine(
 
     private val _isTagPresent = MutableStateFlow(false)
     val isTagPresent: StateFlow<Boolean> = _isTagPresent.asStateFlow()
+
+    val tcpTransport: TcpBridgeTransport by lazy {
+        (transport as? TcpBridgeTransport) ?: TcpBridgeTransport(scope = scope)
+    }
+
+    val usbTransport: UsbBridgeTransport by lazy {
+        (transport as? UsbBridgeTransport) ?: UsbBridgeTransport(scope = scope)
+    }
 
     @Volatile
     var isReadOnlyMode: Boolean = false
@@ -72,6 +84,22 @@ class BridgeEngine(
         }
     }
 
+    /**
+     * Cambia dinámicamente el transporte activo (TCP, USB AOA, Bluetooth, Wi-Fi Direct)
+     * manteniendo el motor NFC y la sesión sincronizados.
+     */
+    suspend fun switchTransport(newTransport: BridgeTransport) {
+        if (transport !== newTransport) {
+            _isTagPresent.value = false
+            transport.disconnect()
+            transport = newTransport
+            _connectionState.value = newTransport.connectionState.value
+            start()
+        } else {
+            ensureStarted()
+        }
+    }
+
     fun connect(target: String, port: Int) {
         ensureStarted()
         scope.launch {
@@ -79,10 +107,23 @@ class BridgeEngine(
         }
     }
 
+    suspend fun connectUsbAoa(
+        ctx: android.content.Context,
+        accessory: android.hardware.usb.UsbAccessory? = null
+    ): Boolean {
+        switchTransport(usbTransport)
+        val ok = usbTransport.connectAccessory(ctx, accessory)
+        if (ok) {
+            profileRepository.setUsbPriority(true)
+        }
+        return ok
+    }
+
     fun disconnect() {
         scope.launch {
             _isTagPresent.value = false
             transport.disconnect()
+            _connectionState.value = ConnectionState.Disconnected
             profileRepository.updateActiveStatus(LedState.DISCONNECTED)
             _ledStatus.value = LedStatus.RED
         }
@@ -96,6 +137,7 @@ class BridgeEngine(
         // 1. Observar estado de conexión
         connectionJob = scope.launch {
             transport.connectionState.collect { state ->
+                _connectionState.value = state
                 when (state) {
                     is ConnectionState.Connected -> {
                         // El socket está abierto, pero esperamos HELLO_ACK para confirmar enlace 100%
