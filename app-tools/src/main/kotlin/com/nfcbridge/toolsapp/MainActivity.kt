@@ -96,16 +96,20 @@ class MainActivity : ComponentActivity() {
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action
-            if (action == "android.hardware.usb.action.USB_STATE") {
-                val connected = intent.getBooleanExtra("connected", false)
-                if (connected && settingsRepository.settingsState.value.autoUsbPriority) {
+            if (action == "android.hardware.usb.action.USB_STATE" ||
+                action == Intent.ACTION_POWER_CONNECTED ||
+                action == Intent.ACTION_POWER_DISCONNECTED
+            ) {
+                val ctx = context ?: return
+                val isHost = UsbBridgeTransport.isUsbConnectedToHost(ctx)
+                if (isHost && settingsRepository.settingsState.value.autoUsbPriority) {
                     bridgeEngine.scope.launch {
                         val ok = bridgeEngine.transport.connect("127.0.0.1", 45362)
                         if (ok) {
                             bridgeEngine.profileRepository.setUsbPriority(true)
                         }
                     }
-                } else if (!connected && bridgeEngine.profileRepository.activeProfile.value?.isUsbPrioritized == true) {
+                } else if (!isHost && bridgeEngine.profileRepository.activeProfile.value?.isUsbPrioritized == true) {
                     bridgeEngine.releaseUsbBridge()
                 }
             }
@@ -305,7 +309,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         nfcManager.enableReaderMode(this, nfcAdapter)
-        val usbFilter = IntentFilter("android.hardware.usb.action.USB_STATE")
+        val usbFilter = IntentFilter().apply {
+            addAction("android.hardware.usb.action.USB_STATE")
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }
         registerReceiver(usbReceiver, usbFilter)
         handleNfcIntent(intent)
     }

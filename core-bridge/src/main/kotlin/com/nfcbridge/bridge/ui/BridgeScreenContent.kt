@@ -581,11 +581,9 @@ fun BridgeScreenContent(
                     onSelectTransport = { transportType ->
                         showPairingSheet = false
                         if (transportType == TransportType.USB) {
-                            val batteryIntent = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
-                            val plugged = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, -1) ?: -1
-                            val isPlugged = (plugged == android.os.BatteryManager.BATTERY_PLUGGED_USB || plugged == android.os.BatteryManager.BATTERY_PLUGGED_AC)
+                            val isPluggedToHost = com.nfcbridge.bridge.transport.UsbBridgeTransport.isUsbConnectedToHost(context)
 
-                            if (!isPlugged) {
+                            if (!isPluggedToHost) {
                                 usbWarningTitle = context.getString(R.string.pairing_usb_cable)
                                 usbWarningMessage = context.getString(R.string.warn_connect_usb_cable)
                                 showUsbWarningDialog = true

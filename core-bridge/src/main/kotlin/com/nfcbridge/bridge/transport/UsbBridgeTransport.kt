@@ -1,5 +1,9 @@
 package com.nfcbridge.bridge.transport
 
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import com.nfcbridge.protocol.model.NfcBridgeFrame
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +21,47 @@ import kotlinx.coroutines.flow.asStateFlow
 class UsbBridgeTransport(
     private val underlyingTcp: TcpBridgeTransport = TcpBridgeTransport()
 ) : BridgeTransport {
+
+    companion object {
+        /**
+         * Determina de manera estricta si el dispositivo está conectado físicamente por USB a una computadora
+         * (Host PC, Mac o Linux) y no simplemente a un cargador de pared (enchufe AC/Power Adapter).
+         */
+        fun isUsbConnectedToHost(context: Context): Boolean {
+            try {
+                // 1. Filtrar cargadores de pared (AC) o inalámbricos
+                val batteryIntent = context.registerReceiver(
+                    null,
+                    IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+                )
+                val plugged = batteryIntent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) ?: -1
+                if (plugged == BatteryManager.BATTERY_PLUGGED_AC ||
+                    plugged == BatteryManager.BATTERY_PLUGGED_WIRELESS
+                ) {
+                    return false
+                }
+
+                // 2. Verificar estado USB del subsistema Android
+                val usbIntent = context.registerReceiver(
+                    null,
+                    IntentFilter("android.hardware.usb.action.USB_STATE")
+                )
+                if (usbIntent != null) {
+                    val connected = usbIntent.getBooleanExtra("connected", false)
+                    val configured = usbIntent.getBooleanExtra("configured", false)
+                    if (!connected) return false
+                    // Un host PC/Mac/Linux siempre enumera y configura el dispositivo USB
+                    if (configured || plugged == BatteryManager.BATTERY_PLUGGED_USB) {
+                        return true
+                    }
+                }
+
+                return (plugged == BatteryManager.BATTERY_PLUGGED_USB)
+            } catch (_: Exception) {
+                return false
+            }
+        }
+    }
 
     override val transportType: TransportType = TransportType.USB
 

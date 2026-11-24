@@ -1,5 +1,9 @@
 package com.nfcbridge.bridge.ui
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +25,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiTethering
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -32,6 +37,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.transport.TransportType
+import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.NfcTheme
@@ -64,6 +75,30 @@ fun PairingBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val parentConfig = LocalConfiguration.current
     val parentContext = LocalContext.current
+
+    var isUsbHostConnected by remember {
+        mutableStateOf(UsbBridgeTransport.isUsbConnectedToHost(parentContext))
+    }
+
+    DisposableEffect(parentContext) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                isUsbHostConnected = UsbBridgeTransport.isUsbConnectedToHost(parentContext)
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction("android.hardware.usb.action.USB_STATE")
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+        }
+        parentContext.registerReceiver(receiver, filter)
+        onDispose {
+            try {
+                parentContext.unregisterReceiver(receiver)
+            } catch (_: Exception) {}
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -203,7 +238,12 @@ fun PairingBottomSheet(
                 TransportMethodCard(
                     icon = Icons.Default.Usb,
                     title = stringResource(R.string.pairing_usb_cable),
-                    subtitle = stringResource(R.string.pairing_usb_desc),
+                    subtitle = if (isUsbHostConnected) {
+                        stringResource(R.string.pairing_usb_desc)
+                    } else {
+                        stringResource(R.string.pairing_usb_requires_pc)
+                    },
+                    enabled = isUsbHostConnected,
                     onClick = { onSelectTransport(TransportType.USB) }
                 )
 
@@ -239,16 +279,20 @@ private fun TransportMethodCard(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        color = NfcTheme.colors.surfaceCard,
+            .clickable(enabled = enabled, onClick = onClick),
+        color = if (enabled) NfcTheme.colors.surfaceCard else NfcTheme.colors.surfaceCard.copy(alpha = 0.45f),
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+        border = BorderStroke(
+            1.dp,
+            if (enabled) NfcTheme.colors.outlineGhost else NfcTheme.colors.outlineGhost.copy(alpha = 0.3f)
+        ),
         tonalElevation = 0.dp
     ) {
         Row(
@@ -269,13 +313,13 @@ private fun TransportMethodCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(NfcTheme.colors.surfaceElevated),
+                        .background(if (enabled) NfcTheme.colors.surfaceElevated else NfcTheme.colors.surfaceElevated.copy(alpha = 0.35f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = NfcTheme.colors.accent,
+                        tint = if (enabled) NfcTheme.colors.accent else NfcTheme.colors.textMuted.copy(alpha = 0.4f),
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -284,14 +328,14 @@ private fun TransportMethodCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
-                        color = NfcTheme.colors.textPrimary,
+                        color = if (enabled) NfcTheme.colors.textPrimary else NfcTheme.colors.textMuted,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 16.sp
                     )
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = NfcTheme.colors.textMuted,
+                        color = if (enabled) NfcTheme.colors.textMuted else NfcTheme.colors.textMuted.copy(alpha = 0.5f),
                         fontSize = 13.sp,
                         lineHeight = 18.sp
                     )
@@ -299,9 +343,9 @@ private fun TransportMethodCard(
             }
 
             Icon(
-                imageVector = Icons.Default.ChevronRight,
+                imageVector = if (enabled) Icons.Default.ChevronRight else Icons.Outlined.Lock,
                 contentDescription = null,
-                tint = NfcTheme.colors.textMuted,
+                tint = if (enabled) NfcTheme.colors.textMuted else NfcTheme.colors.textMuted.copy(alpha = 0.4f),
                 modifier = Modifier.size(20.dp)
             )
         }

@@ -79,6 +79,7 @@
     <string name="pairing_or_choose_method">O elige otro método</string>
     <string name="pairing_usb_cable">Cable USB</string>
     <string name="pairing_usb_desc">Conexión automática de prioridad máxima</string>
+    <string name="pairing_usb_requires_pc">Bloqueado (conecta el cable a una PC para activar)</string>
     <string name="pairing_bluetooth">Bluetooth</string>
     <string name="pairing_bluetooth_desc">Empareja sin necesidad de red Wi-Fi</string>
     <string name="pairing_tcp">Red Local (TCP)</string>
