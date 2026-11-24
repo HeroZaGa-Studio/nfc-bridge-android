@@ -17,9 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.SettingsSuggest
-import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +50,8 @@ data class LanguageOption(
     val code: String,
     val title: String,
     val subtitle: String,
-    val icon: ImageVector
+    val iconVector: ImageVector? = null,
+    val textBadge: String? = null
 )
 
 /**
@@ -88,19 +87,19 @@ fun LanguageBottomSheet(
                         code = "system",
                         title = stringResource(R.string.language_system),
                         subtitle = stringResource(R.string.language_system_desc),
-                        icon = Icons.Outlined.SettingsSuggest
+                        iconVector = Icons.Outlined.Settings
                     ),
                     LanguageOption(
                         code = "en",
                         title = stringResource(R.string.language_english),
                         subtitle = stringResource(R.string.language_english_desc),
-                        icon = Icons.Outlined.Language
+                        textBadge = "EN"
                     ),
                     LanguageOption(
                         code = "es",
                         title = stringResource(R.string.language_spanish),
                         subtitle = stringResource(R.string.language_spanish_desc),
-                        icon = Icons.Outlined.Translate
+                        textBadge = "ES"
                     )
                 )
 
@@ -168,12 +167,22 @@ fun LanguageBottomSheet(
                                         .background(if (isSelected) NfcTheme.colors.accent.copy(alpha = 0.2f) else NfcTheme.colors.surfaceElevated),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = option.icon,
-                                        contentDescription = null,
-                                        tint = if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.textPrimary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    if (option.iconVector != null) {
+                                        Icon(
+                                            imageVector = option.iconVector,
+                                            contentDescription = null,
+                                            tint = if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.textPrimary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    } else if (!option.textBadge.isNullOrBlank()) {
+                                        Text(
+                                            text = option.textBadge,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.textPrimary
+                                        )
+                                    }
                                 }
 
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

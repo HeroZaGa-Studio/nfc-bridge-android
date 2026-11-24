@@ -29,12 +29,12 @@ enum class AppThemeMode {
  */
 data class AppSettingsState(
     // 1. Apariencia
-    val themeMode: AppThemeMode = AppThemeMode.DARK,
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val dynamicColors: Boolean = false,
     val accentColor: Color = ElectricBlue,
     val accentHex: String = "#3B82F6",
     val pureBlackBackground: Boolean = false,
-    val language: String = "en",
+    val language: String = "system",
     val recentColors: List<String> = listOf("#06B6D4", "#10B981", "#8B5CF6", "#EC4899", "#F59E0B"),
 
     // 2. Modo Reposo y Bloqueo táctil
@@ -57,7 +57,7 @@ data class AppSettingsState(
     val mobileId: String = "A7B2-901C-44D8",
 
     // 5. Diagnóstico y Acerca de
-    val appVersion: String = "v1.0.0 (Build 100)",
+    val appVersion: String = "1.1.0 (Build 110)",
     val protocolVersion: String = "v1.0",
     val isNfcHardwareAvailable: Boolean = true,
     val isNfcEnabled: Boolean = true

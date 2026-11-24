@@ -535,7 +535,7 @@ private fun MainSettingsMenu(
                 text = stringResource(
                     R.string.config_footer_info,
                     "NFC Bridge Lite",
-                    state.appVersion.substringBefore(" "),
+                    state.appVersion.removePrefix("v").substringBefore(" "),
                     state.mobileId.take(9)
                 ),
                 style = MonoSmall,
