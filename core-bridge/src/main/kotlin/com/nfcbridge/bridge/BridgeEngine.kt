@@ -97,12 +97,22 @@ class BridgeEngine(
     private val _usbAutoPriorityHint = kotlinx.coroutines.flow.MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
     val usbAutoPriorityHint: kotlinx.coroutines.flow.SharedFlow<Boolean> = _usbAutoPriorityHint
 
+    private val _pendingSwitchRequest =
+        MutableStateFlow<com.nfcbridge.bridge.transport.SwitchTransportDirective?>(null)
+    val pendingSwitchRequest: StateFlow<com.nfcbridge.bridge.transport.SwitchTransportDirective?> =
+        _pendingSwitchRequest.asStateFlow()
+
+    private val _profileRevokedEvent = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val profileRevokedEvent: kotlinx.coroutines.flow.SharedFlow<String> = _profileRevokedEvent
+
     @Volatile
     var isReadOnlyMode: Boolean = false
     @Volatile
     var vibrateOnTag: Boolean = true
     @Volatile
     var soundConfirmation: Boolean = true
+    @Volatile
+    var autoAcceptSyncSwitch: Boolean = false
 
     private val hapticHelper by lazy {
         context?.let { com.nfcbridge.bridge.sensor.HapticFeedbackHelper(it) }
@@ -487,8 +497,12 @@ class BridgeEngine(
                 val status = STATUS_REGEX.find(payloadStr)?.groupValues?.getOrNull(1)
                 if (status.equals("rejected", ignoreCase = true)) {
                     val reason = REASON_REGEX.find(payloadStr)?.groupValues?.getOrNull(1) ?: "rejected"
-                    val curTok = profileRepository.activeProfile.value?.tokenPin
-                    if (!curTok.isNullOrBlank()) {
+                    val currentProf = profileRepository.activeProfile.value
+                    val curTok = currentProf?.tokenPin
+                    if (reason == "device_token_unknown" && currentProf != null && currentProf.transportType != TransportType.USB) {
+                        profileRepository.removeProfile(currentProf.id)
+                        _profileRevokedEvent.tryEmit(currentProf.name)
+                    } else if (!curTok.isNullOrBlank()) {
                         val cleaned = when (reason) {
                             "pair_token_expired" -> PairingTokenCodec.withoutTokens(curTok, removePair = true, removeDevice = false)
                             "device_token_unknown" -> PairingTokenCodec.withoutTokens(curTok, removePair = true, removeDevice = true)
@@ -561,6 +575,9 @@ class BridgeEngine(
             MessageType.SWITCH_TRANSPORT -> {
                 handleSwitchTransport(frame.payload)
             }
+            MessageType.PROFILE_REVOKED -> {
+                handleProfileRevoked(frame.payload)
+            }
             MessageType.DISCONNECT -> {
                 finalizeCleanDisconnect(sendDisconnectFrame = false)
             }
@@ -627,6 +644,69 @@ class BridgeEngine(
 
     private fun handleSwitchTransport(payload: ByteArray) {
         val directive = PairingTokenCodec.parseSwitchTransportDirective(payload) ?: return
+        val shouldAutoAccept = autoAcceptSyncSwitch || (context?.let {
+            try {
+                com.nfcbridge.bridge.settings.SettingsRepository(it).settingsState.value.autoAcceptSyncSwitch
+            } catch (_: Exception) {
+                false
+            }
+        } ?: false)
+
+        if (shouldAutoAccept) {
+            _pendingSwitchRequest.value = null
+            executeSwitchTransport(directive)
+        } else {
+            _pendingSwitchRequest.value = directive
+        }
+    }
+
+    fun respondToSwitchRequest(accept: Boolean) {
+        val directive = _pendingSwitchRequest.value
+        _pendingSwitchRequest.value = null
+        if (accept && directive != null) {
+            executeSwitchTransport(directive)
+        }
+    }
+
+    private fun handleProfileRevoked(payload: ByteArray) {
+        val directive = PairingTokenCodec.parseProfileRevokedDirective(payload) ?: return
+        val targetType = when (directive.transport) {
+            "bluetooth", "bt" -> TransportType.BLUETOOTH
+            "relay" -> TransportType.RELAY
+            "usb" -> TransportType.USB
+            "wifi_direct", "wifi-direct" -> TransportType.WIFI_DIRECT
+            "tcp" -> TransportType.TCP
+            else -> null
+        }
+
+        val matching = profileRepository.savedProfiles.value.filter { prof ->
+            val typeOk = targetType == null || prof.transportType == targetType
+            val chOk = !directive.channel.isNullOrBlank() &&
+                PairingTokenCodec.parse(prof.tokenPin)["channel"] == directive.channel
+            val epOk = !directive.endpoint.isNullOrBlank() &&
+                prof.lastUsedEndpoint.isNotBlank() &&
+                directive.endpoint.contains(prof.lastUsedEndpoint, ignoreCase = true)
+            val nameOk = prof.name.equals(directive.pcName, ignoreCase = true)
+            typeOk && (chOk || epOk || nameOk)
+        }
+
+        matching.forEach { prof ->
+            profileRepository.removeProfile(prof.id)
+        }
+        if (directive.isActive) {
+            profileRepository.activeProfile.value?.takeIf { it.transportType != TransportType.USB }?.let { active ->
+                if (matching.none { it.id == active.id }) {
+                    profileRepository.removeProfile(active.id)
+                }
+            }
+            _profileRevokedEvent.tryEmit(directive.pcName)
+            finalizeCleanDisconnect(sendDisconnectFrame = false)
+        } else if (matching.isNotEmpty()) {
+            _profileRevokedEvent.tryEmit(directive.pcName)
+        }
+    }
+
+    private fun executeSwitchTransport(directive: com.nfcbridge.bridge.transport.SwitchTransportDirective) {
         val targetType = when (directive.transport) {
             "bluetooth", "bt" -> TransportType.BLUETOOTH
             "relay" -> TransportType.RELAY

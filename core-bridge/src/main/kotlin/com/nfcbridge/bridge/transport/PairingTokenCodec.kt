@@ -30,6 +30,14 @@ data class SwitchTransportDirective(
     val pairToken: String?
 )
 
+data class ProfileRevokedDirective(
+    val pcName: String,
+    val transport: String?,
+    val channel: String?,
+    val endpoint: String?,
+    val isActive: Boolean
+)
+
 /**
  * Codec compacto (pure Kotlin, seguro en tests JVM y Android) para almacenar parámetros
  * de emparejamiento y credenciales persistentes dentro de `PcProfile.tokenPin`.
@@ -213,6 +221,30 @@ object PairingTokenCodec {
             wfdSsid = extractStr("wfd_ssid"),
             wfdPass = extractStr("wfd_pass"),
             pairToken = extractStr("pair_token")
+        )
+    }
+
+    fun parseProfileRevokedDirective(payload: ByteArray): ProfileRevokedDirective? {
+        if (payload.isEmpty()) return null
+        val json = payload.toString(Charsets.UTF_8)
+        fun extractStr(key: String): String? {
+            val regex = Regex(""""${Regex.escape(key)}"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+            return unescapeJsonString(regex.find(json)?.groupValues?.getOrNull(1))
+                ?.trim()
+                ?.takeIf { it.isNotBlank() }
+        }
+        val activeMatch = Regex(""""active"\s*:\s*(true|false)""")
+            .find(json)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.toBooleanStrictOrNull()
+            ?: true
+        return ProfileRevokedDirective(
+            pcName = extractStr("pc_name") ?: "PC Windows",
+            transport = extractStr("transport")?.lowercase(),
+            channel = extractStr("channel"),
+            endpoint = extractStr("endpoint"),
+            isActive = activeMatch
         )
     }
 

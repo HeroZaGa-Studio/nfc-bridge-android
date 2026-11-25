@@ -25,6 +25,7 @@ fun ConnectionSettingsView(
     onBackClick: () -> Unit,
     onAutoReconnectChange: (Boolean) -> Unit,
     onAutoUsbPriorityChange: (Boolean) -> Unit,
+    onAutoAcceptSyncSwitchChange: (Boolean) -> Unit = {},
     onDeviceNameClick: () -> Unit,
     onQuickTileClick: () -> Unit,
     onBatteryOptimizationClick: () -> Unit,
@@ -67,6 +68,13 @@ fun ConnectionSettingsView(
                         description = stringResource(R.string.conn_auto_usb_priority_desc),
                         checked = state.autoUsbPriority,
                         onCheckedChange = onAutoUsbPriorityChange
+                    )
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.conn_auto_accept_sync_switch),
+                        description = stringResource(R.string.conn_auto_accept_sync_switch_desc),
+                        checked = state.autoAcceptSyncSwitch,
+                        onCheckedChange = onAutoAcceptSyncSwitchChange
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(

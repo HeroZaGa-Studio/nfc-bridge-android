@@ -234,6 +234,7 @@ class SettingsRepository(private val context: Context) {
 
             autoReconnect = prefs.getBoolean("auto_reconnect", true),
             autoUsbPriority = prefs.getBoolean("auto_usb_priority", true),
+            autoAcceptSyncSwitch = prefs.getBoolean("auto_accept_sync_switch", false),
             deviceName = deviceName,
             deviceModel = deviceModel,
             mobileId = resolveOrCreateMobileId()
@@ -297,6 +298,7 @@ class SettingsRepository(private val context: Context) {
             .putBoolean("read_only_mode", updatedState.readOnlyMode)
             .putBoolean("auto_reconnect", updatedState.autoReconnect)
             .putBoolean("auto_usb_priority", updatedState.autoUsbPriority)
+            .putBoolean("auto_accept_sync_switch", updatedState.autoAcceptSyncSwitch)
             .putString("mobile_id", updatedState.mobileId)
             .putString("recent_colors", updatedState.recentColors.joinToString(","))
         editor.apply()

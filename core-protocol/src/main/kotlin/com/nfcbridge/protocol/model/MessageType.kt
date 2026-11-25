@@ -24,6 +24,7 @@ enum class MessageType(val code: Byte) {
     DEVICE_STATE(0x30.toByte()),
     USB_PRIORITY_HINT(0x40.toByte()),
     SWITCH_TRANSPORT(0x41.toByte()),
+    PROFILE_REVOKED(0x42.toByte()),
 
     // Errores Genéricos (0xF0 - 0xFF)
     ERROR_FRAME(0xFF.toByte());

@@ -210,6 +210,9 @@ fun SettingsScreen(
                         onAutoUsbPriorityChange = {
                             onSettingsChanged(settingsState.copy(autoUsbPriority = it))
                         },
+                        onAutoAcceptSyncSwitchChange = {
+                            onSettingsChanged(settingsState.copy(autoAcceptSyncSwitch = it))
+                        },
                         onDeviceNameClick = {
                             editedDeviceName = settingsState.deviceName
                             showDeviceNameDialog = true

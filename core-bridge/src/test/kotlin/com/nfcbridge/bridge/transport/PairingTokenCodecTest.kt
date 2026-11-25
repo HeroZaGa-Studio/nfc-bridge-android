@@ -96,5 +96,13 @@ class PairingTokenCodecTest {
         assertThat(dir?.tcpPort).isEqualTo(45362)
         assertThat(dir?.btMac).isEqualTo("00:1A:7D:DA:71:15")
         assertThat(dir?.pairToken).isEqualTo("PAIR-SW1")
+
+        val revokedJson = """{"pc_name":"HECTOR-MASTER","transport":"bluetooth","channel":"nb-1234","endpoint":"Bluetooth (00:11:22:33:44:55)","active":false}"""
+        val revoked = PairingTokenCodec.parseProfileRevokedDirective(revokedJson.toByteArray(Charsets.UTF_8))
+        assertThat(revoked).isNotNull()
+        assertThat(revoked?.pcName).isEqualTo("HECTOR-MASTER")
+        assertThat(revoked?.transport).isEqualTo("bluetooth")
+        assertThat(revoked?.channel).isEqualTo("nb-1234")
+        assertThat(revoked?.isActive).isFalse()
     }
 }

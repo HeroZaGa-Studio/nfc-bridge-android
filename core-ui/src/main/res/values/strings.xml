@@ -314,6 +314,13 @@
     <string name="conn_auto_reconnect_desc">Automatically connect to the last used PC when opening the app</string>
     <string name="conn_auto_usb_priority">Automatic priority on USB connection</string>
     <string name="conn_auto_usb_priority_desc">Automatically activates cable bridge with &lt;1 ms latency when plugging phone into PC</string>
+    <string name="conn_auto_accept_sync_switch">Auto-accept switches from Sync / Tools</string>
+    <string name="conn_auto_accept_sync_switch_desc">Automatically accepts profile or connection mode switches requested from PC without asking</string>
+    <string name="sync_switch_dialog_title">Switch requested from Sync / Tools</string>
+    <string name="sync_switch_dialog_message">%1$s wants to switch your connection profile to %2$s. Do you want to accept this change?</string>
+    <string name="sync_switch_dialog_accept">Accept switch</string>
+    <string name="sync_switch_dialog_reject">Reject</string>
+    <string name="profile_revoked_removed_toast">Profile %1$s was removed from PC</string>
     <string name="conn_device_name">This device name</string>
     <string name="conn_device_model">Device model</string>
     <string name="conn_device_model_desc">Hardware commercial model</string>

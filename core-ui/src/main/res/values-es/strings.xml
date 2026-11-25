@@ -319,6 +319,13 @@
     <string name="conn_auto_reconnect_desc">Conectar automáticamente con la última PC utilizada al abrir la aplicación</string>
     <string name="conn_auto_usb_priority">Prioridad automática al conectar USB</string>
     <string name="conn_auto_usb_priority_desc">Activa el puente por cable automáticamente con latencia &lt;1 ms al enchufar el celular a la PC</string>
+    <string name="conn_auto_accept_sync_switch">Aceptar cambios desde Sync / Tools</string>
+    <string name="conn_auto_accept_sync_switch_desc">Acepta automáticamente cuando cambies de perfil o modo de conexión desde la PC sin pedir confirmación</string>
+    <string name="sync_switch_dialog_title">Cambio solicitado desde Sync / Tools</string>
+    <string name="sync_switch_dialog_message">La PC %1$s solicita cambiar tu conexión a %2$s. ¿Deseas aceptar el cambio?</string>
+    <string name="sync_switch_dialog_accept">Aceptar</string>
+    <string name="sync_switch_dialog_reject">Rechazar</string>
+    <string name="profile_revoked_removed_toast">El perfil %1$s fue eliminado desde la PC</string>
     <string name="conn_device_name">Nombre de este dispositivo</string>
     <string name="conn_device_model">Modelo de este dispositivo</string>
     <string name="conn_device_model_desc">Modelo comercial de hardware</string>

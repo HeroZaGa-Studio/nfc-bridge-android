@@ -129,6 +129,7 @@ fun BridgeScreenContent(
 
     val activeProfile by engine.profileRepository.activeProfile.collectAsState()
     val savedProfiles by engine.profileRepository.savedProfiles.collectAsState()
+    val pendingSwitchRequest by engine.pendingSwitchRequest.collectAsState()
 
     var showSleepMode by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -229,11 +230,17 @@ fun BridgeScreenContent(
             }
         }
 
-        // Sincronización del Modo Solo Lectura, Vibración y Sonido
-        androidx.compose.runtime.LaunchedEffect(settingsState.readOnlyMode, settingsState.vibrateOnTag, settingsState.soundConfirmation) {
+        // Sincronización del Modo Solo Lectura, Vibración, Sonido y Auto-aceptar cambios desde PC
+        androidx.compose.runtime.LaunchedEffect(
+            settingsState.readOnlyMode,
+            settingsState.vibrateOnTag,
+            settingsState.soundConfirmation,
+            settingsState.autoAcceptSyncSwitch
+        ) {
             engine.isReadOnlyMode = settingsState.readOnlyMode
             engine.vibrateOnTag = settingsState.vibrateOnTag
             engine.soundConfirmation = settingsState.soundConfirmation
+            engine.autoAcceptSyncSwitch = settingsState.autoAcceptSyncSwitch
         }
 
         // Mostrar error real de conexión si Bluetooth / TCP / USB / Relay falla
@@ -248,6 +255,16 @@ fun BridgeScreenContent(
                     context,
                     context.getString(R.string.pairing_error_rejected),
                     Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+        androidx.compose.runtime.LaunchedEffect(engine) {
+            engine.profileRevokedEvent.collect { revokedPc ->
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.profile_revoked_removed_toast, revokedPc),
+                    Toast.LENGTH_SHORT
                 ).show()
             }
         }
@@ -916,6 +933,55 @@ fun BridgeScreenContent(
                             )
                         ) {
                             Text(stringResource(R.string.action_accept))
+                        }
+                    },
+                    containerColor = NfcTheme.colors.surfaceCard
+                )
+            }
+
+            // Solicitud de cambio de perfil / transporte enviada desde Sync o Tools Desktop
+            pendingSwitchRequest?.let { req ->
+                val targetLabel = when (req.transport) {
+                    "bluetooth", "bt" -> stringResource(R.string.transport_desc_bluetooth)
+                    "relay" -> stringResource(R.string.transport_desc_relay)
+                    "usb" -> stringResource(R.string.transport_desc_usb)
+                    "wifi_direct", "wifi-direct" -> stringResource(R.string.transport_desc_wifi_direct)
+                    else -> stringResource(R.string.transport_wifi)
+                }
+                AlertDialog(
+                    onDismissRequest = { engine.respondToSwitchRequest(accept = false) },
+                    title = {
+                        Text(
+                            text = stringResource(R.string.sync_switch_dialog_title),
+                            color = NfcTheme.colors.textPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = stringResource(R.string.sync_switch_dialog_message, req.pcName, targetLabel),
+                            color = NfcTheme.colors.textMuted
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = { engine.respondToSwitchRequest(accept = true) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NfcTheme.colors.accent,
+                                contentColor = NfcTheme.colors.onAccent
+                            )
+                        ) {
+                            Text(stringResource(R.string.sync_switch_dialog_accept))
+                        }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(
+                            onClick = { engine.respondToSwitchRequest(accept = false) }
+                        ) {
+                            Text(
+                                text = stringResource(R.string.sync_switch_dialog_reject),
+                                color = NfcTheme.colors.textMuted
+                            )
                         }
                     },
                     containerColor = NfcTheme.colors.surfaceCard
