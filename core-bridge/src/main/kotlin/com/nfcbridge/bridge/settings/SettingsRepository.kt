@@ -319,6 +319,14 @@ class SettingsRepository(private val context: Context) {
         )
     }
 
+    fun updateAppBuildInfo(versionName: String, versionCode: Int, buildId: String) {
+        _settingsState.value = _settingsState.value.copy(
+            appVersion = "$versionName (c$versionCode)",
+            buildId = buildId
+        )
+        com.nfcbridge.ui.settings.NfcBridgeLog.setBuildInfo("$versionName (c$versionCode)", buildId)
+    }
+
     fun updateAccent(color: Color, hex: String) {
         val updated = _settingsState.value.copy(accentColor = color, accentHex = hex, dynamicColors = false)
         updateSettings(updated)

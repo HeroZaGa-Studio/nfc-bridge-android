@@ -690,17 +690,19 @@ private fun MainSettingsMenu(
                 .padding(top = 28.dp, bottom = 8.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = stringResource(
-                    R.string.config_footer_info,
-                    "NFC Bridge Lite",
-                    state.appVersion.removePrefix("v").substringBefore(" "),
-                    state.mobileId.take(9)
-                ),
-                style = MonoSmall,
-                color = NfcTheme.colors.textMuted,
-                textAlign = TextAlign.Center
-            )
+                val baseVer = state.appVersion.removePrefix("v").substringBefore(" ")
+                val versionWithBuild = if (state.buildId.isNotBlank()) "$baseVer · ${state.buildId}" else baseVer
+                Text(
+                    text = stringResource(
+                        R.string.config_footer_info,
+                        "NFC Bridge Lite",
+                        versionWithBuild,
+                        state.mobileId.take(9)
+                    ),
+                    style = MonoSmall,
+                    color = NfcTheme.colors.textMuted,
+                    textAlign = TextAlign.Center
+                )
         }
     }
 }

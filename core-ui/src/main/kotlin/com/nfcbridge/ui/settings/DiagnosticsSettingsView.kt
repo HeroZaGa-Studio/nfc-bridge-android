@@ -120,7 +120,11 @@ fun DiagnosticsSettingsView(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = state.appVersion,
+                            text = if (state.buildId.isNotBlank()) {
+                                "${state.appVersion} (${state.buildId})"
+                            } else {
+                                state.appVersion
+                            },
                             style = MonoSmall,
                             color = NfcTheme.colors.textMuted
                         )

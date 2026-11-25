@@ -57,7 +57,8 @@ data class AppSettingsState(
     val mobileId: String = "A7B2-901C-44D8",
 
     // 5. Diagnóstico y Acerca de
-    val appVersion: String = "1.1.0 (Build 110)",
+    val appVersion: String = "0.1.1",
+    val buildId: String = "",
     val protocolVersion: String = "v1.0",
     val isNfcHardwareAvailable: Boolean = true,
     val isNfcEnabled: Boolean = true

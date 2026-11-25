@@ -22,6 +22,17 @@ object NfcBridgeLog {
     private val entries = ArrayDeque<String>(MAX_LINES)
     private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
 
+    @Volatile
+    private var appVersionLabel: String = "0.1.1"
+
+    @Volatile
+    private var appBuildId: String = ""
+
+    fun setBuildInfo(versionLabel: String, buildId: String) {
+        appVersionLabel = versionLabel
+        appBuildId = buildId
+    }
+
     fun log(category: String, message: String) {
         val ts = synchronized(lock) { timeFormat.format(Date()) }
         val line = "$ts [$category] $message"
@@ -74,6 +85,7 @@ object NfcBridgeLog {
 
         return buildString {
             appendLine("=== NFC Bridge Debug Snapshot ===")
+            appendLine("Version: $appVersionLabel${if (appBuildId.isNotBlank()) " | Build: $appBuildId" else ""}")
             appendLine("Device: ${Build.MANUFACTURER} ${Build.BRAND} ${Build.MODEL}")
             appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
             appendLine("Package: ${appCtx.packageName}")

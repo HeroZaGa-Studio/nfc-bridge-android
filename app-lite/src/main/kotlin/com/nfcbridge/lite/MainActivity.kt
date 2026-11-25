@@ -138,6 +138,11 @@ class MainActivity : ComponentActivity() {
         BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         settingsRepository = SettingsRepository(this)
+        settingsRepository.updateAppBuildInfo(
+            versionName = BuildConfig.BASE_VERSION_NAME,
+            versionCode = BuildConfig.VERSION_CODE,
+            buildId = BuildConfig.BUILD_ID
+        )
         bridgeEngine = BridgeSessionHolder.getOrCreateEngine(this)
         nfcManager = bridgeEngine.nfcManager
 

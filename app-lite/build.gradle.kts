@@ -4,6 +4,11 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+val nfcVersionCode = rootProject.extra["nfcVersionCode"] as Int
+val nfcVersionName = rootProject.extra["nfcVersionName"] as String
+val nfcPreReleaseSuffix = rootProject.extra["nfcPreReleaseSuffix"] as String
+val nfcBuildId = rootProject.extra["nfcBuildId"] as String
+
 android {
     namespace = "com.nfcbridge.lite"
     compileSdk = 35
@@ -12,8 +17,11 @@ android {
         applicationId = "com.nfcbridge.lite"
         minSdk = 26
         targetSdk = 35
-        versionCode = 110
-        versionName = "1.1.0"
+        versionCode = nfcVersionCode
+        versionName = nfcVersionName
+
+        buildConfigField("String", "BUILD_ID", "\"$nfcBuildId\"")
+        buildConfigField("String", "BASE_VERSION_NAME", "\"$nfcVersionName\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -32,6 +40,7 @@ android {
 
     buildTypes {
         release {
+            if (nfcPreReleaseSuffix.isNotEmpty()) versionNameSuffix = "-$nfcPreReleaseSuffix"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -41,6 +50,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+            versionNameSuffix = if (nfcPreReleaseSuffix.isNotEmpty()) "-$nfcPreReleaseSuffix+$nfcBuildId" else "+$nfcBuildId"
         }
     }
     compileOptions {
@@ -52,6 +62,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
