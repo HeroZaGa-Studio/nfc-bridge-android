@@ -30,6 +30,8 @@ import java.net.URI
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
@@ -76,6 +78,10 @@ class RelayBridgeTransport(
             val uri = URI(target.trim())
             val isTls = uri.scheme.equals("wss", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true)
             val host = uri.host ?: throw IllegalArgumentException("URL de Relay inválida")
+            val isLoopback = host.equals("127.0.0.1") || host.equals("localhost", ignoreCase = true)
+            if (!isTls && !isLoopback) {
+                throw SecurityException("El Cloud Relay remoto requiere conexión cifrada wss://")
+            }
             val resolvedPort = if (uri.port > 0) uri.port else if (isTls) 443 else 80
             val pathAndQuery = buildString {
                 append(uri.rawPath?.takeIf { it.isNotEmpty() } ?: "/")
@@ -90,7 +96,14 @@ class RelayBridgeTransport(
                 base.connect(InetSocketAddress(host, resolvedPort), 8000)
                 val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
                 val ssl = factory.createSocket(base, host, resolvedPort, true) as SSLSocket
+                ssl.sslParameters = ssl.sslParameters.apply {
+                    endpointIdentificationAlgorithm = "HTTPS"
+                }
                 ssl.startHandshake()
+                if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ssl.session)) {
+                    ssl.close()
+                    throw SSLHandshakeException("Hostname TLS no coincide con el certificado del Relay")
+                }
                 ssl
             } else {
                 Socket().apply {
@@ -139,7 +152,7 @@ class RelayBridgeTransport(
             }
 
             val expectedAccept = computeWsAccept(wsKey)
-            if (acceptHeader != null && acceptHeader != expectedAccept) {
+            if (acceptHeader != expectedAccept) {
                 rawSocket.close()
                 throw IllegalStateException("Handshake Sec-WebSocket-Accept inválido")
             }
