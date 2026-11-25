@@ -107,6 +107,7 @@ fun PairingBottomSheet(
     }
 
     DisposableEffect(parentContext) {
+        val appCtx = parentContext.applicationContext
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
@@ -119,7 +120,7 @@ fun PairingBottomSheet(
                         isWifiEnabled = (wifiState == WifiManager.WIFI_STATE_ENABLED)
                     }
                     else -> {
-                        isUsbHostConnected = UsbBridgeTransport.isUsbConnectedToHost(parentContext)
+                        isUsbHostConnected = UsbBridgeTransport.isUsbConnectedToHost(appCtx)
                     }
                 }
             }
@@ -128,14 +129,18 @@ fun PairingBottomSheet(
             addAction("android.hardware.usb.action.USB_STATE")
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
-            addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
         }
-        parentContext.registerReceiver(receiver, filter)
+        androidx.core.content.ContextCompat.registerReceiver(
+            appCtx,
+            receiver,
+            filter,
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+        )
         onDispose {
             try {
-                parentContext.unregisterReceiver(receiver)
+                appCtx.unregisterReceiver(receiver)
             } catch (_: Exception) {}
         }
     }

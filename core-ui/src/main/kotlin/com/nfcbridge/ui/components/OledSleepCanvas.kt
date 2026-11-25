@@ -48,10 +48,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -225,8 +224,12 @@ fun OledSleepCanvas(
                     Box(
                         modifier = Modifier
                             .size(64.dp)
-                            .scale(1f + completionRipple.value * 0.9f)
-                            .alpha((1f - completionRipple.value).coerceIn(0f, 1f))
+                            .graphicsLayer {
+                                val s = 1f + completionRipple.value * 0.9f
+                                scaleX = s
+                                scaleY = s
+                                alpha = (1f - completionRipple.value).coerceIn(0f, 1f)
+                            }
                             .border(2.dp, Color(0xFF10B981), CircleShape)
                     )
                 }
@@ -234,7 +237,10 @@ fun OledSleepCanvas(
                 Box(
                     modifier = Modifier
                         .size(64.dp)
-                        .scale(targetScale)
+                        .graphicsLayer {
+                            scaleX = targetScale
+                            scaleY = targetScale
+                        }
                         .clip(CircleShape)
                         .background(Color(0xFF141414))
                         .border(1.5.dp, targetBorderColor, CircleShape),
@@ -272,7 +278,9 @@ fun OledSleepCanvas(
                     tint = Color(0xFF616161),
                     modifier = Modifier
                         .size(20.dp)
-                        .alpha((1f - dragProgress * 2f).coerceIn(0f, 0.7f))
+                        .graphicsLayer {
+                            alpha = (1f - dragProgress * 2f).coerceIn(0f, 0.7f)
+                        }
                 )
 
                 // Contenedor estacionario para medir la posición de reposo exacta sin que cambie al arrastrar
@@ -282,17 +290,18 @@ fun OledSleepCanvas(
                         handleRestCenterY = coords.positionInRoot().y + (coords.size.height / 2f)
                     }
                 ) {
-                    val handleAlpha = if (isUnlockCompleted) {
-                        0f
-                    } else {
-                        (1f - ((dragProgress - 0.78f).coerceAtLeast(0f) / 0.22f) * 0.75f).coerceIn(0.25f, 1f)
-                    }
-
                     Box(
                         modifier = Modifier
                             .offset { IntOffset(0, dragOffsetY.value.roundToInt()) }
-                            .scale(handleScale)
-                            .alpha(handleAlpha)
+                            .graphicsLayer {
+                                scaleX = handleScale
+                                scaleY = handleScale
+                                alpha = if (isUnlockCompleted) {
+                                    0f
+                                } else {
+                                    (1f - ((dragProgress - 0.78f).coerceAtLeast(0f) / 0.22f) * 0.75f).coerceIn(0.25f, 1f)
+                                }
+                            }
                             .size(56.dp)
                             .clip(CircleShape)
                             .background(Color(0xFF141414))
@@ -384,7 +393,9 @@ fun OledSleepCanvas(
                     fontSize = 15.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.alpha((1f - dragProgress * 1.4f).coerceIn(0.25f, 1f))
+                    modifier = Modifier.graphicsLayer {
+                        alpha = (1f - dragProgress * 1.4f).coerceIn(0.25f, 1f)
+                    }
                 )
             }
         }

@@ -1,13 +1,11 @@
 package com.nfcbridge.bridge.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -69,8 +67,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -127,8 +125,9 @@ fun TcpPairingBottomSheet(
 
     val discoveryState by discoveryService.discoveryState.collectAsState()
 
-    // Iniciar descubrimiento al abrir y detener al cerrar
+    // Esperar ~160ms a que termine la apertura del BottomSheet antes de disparar UDP y mutar altura
     LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(160L)
         discoveryService.startDiscovery(savedProfiles)
     }
 
@@ -156,12 +155,6 @@ fun TcpPairingBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(scrollState)
-                    .animateContentSize(
-                        animationSpec = spring(
-                            dampingRatio = 0.82f,
-                            stiffness = 380f
-                        )
-                    )
                     .padding(horizontal = 20.dp, vertical = 8.dp)
                     .navigationBarsPadding()
                     .imePadding()
@@ -256,16 +249,20 @@ private fun DiscoveryContent(
     onSwitchToManual: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "SearchRotation")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "RefreshIconRotation"
-    )
+    val rotationState = if (isSearching) {
+        val infiniteTransition = rememberInfiniteTransition(label = "SearchRotation")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "RefreshIconRotation"
+        )
+    } else {
+        remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -309,7 +306,9 @@ private fun DiscoveryContent(
                     tint = NfcTheme.colors.accent,
                     modifier = Modifier
                         .size(20.dp)
-                        .then(if (isSearching) Modifier.rotate(rotation) else Modifier)
+                        .graphicsLayer {
+                            rotationZ = if (isSearching) rotationState.value else 0f
+                        }
                 )
             }
         }
@@ -377,10 +376,12 @@ private fun DiscoveryContent(
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     discoveredPcs.forEach { pc ->
-                        DiscoveredPcCard(
-                            pc = pc,
-                            onClick = { onSelectDiscovered(pc) }
-                        )
+                        androidx.compose.runtime.key(pc.ip, pc.port) {
+                            DiscoveredPcCard(
+                                pc = pc,
+                                onClick = { onSelectDiscovered(pc) }
+                            )
+                        }
                     }
                 }
             }

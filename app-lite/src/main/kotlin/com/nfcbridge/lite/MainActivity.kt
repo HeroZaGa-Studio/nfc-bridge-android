@@ -199,7 +199,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 Locale.setDefault(loc)
-                updateLocaleConfiguration(settingsState.language)
                 loc
             }
 

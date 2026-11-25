@@ -56,7 +56,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -124,27 +128,36 @@ fun BluetoothPairingBottomSheet(
 
     val bondedDevices = remember { mutableStateListOf<BtDeviceEntry>() }
     val nearbyDevices = remember { mutableStateListOf<BtDeviceEntry>() }
+    val uiScope = rememberCoroutineScope()
 
     @SuppressLint("MissingPermission")
     fun refreshBondedDevices() {
-        bondedDevices.clear()
-        if (!hasBtPermissions || adapter == null || !adapter.isEnabled) return
-        try {
-            val entries = adapter.bondedDevices
-                .orEmpty()
-                .map { dev ->
-                    val major = dev.bluetoothClass?.majorDeviceClass
-                    BtDeviceEntry(
-                        name = dev.name ?: dev.address,
-                        address = dev.address,
-                        isComputer = major == BluetoothClass.Device.Major.COMPUTER,
-                        isBonded = true
-                    )
+        if (!hasBtPermissions || adapter == null || !adapter.isEnabled) {
+            bondedDevices.clear()
+            return
+        }
+        uiScope.launch {
+            try {
+                val entries = withContext(Dispatchers.IO) {
+                    adapter.bondedDevices
+                        .orEmpty()
+                        .map { dev ->
+                            val major = dev.bluetoothClass?.majorDeviceClass
+                            BtDeviceEntry(
+                                name = dev.name ?: dev.address,
+                                address = dev.address,
+                                isComputer = major == BluetoothClass.Device.Major.COMPUTER,
+                                isBonded = true
+                            )
+                        }
+                        .sortedWith(compareByDescending<BtDeviceEntry> { it.isComputer }.thenBy { it.name.lowercase() })
                 }
-                .sortedWith(compareByDescending<BtDeviceEntry> { it.isComputer }.thenBy { it.name.lowercase() })
-            bondedDevices.addAll(entries)
-        } catch (_: SecurityException) {
-            hasBtPermissions = false
+                bondedDevices.clear()
+                bondedDevices.addAll(entries)
+            } catch (_: SecurityException) {
+                hasBtPermissions = false
+                bondedDevices.clear()
+            }
         }
     }
 
@@ -176,6 +189,7 @@ fun BluetoothPairingBottomSheet(
     }
 
     LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(140L)
         if (hasBtPermissions) {
             refreshBondedDevices()
         } else if (requiredPermissions.isNotEmpty()) {
