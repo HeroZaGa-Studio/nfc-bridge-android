@@ -429,8 +429,9 @@
     <string name="diag_debug_copy_all">Copiar todo</string>
     <string name="diag_debug_copied">Lista de depuración copiada al portapapeles</string>
     <string name="pairing_relay">Link único</string>
-    <string name="pairing_relay_desc">Conecta desde datos móviles u otra red mediante enlace o QR</string>
-    <string name="relay_sheet_desc">Pega el Link único generado en NFC Bridge Desktop o escanea su código QR para conectar desde cualquier red.</string>
+    <string name="pairing_relay_desc">Conecta desde datos móviles u otra red mediante enlace</string>
+    <string name="pairing_relay_requires_internet">Bloqueado (activa el Wi-Fi o datos móviles para activar)</string>
+    <string name="relay_sheet_desc">Pega el Link único generado en NFC Bridge Desktop para conectar desde cualquier red.</string>
     <string name="relay_link_hint">nfcbridge://connect?... o https://...</string>
     <string name="relay_connect_btn">Conectar con Link</string>
     <string name="relay_scan_qr_btn">Escanear QR del Link</string>

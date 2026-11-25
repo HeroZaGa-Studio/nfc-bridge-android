@@ -1,11 +1,8 @@
 package com.nfcbridge.bridge.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,14 +20,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,7 +59,6 @@ import com.nfcbridge.ui.theme.RedDisconnect
 fun RelayPairingBottomSheet(
     savedProfiles: List<PcProfile>,
     onConnectProfile: (PcProfile) -> Unit,
-    onScanQrClick: () -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -97,43 +91,26 @@ fun RelayPairingBottomSheet(
                     .padding(horizontal = 20.dp, vertical = 8.dp)
                     .imePadding()
                     .navigationBarsPadding()
-                    .padding(bottom = 32.dp),
+                    .padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(NfcTheme.colors.accentSoft),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Link,
-                            contentDescription = null,
-                            tint = NfcTheme.colors.accent,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = stringResource(R.string.pairing_relay),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = NfcTheme.colors.textPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 20.sp
-                        )
-                        Text(
-                            text = stringResource(R.string.relay_sheet_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NfcTheme.colors.textMuted,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.pairing_relay),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = NfcTheme.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 20.sp
+                    )
+                    Text(
+                        text = stringResource(R.string.relay_sheet_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NfcTheme.colors.textMuted,
+                        fontSize = 13.5.sp
+                    )
                 }
 
                 if (savedRelayProfiles.isNotEmpty()) {
@@ -245,28 +222,6 @@ fun RelayPairingBottomSheet(
                     Text(
                         text = stringResource(R.string.relay_connect_btn),
                         fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onScanQrClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.QrCodeScanner,
-                        contentDescription = null,
-                        tint = NfcTheme.colors.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.relay_scan_qr_btn),
-                        color = NfcTheme.colors.textPrimary,
-                        fontWeight = FontWeight.Medium
                     )
                 }
             }

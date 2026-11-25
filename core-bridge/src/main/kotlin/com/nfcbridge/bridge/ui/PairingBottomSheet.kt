@@ -6,6 +6,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -106,9 +109,30 @@ fun PairingBottomSheet(
             }
         )
     }
+    var hasInternetAccess by remember {
+        mutableStateOf(hasInternetConnectivity(parentContext.applicationContext))
+    }
 
     DisposableEffect(parentContext) {
         val appCtx = parentContext.applicationContext
+        val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val networkCallback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                hasInternetAccess = hasInternetConnectivity(appCtx)
+            }
+
+            override fun onLost(network: Network) {
+                hasInternetAccess = hasInternetConnectivity(appCtx)
+            }
+
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                hasInternetAccess = hasInternetConnectivity(appCtx)
+            }
+        }
+        try {
+            cm?.registerDefaultNetworkCallback(networkCallback)
+        } catch (_: Exception) {}
+
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
@@ -119,6 +143,7 @@ fun PairingBottomSheet(
                     WifiManager.WIFI_STATE_CHANGED_ACTION -> {
                         val wifiState = intent.getIntExtra(WifiManager.EXTRA_WIFI_STATE, WifiManager.WIFI_STATE_UNKNOWN)
                         isWifiEnabled = (wifiState == WifiManager.WIFI_STATE_ENABLED)
+                        hasInternetAccess = hasInternetConnectivity(appCtx)
                     }
                     else -> {
                         isUsbHostConnected = UsbBridgeTransport.isUsbConnectedToHost(appCtx)
@@ -142,6 +167,9 @@ fun PairingBottomSheet(
         onDispose {
             try {
                 appCtx.unregisterReceiver(receiver)
+            } catch (_: Exception) {}
+            try {
+                cm?.unregisterNetworkCallback(networkCallback)
             } catch (_: Exception) {}
         }
     }
@@ -284,16 +312,8 @@ fun PairingBottomSheet(
                 HorizontalDivider(modifier = Modifier.weight(1f), color = NfcTheme.colors.outlineGhost)
             }
 
-            // 4. Lista vertical de los 5 métodos de transporte
+            // 4. Lista vertical de los 5 métodos de transporte (USB, TCP, Bluetooth, Link único, Wi-Fi Direct)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TransportMethodCard(
-                    icon = Icons.Default.Link,
-                    title = stringResource(R.string.pairing_relay),
-                    subtitle = stringResource(R.string.pairing_relay_desc),
-                    enabled = true,
-                    onClick = { onSelectTransport(TransportType.RELAY) }
-                )
-
                 TransportMethodCard(
                     icon = Icons.Default.Usb,
                     title = stringResource(R.string.pairing_usb_cable),
@@ -304,6 +324,18 @@ fun PairingBottomSheet(
                     },
                     enabled = isUsbHostConnected,
                     onClick = { onSelectTransport(TransportType.USB) }
+                )
+
+                TransportMethodCard(
+                    icon = Icons.Default.Wifi,
+                    title = stringResource(R.string.pairing_tcp),
+                    subtitle = if (isWifiEnabled) {
+                        stringResource(R.string.pairing_tcp_desc)
+                    } else {
+                        stringResource(R.string.pairing_wifi_requires_wifi)
+                    },
+                    enabled = isWifiEnabled,
+                    onClick = { onSelectTransport(TransportType.TCP) }
                 )
 
                 TransportMethodCard(
@@ -319,15 +351,15 @@ fun PairingBottomSheet(
                 )
 
                 TransportMethodCard(
-                    icon = Icons.Default.Wifi,
-                    title = stringResource(R.string.pairing_tcp),
-                    subtitle = if (isWifiEnabled) {
-                        stringResource(R.string.pairing_tcp_desc)
+                    icon = Icons.Default.Link,
+                    title = stringResource(R.string.pairing_relay),
+                    subtitle = if (hasInternetAccess) {
+                        stringResource(R.string.pairing_relay_desc)
                     } else {
-                        stringResource(R.string.pairing_wifi_requires_wifi)
+                        stringResource(R.string.pairing_relay_requires_internet)
                     },
-                    enabled = isWifiEnabled,
-                    onClick = { onSelectTransport(TransportType.TCP) }
+                    enabled = hasInternetAccess,
+                    onClick = { onSelectTransport(TransportType.RELAY) }
                 )
 
                 TransportMethodCard(
@@ -423,5 +455,20 @@ private fun TransportMethodCard(
                 modifier = Modifier.size(20.dp)
             )
         }
+    }
+}
+
+private fun hasInternetConnectivity(context: Context): Boolean {
+    return try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        val hasTransport = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        hasTransport && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    } catch (_: Exception) {
+        false
     }
 }

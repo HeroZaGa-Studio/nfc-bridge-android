@@ -424,8 +424,9 @@
     <string name="diag_debug_copy_all">Copy all</string>
     <string name="diag_debug_copied">Debug list copied to clipboard</string>
     <string name="pairing_relay">Unique Link</string>
-    <string name="pairing_relay_desc">Connect over cellular data or any network using a link or QR</string>
-    <string name="relay_sheet_desc">Paste the Unique Link generated in NFC Bridge Desktop or scan its QR code to connect from any network.</string>
+    <string name="pairing_relay_desc">Connect over cellular data or any network using a link</string>
+    <string name="pairing_relay_requires_internet">Locked (turn on Wi-Fi or mobile data to enable)</string>
+    <string name="relay_sheet_desc">Paste the Unique Link generated in NFC Bridge Desktop to connect from any network.</string>
     <string name="relay_link_hint">nfcbridge://connect?... or https://...</string>
     <string name="relay_connect_btn">Connect via Link</string>
     <string name="relay_scan_qr_btn">Scan Link QR</string>
