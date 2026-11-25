@@ -18,15 +18,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,6 +45,9 @@ import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
+import com.nfcbridge.ui.update.AppUpdateManager
+import com.nfcbridge.ui.update.AppUpdateStatus
+import kotlinx.coroutines.launch
 
 @Composable
 fun DiagnosticsSettingsView(
@@ -47,6 +59,11 @@ fun DiagnosticsSettingsView(
     onDebugDeviceNameClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val updateUiState by AppUpdateManager.state.collectAsState()
+    val appDisplayName = remember(context) { AppUpdateManager.getVariantDisplayName(context) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -235,6 +252,133 @@ fun DiagnosticsSettingsView(
                                     fontWeight = FontWeight.Medium
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Sección: Actualizaciones desde GitHub Releases
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsSectionHeader(title = stringResource(R.string.update_section_title))
+
+            Surface(
+                color = NfcTheme.colors.surfaceCard,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = appDisplayName,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = NfcTheme.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    val status = updateUiState.status
+                    val statusText = when (status) {
+                        is AppUpdateStatus.Idle -> stringResource(R.string.update_status_uptodate, state.appVersion)
+                        is AppUpdateStatus.Checking -> stringResource(R.string.update_status_checking)
+                        is AppUpdateStatus.UpToDate -> stringResource(R.string.update_status_uptodate, status.checkedVersion)
+                        is AppUpdateStatus.UpdateAvailable -> stringResource(
+                            R.string.update_status_available,
+                            status.release.version,
+                            status.release.assetName
+                        )
+                        is AppUpdateStatus.Downloading -> stringResource(
+                            R.string.update_status_downloading,
+                            (status.progress * 100f).toInt().coerceIn(0, 100)
+                        )
+                        is AppUpdateStatus.ReadyToInstall -> stringResource(R.string.update_status_ready)
+                        is AppUpdateStatus.NoReleasesYet -> stringResource(R.string.update_status_none, status.variantName)
+                        is AppUpdateStatus.Error -> stringResource(R.string.update_status_error, status.message)
+                    }
+
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (status is AppUpdateStatus.UpdateAvailable || status is AppUpdateStatus.ReadyToInstall) {
+                            NfcTheme.colors.accent
+                        } else {
+                            NfcTheme.colors.textMuted
+                        }
+                    )
+
+                    if (status is AppUpdateStatus.Downloading) {
+                        LinearProgressIndicator(
+                            progress = { status.progress.coerceIn(0.05f, 1f) },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = NfcTheme.colors.accent,
+                            trackColor = NfcTheme.colors.surfaceElevated
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    AppUpdateManager.checkForUpdates(context, state.appVersion)
+                                }
+                            },
+                            enabled = status !is AppUpdateStatus.Checking && status !is AppUpdateStatus.Downloading,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.update_btn_check),
+                                color = NfcTheme.colors.textPrimary,
+                                fontSize = 12.sp
+                            )
+                        }
+
+                        when (status) {
+                            is AppUpdateStatus.UpdateAvailable -> {
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            AppUpdateManager.downloadAndInstall(context, status.release)
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = NfcTheme.colors.accent,
+                                        contentColor = NfcTheme.colors.onAccent
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.update_btn_download_install),
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                            is AppUpdateStatus.ReadyToInstall -> {
+                                Button(
+                                    onClick = {
+                                        AppUpdateManager.launchApkInstaller(context, status.apkFile)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = NfcTheme.colors.accent,
+                                        contentColor = NfcTheme.colors.onAccent
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.update_btn_install_now),
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                            else -> {}
                         }
                     }
                 }

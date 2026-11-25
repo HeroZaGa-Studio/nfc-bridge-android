@@ -144,6 +144,15 @@ class BridgeEngine(
     @Volatile
     private var cleanDisconnectRequested: Boolean = false
 
+    @Volatile
+    private var previousProfileBeforeSwitch: PcProfile? = null
+
+    @Volatile
+    private var wasConnectedBeforeSwitch: Boolean = false
+
+    @Volatile
+    private var internalSwitchRevertInProgress: Boolean = false
+
     fun ensureStarted() {
         if (connectionJob?.isActive != true || incomingFramesJob?.isActive != true || tagJob?.isActive != true) {
             start()
@@ -177,6 +186,16 @@ class BridgeEngine(
 
     fun connectToProfile(profile: PcProfile) {
         scope.launch {
+            if (!internalSwitchRevertInProgress) {
+                val curActive = profileRepository.activeProfile.value
+                if (curActive != null && curActive.id != profile.id && previousProfileBeforeSwitch == null) {
+                    previousProfileBeforeSwitch = curActive
+                    wasConnectedBeforeSwitch = (_connectionState.value is ConnectionState.Connected ||
+                        _ledStatus.value == LedStatus.GREEN ||
+                        _ledStatus.value == LedStatus.AMBER)
+                }
+            }
+            internalSwitchRevertInProgress = false
             when (profile.transportType) {
                 TransportType.BLUETOOTH -> {
                     val existing = profileRepository.savedProfiles.value.find {
@@ -285,6 +304,8 @@ class BridgeEngine(
     }
 
     fun disconnect() {
+        previousProfileBeforeSwitch = null
+        wasConnectedBeforeSwitch = false
         finalizeCleanDisconnect(sendDisconnectFrame = true)
     }
 
@@ -508,6 +529,11 @@ class BridgeEngine(
                     val reason = REASON_REGEX.find(payloadStr)?.groupValues?.getOrNull(1) ?: "rejected"
                     val currentProf = profileRepository.activeProfile.value
                     val curTok = currentProf?.tokenPin
+                    val prevToRestore = previousProfileBeforeSwitch
+                    val prevWasConnected = wasConnectedBeforeSwitch
+                    previousProfileBeforeSwitch = null
+                    wasConnectedBeforeSwitch = false
+
                     if ((reason == "device_token_unknown" || reason == "pairing_credentials_missing") &&
                         currentProf != null &&
                         currentProf.transportType != TransportType.USB
@@ -530,9 +556,25 @@ class BridgeEngine(
                     if (reason != "device_token_unknown" && reason != "pairing_credentials_missing") {
                         _pairingRejectedEvent.tryEmit(reason)
                     }
+                    if (reason == "switch_declined_by_pc" && prevToRestore != null) {
+                        transport.disconnect()
+                        _connectionState.value = ConnectionState.Disconnected
+                        profileRepository.selectProfile(prevToRestore.id)
+                        if (prevWasConnected) {
+                            internalSwitchRevertInProgress = true
+                            kotlinx.coroutines.delay(140)
+                            connectToProfile(prevToRestore)
+                        } else {
+                            profileRepository.updateActiveStatus(LedState.DISCONNECTED)
+                            _ledStatus.value = LedStatus.RED
+                        }
+                        return
+                    }
                     disconnect()
                     return
                 }
+                previousProfileBeforeSwitch = null
+                wasConnectedBeforeSwitch = false
 
                 val permanentDeviceToken = DEVICE_TOKEN_REGEX
                     .find(payloadStr)

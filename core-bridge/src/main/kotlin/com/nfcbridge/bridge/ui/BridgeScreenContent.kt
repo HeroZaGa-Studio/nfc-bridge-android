@@ -101,7 +101,9 @@ import com.nfcbridge.ui.components.BridgePcCard
 import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.components.NfcRadarSignal
 import com.nfcbridge.ui.components.OledSleepCanvas
+import com.nfcbridge.ui.components.SettingsUpdateIcon
 import com.nfcbridge.ui.settings.AppSettingsState
+import com.nfcbridge.ui.update.AppUpdateManager
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.AmberPauseSoft
 import com.nfcbridge.ui.theme.NfcTheme
@@ -128,6 +130,7 @@ fun BridgeScreenContent(
     val liveLatencyMs by engine.liveLatencyMs.collectAsState()
 
     val activeProfile by engine.profileRepository.activeProfile.collectAsState()
+    val updateUiState by AppUpdateManager.state.collectAsState()
     val savedProfiles by engine.profileRepository.savedProfiles.collectAsState()
     val pendingSwitchRequest by engine.pendingSwitchRequest.collectAsState()
     val invalidPairingNotice by engine.invalidPairingNotice.collectAsState()
@@ -232,6 +235,10 @@ fun BridgeScreenContent(
         }
 
         // Sincronización del Modo Solo Lectura, Vibración, Sonido y Auto-aceptar cambios desde PC
+        androidx.compose.runtime.LaunchedEffect(settingsState.appVersion) {
+            AppUpdateManager.checkForUpdatesIfNeeded(context, settingsState.appVersion)
+        }
+
         androidx.compose.runtime.LaunchedEffect(
             settingsState.readOnlyMode,
             settingsState.vibrateOnTag,
@@ -400,10 +407,12 @@ fun BridgeScreenContent(
                             contentColor = NfcTheme.colors.textMuted
                         )
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_symbols_settings),
+                        SettingsUpdateIcon(
+                            hasUpdate = updateUiState.hasUpdateAvailable,
                             contentDescription = stringResource(R.string.action_settings),
                             tint = NfcTheme.colors.textMuted,
+                            badgeColor = NfcTheme.colors.accent,
+                            cutoutColor = NfcTheme.colors.canvasDark,
                             modifier = Modifier.size(24.dp)
                         )
                     }

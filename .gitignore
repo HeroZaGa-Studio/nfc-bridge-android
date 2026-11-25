@@ -25,3 +25,4 @@ captures/
 # Signing keys
 *.jks
 *.keystore
+dist/

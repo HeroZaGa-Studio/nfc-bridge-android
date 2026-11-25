@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -43,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +65,8 @@ import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.DeviceNameBottomSheet
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
+import com.nfcbridge.ui.update.AppUpdateManager
+import com.nfcbridge.ui.update.AppUpdateUiState
 
 /**
  * Pantalla principal de Configuración de NFC Bridge Lite según los diseños de Google Stitch.
@@ -74,6 +80,7 @@ fun SettingsScreen(
     onSettingsChanged: (AppSettingsState) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val updateUiState by AppUpdateManager.state.collectAsState()
     var currentSection by rememberSaveable { mutableStateOf(initialSection) }
     var showColorDialog by rememberSaveable { mutableStateOf(false) }
     var showDeviceNameDialog by rememberSaveable { mutableStateOf(false) }
@@ -128,6 +135,7 @@ fun SettingsScreen(
                     MainSettingsMenu(
                         onBackClick = onDismissRequest,
                         state = settingsState,
+                        updateUiState = updateUiState,
                         onNavigate = { currentSection = it }
                     )
                 }
@@ -629,6 +637,52 @@ fun SettingsScreen(
                 containerColor = NfcTheme.colors.surfaceCard
             )
         }
+
+        // Diálogo para conceder permiso de instalación de APKs desde la app
+        if (updateUiState.needsInstallPermission) {
+            AlertDialog(
+                onDismissRequest = { AppUpdateManager.clearInstallPermissionPrompt() },
+                title = {
+                    Text(
+                        text = stringResource(R.string.update_perm_dialog_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = NfcTheme.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                text = {
+                    Text(
+                        text = stringResource(R.string.update_perm_dialog_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NfcTheme.colors.textMuted
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            AppUpdateManager.clearInstallPermissionPrompt()
+                            AppUpdateManager.openInstallUnknownAppsSettings(context)
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NfcTheme.colors.accent,
+                            contentColor = NfcTheme.colors.onAccent
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(stringResource(R.string.update_perm_dialog_btn))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { AppUpdateManager.clearInstallPermissionPrompt() }) {
+                        Text(
+                            text = stringResource(R.string.action_cancel),
+                            color = NfcTheme.colors.textMuted
+                        )
+                    }
+                },
+                containerColor = NfcTheme.colors.surfaceCard
+            )
+        }
     }
 }
 
@@ -636,9 +690,14 @@ fun SettingsScreen(
 private fun MainSettingsMenu(
     onBackClick: () -> Unit,
     state: AppSettingsState,
+    updateUiState: AppUpdateUiState,
     onNavigate: (SettingsSection) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val availableRelease = updateUiState.availableRelease
+    val appDisplayName = remember(context) { AppUpdateManager.getVariantDisplayName(context) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -652,6 +711,56 @@ private fun MainSettingsMenu(
                 title = stringResource(R.string.config_topbar_title),
                 onBackClick = onBackClick
             )
+
+            if (availableRelease != null) {
+                Surface(
+                    color = NfcTheme.colors.accent.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onNavigate(SettingsSection.DIAGNOSTICS) }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .background(NfcTheme.colors.accent.copy(alpha = 0.2f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SystemUpdate,
+                                contentDescription = null,
+                                tint = NfcTheme.colors.accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.update_banner_title, "v${availableRelease.version}"),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = NfcTheme.colors.textPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = stringResource(R.string.update_banner_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NfcTheme.colors.textMuted
+                            )
+                        }
+                    }
+                }
+            }
 
             // 1. Apariencia
             SettingsMenuCard(
@@ -689,7 +798,11 @@ private fun MainSettingsMenu(
             SettingsMenuCard(
                 iconDrawableRes = R.drawable.ic_symbols_terminal,
                 title = stringResource(R.string.config_menu_diagnostics_title),
-                subtitle = stringResource(R.string.config_menu_diagnostics_subtitle),
+                subtitle = if (availableRelease != null) {
+                    stringResource(R.string.update_badge_subtitle, availableRelease.version)
+                } else {
+                    stringResource(R.string.config_menu_diagnostics_subtitle)
+                },
                 onClick = { onNavigate(SettingsSection.DIAGNOSTICS) }
             )
         }
@@ -706,7 +819,7 @@ private fun MainSettingsMenu(
                 Text(
                     text = stringResource(
                         R.string.config_footer_info,
-                        "NFC Bridge Lite",
+                        appDisplayName,
                         versionWithBuild,
                         state.mobileId.take(9)
                     ),

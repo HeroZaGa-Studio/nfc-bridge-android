@@ -456,4 +456,23 @@
     <string name="notification_state_paused">Lector NFC en pausa</string>
     <string name="sleep_pinning_setup_row_title">Activar \"Fijar aplicación\" en el sistema</string>
     <string name="sleep_pinning_setup_row_desc">No está activo en tu dispositivo. En HyperOS entra en: Huellas dactilares y bloqueo → Privacidad → Permitir fijar aplicaciones (toca aquí para abrir Ajustes).</string>
+
+    <!-- Actualizaciones desde GitHub Releases -->
+    <string name="update_section_title">Actualizaciones</string>
+    <string name="update_banner_title">Nueva versión disponible (%1$s)</string>
+    <string name="update_banner_subtitle">Toca para ver detalles y descargar desde Diagnóstico</string>
+    <string name="update_badge_subtitle">Actualización disponible: v%1$s</string>
+    <string name="update_status_checking">Buscando actualizaciones en GitHub…</string>
+    <string name="update_status_uptodate">Tienes la versión más reciente (%1$s)</string>
+    <string name="update_status_available">Disponible v%1$s (%2$s)</string>
+    <string name="update_status_downloading">Descargando actualización (%1$d%%)…</string>
+    <string name="update_status_ready">APK descargado. Listo para instalar.</string>
+    <string name="update_status_none">Aún no hay lanzamientos publicados en GitHub para %1$s.</string>
+    <string name="update_status_error">No se pudo verificar: %1$s</string>
+    <string name="update_btn_check">Buscar actualizaciones</string>
+    <string name="update_btn_download_install">Descargar e instalar</string>
+    <string name="update_btn_install_now">Instalar actualización</string>
+    <string name="update_perm_dialog_title">Permiso para instalar actualizaciones</string>
+    <string name="update_perm_dialog_desc">Para instalar la nueva versión directamente desde NFC Bridge, habilita \"Instalar aplicaciones desconocidas\" para esta app en Ajustes.</string>
+    <string name="update_perm_dialog_btn">Conceder permiso</string>
 </resources>

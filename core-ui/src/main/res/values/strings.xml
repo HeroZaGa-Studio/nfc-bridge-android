@@ -451,4 +451,23 @@
     <string name="notification_state_paused">NFC reader paused</string>
     <string name="sleep_pinning_setup_row_title">Enable \"App Pinning\" in System Settings</string>
     <string name="sleep_pinning_setup_row_desc">Disabled on your device. On HyperOS go to: Fingerprints &amp; lock → Privacy → Allow pinning apps (tap to open Settings).</string>
+
+    <!-- GitHub Releases Updates -->
+    <string name="update_section_title">Updates</string>
+    <string name="update_banner_title">New version available (%1$s)</string>
+    <string name="update_banner_subtitle">Tap to view details and download in Diagnostics</string>
+    <string name="update_badge_subtitle">Update available: v%1$s</string>
+    <string name="update_status_checking">Checking GitHub releases…</string>
+    <string name="update_status_uptodate">You are on the latest version (%1$s)</string>
+    <string name="update_status_available">Available v%1$s (%2$s)</string>
+    <string name="update_status_downloading">Downloading update (%1$d%%)…</string>
+    <string name="update_status_ready">APK downloaded. Ready to install.</string>
+    <string name="update_status_none">No GitHub releases published yet for %1$s.</string>
+    <string name="update_status_error">Could not check updates: %1$s</string>
+    <string name="update_btn_check">Check for updates</string>
+    <string name="update_btn_download_install">Download &amp; install</string>
+    <string name="update_btn_install_now">Install update</string>
+    <string name="update_perm_dialog_title">Install permission required</string>
+    <string name="update_perm_dialog_desc">To install updates directly inside NFC Bridge, enable \"Install unknown apps\" for this app in Settings.</string>
+    <string name="update_perm_dialog_btn">Grant permission</string>
 </resources>
