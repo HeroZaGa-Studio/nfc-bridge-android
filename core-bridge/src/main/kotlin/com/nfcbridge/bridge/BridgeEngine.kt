@@ -558,6 +558,9 @@ class BridgeEngine(
                     _usbAutoPriorityHint.tryEmit(enabled)
                 }
             }
+            MessageType.SWITCH_TRANSPORT -> {
+                handleSwitchTransport(frame.payload)
+            }
             MessageType.DISCONNECT -> {
                 finalizeCleanDisconnect(sendDisconnectFrame = false)
             }
@@ -620,6 +623,112 @@ class BridgeEngine(
             payload = helloPayload
         )
         transport.sendFrame(hello)
+    }
+
+    private fun handleSwitchTransport(payload: ByteArray) {
+        val directive = PairingTokenCodec.parseSwitchTransportDirective(payload) ?: return
+        val targetType = when (directive.transport) {
+            "bluetooth", "bt" -> TransportType.BLUETOOTH
+            "relay" -> TransportType.RELAY
+            "usb" -> TransportType.USB
+            "wifi_direct", "wifi-direct" -> TransportType.WIFI_DIRECT
+            else -> TransportType.TCP
+        }
+
+        val tokenParams = linkedMapOf<String, String>()
+        directive.pairToken?.let { tokenParams["pair"] = it }
+        directive.certSha256?.let { tokenParams["cert"] = it }
+        directive.relayChannel?.let { tokenParams["channel"] = it }
+        directive.relayUrl?.let { raw ->
+            val wsUrl = if (raw.startsWith("https://", ignoreCase = true)) {
+                "wss://" + raw.removePrefix("https://")
+            } else if (raw.startsWith("http://", ignoreCase = true)) {
+                "ws://" + raw.removePrefix("http://")
+            } else {
+                raw
+            }
+            tokenParams["relay"] = wsUrl.trimEnd('/')
+        }
+        directive.wfdSsid?.let { tokenParams["ssid"] = it }
+        directive.wfdPass?.let { tokenParams["pass"] = it }
+        val incomingTokenPin = PairingTokenCodec.encode(tokenParams)
+
+        val savedList = profileRepository.savedProfiles.value
+        val existing = when (targetType) {
+            TransportType.BLUETOOTH -> savedList.find {
+                it.transportType == TransportType.BLUETOOTH &&
+                    (!directive.btMac.isNullOrBlank() &&
+                        it.lastUsedEndpoint.equals(directive.btMac, ignoreCase = true) ||
+                        it.name.equals(directive.pcName, ignoreCase = true))
+            }
+            TransportType.RELAY -> savedList.find {
+                it.transportType == TransportType.RELAY &&
+                    (!directive.relayChannel.isNullOrBlank() &&
+                        PairingTokenCodec.parse(it.tokenPin)["channel"] == directive.relayChannel ||
+                        it.name.equals(directive.pcName, ignoreCase = true))
+            }
+            TransportType.WIFI_DIRECT -> savedList.find {
+                it.transportType == TransportType.WIFI_DIRECT &&
+                    (it.name.equals(directive.pcName, ignoreCase = true) ||
+                        !directive.wfdIp.isNullOrBlank() && it.lastUsedEndpoint == directive.wfdIp)
+            }
+            TransportType.TCP -> savedList.find {
+                it.transportType == TransportType.TCP &&
+                    ((!directive.tcpIp.isNullOrBlank() &&
+                        it.lastUsedEndpoint.equals(directive.tcpIp, ignoreCase = true)) ||
+                        it.name.equals(directive.pcName, ignoreCase = true))
+            }
+            TransportType.USB -> savedList.find { it.transportType == TransportType.USB }
+        }
+
+        val resolvedEndpoint = when (targetType) {
+            TransportType.BLUETOOTH -> directive.btMac ?: existing?.lastUsedEndpoint.orEmpty()
+            TransportType.RELAY -> {
+                val base = tokenParams["relay"] ?: existing?.lastUsedEndpoint.orEmpty()
+                val ch = directive.relayChannel
+                if (!ch.isNullOrBlank() && base.isNotBlank()) {
+                    RelayBridgeTransport.buildWsUrl(base, ch)
+                } else {
+                    existing?.lastUsedEndpoint.orEmpty()
+                }
+            }
+            TransportType.WIFI_DIRECT -> directive.wfdIp ?: existing?.lastUsedEndpoint ?: "192.168.137.1"
+            TransportType.TCP -> directive.tcpIp ?: existing?.lastUsedEndpoint.orEmpty()
+            TransportType.USB -> "127.0.0.1"
+        }
+
+        if (targetType != TransportType.USB && resolvedEndpoint.isBlank()) return
+
+        val targetProfile = if (existing != null) {
+            existing.copy(
+                name = if (existing.isCustomName) existing.name else directive.pcName,
+                lastUsedEndpoint = resolvedEndpoint,
+                lastPort = if (targetType == TransportType.TCP || targetType == TransportType.WIFI_DIRECT) {
+                    directive.tcpPort
+                } else {
+                    existing.lastPort
+                },
+                tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, incomingTokenPin)
+            )
+        } else {
+            PcProfile(
+                id = java.util.UUID.randomUUID().toString().take(8).uppercase(),
+                name = directive.pcName,
+                osType = com.nfcbridge.bridge.model.OsType.WINDOWS,
+                lastUsedEndpoint = resolvedEndpoint,
+                lastPort = directive.tcpPort,
+                transportType = targetType,
+                tokenPin = incomingTokenPin,
+                status = LedState.PAUSED
+            )
+        }
+
+        scope.launch {
+            cleanDisconnectRequested = false
+            transport.disconnect()
+            kotlinx.coroutines.delay(140)
+            connectToProfile(targetProfile)
+        }
     }
 
     private fun parseDeviceStatePaused(payload: ByteArray): Boolean? {

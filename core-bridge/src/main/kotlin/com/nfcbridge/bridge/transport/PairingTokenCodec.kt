@@ -15,6 +15,21 @@ data class RelayEnvelopeData(
     val pairToken: String
 )
 
+data class SwitchTransportDirective(
+    val transport: String,
+    val pcName: String,
+    val tcpIp: String?,
+    val tcpPort: Int,
+    val certSha256: String?,
+    val btMac: String?,
+    val relayUrl: String?,
+    val relayChannel: String?,
+    val wfdIp: String?,
+    val wfdSsid: String?,
+    val wfdPass: String?,
+    val pairToken: String?
+)
+
 /**
  * Codec compacto (pure Kotlin, seguro en tests JVM y Android) para almacenar parámetros
  * de emparejamiento y credenciales persistentes dentro de `PcProfile.tokenPin`.
@@ -167,6 +182,38 @@ object PairingTokenCodec {
         val p = unescapeJsonString(ENVELOPE_P_REGEX.find(plain)?.groupValues?.getOrNull(1)) ?: return null
         if (c.isBlank() || p.isBlank()) return null
         return RelayEnvelopeData(channel = c, pcName = n, relayWs = r, pairToken = p)
+    }
+
+    fun parseSwitchTransportDirective(payload: ByteArray): SwitchTransportDirective? {
+        if (payload.isEmpty()) return null
+        val json = payload.toString(Charsets.UTF_8)
+        fun extractStr(key: String): String? {
+            val regex = Regex(""""${Regex.escape(key)}"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+            return unescapeJsonString(regex.find(json)?.groupValues?.getOrNull(1))
+                ?.trim()
+                ?.takeIf { it.isNotBlank() }
+        }
+        val transport = extractStr("transport")?.lowercase() ?: return null
+        val tcpPort = Regex(""""tcp_port"\s*:\s*(\d+)""")
+            .find(json)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.toIntOrNull()
+            ?: 45362
+        return SwitchTransportDirective(
+            transport = transport,
+            pcName = extractStr("pc_name") ?: "PC Windows",
+            tcpIp = extractStr("tcp_ip"),
+            tcpPort = tcpPort,
+            certSha256 = extractStr("cert"),
+            btMac = extractStr("bt_mac"),
+            relayUrl = extractStr("relay_url"),
+            relayChannel = extractStr("relay_channel"),
+            wfdIp = extractStr("wfd_ip"),
+            wfdSsid = extractStr("wfd_ssid"),
+            wfdPass = extractStr("wfd_pass"),
+            pairToken = extractStr("pair_token")
+        )
     }
 
     private fun unescapeJsonString(raw: String?): String? {

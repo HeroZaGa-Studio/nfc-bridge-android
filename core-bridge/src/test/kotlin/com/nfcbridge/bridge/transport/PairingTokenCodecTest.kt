@@ -86,5 +86,15 @@ class PairingTokenCodecTest {
         assertThat(hello).contains(""""mobile_id":"ABCD-1234-EF56"""")
         assertThat(hello).contains(""""transport":"bluetooth"""")
         assertThat(hello).contains(""""device_os":"android"""")
+
+        val switchJson = """{"transport":"tcp","pc_name":"HECTOR-MASTER","tcp_ip":"192.168.15.3","tcp_port":45362,"bt_mac":"00:1A:7D:DA:71:15","relay_url":"https://nfc-bridge.hectorzaga96.workers.dev","relay_channel":"nb-1234","pair_token":"PAIR-SW1"}"""
+        val dir = PairingTokenCodec.parseSwitchTransportDirective(switchJson.toByteArray(Charsets.UTF_8))
+        assertThat(dir).isNotNull()
+        assertThat(dir?.transport).isEqualTo("tcp")
+        assertThat(dir?.pcName).isEqualTo("HECTOR-MASTER")
+        assertThat(dir?.tcpIp).isEqualTo("192.168.15.3")
+        assertThat(dir?.tcpPort).isEqualTo(45362)
+        assertThat(dir?.btMac).isEqualTo("00:1A:7D:DA:71:15")
+        assertThat(dir?.pairToken).isEqualTo("PAIR-SW1")
     }
 }
