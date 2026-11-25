@@ -82,6 +82,21 @@ fun SettingsScreen(
     var showLogsDialog by rememberSaveable { mutableStateOf(false) }
     var showQuickTileDialog by rememberSaveable { mutableStateOf(false) }
     var showDeviceNameDebugDialog by rememberSaveable { mutableStateOf(false) }
+    var showBgPopupDialog by rememberSaveable { mutableStateOf(false) }
+    var isBgPopupAllowed by remember {
+        mutableStateOf(BackgroundPopupPermissionHelper.isBackgroundPopupAllowed(context))
+    }
+
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, context) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                isBgPopupAllowed = BackgroundPopupPermissionHelper.isBackgroundPopupAllowed(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Manejo de gestos táctiles de retroceso (Back gesture)
     BackHandler(enabled = true) {
@@ -160,13 +175,21 @@ fun SettingsScreen(
                         onSoundChange = {
                             onSettingsChanged(settingsState.copy(soundConfirmation = it))
                         },
-                        onReadWhenMinimizedChange = {
-                            onSettingsChanged(settingsState.copy(readWhenMinimized = it))
+                        onReadWhenMinimizedChange = { enabled ->
+                            onSettingsChanged(settingsState.copy(readWhenMinimized = enabled))
+                            if (enabled) {
+                                isBgPopupAllowed = BackgroundPopupPermissionHelper.isBackgroundPopupAllowed(context)
+                                if (!isBgPopupAllowed) {
+                                    showBgPopupDialog = true
+                                }
+                            }
                         },
                         onReadOnlyModeChange = {
                             onSettingsChanged(settingsState.copy(readOnlyMode = it))
                         },
-                        onLocateAntennaClick = { showAntennaDialog = true }
+                        onLocateAntennaClick = { showAntennaDialog = true },
+                        showBackgroundPopupWarning = !isBgPopupAllowed,
+                        onOpenBackgroundPopupClick = { showBgPopupDialog = true }
                     )
                 }
                 SettingsSection.CONNECTION -> {
@@ -518,6 +541,52 @@ fun SettingsScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { showQuickTileDialog = false }) {
+                        Text(
+                            text = stringResource(R.string.action_close),
+                            color = NfcTheme.colors.textMuted
+                        )
+                    }
+                },
+                containerColor = NfcTheme.colors.surfaceCard
+            )
+        }
+
+        // Diálogo guía para activar ventanas emergentes en segundo plano (Xiaomi / HyperOS)
+        if (showBgPopupDialog) {
+            AlertDialog(
+                onDismissRequest = { showBgPopupDialog = false },
+                title = {
+                    Text(
+                        text = stringResource(R.string.nfc_sec_bg_popup_dialog_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = NfcTheme.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                text = {
+                    Text(
+                        text = stringResource(R.string.nfc_sec_bg_popup_dialog_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NfcTheme.colors.textMuted
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showBgPopupDialog = false
+                            BackgroundPopupPermissionHelper.openBackgroundPermissions(context)
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NfcTheme.colors.accent,
+                            contentColor = NfcTheme.colors.onAccent
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(stringResource(R.string.nfc_sec_bg_popup_open_settings))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showBgPopupDialog = false }) {
                         Text(
                             text = stringResource(R.string.action_close),
                             color = NfcTheme.colors.textMuted

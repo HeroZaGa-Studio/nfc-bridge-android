@@ -28,7 +28,9 @@ fun NfcSecuritySettingsView(
     onReadWhenMinimizedChange: (Boolean) -> Unit,
     onReadOnlyModeChange: (Boolean) -> Unit,
     onLocateAntennaClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showBackgroundPopupWarning: Boolean = false,
+    onOpenBackgroundPopupClick: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -75,6 +77,14 @@ fun NfcSecuritySettingsView(
                         checked = state.readWhenMinimized,
                         onCheckedChange = onReadWhenMinimizedChange
                     )
+                    if (showBackgroundPopupWarning && state.readWhenMinimized) {
+                        HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                        SettingsActionRow(
+                            title = stringResource(R.string.nfc_sec_bg_popup_row_title),
+                            subtitle = stringResource(R.string.nfc_sec_bg_popup_row_desc),
+                            onClick = onOpenBackgroundPopupClick
+                        )
+                    }
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(
                         title = stringResource(R.string.nfc_sec_locate_antenna),

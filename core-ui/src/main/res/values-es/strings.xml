@@ -304,6 +304,11 @@
     <string name="nfc_sec_sound_desc">Tono sutil al detectar una etiqueta (silenciando el sonido estándar del sistema)</string>
     <string name="nfc_sec_minimized">Leer con la app minimizada</string>
     <string name="nfc_sec_minimized_desc">Permite lecturas en segundo plano mientras usas otras apps (con pantalla desbloqueada)</string>
+    <string name="nfc_sec_bg_popup_row_title">Permiso en segundo plano (Xiaomi/HyperOS)</string>
+    <string name="nfc_sec_bg_popup_row_desc">Toca aquí para activar «Mostrar ventanas emergentes mientras se ejecuta en segundo plano»</string>
+    <string name="nfc_sec_bg_popup_dialog_title">Permiso de segundo plano necesario</string>
+    <string name="nfc_sec_bg_popup_dialog_desc">En Xiaomi / HyperOS, para leer tarjetas NFC con la app minimizada debes activar «Mostrar ventanas emergentes mientras se ejecuta en segundo plano» en Otros permisos.\n\nSi Android mostró antes «ignoró las tarjetas NFC varias veces», toca Ajustes en esa notificación una vez para restablecerlo.</string>
+    <string name="nfc_sec_bg_popup_open_settings">Abrir permisos</string>
     <string name="nfc_sec_locate_antenna">Ubicar antena NFC</string>
     <string name="nfc_sec_locate_antenna_desc">Asistente rápido para encontrar el punto óptimo atrás de tu celular</string>
     <string name="nfc_sec_section_security">Seguridad de etiquetas</string>

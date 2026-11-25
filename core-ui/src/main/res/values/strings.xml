@@ -299,6 +299,11 @@
     <string name="nfc_sec_sound_desc">Subtle chime when detecting a tag (silencing system default sound)</string>
     <string name="nfc_sec_minimized">Read with app minimized</string>
     <string name="nfc_sec_minimized_desc">Allows background reads while using other apps (screen unlocked)</string>
+    <string name="nfc_sec_bg_popup_row_title">Allow background pop-ups (Xiaomi/HyperOS)</string>
+    <string name="nfc_sec_bg_popup_row_desc">Tap to enable "Display pop-up windows while running in the background" in Other permissions</string>
+    <string name="nfc_sec_bg_popup_dialog_title">Background permission required</string>
+    <string name="nfc_sec_bg_popup_dialog_desc">On Xiaomi / HyperOS phones, reading NFC while minimized requires enabling "Display pop-up windows while running in the background" inside Other permissions.\n\nIf Android previously showed "ignored NFC tags", tap Settings on that notification once to re-enable tag opening.</string>
+    <string name="nfc_sec_bg_popup_open_settings">Open permissions</string>
     <string name="nfc_sec_locate_antenna">Locate NFC antenna</string>
     <string name="nfc_sec_locate_antenna_desc">Quick wizard to find the sweet spot behind your phone</string>
     <string name="nfc_sec_section_security">Tag security</string>
