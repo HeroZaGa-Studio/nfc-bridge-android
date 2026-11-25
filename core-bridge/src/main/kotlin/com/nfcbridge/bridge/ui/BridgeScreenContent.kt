@@ -1,8 +1,15 @@
 package com.nfcbridge.bridge.ui
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -213,9 +220,44 @@ fun BridgeScreenContent(
             Toast.makeText(context, err.message, Toast.LENGTH_LONG).show()
         }
 
+        // Permiso POST_NOTIFICATIONS en tiempo de ejecución (Android 13+) para mostrar la notificación de sesión activa
+        var hasNotificationPermission by remember {
+            mutableStateOf(
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED
+            )
+        }
+        var askedNotificationPermission by rememberSaveable { mutableStateOf(false) }
+        val notificationPermissionLauncher = if (LocalActivityResultRegistryOwner.current != null) {
+            rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                hasNotificationPermission = granted || (
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                        PackageManager.PERMISSION_GRANTED
+                    )
+            }
+        } else {
+            null
+        }
+
         // Sincronización con ForegroundService en segundo plano
-        androidx.compose.runtime.LaunchedEffect(connectionState, activeProfile?.name, isPaused) {
+        androidx.compose.runtime.LaunchedEffect(
+            connectionState,
+            activeProfile?.name,
+            isPaused,
+            hasNotificationPermission
+        ) {
             if (connectionState is ConnectionState.Connected && activeProfile != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !hasNotificationPermission &&
+                    !askedNotificationPermission
+                ) {
+                    askedNotificationPermission = true
+                    notificationPermissionLauncher?.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
                 com.nfcbridge.bridge.service.BridgeForegroundService.startService(
                     context,
                     activeProfile?.name ?: "PC",

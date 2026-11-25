@@ -32,24 +32,31 @@ class BridgeForegroundService : Service() {
         const val EXTRA_PC_NAME = "extra_pc_name"
         const val EXTRA_IS_PAUSED = "extra_is_paused"
 
+        @Volatile
+        private var isServiceRunning: Boolean = false
+
         fun startService(context: Context, pcName: String = "PC", isPaused: Boolean = false) {
             val intent = Intent(context, BridgeForegroundService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_PC_NAME, pcName)
                 putExtra(EXTRA_IS_PAUSED, isPaused)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+                isServiceRunning = true
+            } catch (_: Exception) {}
         }
 
         fun stopService(context: Context) {
-            val intent = Intent(context, BridgeForegroundService::class.java).apply {
-                action = ACTION_STOP
-            }
-            context.startService(intent)
+            if (!isServiceRunning) return
+            isServiceRunning = false
+            try {
+                context.stopService(Intent(context, BridgeForegroundService::class.java))
+            } catch (_: Exception) {}
         }
     }
 
@@ -61,6 +68,7 @@ class BridgeForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_DISCONNECT_NOTIFICATION -> {
+                isServiceRunning = false
                 BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
                 BridgeSessionHolder.currentEngineOrNull()?.disconnect()
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -68,12 +76,14 @@ class BridgeForegroundService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_STOP -> {
+                isServiceRunning = false
                 BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
             }
             ACTION_START, ACTION_TOGGLE_PAUSE, null -> {
+                isServiceRunning = true
                 val pcName = intent?.getStringExtra(EXTRA_PC_NAME) ?: "PC"
                 val isPaused = intent?.getBooleanExtra(EXTRA_IS_PAUSED, false) ?: false
 
@@ -95,6 +105,7 @@ class BridgeForegroundService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        isServiceRunning = false
         BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
         BridgeSessionHolder.currentEngineOrNull()?.stop()
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -103,6 +114,7 @@ class BridgeForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        isServiceRunning = false
         BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
         super.onDestroy()
     }
@@ -156,6 +168,7 @@ class BridgeForegroundService : Service() {
             .setContentIntent(contentPendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
                 getString(R.string.action_disconnect),
