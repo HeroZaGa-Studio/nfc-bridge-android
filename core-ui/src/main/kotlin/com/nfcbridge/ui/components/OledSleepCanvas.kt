@@ -383,6 +383,7 @@ fun OledSleepCanvas(
                     color = Color(0xFFE0E0E0),
                     fontSize = 15.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.alpha((1f - dragProgress * 1.4f).coerceIn(0.25f, 1f))
                 )
             }
