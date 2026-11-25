@@ -1,14 +1,21 @@
 package com.nfcbridge.bridge.ui
 
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,7 +37,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Usb
@@ -39,10 +46,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -61,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -134,7 +140,47 @@ fun ComputersBottomSheet(
                     .padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Cabecera: Título "Mis computadoras" + Botón "Agregar PC" / "X" en modo edición
+                // Cabecera: Título "Mis computadoras" + Botón morphing "Agregar PC" <-> "X" en modo edición
+                val headerBtnBg by animateColorAsState(
+                    targetValue = if (isEditMode) NfcTheme.colors.surfaceElevated else NfcTheme.colors.accent,
+                    animationSpec = tween(260),
+                    label = "ComputersHeaderBtnBg"
+                )
+                val headerBtnFg by animateColorAsState(
+                    targetValue = if (isEditMode) NfcTheme.colors.textPrimary else NfcTheme.colors.onAccent,
+                    animationSpec = tween(260),
+                    label = "ComputersHeaderBtnFg"
+                )
+                val headerBtnBorder by animateColorAsState(
+                    targetValue = if (isEditMode) NfcTheme.colors.outlineGhost else NfcTheme.colors.accent,
+                    animationSpec = tween(260),
+                    label = "ComputersHeaderBtnBorder"
+                )
+                val headerIconRotation by animateFloatAsState(
+                    targetValue = if (isEditMode) 135f else 0f,
+                    animationSpec = spring(
+                        dampingRatio = 0.72f,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "ComputersHeaderIconRotation"
+                )
+                val headerIconSize by animateDpAsState(
+                    targetValue = if (isEditMode) 20.dp else 17.dp,
+                    animationSpec = spring(
+                        dampingRatio = 0.8f,
+                        stiffness = Spring.StiffnessMedium
+                    ),
+                    label = "ComputersHeaderIconSize"
+                )
+                val headerBtnPad by animateDpAsState(
+                    targetValue = if (isEditMode) 10.dp else 16.dp,
+                    animationSpec = spring(
+                        dampingRatio = 0.78f,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "ComputersHeaderBtnPad"
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -147,47 +193,72 @@ fun ComputersBottomSheet(
                         fontWeight = FontWeight.SemiBold
                     )
 
-                    AnimatedContent(
-                        targetState = isEditMode,
-                        transitionSpec = {
-                            (fadeIn() + scaleIn(initialScale = 0.9f))
-                                .togetherWith(fadeOut() + scaleOut(targetScale = 0.9f))
-                        },
-                        label = "ComputersHeaderActionTransition"
-                    ) { editing ->
-                        if (editing) {
-                            FilledIconButton(
-                                onClick = { isEditMode = false },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = NfcTheme.colors.surfaceElevated,
-                                    contentColor = NfcTheme.colors.textPrimary
+                    Surface(
+                        shape = RoundedCornerShape(9999.dp),
+                        color = headerBtnBg,
+                        border = BorderStroke(1.dp, headerBtnBorder),
+                        modifier = Modifier
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(9999.dp))
+                            .animateContentSize(
+                                animationSpec = spring(
+                                    dampingRatio = 0.78f,
+                                    stiffness = Spring.StiffnessMediumLow
                                 )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.computers_exit_edit_mode),
-                                    modifier = Modifier.size(20.dp)
-                                )
+                            )
+                            .clickable {
+                                if (isEditMode) {
+                                    isEditMode = false
+                                } else {
+                                    onAddPcClick()
+                                }
                             }
-                        } else {
-                            Button(
-                                onClick = onAddPcClick,
-                                shape = RoundedCornerShape(9999.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = NfcTheme.colors.accent,
-                                    contentColor = NfcTheme.colors.onAccent
-                                )
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .height(40.dp)
+                                .padding(horizontal = headerBtnPad)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(
+                                    if (isEditMode) R.string.computers_exit_edit_mode else R.string.computers_add_pc
+                                ),
+                                tint = headerBtnFg,
+                                modifier = Modifier
+                                    .size(headerIconSize)
+                                    .rotate(headerIconRotation)
+                            )
+
+                            AnimatedVisibility(
+                                visible = !isEditMode,
+                                enter = expandHorizontally(
+                                    expandFrom = Alignment.Start,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.8f,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                ) + fadeIn(tween(180)),
+                                exit = shrinkHorizontally(
+                                    shrinkTowards = Alignment.Start,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.85f,
+                                        stiffness = Spring.StiffnessMedium
+                                    )
+                                ) + fadeOut(tween(130))
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = stringResource(R.string.computers_add_pc),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = stringResource(R.string.computers_add_pc),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = headerBtnFg,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }
