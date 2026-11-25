@@ -38,6 +38,11 @@ extra["nfcVersionName"] = nfcVersionName
 extra["nfcVersionCode"] = nfcVersionCode
 extra["nfcPreReleaseSuffix"] = nfcPreReleaseSuffix
 extra["nfcBuildId"] = nfcBuildId
+extra["formatNfcApkFileName"] = { appSlug: String, abi: String?, buildTypeName: String ->
+    val abiLabel = abi ?: "universal"
+    val suffix = if (buildTypeName == "release") "" else "-$buildTypeName"
+    "$appSlug-$nfcVersionName-$abiLabel$suffix.apk"
+}
 
 plugins {
     alias(libs.plugins.android.application) apply false
