@@ -48,7 +48,10 @@ class BridgeForegroundService : Service() {
                     context.startService(intent)
                 }
                 isServiceRunning = true
-            } catch (_: Exception) {}
+                com.nfcbridge.ui.settings.NfcBridgeLog.log("FGS", "startService pc=$pcName paused=$isPaused")
+            } catch (e: Exception) {
+                com.nfcbridge.ui.settings.NfcBridgeLog.log("FGS", "startService err=${e.message}")
+            }
         }
 
         fun stopService(context: Context) {

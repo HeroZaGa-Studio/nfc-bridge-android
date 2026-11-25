@@ -330,6 +330,7 @@ class MainActivity : ComponentActivity() {
         settingsRepository.refreshDeviceName()
         val isEnabled = (nfcAdapter?.isEnabled == true)
         settingsRepository.updateNfcHardwareState(nfcAdapter != null, isEnabled)
+        com.nfcbridge.ui.settings.NfcBridgeLog.log("Main", "onResume nfcEnabled=$isEnabled")
         syncNfcReaderMode()
         val filter = IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED)
         registerReceiver(nfcStateReceiver, filter)
@@ -349,6 +350,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         isActivityResumed = false
+        com.nfcbridge.ui.settings.NfcBridgeLog.log("Main", "onPause")
         syncNfcReaderMode()
         try {
             unregisterReceiver(nfcStateReceiver)

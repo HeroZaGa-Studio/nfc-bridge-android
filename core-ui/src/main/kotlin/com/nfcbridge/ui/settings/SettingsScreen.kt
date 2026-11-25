@@ -353,15 +353,37 @@ fun SettingsScreen(
 
         // Diálogo de logs de actividad
         if (showLogsDialog) {
+            val reportText = remember(showLogsDialog, settingsState) {
+                NfcBridgeLog.buildDiagnosticText(context, settingsState)
+            }
             AlertDialog(
                 onDismissRequest = { showLogsDialog = false },
                 title = { Text(text = stringResource(R.string.logs_dialog_title), color = NfcTheme.colors.textPrimary) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.diag_log_nfc_subsystem), style = MonoSmall, color = NfcTheme.colors.textPrimary)
-                        Text(stringResource(R.string.diag_log_sensor_listener), style = MonoSmall, color = NfcTheme.colors.textPrimary)
-                        Text(stringResource(R.string.diag_log_transport_socket), style = MonoSmall, color = NfcTheme.colors.textPrimary)
-                        Text(stringResource(R.string.diag_log_active_mobile_id, settingsState.mobileId), style = MonoSmall, color = NfcTheme.colors.textMuted)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = reportText,
+                            style = MonoSmall,
+                            color = NfcTheme.colors.textPrimary
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            val clip = android.content.ClipData.newPlainText("NFC Bridge Logs", reportText)
+                            clipboard?.setPrimaryClip(clip)
+                            Toast.makeText(context, context.getString(R.string.diag_debug_copied), Toast.LENGTH_SHORT).show()
+                        }
+                    ) {
+                        Text(stringResource(R.string.diag_debug_copy_all), color = NfcTheme.colors.accent)
                     }
                 },
                 confirmButton = {

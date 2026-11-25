@@ -9,6 +9,7 @@ import com.nfcbridge.bridge.model.PcProfileRepository
 import com.nfcbridge.bridge.nfc.NfcBackgroundDispatchActivity
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
+import com.nfcbridge.ui.settings.NfcBridgeLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -97,6 +98,10 @@ object BridgeSessionHolder {
             isSessionReadyForReading(context, nfcAdapter) &&
                 !lastIsActivityResumed &&
                 lastReadWhenMinimized
+        NfcBridgeLog.log(
+            "Session",
+            "syncBg: ready=${isSessionReadyForReading(context, nfcAdapter)} resumed=$lastIsActivityResumed prefMin=$lastReadWhenMinimized -> allowBg=$allowBackgroundDispatch"
+        )
         setBackgroundDispatchEnabled(context.applicationContext, allowBackgroundDispatch)
     }
 
@@ -145,13 +150,17 @@ object BridgeSessionHolder {
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         }
         try {
-            if (appContext.packageManager.getComponentEnabledSetting(component) != desiredState) {
+            val current = appContext.packageManager.getComponentEnabledSetting(component)
+            if (current != desiredState) {
                 appContext.packageManager.setComponentEnabledSetting(
                     component,
                     desiredState,
                     PackageManager.DONT_KILL_APP
                 )
+                NfcBridgeLog.log("BgComp", "setEnabled=$enabled (prev=$current -> $desiredState)")
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            NfcBridgeLog.log("BgComp", "setEnabled($enabled) error: ${e.message}")
+        }
     }
 }

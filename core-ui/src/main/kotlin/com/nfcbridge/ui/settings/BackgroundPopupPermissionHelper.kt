@@ -37,31 +37,35 @@ object BackgroundPopupPermissionHelper {
         }
     }
 
-    /**
-     * En dispositivos Xiaomi/HyperOS consulta `OP_BACKGROUND_START_ACTIVITY` (10021).
-     * En otros fabricantes devuelve `true`.
-     */
-    fun isBackgroundPopupAllowed(context: Context): Boolean {
-        if (!isXiaomiOrMiui()) return true
+    fun getBackgroundPopupOpMode(context: Context): Int? {
+        if (!isXiaomiOrMiui()) return null
         return try {
             val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
-                ?: return true
+                ?: return null
             val checkOp = AppOpsManager::class.java.getMethod(
                 "checkOpNoThrow",
                 Int::class.javaPrimitiveType,
                 Int::class.javaPrimitiveType,
                 String::class.java
             )
-            val mode = checkOp.invoke(
+            checkOp.invoke(
                 appOps,
                 OP_BACKGROUND_START_ACTIVITY,
                 Process.myUid(),
                 context.packageName
-            ) as? Int ?: AppOpsManager.MODE_ALLOWED
-            mode == AppOpsManager.MODE_ALLOWED
+            ) as? Int
         } catch (_: Exception) {
-            true
+            null
         }
+    }
+
+    /**
+     * En dispositivos Xiaomi/HyperOS consulta `OP_BACKGROUND_START_ACTIVITY` (10021).
+     * En otros fabricantes devuelve `true`.
+     */
+    fun isBackgroundPopupAllowed(context: Context): Boolean {
+        val mode = getBackgroundPopupOpMode(context) ?: return true
+        return mode == AppOpsManager.MODE_ALLOWED
     }
 
     /**

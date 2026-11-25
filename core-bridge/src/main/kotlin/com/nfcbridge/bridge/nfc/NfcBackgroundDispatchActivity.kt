@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import com.nfcbridge.bridge.BridgeSessionHolder
 import com.nfcbridge.bridge.LedStatus
+import com.nfcbridge.ui.settings.NfcBridgeLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,10 +37,12 @@ class NfcBackgroundDispatchActivity : Activity() {
 
     private fun dispatchTagIntent(intent: Intent?) {
         val action = intent?.action
+        NfcBridgeLog.log("BgDispatch", "received action=$action")
         if (action != NfcAdapter.ACTION_TECH_DISCOVERED &&
             action != NfcAdapter.ACTION_TAG_DISCOVERED &&
             action != NfcAdapter.ACTION_NDEF_DISCOVERED
         ) {
+            NfcBridgeLog.log("BgDispatch", "ignored non-NFC action=$action")
             finishWithoutAnimation()
             return
         }
@@ -61,11 +64,16 @@ class NfcBackgroundDispatchActivity : Activity() {
             engine.isPaused.value ||
             !readWhenMinimized
         ) {
+            NfcBridgeLog.log(
+                "BgDispatch",
+                "rejected: tag=${tag != null} engine=${engine != null} profile=${engine?.profileRepository?.activeProfile?.value != null} led=${engine?.ledStatus?.value} paused=${engine?.isPaused?.value} prefMin=$readWhenMinimized"
+            )
             BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
             finishWithoutAnimation()
             return
         }
 
+        NfcBridgeLog.log("BgDispatch", "forwarding tag uid=${tag.id.joinToString("") { "%02X".format(it) }}")
         uiScope.launch {
             withContext(Dispatchers.IO) {
                 engine.nfcManager.onTagDiscovered(tag)
