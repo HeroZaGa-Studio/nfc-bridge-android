@@ -136,10 +136,21 @@ class BridgeEngine(
         scope.launch {
             when (profile.transportType) {
                 TransportType.BLUETOOTH -> {
+                    val existing = profileRepository.savedProfiles.value.find {
+                        it.transportType == TransportType.BLUETOOTH &&
+                            it.lastUsedEndpoint.equals(profile.lastUsedEndpoint, ignoreCase = true)
+                    }
+                    val targetProfile = if (existing != null) {
+                        existing.copy(
+                            name = if (existing.isCustomName) existing.name else profile.name
+                        )
+                    } else {
+                        profile
+                    }
                     switchTransport(bluetoothTransport)
-                    profileRepository.addOrUpdateProfile(profile)
-                    profileRepository.selectProfile(profile.id)
-                    bluetoothTransport.connect(profile.lastUsedEndpoint, 0)
+                    profileRepository.addOrUpdateProfile(targetProfile)
+                    profileRepository.selectProfile(targetProfile.id)
+                    bluetoothTransport.connect(targetProfile.lastUsedEndpoint, 0)
                 }
                 TransportType.TCP -> {
                     switchTransport(tcpTransport)

@@ -9,6 +9,7 @@ import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.nfcbridge.protocol.codec.FrameCodec
 import com.nfcbridge.protocol.codec.StreamFrameDecoder
@@ -16,6 +17,7 @@ import com.nfcbridge.protocol.model.NfcBridgeFrame
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,35 +81,89 @@ class BluetoothBridgeTransport(
             return@withContext false
         }
 
-        disconnect()
         val displayName = try {
             device.name ?: device.address
         } catch (_: SecurityException) {
             device.address
         }
 
-        try {
-            _connectionState.value = ConnectionState.Connecting(displayName)
-            if (ctx != null) {
-                try {
-                    getAdapter(ctx)?.cancelDiscovery()
-                } catch (_: SecurityException) {}
+        readJob?.cancel()
+        readJob = null
+        closeSocketSilently()
+        _connectionState.value = ConnectionState.Connecting(displayName)
+
+        if (ctx != null) {
+            try {
+                val adapter = getAdapter(ctx)
+                if (adapter?.isDiscovering == true) {
+                    adapter.cancelDiscovery()
+                    delay(250L)
+                }
+            } catch (_: SecurityException) {}
+        }
+
+        val startNs = System.nanoTime()
+        var lastError: Exception? = null
+        var connectedSocket: BluetoothSocket? = null
+
+        val strategies: List<Pair<String, () -> BluetoothSocket>> = listOf(
+            "secure-sdp" to { device.createRfcommSocketToServiceRecord(NFC_BRIDGE_UUID) },
+            "insecure-sdp" to { device.createInsecureRfcommSocketToServiceRecord(NFC_BRIDGE_UUID) }
+        )
+
+        for ((label, factory) in strategies) {
+            var candidate: BluetoothSocket? = null
+            try {
+                candidate = factory()
+                candidate.connect()
+                connectedSocket = candidate
+                break
+            } catch (e: Exception) {
+                lastError = e
+                Log.w("BluetoothTransport", "RFCOMM $label falló hacia ${device.address}: ${e.message}")
+                try { candidate?.close() } catch (_: Exception) {}
             }
+        }
 
-            val startNs = System.nanoTime()
-            val btSocket = device.createRfcommSocketToServiceRecord(NFC_BRIDGE_UUID)
-            btSocket.connect()
+        // Tercer intento tras refrescar SDP remoto (útil si Windows reasignó canal RFCOMM dinámico)
+        if (connectedSocket == null) {
+            try {
+                device.fetchUuidsWithSdp()
+                delay(350L)
+                val retrySock = device.createInsecureRfcommSocketToServiceRecord(NFC_BRIDGE_UUID)
+                try {
+                    retrySock.connect()
+                    connectedSocket = retrySock
+                } catch (e: Exception) {
+                    lastError = e
+                    Log.w("BluetoothTransport", "RFCOMM post-SDP falló hacia ${device.address}: ${e.message}")
+                    try { retrySock.close() } catch (_: Exception) {}
+                }
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+
+        if (connectedSocket == null) {
+            _connectionState.value = ConnectionState.Error(
+                "Bluetooth error: ${lastError?.message ?: "No se pudo conectar RFCOMM"}"
+            )
+            closeSocketSilently()
+            return@withContext false
+        }
+
+        return@withContext try {
             val latencyMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
-
-            socket = btSocket
-            inputStream = btSocket.inputStream
-            outputStream = btSocket.outputStream
+            socket = connectedSocket
+            inputStream = connectedSocket.inputStream
+            outputStream = connectedSocket.outputStream
 
             _connectionState.value = ConnectionState.Connected(displayName, latencyMs)
             startReading()
             true
         } catch (e: Exception) {
             _connectionState.value = ConnectionState.Error("Bluetooth error: ${e.message ?: "RFCOMM"}")
+            try { connectedSocket.close() } catch (_: Exception) {}
             closeSocketSilently()
             false
         }

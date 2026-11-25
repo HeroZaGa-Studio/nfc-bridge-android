@@ -206,6 +206,12 @@ fun BridgeScreenContent(
             engine.soundConfirmation = settingsState.soundConfirmation
         }
 
+        // Mostrar error real de conexión si Bluetooth / TCP / USB falla
+        androidx.compose.runtime.LaunchedEffect(connectionState) {
+            val err = connectionState as? ConnectionState.Error ?: return@LaunchedEffect
+            Toast.makeText(context, err.message, Toast.LENGTH_LONG).show()
+        }
+
         // Sincronización con ForegroundService en segundo plano
         androidx.compose.runtime.LaunchedEffect(connectionState, activeProfile?.name, isPaused) {
             if (connectionState is ConnectionState.Connected && activeProfile != null) {
@@ -345,6 +351,7 @@ fun BridgeScreenContent(
 
                         val statusText = when {
                             !settingsState.isNfcEnabled -> stringResource(R.string.bridge_nfc_disabled)
+                            connectionState is ConnectionState.Connecting -> stringResource(R.string.bridge_status_connecting)
                             !hasActiveSession -> stringResource(R.string.bridge_status_disconnected)
                             isPaused -> stringResource(R.string.nfc_reader_paused)
                             isTagPresent -> stringResource(R.string.nfc_tag_detected_title)
