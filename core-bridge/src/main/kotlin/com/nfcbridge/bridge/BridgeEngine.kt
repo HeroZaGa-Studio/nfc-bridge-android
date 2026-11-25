@@ -487,6 +487,17 @@ class BridgeEngine(
                 val status = STATUS_REGEX.find(payloadStr)?.groupValues?.getOrNull(1)
                 if (status.equals("rejected", ignoreCase = true)) {
                     val reason = REASON_REGEX.find(payloadStr)?.groupValues?.getOrNull(1) ?: "rejected"
+                    val curTok = profileRepository.activeProfile.value?.tokenPin
+                    if (!curTok.isNullOrBlank()) {
+                        val cleaned = when (reason) {
+                            "pair_token_expired" -> PairingTokenCodec.withoutTokens(curTok, removePair = true, removeDevice = false)
+                            "device_token_unknown" -> PairingTokenCodec.withoutTokens(curTok, removePair = true, removeDevice = true)
+                            else -> curTok
+                        }
+                        if (cleaned != curTok) {
+                            profileRepository.updateActiveToken(cleaned)
+                        }
+                    }
                     _pairingRejectedEvent.tryEmit(reason)
                     disconnect()
                     return

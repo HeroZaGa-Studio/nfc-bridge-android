@@ -70,10 +70,24 @@ object PairingTokenCodec {
     fun mergeUpdating(existingRaw: String?, incomingRaw: String?): String {
         val merged = parse(existingRaw)
         val incoming = parse(incomingRaw)
+        if (!incoming.containsKey("pair")) {
+            merged.remove("pair")
+        }
         for ((k, v) in incoming) {
             merged[k] = v
         }
         return encode(merged)
+    }
+
+    fun withoutTokens(
+        raw: String?,
+        removePair: Boolean = true,
+        removeDevice: Boolean = false
+    ): String {
+        val map = parse(raw)
+        if (removePair) map.remove("pair")
+        if (removeDevice) map.remove("dev")
+        return encode(map)
     }
 
     fun buildHelloPayloadJson(

@@ -41,4 +41,13 @@ class PairingTokenCodecTest {
         val upgraded = PairingTokenCodec.withPermanentDeviceToken(initial, "DEV-SECRET")
         assertThat(PairingTokenCodec.extractCertSha256(upgraded)).isEqualTo(fp)
     }
+
+    @Test
+    fun `mergeUpdating strips stale pair_token when incoming reconnect has no pair`() {
+        val existing = PairingTokenCodec.encode(mapOf("pair" to "PAIR-STALE", "dev" to "DEV-OK"))
+        val merged = PairingTokenCodec.mergeUpdating(existing, "")
+        val parsed = PairingTokenCodec.parse(merged)
+        assertThat(parsed["pair"]).isNull()
+        assertThat(parsed["dev"]).isEqualTo("DEV-OK")
+    }
 }
