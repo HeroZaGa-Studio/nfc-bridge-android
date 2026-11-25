@@ -33,7 +33,8 @@ data class DiscoveredPc(
     val port: Int = 45362,
     val osType: OsType = OsType.WINDOWS,
     val latencyMs: Long = 0L,
-    val isSaved: Boolean = false
+    val isSaved: Boolean = false,
+    val certSha256: String? = null
 )
 
 /**
@@ -156,6 +157,9 @@ class LanDiscoveryService(
                                             (it.lastUsedEndpoint == sourceIp && it.lastPort == port)
                                 }
 
+                                val certSha256 = json.optString("cert", "").trim().lowercase()
+                                    .takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
+
                                 val discovered = DiscoveredPc(
                                     id = id,
                                     name = name,
@@ -163,7 +167,8 @@ class LanDiscoveryService(
                                     port = port,
                                     osType = osType,
                                     latencyMs = latency,
-                                    isSaved = isSaved
+                                    isSaved = isSaved,
+                                    certSha256 = certSha256
                                 )
 
                                 val key = "$sourceIp:$port"

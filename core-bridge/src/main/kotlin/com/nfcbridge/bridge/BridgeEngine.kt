@@ -191,7 +191,11 @@ class BridgeEngine(
                     switchTransport(tcpTransport)
                     profileRepository.addOrUpdateProfile(targetProfile)
                     profileRepository.selectProfile(targetProfile.id)
-                    tcpTransport.connect(targetProfile.lastUsedEndpoint, targetProfile.lastPort)
+                    val expectedCert = PairingTokenCodec.extractCertSha256(targetProfile.tokenPin)
+                    tcpTransport.connectPinned(targetProfile.lastUsedEndpoint, targetProfile.lastPort, expectedCert) { fp ->
+                        val cur = profileRepository.activeProfile.value?.tokenPin
+                        profileRepository.updateActiveToken(PairingTokenCodec.withCertSha256(cur, fp))
+                    }
                 }
                 TransportType.USB -> {
                     context?.let { connectUsbAoa(it) }
@@ -215,7 +219,10 @@ class BridgeEngine(
                     switchTransport(wifiDirectTransport)
                     profileRepository.addOrUpdateProfile(targetProfile)
                     profileRepository.selectProfile(targetProfile.id)
-                    wifiDirectTransport.connectProfile(targetProfile)
+                    wifiDirectTransport.connectProfile(targetProfile) { fp ->
+                        val cur = profileRepository.activeProfile.value?.tokenPin
+                        profileRepository.updateActiveToken(PairingTokenCodec.withCertSha256(cur, fp))
+                    }
                 }
                 TransportType.RELAY -> {
                     val incomingChannel = PairingTokenCodec.parse(profile.tokenPin)["channel"]

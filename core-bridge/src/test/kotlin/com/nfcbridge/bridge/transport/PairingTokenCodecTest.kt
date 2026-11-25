@@ -33,4 +33,12 @@ class PairingTokenCodecTest {
         val wsUrl = RelayBridgeTransport.buildWsUrl("https://my-relay.workers.dev/", "nb-abc")
         assertThat(wsUrl).isEqualTo("wss://my-relay.workers.dev/ws/nb-abc?role=mobile")
     }
+
+    @Test
+    fun `certSha256 is preserved across permanent token upgrade`() {
+        val fp = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        val initial = PairingTokenCodec.encode(mapOf("pair" to "PAIR-1234", "cert" to fp))
+        val upgraded = PairingTokenCodec.withPermanentDeviceToken(initial, "DEV-SECRET")
+        assertThat(PairingTokenCodec.extractCertSha256(upgraded)).isEqualTo(fp)
+    }
 }

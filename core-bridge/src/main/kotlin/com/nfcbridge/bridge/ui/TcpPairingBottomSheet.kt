@@ -181,15 +181,24 @@ fun TcpPairingBottomSheet(
                                 discoveredPcs = discoveryState.discoveredPcs,
                                 savedProfiles = savedProfiles,
                                 onSelectDiscovered = { pc ->
+                                    val existingSaved = savedProfiles.find {
+                                        it.id.equals(pc.id, ignoreCase = true) ||
+                                            (it.lastUsedEndpoint == pc.ip && it.lastPort == pc.port)
+                                    }
+                                    val updatedToken = com.nfcbridge.bridge.transport.PairingTokenCodec.withCertSha256(
+                                        existingSaved?.tokenPin,
+                                        pc.certSha256
+                                    )
                                     val profile = PcProfile(
-                                        id = pc.id,
-                                        name = pc.name,
+                                        id = existingSaved?.id ?: pc.id,
+                                        name = if (existingSaved?.isCustomName == true) existingSaved.name else pc.name,
                                         osType = pc.osType,
                                         lastUsedEndpoint = pc.ip,
                                         lastPort = pc.port,
                                         transportType = TransportType.TCP,
                                         isUsbPrioritized = false,
-                                        status = LedState.DISCONNECTED
+                                        status = LedState.DISCONNECTED,
+                                        tokenPin = updatedToken
                                     )
                                     onConnectToProfile(profile)
                                     onDismissRequest()
@@ -693,7 +702,7 @@ private fun ManualContent(
                     fontSize = 20.sp
                 )
                 Text(
-                    text = stringResource(R.string.pairing_tcp_desc),
+                    text = stringResource(R.string.pair_manual_ip_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NfcTheme.colors.textMuted,
                     fontSize = 13.5.sp

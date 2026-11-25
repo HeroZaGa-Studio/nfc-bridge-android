@@ -150,11 +150,15 @@ class WifiDirectBridgeTransport(
         }
     }
 
-    suspend fun connectProfile(profile: PcProfile): Boolean {
+    suspend fun connectProfile(
+        profile: PcProfile,
+        onCertObserved: ((String) -> Unit)? = null
+    ): Boolean {
         val creds = WifiDirectCredentials.decode(profile.tokenPin)
+        val expectedCert = PairingTokenCodec.extractCertSha256(profile.tokenPin)
         val endpoint = profile.lastUsedEndpoint.trim()
         val port = profile.lastPort.takeIf { it > 0 } ?: DEFAULT_PORT
-        return connectWithCredentials(endpoint, port, creds)
+        return connectWithCredentials(endpoint, port, creds, expectedCert, onCertObserved)
     }
 
     override suspend fun connect(target: String, port: Int): Boolean {
@@ -164,13 +168,15 @@ class WifiDirectBridgeTransport(
         } else {
             WifiDirectCredentials()
         }
-        return connectWithCredentials(trimmed, port, resolvedCreds)
+        return connectWithCredentials(trimmed, port, resolvedCreds, null, null)
     }
 
     private suspend fun connectWithCredentials(
         target: String,
         port: Int,
-        creds: WifiDirectCredentials
+        creds: WifiDirectCredentials,
+        expectedCertSha256: String?,
+        onCertObserved: ((String) -> Unit)?
     ): Boolean {
         disconnect()
         isNegotiating.set(true)
@@ -187,19 +193,26 @@ class WifiDirectBridgeTransport(
                     ssid = creds.ssid.orEmpty(),
                     passphrase = creds.passphrase.orEmpty(),
                     preferredHost = hostCandidate,
-                    port = targetPort
+                    port = targetPort,
+                    expectedCertSha256 = expectedCertSha256,
+                    onCertObserved = onCertObserved
                 )
             }
 
             // 2. Enlace Wi-Fi Direct P2P nativo (WifiP2pManager) si tenemos MAC P2P y aún no conectó
             if (!connected && creds.hasP2p) {
-                connected = connectViaNativeP2p(creds.p2pAddress.orEmpty(), targetPort)
+                connected = connectViaNativeP2p(
+                    creds.p2pAddress.orEmpty(),
+                    targetPort,
+                    expectedCertSha256,
+                    onCertObserved
+                )
             }
 
             // 3. Fallback TCP directo sobre IP ya activa (p. ej. grupo P2P existente o entrada manual)
             if (!connected && IPV4_REGEX.matches(target)) {
                 isNegotiating.set(false)
-                connected = underlyingTcp.connect(target, targetPort)
+                connected = underlyingTcp.connectPinned(target, targetPort, expectedCertSha256, onCertObserved)
             }
 
             if (!connected && _connectionState.value !is ConnectionState.Error) {
@@ -217,7 +230,9 @@ class WifiDirectBridgeTransport(
         ssid: String,
         passphrase: String,
         preferredHost: String,
-        port: Int
+        port: Int,
+        expectedCertSha256: String?,
+        onCertObserved: ((String) -> Unit)?
     ): Boolean {
         val appCtx = context?.applicationContext ?: return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
@@ -298,7 +313,14 @@ class WifiDirectBridgeTransport(
 
         for (candidateIp in candidates) {
             isNegotiating.set(false)
-            if (underlyingTcp.connectOnFactory(candidateIp, port, boundNetwork.socketFactory)) {
+            if (underlyingTcp.connectOnFactory(
+                    candidateIp,
+                    port,
+                    boundNetwork.socketFactory,
+                    expectedCertSha256,
+                    onCertObserved
+                )
+            ) {
                 return true
             }
             isNegotiating.set(true)
@@ -309,7 +331,12 @@ class WifiDirectBridgeTransport(
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun connectViaNativeP2p(deviceAddress: String, port: Int): Boolean {
+    private suspend fun connectViaNativeP2p(
+        deviceAddress: String,
+        port: Int,
+        expectedCertSha256: String?,
+        onCertObserved: ((String) -> Unit)?
+    ): Boolean {
         val appCtx = context?.applicationContext ?: return false
         if (!hasRequiredPermissions(appCtx)) {
             _connectionState.value = ConnectionState.Error(
@@ -399,7 +426,7 @@ class WifiDirectBridgeTransport(
 
         delay(250L)
         isNegotiating.set(false)
-        return underlyingTcp.connect(groupOwnerIp, port)
+        return underlyingTcp.connectPinned(groupOwnerIp, port, expectedCertSha256, onCertObserved)
     }
 
     private fun releaseSoftApNetwork() {

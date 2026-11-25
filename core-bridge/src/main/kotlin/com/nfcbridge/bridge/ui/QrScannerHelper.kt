@@ -30,11 +30,15 @@ private fun buildScannedProfile(
     p2pAddress: String?,
     relayUrl: String?,
     relayChannel: String?,
-    btMac: String?
+    btMac: String?,
+    certSha256: String? = null
 ): PcProfile {
     val normalizedTransport = transportRaw?.trim()?.lowercase()
     val tokenMap = PairingTokenCodec.parse(token)
     if (!pairToken.isNullOrBlank()) tokenMap["pair"] = pairToken.trim()
+    val cleanCert = certSha256?.trim()?.lowercase()
+        ?.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
+    if (cleanCert != null) tokenMap["cert"] = cleanCert
 
     if (normalizedTransport == "relay" || (!relayChannel.isNullOrBlank() && !relayUrl.isNullOrBlank())) {
         val baseRelay = relayUrl?.trim().orEmpty()
@@ -123,6 +127,7 @@ fun parseQrPayload(raw: String): PcProfile? {
                 val token = json.optString("token")
                 val pair = json.optString("pair").ifBlank { json.optString("pair_token") }
                 val pass = json.optString("pass").ifBlank { json.optString("passphrase") }
+                val cert = json.optString("cert").takeIf { it.isNotBlank() }
                 return buildScannedProfile(
                     host = ip,
                     port = port,
@@ -136,7 +141,8 @@ fun parseQrPayload(raw: String): PcProfile? {
                     p2pAddress = p2p,
                     relayUrl = relay,
                     relayChannel = channel,
-                    btMac = mac
+                    btMac = mac,
+                    certSha256 = cert
                 )
             }
         }
@@ -177,6 +183,7 @@ fun parseQrPayload(raw: String): PcProfile? {
                     ?: uri.getQueryParameter("pair_token")
                 val pass = uri.getQueryParameter("pass")?.ifBlank { null }
                     ?: uri.getQueryParameter("passphrase")
+                val cert = uri.getQueryParameter("cert")?.takeIf { it.isNotBlank() }
                 return buildScannedProfile(
                     host = if (isRelayHost || host.equals("bt", ignoreCase = true)) "" else host.orEmpty(),
                     port = port,
@@ -190,7 +197,8 @@ fun parseQrPayload(raw: String): PcProfile? {
                     p2pAddress = p2p,
                     relayUrl = relay,
                     relayChannel = channel,
-                    btMac = btMac
+                    btMac = btMac,
+                    certSha256 = cert
                 )
             }
         }

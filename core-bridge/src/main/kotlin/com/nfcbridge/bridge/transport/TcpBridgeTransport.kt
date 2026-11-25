@@ -22,7 +22,15 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
 import javax.net.SocketFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
 
 /**
  * Transporte cliente TCP de ultra baja latencia con StreamFrameDecoder integrado.
@@ -49,31 +57,85 @@ class TcpBridgeTransport(
     private var readerJob: Job? = null
 
     override suspend fun connect(target: String, port: Int): Boolean =
-        connectOnFactory(target, port, SocketFactory.getDefault())
+        connectOnFactory(target, port, SocketFactory.getDefault(), null, null)
+
+    suspend fun connectPinned(
+        target: String,
+        port: Int,
+        expectedCertSha256: String?,
+        onCertObserved: ((String) -> Unit)? = null
+    ): Boolean = connectOnFactory(
+        target = target,
+        port = port,
+        socketFactory = SocketFactory.getDefault(),
+        expectedCertSha256 = expectedCertSha256,
+        onCertObserved = onCertObserved
+    )
 
     /**
-     * Abre la conexión TCP usando un [SocketFactory] específico (útil para enlazar sockets
-     * directamente a una interfaz de red P2P / Wi-Fi Direct sin router).
+     * Abre la conexión TCP+TLS usando un [SocketFactory] específico (útil para enlazar sockets
+     * directamente a una interfaz de red P2P / Wi-Fi Direct sin router) y verifica pinning SHA-256.
      */
     suspend fun connectOnFactory(
         target: String,
         port: Int,
-        socketFactory: SocketFactory
+        socketFactory: SocketFactory,
+        expectedCertSha256: String? = null,
+        onCertObserved: ((String) -> Unit)? = null
     ): Boolean = withContext(dispatcher) {
         disconnect()
 
         _connectionState.value = ConnectionState.Connecting("$target:$port")
+        val normalizedExpected = expectedCertSha256?.trim()?.lowercase()?.takeIf { it.length == 64 }
 
         return@withContext try {
-            val sock = socketFactory.createSocket()
-            sock.tcpNoDelay = true
-            sock.keepAlive = true
-            sock.soTimeout = 0 // Bloqueante hasta que haya bytes
-            sock.connect(InetSocketAddress(target, port), 5000)
+            val rawSock = socketFactory.createSocket()
+            rawSock.tcpNoDelay = true
+            rawSock.keepAlive = true
+            rawSock.connect(InetSocketAddress(target, port), 5000)
 
-            socket = sock
-            inputStream = sock.getInputStream()
-            outputStream = sock.getOutputStream()
+            var observedSha256: String? = null
+            val trustManager = object : X509TrustManager {
+                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
+
+                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                    val leaf = chain?.firstOrNull()
+                        ?: throw CertificateException("El servidor no presentó certificado TLS")
+                    val digestBytes = MessageDigest.getInstance("SHA-256").digest(leaf.encoded)
+                    val actualHex = digestBytes.joinToString("") { "%02x".format(it) }
+                    if (normalizedExpected != null) {
+                        val expectedBytes = hexToBytes(normalizedExpected)
+                        if (!MessageDigest.isEqual(digestBytes, expectedBytes)) {
+                            throw CertificateException("Huella TLS de la PC no coincide con el QR")
+                        }
+                    }
+                    observedSha256 = actualHex
+                }
+
+                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+            }
+
+            val sslContext = SSLContext.getInstance("TLS")
+            sslContext.init(null, arrayOf<TrustManager>(trustManager), SecureRandom())
+            val sslSock = sslContext.socketFactory.createSocket(rawSock, target, port, true) as SSLSocket
+            sslSock.tcpNoDelay = true
+            sslSock.keepAlive = true
+            sslSock.soTimeout = 5000
+            try {
+                sslSock.startHandshake()
+            } catch (e: Exception) {
+                try { sslSock.close() } catch (_: Exception) {}
+                throw e
+            }
+            sslSock.soTimeout = 0 // Bloqueante hasta que haya bytes
+
+            if (normalizedExpected == null) {
+                observedSha256?.let { fp -> onCertObserved?.invoke(fp) }
+            }
+
+            socket = sslSock
+            inputStream = sslSock.getInputStream()
+            outputStream = sslSock.getOutputStream()
 
             frameDecoder.reset()
             _connectionState.value = ConnectionState.Connected("$target:$port")
@@ -83,9 +145,17 @@ class TcpBridgeTransport(
 
             true
         } catch (e: Exception) {
-            _connectionState.value = ConnectionState.Error(e.message ?: "Failed to connect TCP socket")
+            _connectionState.value = ConnectionState.Error(e.message ?: "Failed to connect TLS/TCP socket")
             false
         }
+    }
+
+    private fun hexToBytes(hex: String): ByteArray {
+        val out = ByteArray(hex.length / 2)
+        for (i in out.indices) {
+            out[i] = hex.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+        }
+        return out
     }
 
     override suspend fun sendFrame(frame: NfcBridgeFrame): Boolean = withContext(dispatcher) {

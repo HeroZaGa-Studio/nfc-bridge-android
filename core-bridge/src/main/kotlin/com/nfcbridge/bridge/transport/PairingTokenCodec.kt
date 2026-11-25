@@ -10,6 +10,7 @@ import java.net.URLEncoder
  * Claves soportadas:
  * - `pair`: `pair_token` temporal de un solo uso (se borra tras canjearlo en `HELLO_ACK`)
  * - `dev`: `device_token` permanente guardado en `trusted_devices.json` de Windows
+ * - `cert`: huella SHA-256 (64 hex) del certificado TLS del servidor TCP/Wi-Fi Direct
  * - `relay`: URL WebSocket base del Cloud Relay (`wss://...`)
  * - `channel`: ID de canal del equipo Windows (`nb-...`)
  * - `p2p`, `ssid`, `pass`: credenciales Wi-Fi Direct (P2P / Legacy SoftAP)
@@ -48,6 +49,20 @@ object PairingTokenCodec {
         map.remove("pair")
         if (deviceToken.isNotBlank()) {
             map["dev"] = deviceToken
+        }
+        return encode(map)
+    }
+
+    fun extractCertSha256(raw: String?): String? {
+        val rawCert = parse(raw)["cert"]?.trim()?.lowercase() ?: return null
+        return rawCert.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
+    }
+
+    fun withCertSha256(raw: String?, certSha256: String?): String {
+        val map = parse(raw)
+        val clean = certSha256?.trim()?.lowercase()
+        if (!clean.isNullOrBlank() && clean.length == 64 && clean.all { ch -> ch in '0'..'9' || ch in 'a'..'f' }) {
+            map["cert"] = clean
         }
         return encode(map)
     }
