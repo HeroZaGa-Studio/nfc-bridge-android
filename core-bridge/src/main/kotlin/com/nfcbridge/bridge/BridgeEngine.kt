@@ -599,17 +599,19 @@ class BridgeEngine(
 
     private suspend fun sendHello() {
         helloSentNs = System.nanoTime()
-        val deviceName = context?.let {
+        val settingsState = context?.let {
             try {
-                com.nfcbridge.bridge.settings.SettingsRepository(it).settingsState.value.deviceName
+                com.nfcbridge.bridge.settings.SettingsRepository(it).settingsState.value
             } catch (_: Exception) {
                 null
             }
         }
         val helloPayload = PairingTokenCodec.buildHelloPayloadJson(
-            deviceName = deviceName,
+            deviceName = settingsState?.deviceName,
             rawTokenPin = profileRepository.activeProfile.value?.tokenPin,
-            isPaused = _isPaused.value
+            isPaused = _isPaused.value,
+            mobileId = settingsState?.mobileId,
+            transport = transport.transportType.name.lowercase()
         )
         val hello = NfcBridgeFrame(
             type = MessageType.HELLO_SYN,

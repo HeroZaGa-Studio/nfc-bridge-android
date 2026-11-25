@@ -236,8 +236,19 @@ class SettingsRepository(private val context: Context) {
             autoUsbPriority = prefs.getBoolean("auto_usb_priority", true),
             deviceName = deviceName,
             deviceModel = deviceModel,
-            mobileId = prefs.getString("mobile_id", "A7B2-901C-44D8") ?: "A7B2-901C-44D8"
+            mobileId = resolveOrCreateMobileId()
         )
+    }
+
+    private fun resolveOrCreateMobileId(): String {
+        val saved = prefs.getString("mobile_id", null)?.trim()
+        if (!saved.isNullOrBlank()) {
+            return saved
+        }
+        val hex = java.util.UUID.randomUUID().toString().replace("-", "").uppercase()
+        val generated = "${hex.substring(0, 4)}-${hex.substring(4, 8)}-${hex.substring(8, 12)}"
+        prefs.edit().putString("mobile_id", generated).apply()
+        return generated
     }
 
     fun updateSettings(newSettings: AppSettingsState) {

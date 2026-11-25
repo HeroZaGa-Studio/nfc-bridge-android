@@ -2,6 +2,18 @@ package com.nfcbridge.bridge.transport
 
 import java.net.URLDecoder
 import java.net.URLEncoder
+import java.security.MessageDigest
+import java.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+data class RelayEnvelopeData(
+    val channel: String,
+    val pcName: String,
+    val relayWs: String,
+    val pairToken: String
+)
 
 /**
  * Codec compacto (pure Kotlin, seguro en tests JVM y Android) para almacenar parámetros
@@ -93,20 +105,89 @@ object PairingTokenCodec {
     fun buildHelloPayloadJson(
         deviceName: String?,
         rawTokenPin: String?,
-        isPaused: Boolean = false
+        isPaused: Boolean = false,
+        mobileId: String? = null,
+        transport: String? = null
     ): ByteArray {
         val map = parse(rawTokenPin)
         val cleanName = deviceName?.trim()?.takeIf { it.isNotBlank() }
+        val cleanMobileId = mobileId?.trim()?.takeIf { it.isNotBlank() }
+        val cleanTransport = transport?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
         val pair = map["pair"]?.takeIf { it.isNotBlank() }
         val dev = map["dev"]?.takeIf { it.isNotBlank() }
 
         val fields = mutableListOf<String>()
         if (cleanName != null) fields.add(""""device_name":"${escapeJson(cleanName)}"""")
+        if (cleanMobileId != null) fields.add(""""mobile_id":"${escapeJson(cleanMobileId)}"""")
+        if (cleanTransport != null) fields.add(""""transport":"${escapeJson(cleanTransport)}"""")
         if (pair != null) fields.add(""""pair_token":"${escapeJson(pair)}"""")
         if (dev != null) fields.add(""""device_token":"${escapeJson(dev)}"""")
         if (isPaused) fields.add(""""paused":true""")
         if (fields.isEmpty()) return ByteArray(0)
         return fields.joinToString(prefix = "{", postfix = "}").toByteArray(Charsets.UTF_8)
+    }
+
+    private const val RELAY_ENVELOPE_DOMAIN = "NFC-BRIDGE-RELAY-LINK-ENVELOPE-V1|v1|2026"
+    private const val RELAY_ENVELOPE_AAD = "nb-link-v1"
+    private val ENVELOPE_C_REGEX = Regex(""""c"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+    private val ENVELOPE_N_REGEX = Regex(""""n"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+    private val ENVELOPE_R_REGEX = Regex(""""r"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+    private val ENVELOPE_P_REGEX = Regex(""""p"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+
+    fun decryptRelayEnvelope(rawEnvelope: String?): RelayEnvelopeData? {
+        val trimmed = rawEnvelope?.trim() ?: return null
+        if (!trimmed.startsWith("v1.")) return null
+        val encodedBody = trimmed.removePrefix("v1.")
+        val combined = try {
+            Base64.getUrlDecoder().decode(encodedBody)
+        } catch (_: Exception) {
+            return null
+        }
+        if (combined.size <= 12 + 16) return null
+
+        val nonce = combined.copyOfRange(0, 12)
+        val ciphertext = combined.copyOfRange(12, combined.size)
+        val plain = try {
+            val keyBytes = MessageDigest.getInstance("SHA-256")
+                .digest(RELAY_ENVELOPE_DOMAIN.toByteArray(Charsets.UTF_8))
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(128, nonce))
+            cipher.updateAAD(RELAY_ENVELOPE_AAD.toByteArray(Charsets.UTF_8))
+            cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
+        } catch (_: Exception) {
+            return null
+        }
+
+        val c = unescapeJsonString(ENVELOPE_C_REGEX.find(plain)?.groupValues?.getOrNull(1)) ?: return null
+        val n = unescapeJsonString(ENVELOPE_N_REGEX.find(plain)?.groupValues?.getOrNull(1)) ?: "Mi PC Windows"
+        val r = unescapeJsonString(ENVELOPE_R_REGEX.find(plain)?.groupValues?.getOrNull(1)) ?: ""
+        val p = unescapeJsonString(ENVELOPE_P_REGEX.find(plain)?.groupValues?.getOrNull(1)) ?: return null
+        if (c.isBlank() || p.isBlank()) return null
+        return RelayEnvelopeData(channel = c, pcName = n, relayWs = r, pairToken = p)
+    }
+
+    private fun unescapeJsonString(raw: String?): String? {
+        if (raw == null) return null
+        val out = StringBuilder(raw.length)
+        var i = 0
+        while (i < raw.length) {
+            val ch = raw[i]
+            if (ch == '\\' && i + 1 < raw.length) {
+                val next = raw[i + 1]
+                when (next) {
+                    '"', '\\', '/' -> out.append(next)
+                    'n' -> out.append('\n')
+                    'r' -> out.append('\r')
+                    't' -> out.append('\t')
+                    else -> out.append(next)
+                }
+                i += 2
+            } else {
+                out.append(ch)
+                i += 1
+            }
+        }
+        return out.toString()
     }
 
     private fun escapeJson(s: String): String {

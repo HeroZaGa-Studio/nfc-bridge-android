@@ -156,11 +156,17 @@ fun parseQrPayload(raw: String): PcProfile? {
         ) {
             val uri = Uri.parse(trimmed)
             val host = uri.host
+            val encryptedPayload = uri.getQueryParameter("d")?.let {
+                PairingTokenCodec.decryptRelayEnvelope(it)
+            }
             val transportParam = uri.getQueryParameter("transport")?.trim()?.lowercase()
+                ?: if (encryptedPayload != null) "relay" else null
             val ssid = uri.getQueryParameter("ssid")?.takeIf { it.isNotBlank() }
             val p2p = uri.getQueryParameter("p2p")?.takeIf { it.isNotBlank() }
             val channel = uri.getQueryParameter("channel")?.takeIf { it.isNotBlank() }
+                ?: encryptedPayload?.channel
             var relay = uri.getQueryParameter("relay")?.takeIf { it.isNotBlank() }
+                ?: encryptedPayload?.relayWs?.takeIf { it.isNotBlank() }
             if (relay == null && (trimmed.startsWith("https://", ignoreCase = true) || trimmed.startsWith("http://", ignoreCase = true)) && !host.isNullOrBlank() && channel != null) {
                 val schemeWs = if (uri.scheme.equals("https", ignoreCase = true)) "wss" else "ws"
                 val portPart = if (uri.port > 0) ":${uri.port}" else ""
@@ -173,14 +179,17 @@ fun parseQrPayload(raw: String): PcProfile? {
                 uri.getQueryParameter("mac")?.takeIf { it.isNotBlank() }
             }
 
-            val isRelayHost = host.equals("relay", ignoreCase = true) || transportParam == "relay"
+            val isRelayHost = host.equals("relay", ignoreCase = true) || transportParam == "relay" || encryptedPayload != null
             if (!host.isNullOrBlank() || ssid != null || p2p != null || btMac != null || isRelayHost) {
                 val port = if (uri.port > 0) uri.port else 45362
-                val name = uri.getQueryParameter("name")?.ifBlank { null } ?: "Mi PC Windows"
+                val name = uri.getQueryParameter("name")?.ifBlank { null }
+                    ?: encryptedPayload?.pcName?.ifBlank { null }
+                    ?: "Mi PC Windows"
                 val id = uri.getQueryParameter("id")?.ifBlank { null } ?: UUID.randomUUID().toString().take(8).uppercase()
                 val token = uri.getQueryParameter("token") ?: ""
                 val pair = uri.getQueryParameter("pair")?.ifBlank { null }
                     ?: uri.getQueryParameter("pair_token")
+                    ?: encryptedPayload?.pairToken
                 val pass = uri.getQueryParameter("pass")?.ifBlank { null }
                     ?: uri.getQueryParameter("passphrase")
                 val cert = uri.getQueryParameter("cert")?.takeIf { it.isNotBlank() }

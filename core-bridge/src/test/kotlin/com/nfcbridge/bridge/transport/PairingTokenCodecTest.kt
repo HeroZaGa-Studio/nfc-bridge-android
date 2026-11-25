@@ -50,4 +50,39 @@ class PairingTokenCodecTest {
         assertThat(parsed["pair"]).isNull()
         assertThat(parsed["dev"]).isEqualTo("DEV-OK")
     }
+
+    @Test
+    fun `decryptRelayEnvelope decodes AES-GCM v1 envelope and buildHelloPayloadJson sends mobile_id`() {
+        val domain = "NFC-BRIDGE-RELAY-LINK-ENVELOPE-V1|v1|2026".toByteArray(Charsets.UTF_8)
+        val keyBytes = java.security.MessageDigest.getInstance("SHA-256").digest(domain)
+        val nonce = ByteArray(12) { (it + 1).toByte() }
+        val plain = """{"c":"nb-12345678","n":"HECTOR-MASTER","r":"wss://nfc-bridge.hectorzaga96.workers.dev","p":"PAIR-TEST"}"""
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            javax.crypto.Cipher.ENCRYPT_MODE,
+            javax.crypto.spec.SecretKeySpec(keyBytes, "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, nonce)
+        )
+        cipher.updateAAD("nb-link-v1".toByteArray(Charsets.UTF_8))
+        val sealed = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        val combined = nonce + sealed
+        val envelope = "v1." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(combined)
+
+        val decoded = PairingTokenCodec.decryptRelayEnvelope(envelope)
+        assertThat(decoded).isNotNull()
+        assertThat(decoded?.channel).isEqualTo("nb-12345678")
+        assertThat(decoded?.pcName).isEqualTo("HECTOR-MASTER")
+        assertThat(decoded?.relayWs).isEqualTo("wss://nfc-bridge.hectorzaga96.workers.dev")
+        assertThat(decoded?.pairToken).isEqualTo("PAIR-TEST")
+
+        val hello = PairingTokenCodec.buildHelloPayloadJson(
+            deviceName = "HectorZaG",
+            rawTokenPin = null,
+            isPaused = false,
+            mobileId = "ABCD-1234-EF56",
+            transport = "bluetooth"
+        ).toString(Charsets.UTF_8)
+        assertThat(hello).contains(""""mobile_id":"ABCD-1234-EF56"""")
+        assertThat(hello).contains(""""transport":"bluetooth"""")
+    }
 }
