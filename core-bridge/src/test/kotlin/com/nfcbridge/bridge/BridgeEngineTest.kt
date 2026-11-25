@@ -11,6 +11,7 @@ import com.nfcbridge.protocol.model.MessageType
 import com.nfcbridge.protocol.model.NfcBridgeFrame
 import com.nfcbridge.protocol.model.TransceiveStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -274,6 +275,39 @@ class BridgeEngineTest {
         assertThat(engine.profileRepository.activeProfile.value?.name).isEqualTo("HECTOR-MASTER")
         assertThat(engine.profileRepository.activeProfile.value?.status).isEqualTo(com.nfcbridge.ui.components.LedState.DISCONNECTED)
 
+        engine.stop()
+    }
+
+    @Test
+    fun `when USB_PRIORITY_HINT arrives it emits usbAutoPriorityHint`() = testScope.runTest {
+        val fakeTransport = FakeBridgeTransport()
+        val nfcManager = NfcReaderManager(scope = this)
+        val engine = BridgeEngine(nfcManager, fakeTransport, scope = this)
+
+        val received = mutableListOf<Boolean>()
+        val collectJob = launch {
+            engine.usbAutoPriorityHint.collect { received.add(it) }
+        }
+
+        engine.start()
+        fakeTransport._state.value = ConnectionState.Connected("192.168.15.3:45362")
+        fakeTransport._incoming.emit(
+            NfcBridgeFrame(
+                type = MessageType.USB_PRIORITY_HINT,
+                sequenceId = 1,
+                payload = """{"auto_usb_priority":false}""".toByteArray(Charsets.UTF_8)
+            )
+        )
+        fakeTransport._incoming.emit(
+            NfcBridgeFrame(
+                type = MessageType.USB_PRIORITY_HINT,
+                sequenceId = 2,
+                payload = """{"auto_usb_priority":true}""".toByteArray(Charsets.UTF_8)
+            )
+        )
+
+        assertThat(received).containsExactly(false, true).inOrder()
+        collectJob.cancel()
         engine.stop()
     }
 }

@@ -94,6 +94,9 @@ class BridgeEngine(
     private val _pairingRejectedEvent = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
     val pairingRejectedEvent: kotlinx.coroutines.flow.SharedFlow<String> = _pairingRejectedEvent
 
+    private val _usbAutoPriorityHint = kotlinx.coroutines.flow.MutableSharedFlow<Boolean>(extraBufferCapacity = 4)
+    val usbAutoPriorityHint: kotlinx.coroutines.flow.SharedFlow<Boolean> = _usbAutoPriorityHint
+
     @Volatile
     var isReadOnlyMode: Boolean = false
     @Volatile
@@ -538,6 +541,12 @@ class BridgeEngine(
                     setPaused(remotePaused, notifyRemote = false)
                 }
             }
+            MessageType.USB_PRIORITY_HINT -> {
+                val enabled = parseUsbAutoPriority(frame.payload)
+                if (enabled != null) {
+                    _usbAutoPriorityHint.tryEmit(enabled)
+                }
+            }
             MessageType.DISCONNECT -> {
                 finalizeCleanDisconnect(sendDisconnectFrame = false)
             }
@@ -607,6 +616,14 @@ class BridgeEngine(
         return PAUSED_REGEX.find(str)?.groupValues?.getOrNull(1)?.toBooleanStrictOrNull()
     }
 
+    private fun parseUsbAutoPriority(payload: ByteArray): Boolean? {
+        if (payload.size == 1 && (payload[0] == 0.toByte() || payload[0] == 1.toByte())) {
+            return payload[0] == 1.toByte()
+        }
+        val str = payload.toString(Charsets.UTF_8)
+        return AUTO_USB_PRIORITY_REGEX.find(str)?.groupValues?.getOrNull(1)?.toBooleanStrictOrNull()
+    }
+
     companion object {
         private const val LATENCY_PROBE_INTERVAL_MS = 5_000L
         private val PC_NAME_REGEX = Regex(""""pc_name"\s*:\s*"([^"]+)"""")
@@ -614,6 +631,7 @@ class BridgeEngine(
         private val REASON_REGEX = Regex(""""reason"\s*:\s*"([^"]+)"""")
         private val DEVICE_TOKEN_REGEX = Regex(""""device_token"\s*:\s*"([^"]+)"""")
         private val PAUSED_REGEX = Regex(""""paused"\s*:\s*(true|false)""")
+        private val AUTO_USB_PRIORITY_REGEX = Regex(""""auto_usb_priority"\s*:\s*(true|false)""")
     }
 
     private suspend fun sendTransceiveResponse(seq: Short, status: TransceiveStatus, data: ByteArray) {

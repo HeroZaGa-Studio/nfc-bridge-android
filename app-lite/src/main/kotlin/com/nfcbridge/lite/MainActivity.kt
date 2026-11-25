@@ -191,6 +191,15 @@ class MainActivity : ComponentActivity() {
                 bridgeEngine.isReadOnlyMode = settingsState.readOnlyMode
             }
 
+            LaunchedEffect(bridgeEngine) {
+                bridgeEngine.usbAutoPriorityHint.collect { enabled ->
+                    val current = settingsRepository.settingsState.value
+                    if (current.autoUsbPriority != enabled) {
+                        settingsRepository.updateSettings(current.copy(autoUsbPriority = enabled))
+                    }
+                }
+            }
+
             val currentLocale = remember(settingsState.language) {
                 val loc = when (settingsState.language) {
                     "es" -> Locale("es")
