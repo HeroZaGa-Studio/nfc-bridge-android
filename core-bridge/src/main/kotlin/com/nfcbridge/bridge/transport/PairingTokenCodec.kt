@@ -107,12 +107,14 @@ object PairingTokenCodec {
         rawTokenPin: String?,
         isPaused: Boolean = false,
         mobileId: String? = null,
-        transport: String? = null
+        transport: String? = null,
+        deviceOs: String? = null
     ): ByteArray {
         val map = parse(rawTokenPin)
         val cleanName = deviceName?.trim()?.takeIf { it.isNotBlank() }
         val cleanMobileId = mobileId?.trim()?.takeIf { it.isNotBlank() }
         val cleanTransport = transport?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+        val cleanDeviceOs = deviceOs?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
         val pair = map["pair"]?.takeIf { it.isNotBlank() }
         val dev = map["dev"]?.takeIf { it.isNotBlank() }
 
@@ -120,6 +122,7 @@ object PairingTokenCodec {
         if (cleanName != null) fields.add(""""device_name":"${escapeJson(cleanName)}"""")
         if (cleanMobileId != null) fields.add(""""mobile_id":"${escapeJson(cleanMobileId)}"""")
         if (cleanTransport != null) fields.add(""""transport":"${escapeJson(cleanTransport)}"""")
+        if (cleanDeviceOs != null) fields.add(""""device_os":"${escapeJson(cleanDeviceOs)}"""")
         if (pair != null) fields.add(""""pair_token":"${escapeJson(pair)}"""")
         if (dev != null) fields.add(""""device_token":"${escapeJson(dev)}"""")
         if (isPaused) fields.add(""""paused":true""")

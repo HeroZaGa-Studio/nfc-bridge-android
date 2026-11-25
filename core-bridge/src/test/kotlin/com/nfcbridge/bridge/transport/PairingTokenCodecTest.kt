@@ -80,9 +80,11 @@ class PairingTokenCodecTest {
             rawTokenPin = null,
             isPaused = false,
             mobileId = "ABCD-1234-EF56",
-            transport = "bluetooth"
+            transport = "bluetooth",
+            deviceOs = "android"
         ).toString(Charsets.UTF_8)
         assertThat(hello).contains(""""mobile_id":"ABCD-1234-EF56"""")
         assertThat(hello).contains(""""transport":"bluetooth"""")
+        assertThat(hello).contains(""""device_os":"android"""")
     }
 }

@@ -611,7 +611,8 @@ class BridgeEngine(
             rawTokenPin = profileRepository.activeProfile.value?.tokenPin,
             isPaused = _isPaused.value,
             mobileId = settingsState?.mobileId,
-            transport = transport.transportType.name.lowercase()
+            transport = transport.transportType.name.lowercase(),
+            deviceOs = "android"
         )
         val hello = NfcBridgeFrame(
             type = MessageType.HELLO_SYN,
