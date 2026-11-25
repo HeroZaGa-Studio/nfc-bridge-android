@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiTethering
@@ -283,8 +284,16 @@ fun PairingBottomSheet(
                 HorizontalDivider(modifier = Modifier.weight(1f), color = NfcTheme.colors.outlineGhost)
             }
 
-            // 4. Lista vertical de 4 métodos de transporte
+            // 4. Lista vertical de los 5 métodos de transporte
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                TransportMethodCard(
+                    icon = Icons.Default.Link,
+                    title = stringResource(R.string.pairing_relay),
+                    subtitle = stringResource(R.string.pairing_relay_desc),
+                    enabled = true,
+                    onClick = { onSelectTransport(TransportType.RELAY) }
+                )
+
                 TransportMethodCard(
                     icon = Icons.Default.Usb,
                     title = stringResource(R.string.pairing_usb_cable),

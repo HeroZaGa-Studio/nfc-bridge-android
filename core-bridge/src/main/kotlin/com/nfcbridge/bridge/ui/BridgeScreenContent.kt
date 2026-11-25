@@ -81,6 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -137,6 +138,7 @@ fun BridgeScreenContent(
     var showTcpPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showBluetoothPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showWifiDirectPairingSheet by rememberSaveable { mutableStateOf(false) }
+    var showRelayPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showUsbWarningDialog by rememberSaveable { mutableStateOf(false) }
     var usbWarningTitle by rememberSaveable { mutableStateOf("") }
     var usbWarningMessage by rememberSaveable { mutableStateOf("") }
@@ -150,7 +152,7 @@ fun BridgeScreenContent(
 
     // Control de gestos de retroceso en la pantalla principal (Doble tap para salir)
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
-    BackHandler(enabled = !showSettings && !isSleepActive && !showPairingSheet && !showComputersSheet && !showTcpPairingSheet && !showBluetoothPairingSheet && !showWifiDirectPairingSheet) {
+    BackHandler(enabled = !showSettings && !isSleepActive && !showPairingSheet && !showComputersSheet && !showTcpPairingSheet && !showBluetoothPairingSheet && !showWifiDirectPairingSheet && !showRelayPairingSheet) {
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastBackPressTime < 2000) {
             (context as? Activity)?.finish()
@@ -274,13 +276,20 @@ fun BridgeScreenContent(
         }
 
         // Sincronización con ForegroundService en segundo plano
+        val currentAccentArgb = NfcTheme.colors.accent.toArgb()
         androidx.compose.runtime.LaunchedEffect(
             connectionState,
             activeProfile?.name,
+            activeProfile?.transportType,
+            activeProfile?.lastUsedEndpoint,
+            activeProfile?.lastPort,
             isPaused,
+            settingsState.readWhenMinimized,
+            currentAccentArgb,
             hasNotificationPermission
         ) {
-            if (connectionState is ConnectionState.Connected && activeProfile != null) {
+            val currentProfile = activeProfile
+            if (connectionState is ConnectionState.Connected && currentProfile != null) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     !hasNotificationPermission &&
                     !askedNotificationPermission
@@ -288,10 +297,21 @@ fun BridgeScreenContent(
                     askedNotificationPermission = true
                     notificationPermissionLauncher?.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
+                val endpointSummary = when (currentProfile.transportType) {
+                    TransportType.USB -> "USB-AOA"
+                    TransportType.TCP -> "${currentProfile.lastUsedEndpoint}:${currentProfile.lastPort}"
+                    TransportType.BLUETOOTH -> currentProfile.lastUsedEndpoint
+                    TransportType.WIFI_DIRECT -> "${currentProfile.lastUsedEndpoint}:${currentProfile.lastPort}"
+                    TransportType.RELAY -> currentProfile.lastUsedEndpoint
+                }
                 com.nfcbridge.bridge.service.BridgeForegroundService.startService(
-                    context,
-                    activeProfile?.name ?: "PC",
-                    isPaused
+                    context = context,
+                    pcName = currentProfile.name,
+                    isPaused = isPaused,
+                    transportType = currentProfile.transportType,
+                    endpoint = endpointSummary,
+                    readWhenMinimized = settingsState.readWhenMinimized,
+                    accentColor = currentAccentArgb
                 )
             } else {
                 com.nfcbridge.bridge.service.BridgeForegroundService.stopService(context)
@@ -793,8 +813,7 @@ fun BridgeScreenContent(
                                 showWifiDirectPairingSheet = true
                             }
                             TransportType.RELAY -> {
-                                // El enlace Link único se escanea desde "Escanear código QR" o se abre directamente desde un link nfcbridge://
-                                showPairingSheet = true
+                                showRelayPairingSheet = true
                             }
                             TransportType.TCP -> {
                                 showTcpPairingSheet = true
@@ -802,6 +821,42 @@ fun BridgeScreenContent(
                         }
                     },
                     isNfcEnabled = settingsState.isNfcEnabled
+                )
+            }
+
+            // Panel dedicado de Vinculación por Link único (Relay)
+            if (showRelayPairingSheet) {
+                RelayPairingBottomSheet(
+                    savedProfiles = savedProfiles,
+                    onConnectProfile = { profile ->
+                        showRelayPairingSheet = false
+                        engine.connectToProfile(profile)
+                    },
+                    onScanQrClick = {
+                        launchQrCodeScanner(
+                            context = context,
+                            onProfileScanned = { profile ->
+                                showRelayPairingSheet = false
+                                engine.connectToProfile(profile)
+                            },
+                            onInvalidQr = {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.qr_scan_invalid),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            },
+                            onCanceled = {},
+                            onError = {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.qr_scanner_error),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        )
+                    },
+                    onDismissRequest = { showRelayPairingSheet = false }
                 )
             }
 

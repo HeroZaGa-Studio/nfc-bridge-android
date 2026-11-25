@@ -423,4 +423,16 @@
     <string name="diag_debug_device_name_title">Device Name Inspector</string>
     <string name="diag_debug_copy_all">Copy all</string>
     <string name="diag_debug_copied">Debug list copied to clipboard</string>
+    <string name="pairing_relay">Unique Link</string>
+    <string name="pairing_relay_desc">Connect over cellular data or any network using a link or QR</string>
+    <string name="relay_sheet_desc">Paste the Unique Link generated in NFC Bridge Desktop or scan its QR code to connect from any network.</string>
+    <string name="relay_link_hint">nfcbridge://connect?... or https://...</string>
+    <string name="relay_connect_btn">Connect via Link</string>
+    <string name="relay_scan_qr_btn">Scan Link QR</string>
+    <string name="relay_saved_header">Saved Unique Link PCs</string>
+    <string name="relay_link_invalid">The entered URL is not a valid NFC Bridge Unique Link.</string>
+    <string name="notification_bg_on">Background reading active</string>
+    <string name="notification_bg_off">Foreground only</string>
+    <string name="notification_state_active">NFC reader active</string>
+    <string name="notification_state_paused">NFC reader paused</string>
 </resources>

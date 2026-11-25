@@ -428,4 +428,16 @@
     <string name="diag_debug_device_name_title">Inspector de Nombre del Dispositivo</string>
     <string name="diag_debug_copy_all">Copiar todo</string>
     <string name="diag_debug_copied">Lista de depuración copiada al portapapeles</string>
+    <string name="pairing_relay">Link único</string>
+    <string name="pairing_relay_desc">Conecta desde datos móviles u otra red mediante enlace o QR</string>
+    <string name="relay_sheet_desc">Pega el Link único generado en NFC Bridge Desktop o escanea su código QR para conectar desde cualquier red.</string>
+    <string name="relay_link_hint">nfcbridge://connect?... o https://...</string>
+    <string name="relay_connect_btn">Conectar con Link</string>
+    <string name="relay_scan_qr_btn">Escanear QR del Link</string>
+    <string name="relay_saved_header">Computadoras vinculadas por Link</string>
+    <string name="relay_link_invalid">El enlace ingresado no corresponde a un Link único válido de NFC Bridge.</string>
+    <string name="notification_bg_on">Segundo plano activo</string>
+    <string name="notification_bg_off">Solo primer plano</string>
+    <string name="notification_state_active">Lector NFC activo</string>
+    <string name="notification_state_paused">Lector NFC en pausa</string>
 </resources>
