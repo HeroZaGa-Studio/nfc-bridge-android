@@ -365,6 +365,11 @@
     <string name="transport_status_tcp">TCP Red Local</string>
     <string name="transport_status_relay">Link</string>
     <string name="pairing_error_rejected">QR expirado o token inválido. Genera un nuevo QR en tu PC.</string>
+    <string name="pairing_error_switch_declined">El cambio de dispositivo fue rechazado en Sync / PC.</string>
+    <string name="invalid_pairing_dialog_title">Emparejamiento inválido</string>
+    <string name="invalid_pairing_dialog_message">El emparejamiento de \"%1$s\" ya no es válido porque el perfil fue eliminado en Sync / la PC o sus credenciales únicas no coinciden, así que no se podrá reconectar.\n\n¿Deseas eliminar este perfil?</string>
+    <string name="invalid_pairing_dialog_delete">Eliminar perfil</string>
+    <string name="invalid_pairing_dialog_keep">Conservar</string>
 
     <string name="sleep_pure_black_oled">Pantalla negro absoluto</string>
     <string name="sleep_pure_black_oled_desc">Oculta todo indicador visual en reposo para máximo ahorro en paneles AMOLED</string>

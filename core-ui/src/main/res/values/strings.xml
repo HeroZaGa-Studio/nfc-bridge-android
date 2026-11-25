@@ -360,6 +360,11 @@
     <string name="transport_status_tcp">TCP Local Network</string>
     <string name="transport_status_relay">Link</string>
     <string name="pairing_error_rejected">QR expired or invalid token. Please generate a new QR on your PC.</string>
+    <string name="pairing_error_switch_declined">Switch request was declined on Sync / PC.</string>
+    <string name="invalid_pairing_dialog_title">Invalid pairing</string>
+    <string name="invalid_pairing_dialog_message">Pairing for \"%1$s\" is no longer valid because its unique credentials were deleted on the PC (Sync) or out of sync, so it cannot reconnect.\n\nDo you want to delete this saved profile?</string>
+    <string name="invalid_pairing_dialog_delete">Delete profile</string>
+    <string name="invalid_pairing_dialog_keep">Keep</string>
 
     <string name="sleep_pure_black_oled">Pure black screen</string>
     <string name="sleep_pure_black_oled_desc">Hides all visual indicators in sleep mode for maximum AMOLED savings</string>

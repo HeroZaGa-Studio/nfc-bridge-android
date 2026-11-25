@@ -105,6 +105,15 @@ class BridgeEngine(
     private val _profileRevokedEvent = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
     val profileRevokedEvent: kotlinx.coroutines.flow.SharedFlow<String> = _profileRevokedEvent
 
+    data class InvalidPairingNotice(
+        val profileId: String,
+        val pcName: String,
+        val reason: String
+    )
+
+    private val _invalidPairingNotice = MutableStateFlow<InvalidPairingNotice?>(null)
+    val invalidPairingNotice: StateFlow<InvalidPairingNotice?> = _invalidPairingNotice.asStateFlow()
+
     @Volatile
     var isReadOnlyMode: Boolean = false
     @Volatile
@@ -499,10 +508,16 @@ class BridgeEngine(
                     val reason = REASON_REGEX.find(payloadStr)?.groupValues?.getOrNull(1) ?: "rejected"
                     val currentProf = profileRepository.activeProfile.value
                     val curTok = currentProf?.tokenPin
-                    if (reason == "device_token_unknown" && currentProf != null && currentProf.transportType != TransportType.USB) {
-                        profileRepository.removeProfile(currentProf.id)
-                        _profileRevokedEvent.tryEmit(currentProf.name)
-                    } else if (!curTok.isNullOrBlank()) {
+                    if ((reason == "device_token_unknown" || reason == "pairing_credentials_missing") &&
+                        currentProf != null &&
+                        currentProf.transportType != TransportType.USB
+                    ) {
+                        _invalidPairingNotice.value = InvalidPairingNotice(
+                            profileId = currentProf.id,
+                            pcName = currentProf.name,
+                            reason = reason
+                        )
+                    } else if (reason != "switch_declined_by_pc" && !curTok.isNullOrBlank()) {
                         val cleaned = when (reason) {
                             "pair_token_expired" -> PairingTokenCodec.withoutTokens(curTok, removePair = true, removeDevice = false)
                             "device_token_unknown" -> PairingTokenCodec.withoutTokens(curTok, removePair = true, removeDevice = true)
@@ -512,7 +527,9 @@ class BridgeEngine(
                             profileRepository.updateActiveToken(cleaned)
                         }
                     }
-                    _pairingRejectedEvent.tryEmit(reason)
+                    if (reason != "device_token_unknown" && reason != "pairing_credentials_missing") {
+                        _pairingRejectedEvent.tryEmit(reason)
+                    }
                     disconnect()
                     return
                 }
@@ -668,6 +685,50 @@ class BridgeEngine(
         }
     }
 
+    fun dismissInvalidPairingNotice(deleteProfile: Boolean) {
+        val notice = _invalidPairingNotice.value
+        _invalidPairingNotice.value = null
+        if (deleteProfile && notice != null) {
+            profileRepository.removeProfile(notice.profileId)
+        }
+    }
+
+    fun deleteProfileSyncingPc(profileId: String) {
+        val target = profileRepository.savedProfiles.value.find { it.id == profileId }
+            ?: profileRepository.activeProfile.value?.takeIf { it.id == profileId }
+        val active = profileRepository.activeProfile.value
+        val isActive = active?.id == profileId
+        val isConnected = _connectionState.value is ConnectionState.Connected
+
+        if (target != null && isConnected && (isActive || active?.name.equals(target.name, ignoreCase = true))) {
+            scope.launch {
+                val trName = when (target.transportType) {
+                    TransportType.BLUETOOTH -> "bluetooth"
+                    TransportType.RELAY -> "relay"
+                    TransportType.USB -> "usb"
+                    TransportType.WIFI_DIRECT -> "wifi_direct"
+                    TransportType.TCP -> "tcp"
+                }
+                val ch = PairingTokenCodec.parse(target.tokenPin)["channel"].orEmpty()
+                val json = """{"pc_name":"${target.name.replace("\"", "")}","transport":"$trName","channel":"$ch","active":$isActive,"reason":"deleted_on_mobile"}"""
+                transport.sendFrame(
+                    NfcBridgeFrame(
+                        type = MessageType.PROFILE_REVOKED,
+                        sequenceId = nextSeq(),
+                        payload = json.toByteArray(Charsets.UTF_8)
+                    )
+                )
+                kotlinx.coroutines.delay(80)
+                if (isActive) {
+                    finalizeCleanDisconnect(sendDisconnectFrame = false)
+                }
+                profileRepository.removeProfile(profileId)
+            }
+        } else {
+            profileRepository.removeProfile(profileId)
+        }
+    }
+
     private fun handleProfileRevoked(payload: ByteArray) {
         val directive = PairingTokenCodec.parseProfileRevokedDirective(payload) ?: return
         val targetType = when (directive.transport) {
@@ -690,19 +751,22 @@ class BridgeEngine(
             typeOk && (chOk || epOk || nameOk)
         }
 
-        matching.forEach { prof ->
-            profileRepository.removeProfile(prof.id)
+        val targetProf = matching.firstOrNull()
+            ?: if (directive.isActive) {
+                profileRepository.activeProfile.value?.takeIf { it.transportType != TransportType.USB }
+            } else {
+                null
+            }
+
+        if (targetProf != null) {
+            _invalidPairingNotice.value = InvalidPairingNotice(
+                profileId = targetProf.id,
+                pcName = targetProf.name,
+                reason = "deleted_on_pc"
+            )
         }
         if (directive.isActive) {
-            profileRepository.activeProfile.value?.takeIf { it.transportType != TransportType.USB }?.let { active ->
-                if (matching.none { it.id == active.id }) {
-                    profileRepository.removeProfile(active.id)
-                }
-            }
-            _profileRevokedEvent.tryEmit(directive.pcName)
             finalizeCleanDisconnect(sendDisconnectFrame = false)
-        } else if (matching.isNotEmpty()) {
-            _profileRevokedEvent.tryEmit(directive.pcName)
         }
     }
 

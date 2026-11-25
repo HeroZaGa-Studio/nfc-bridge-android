@@ -130,6 +130,7 @@ fun BridgeScreenContent(
     val activeProfile by engine.profileRepository.activeProfile.collectAsState()
     val savedProfiles by engine.profileRepository.savedProfiles.collectAsState()
     val pendingSwitchRequest by engine.pendingSwitchRequest.collectAsState()
+    val invalidPairingNotice by engine.invalidPairingNotice.collectAsState()
 
     var showSleepMode by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -250,10 +251,15 @@ fun BridgeScreenContent(
         }
 
         androidx.compose.runtime.LaunchedEffect(engine) {
-            engine.pairingRejectedEvent.collect {
+            engine.pairingRejectedEvent.collect { reason ->
+                val msg = if (reason == "switch_declined_by_pc") {
+                    context.getString(R.string.pairing_error_switch_declined)
+                } else {
+                    context.getString(R.string.pairing_error_rejected)
+                }
                 Toast.makeText(
                     context,
-                    context.getString(R.string.pairing_error_rejected),
+                    msg,
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -988,6 +994,48 @@ fun BridgeScreenContent(
                 )
             }
 
+            // Aviso explícito cuando un perfil fue eliminado en Sync / la PC o sus credenciales ya no son válidas
+            invalidPairingNotice?.let { notice ->
+                AlertDialog(
+                    onDismissRequest = { engine.dismissInvalidPairingNotice(deleteProfile = false) },
+                    title = {
+                        Text(
+                            text = stringResource(R.string.invalid_pairing_dialog_title),
+                            color = NfcTheme.colors.textPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = stringResource(R.string.invalid_pairing_dialog_message, notice.pcName),
+                            color = NfcTheme.colors.textMuted
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = { engine.dismissInvalidPairingNotice(deleteProfile = true) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = RedDisconnect,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text(stringResource(R.string.invalid_pairing_dialog_delete))
+                        }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(
+                            onClick = { engine.dismissInvalidPairingNotice(deleteProfile = false) }
+                        ) {
+                            Text(
+                                text = stringResource(R.string.invalid_pairing_dialog_keep),
+                                color = NfcTheme.colors.textMuted
+                            )
+                        }
+                    },
+                    containerColor = NfcTheme.colors.surfaceCard
+                )
+            }
+
             // BottomSheet "Mis Computadoras"
             if (showComputersSheet) {
                 ComputersBottomSheet(
@@ -1006,7 +1054,7 @@ fun BridgeScreenContent(
                         engine.profileRepository.renameProfile(id, newName)
                     },
                     onDeleteProfile = { id ->
-                        engine.profileRepository.removeProfile(id)
+                        engine.deleteProfileSyncingPc(id)
                     },
                     onAddPcClick = {
                         showComputersSheet = false
