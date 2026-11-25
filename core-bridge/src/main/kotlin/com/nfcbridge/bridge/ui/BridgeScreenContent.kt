@@ -2,17 +2,27 @@ package com.nfcbridge.bridge.ui
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
+import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -121,6 +131,7 @@ fun BridgeScreenContent(
 
     var showSleepMode by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    val isSleepActive = showSleepMode && !showSettings
     var showPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showComputersSheet by rememberSaveable { mutableStateOf(false) }
     var showTcpPairingSheet by rememberSaveable { mutableStateOf(false) }
@@ -135,11 +146,11 @@ fun BridgeScreenContent(
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // En Modo Reposo, bloquear el botón/gesto atrás del sistema para exigir desbloqueo hasta el objetivo
-    BackHandler(enabled = showSleepMode) { }
+    BackHandler(enabled = isSleepActive) { }
 
     // Control de gestos de retroceso en la pantalla principal (Doble tap para salir)
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
-    BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet && !showTcpPairingSheet && !showBluetoothPairingSheet && !showWifiDirectPairingSheet) {
+    BackHandler(enabled = !showSettings && !isSleepActive && !showPairingSheet && !showComputersSheet && !showTcpPairingSheet && !showBluetoothPairingSheet && !showWifiDirectPairingSheet) {
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastBackPressTime < 2000) {
             (context as? Activity)?.finish()
@@ -151,6 +162,7 @@ fun BridgeScreenContent(
 
     val hasActiveSession = ((connectionState is ConnectionState.Connected || activeProfile?.status == LedState.CONNECTED || (isPaused && activeProfile?.status == LedState.PAUSED)) && activeProfile != null && (ledStatus == LedStatus.GREEN || (isPaused && ledStatus == LedStatus.AMBER))) || isInspection
     val canUseSleepMode = !isInspection && activeProfile != null && connectionState is ConnectionState.Connected && ledStatus == LedStatus.GREEN && settingsState.isNfcEnabled
+    val canAutoSleepWithSensor = canUseSleepMode && !showSettings && settingsState.activateOnFaceDown
     val isUsbPrioritized = activeProfile?.isUsbPrioritized == true
 
     if (!isInspection) {
@@ -158,20 +170,27 @@ fun BridgeScreenContent(
 
         val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
 
-        androidx.compose.runtime.LaunchedEffect(canUseSleepMode) {
-            if (!canUseSleepMode) {
+        androidx.compose.runtime.LaunchedEffect(canUseSleepMode, showSettings) {
+            if (!canUseSleepMode || showSettings) {
                 showSleepMode = false
             }
         }
 
         // Detección automática al poner el teléfono boca abajo y desactivación al voltear boca arriba
-        // (SOLO activo si hay PC conectada, NFC encendido, app en primer plano y pantalla desbloqueada)
-        if (settingsState.activateOnFaceDown && canUseSleepMode) {
-            androidx.compose.runtime.DisposableEffect(lifecycleOwner, context, canUseSleepMode) {
+        // (SOLO activo fuera de Ajustes, si hay PC conectada, NFC encendido, app en primer plano y desbloqueado)
+        if (canAutoSleepWithSensor) {
+            androidx.compose.runtime.DisposableEffect(lifecycleOwner, context, canAutoSleepWithSensor) {
                 val detector = com.nfcbridge.bridge.sensor.FaceDownDetector(context) { isFaceDown ->
-                    if (isFaceDown && !showSleepMode) {
-                        haptics.performSleepToggle()
-                        showSleepMode = true
+                    if (!showSettings) {
+                        if (isFaceDown) {
+                            if (!showSleepMode) {
+                                haptics.performSleepToggle()
+                                showSleepMode = true
+                            }
+                        } else if ((settingsState.deactivateOnFaceUp || settingsState.activateOnFaceDown) && showSleepMode) {
+                            haptics.performSleepToggle()
+                            showSleepMode = false
+                        }
                     }
                 }
 
@@ -287,18 +306,12 @@ fun BridgeScreenContent(
     }
 
     val activity = context as? Activity
-    androidx.compose.runtime.DisposableEffect(showSleepMode) {
+    androidx.compose.runtime.DisposableEffect(isSleepActive) {
         val window = activity?.window
-        if (window != null) {
-            val originalStatusBarColor = window.statusBarColor
-            val originalNavBarColor = window.navigationBarColor
-            if (showSleepMode) {
-                window.statusBarColor = android.graphics.Color.BLACK
-                window.navigationBarColor = android.graphics.Color.BLACK
-            }
+        if (window != null && isSleepActive) {
+            val savedState = applySleepWindowImmersiveState(window, coverFullScreen = false)
             onDispose {
-                window.statusBarColor = originalStatusBarColor
-                window.navigationBarColor = originalNavBarColor
+                restoreSleepWindowState(window, savedState)
             }
         } else {
             onDispose {}
@@ -307,7 +320,7 @@ fun BridgeScreenContent(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = if (showSleepMode) Color.Black else NfcTheme.colors.canvasDark
+        containerColor = if (isSleepActive) Color.Black else NfcTheme.colors.canvasDark
     ) { innerPadding ->
         Box(
             modifier = Modifier.fillMaxSize()
@@ -702,34 +715,23 @@ fun BridgeScreenContent(
                     }
                 }
             }
-
-            // Capa de Modo Reposo AMOLED (Cubre el 100% absoluto de la pantalla de borde a borde)
-            AnimatedVisibility(
-                visible = showSleepMode,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                OledSleepCanvas(
-                    onDismissRequest = { showSleepMode = false },
-                    pcName = activeProfile?.name ?: stringResource(R.string.bridge_no_pc)
-                )
-            }
         }
 
         // Fijación estricta de pantalla (App Pinning) en Modo Reposo
-            androidx.compose.runtime.LaunchedEffect(showSleepMode, settingsState.strictPinning) {
-                val activity = context as? Activity
-                if (activity != null && settingsState.strictPinning) {
-                    try {
-                        if (showSleepMode) {
-                            activity.startLockTask()
-                        } else {
-                            activity.stopLockTask()
-                        }
-                    } catch (_: Exception) {}
+        androidx.compose.runtime.LaunchedEffect(isSleepActive, settingsState.strictPinning) {
+            val hostActivity = context as? Activity ?: return@LaunchedEffect
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val inLockTask = am?.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+            try {
+                if (isSleepActive && settingsState.strictPinning) {
+                    if (!inLockTask) {
+                        hostActivity.startLockTask()
+                    }
+                } else if (inLockTask) {
+                    hostActivity.stopLockTask()
                 }
-            }
+            } catch (_: Exception) {}
+        }
 
             // BottomSheet de Vinculación y Métodos
             if (showPairingSheet) {
@@ -925,6 +927,136 @@ fun BridgeScreenContent(
                     onSettingsChanged = onSettingsChanged
                 )
             }
+
+            // Modo Reposo en Dialog de pantalla completa para cubrir cualquier panel abierto (Mis Computadoras, Vincular, etc.)
+            if (isSleepActive) {
+                SleepModeDialogOverlay(
+                    pcName = activeProfile?.name ?: stringResource(R.string.bridge_no_pc),
+                    pureBlackOled = settingsState.pureBlackOled,
+                    onDismissRequest = { showSleepMode = false }
+                )
+            }
         }
+    }
+}
+
+private data class SleepWindowSnapshot(
+    val statusBarColor: Int,
+    val navigationBarColor: Int,
+    val screenBrightness: Float,
+    val hadKeepScreenOn: Boolean,
+    val hadLayoutInScreen: Boolean,
+    val cutoutMode: Int,
+    val systemBarsBehavior: Int
+)
+
+private fun applySleepWindowImmersiveState(
+    window: Window,
+    coverFullScreen: Boolean
+): SleepWindowSnapshot {
+    val attrs = window.attributes
+    val hadKeepScreenOn = (attrs.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0
+    val hadLayoutInScreen = (attrs.flags and WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN) != 0
+    val cutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        attrs.layoutInDisplayCutoutMode
+    } else {
+        0
+    }
+    val controller = WindowInsetsControllerCompat(window, window.decorView)
+    val saved = SleepWindowSnapshot(
+        statusBarColor = window.statusBarColor,
+        navigationBarColor = window.navigationBarColor,
+        screenBrightness = attrs.screenBrightness,
+        hadKeepScreenOn = hadKeepScreenOn,
+        hadLayoutInScreen = hadLayoutInScreen,
+        cutoutMode = cutoutMode,
+        systemBarsBehavior = controller.systemBarsBehavior
+    )
+
+    window.statusBarColor = android.graphics.Color.BLACK
+    window.navigationBarColor = android.graphics.Color.BLACK
+    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    if (coverFullScreen) {
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        )
+    }
+    window.attributes = window.attributes.apply {
+        screenBrightness = 0.01f
+        if (coverFullScreen) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+    }
+    controller.systemBarsBehavior =
+        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    controller.hide(WindowInsetsCompat.Type.systemBars())
+    return saved
+}
+
+private fun restoreSleepWindowState(window: Window, saved: SleepWindowSnapshot) {
+    window.statusBarColor = saved.statusBarColor
+    window.navigationBarColor = saved.navigationBarColor
+    if (!saved.hadKeepScreenOn) {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+    if (!saved.hadLayoutInScreen) {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+    }
+    window.attributes = window.attributes.apply {
+        screenBrightness = saved.screenBrightness
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            layoutInDisplayCutoutMode = saved.cutoutMode
+        }
+    }
+    WindowInsetsControllerCompat(window, window.decorView).apply {
+        systemBarsBehavior = saved.systemBarsBehavior
+        show(WindowInsetsCompat.Type.systemBars())
+    }
+}
+
+@Composable
+private fun SleepModeDialogOverlay(
+    pcName: String,
+    pureBlackOled: Boolean,
+    onDismissRequest: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        val dialogView = LocalView.current
+        val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
+
+        androidx.compose.runtime.DisposableEffect(dialogWindow) {
+            if (dialogWindow != null) {
+                dialogWindow.setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                dialogWindow.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
+                dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                WindowCompat.setDecorFitsSystemWindows(dialogWindow, false)
+                applySleepWindowImmersiveState(dialogWindow, coverFullScreen = true)
+            }
+            onDispose {}
+        }
+
+        OledSleepCanvas(
+            onDismissRequest = onDismissRequest,
+            pcName = pcName,
+            pureBlackOled = pureBlackOled
+        )
     }
 }

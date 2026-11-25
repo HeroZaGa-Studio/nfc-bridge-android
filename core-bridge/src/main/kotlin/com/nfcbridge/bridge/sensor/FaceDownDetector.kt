@@ -42,11 +42,17 @@ class FaceDownDetector(
         if (!isEnabled || sensorManager == null) return
         if (keyguardManager?.isKeyguardLocked == true) return
 
+        currentX = 0f
+        currentY = 0f
+        currentZ = 9.8f
+        isProximityNear = false
+        _isFaceDown.value = false
+
         accelerometer?.let {
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
         proximitySensor?.let {
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
     }
 
@@ -88,13 +94,37 @@ class FaceDownDetector(
             return
         }
 
-        // Cuando el teléfono está boca abajo sobre una mesa:
-        // El eje Z de la gravedad es negativo (< -7.0 m/s²), y los ejes X e Y son cercanos a 0.
-        // Si el sensor de proximidad está presente y detecta cercanía, o si el acelerómetro es concluyente.
-        val zIsFacingDown = currentZ < -7.0f && abs(currentX) < 5.0f && abs(currentY) < 5.0f
-        val faceDownResult = zIsFacingDown && (isProximityNear || proximitySensor == null || abs(currentZ) > 8.5f)
+        val faceDownResult = computeFaceDownState(
+            wasFaceDown = _isFaceDown.value,
+            x = currentX,
+            y = currentY,
+            z = currentZ,
+            isProximityNear = isProximityNear,
+            hasProximitySensor = proximitySensor != null
+        )
 
         updateFaceDownState(faceDownResult)
+    }
+
+    companion object {
+        /**
+         * Evalúa con histéresis si el teléfono está boca abajo y cuándo vuelve a estar boca arriba.
+         */
+        internal fun computeFaceDownState(
+            wasFaceDown: Boolean,
+            x: Float,
+            y: Float,
+            z: Float,
+            isProximityNear: Boolean,
+            hasProximitySensor: Boolean
+        ): Boolean {
+            return if (wasFaceDown) {
+                z < -3.0f && abs(x) < 7.0f && abs(y) < 7.0f
+            } else {
+                val zIsFacingDown = z < -7.5f && abs(x) < 4.5f && abs(y) < 4.5f
+                zIsFacingDown && (isProximityNear || !hasProximitySensor || abs(z) > 8.5f)
+            }
+        }
     }
 
     private fun updateFaceDownState(newState: Boolean) {

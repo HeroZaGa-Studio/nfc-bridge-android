@@ -17,18 +17,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.NfcBridgeTheme
+import com.nfcbridge.ui.theme.NfcTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -79,10 +80,12 @@ import kotlin.math.roundToInt
 fun OledSleepCanvas(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    pcName: String = ""
+    pcName: String = "",
+    pureBlackOled: Boolean = false
 ) {
     val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val accentColor = NfcTheme.colors.accent
 
     val dragOffsetY = remember { Animatable(0f) }
     var targetCenterY by remember { mutableFloatStateOf(0f) }
@@ -92,6 +95,7 @@ fun OledSleepCanvas(
     var isDragging by remember { mutableStateOf(false) }
     var isUnlockCompleted by remember { mutableStateOf(false) }
     var arrivedHapticPlayed by remember { mutableStateOf(false) }
+    var revealPureBlackUi by remember { mutableStateOf(false) }
 
     val maxDragUpPx = remember(targetCenterY, handleRestCenterY) {
         if (targetCenterY > 0f && handleRestCenterY > targetCenterY) {
@@ -109,6 +113,19 @@ fun OledSleepCanvas(
 
     val isAtTarget = dragProgress >= 0.88f || isUnlockCompleted
     val isUnlockMode = isPressed || isDragging || isUnlockCompleted
+
+    LaunchedEffect(pureBlackOled, revealPureBlackUi, isUnlockMode) {
+        if (pureBlackOled && revealPureBlackUi && !isUnlockMode) {
+            delay(3500L)
+            revealPureBlackUi = false
+        }
+    }
+
+    val idleChromeAlpha by animateFloatAsState(
+        targetValue = if (!pureBlackOled || isUnlockMode || revealPureBlackUi) 1f else 0f,
+        animationSpec = tween(180),
+        label = "PureBlackChromeAlpha"
+    )
 
     LaunchedEffect(isAtTarget) {
         if (isAtTarget && !arrivedHapticPlayed) {
@@ -134,12 +151,8 @@ fun OledSleepCanvas(
     )
 
     val handleBorderColor by animateColorAsState(
-        targetValue = when {
-            isAtTarget -> Color(0xFF10B981)
-            isPressed || isDragging -> Color(0xFF6EE7B7)
-            else -> Color(0xFF2E2E2E)
-        },
-        animationSpec = tween(180),
+        targetValue = if (isPressed || isDragging) Color.White else Color(0xFF2E2E2E),
+        animationSpec = tween(150),
         label = "SleepHandleBorder"
     )
 
@@ -161,7 +174,7 @@ fun OledSleepCanvas(
 
     val targetBorderColor by animateColorAsState(
         targetValue = when {
-            isAtTarget -> Color(0xFF10B981)
+            isAtTarget -> accentColor
             isUnlockMode -> Color(0xFF4B5563)
             else -> Color(0xFF242424)
         },
@@ -171,7 +184,7 @@ fun OledSleepCanvas(
 
     val targetIconTint by animateColorAsState(
         targetValue = when {
-            isAtTarget -> Color(0xFF10B981)
+            isAtTarget -> accentColor
             isUnlockMode -> Color(0xFFE5E7EB)
             else -> Color(0xFF9E9E9E)
         },
@@ -183,13 +196,20 @@ fun OledSleepCanvas(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding()
+            .pointerInput(pureBlackOled) {
+                if (!pureBlackOled) return@pointerInput
+                detectTapGestures {
+                    revealPureBlackUi = true
+                }
+            }
+            .displayCutoutPadding()
             .padding(horizontal = 24.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = idleChromeAlpha },
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -230,7 +250,7 @@ fun OledSleepCanvas(
                                 scaleY = s
                                 alpha = (1f - completionRipple.value).coerceIn(0f, 1f)
                             }
-                            .border(2.dp, Color(0xFF10B981), CircleShape)
+                            .border(2.dp, accentColor, CircleShape)
                     )
                 }
 
