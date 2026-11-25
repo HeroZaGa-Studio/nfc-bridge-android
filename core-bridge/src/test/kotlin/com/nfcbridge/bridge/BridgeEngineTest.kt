@@ -204,4 +204,76 @@ class BridgeEngineTest {
 
         engine.stop()
     }
+
+    @Test
+    fun `when pause changes locally or remotely DEVICE_STATE syncs without echo loop`() = testScope.runTest {
+        val fakeTransport = FakeBridgeTransport()
+        val nfcManager = NfcReaderManager(scope = this)
+        val engine = BridgeEngine(nfcManager, fakeTransport, scope = this)
+
+        engine.start()
+        fakeTransport._state.value = ConnectionState.Connected("192.168.15.3:45362")
+        fakeTransport._incoming.emit(
+            NfcBridgeFrame(
+                type = MessageType.HELLO_ACK,
+                sequenceId = 1,
+                payload = """{"pc_name":"HECTOR-MASTER","status":"ready"}""".toByteArray(Charsets.UTF_8)
+            )
+        )
+        fakeTransport.sentFrames.clear()
+
+        // Pausar en Android debe enviar DEVICE_STATE al Driver
+        engine.setPaused(true)
+        assertThat(engine.isPaused.value).isTrue()
+        assertThat(engine.ledStatus.value).isEqualTo(LedStatus.AMBER)
+        assertThat(fakeTransport.sentFrames.count { it.type == MessageType.DEVICE_STATE }).isEqualTo(1)
+
+        // Recibir DEVICE_STATE desde PC debe reanudar sin reenviar otro DEVICE_STATE
+        fakeTransport._incoming.emit(
+            NfcBridgeFrame(
+                type = MessageType.DEVICE_STATE,
+                sequenceId = 2,
+                payload = """{"paused":false}""".toByteArray(Charsets.UTF_8)
+            )
+        )
+        assertThat(engine.isPaused.value).isFalse()
+        assertThat(engine.ledStatus.value).isEqualTo(LedStatus.GREEN)
+        assertThat(fakeTransport.sentFrames.count { it.type == MessageType.DEVICE_STATE }).isEqualTo(1)
+
+        engine.stop()
+    }
+
+    @Test
+    fun `when DISCONNECT arrives from PC profile stays saved in disconnected state`() = testScope.runTest {
+        val fakeTransport = FakeBridgeTransport()
+        val nfcManager = NfcReaderManager(scope = this)
+        val engine = BridgeEngine(nfcManager, fakeTransport, scope = this)
+
+        engine.start()
+        fakeTransport._state.value = ConnectionState.Connected("192.168.15.3:45362")
+        fakeTransport._incoming.emit(
+            NfcBridgeFrame(
+                type = MessageType.HELLO_ACK,
+                sequenceId = 1,
+                payload = """{"pc_name":"HECTOR-MASTER","status":"ready"}""".toByteArray(Charsets.UTF_8)
+            )
+        )
+        val profileBefore = engine.profileRepository.activeProfile.value
+        assertThat(profileBefore?.name).isEqualTo("HECTOR-MASTER")
+
+        fakeTransport._incoming.emit(
+            NfcBridgeFrame(
+                type = MessageType.DISCONNECT,
+                sequenceId = 2,
+                payload = """{"reason":"manual_disconnect"}""".toByteArray(Charsets.UTF_8)
+            )
+        )
+
+        assertThat(engine.ledStatus.value).isEqualTo(LedStatus.RED)
+        assertThat(engine.profileRepository.savedProfiles.value).hasSize(1)
+        assertThat(engine.profileRepository.activeProfile.value?.name).isEqualTo("HECTOR-MASTER")
+        assertThat(engine.profileRepository.activeProfile.value?.status).isEqualTo(com.nfcbridge.ui.components.LedState.DISCONNECTED)
+
+        engine.stop()
+    }
 }

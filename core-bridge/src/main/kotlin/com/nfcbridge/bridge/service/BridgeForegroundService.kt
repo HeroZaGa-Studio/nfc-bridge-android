@@ -112,6 +112,19 @@ class BridgeForegroundService : Service() {
                 context.stopService(Intent(context, BridgeForegroundService::class.java))
             } catch (_: Exception) {}
         }
+
+        fun syncPauseStateIfRunning(context: Context, isPaused: Boolean) {
+            if (!isServiceRunning) return
+            startService(
+                context = context,
+                pcName = lastPcName,
+                isPaused = isPaused,
+                transportType = lastTransportType,
+                endpoint = lastEndpoint,
+                readWhenMinimized = lastReadWhenMinimized,
+                accentColor = lastAccentColor
+            )
+        }
     }
 
     override fun onCreate() {

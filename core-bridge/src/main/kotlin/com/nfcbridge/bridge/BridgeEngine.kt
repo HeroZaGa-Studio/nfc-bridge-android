@@ -119,6 +119,9 @@ class BridgeEngine(
     @Volatile
     private var pendingPingSentNs: Long = 0L
 
+    @Volatile
+    private var cleanDisconnectRequested: Boolean = false
+
     fun ensureStarted() {
         if (connectionJob?.isActive != true || incomingFramesJob?.isActive != true || tagJob?.isActive != true) {
             start()
@@ -130,6 +133,7 @@ class BridgeEngine(
      * manteniendo el motor NFC y la sesión sincronizados.
      */
     suspend fun switchTransport(newTransport: BridgeTransport) {
+        cleanDisconnectRequested = false
         if (transport !== newTransport) {
             _isTagPresent.value = false
             transport.disconnect()
@@ -142,6 +146,7 @@ class BridgeEngine(
     }
 
     fun connect(target: String, port: Int) {
+        cleanDisconnectRequested = false
         ensureStarted()
         scope.launch {
             transport.connect(target, port)
@@ -251,10 +256,28 @@ class BridgeEngine(
     }
 
     fun disconnect() {
-        context?.let { BridgeSessionHolder.setBackgroundDispatchEnabled(it, false) }
+        finalizeCleanDisconnect(sendDisconnectFrame = true)
+    }
+
+    private fun finalizeCleanDisconnect(sendDisconnectFrame: Boolean) {
+        cleanDisconnectRequested = true
+        _isPaused.value = false
+        _isTagPresent.value = false
+        context?.let {
+            BridgeSessionHolder.setBackgroundDispatchEnabled(it, false)
+            com.nfcbridge.bridge.service.BridgeForegroundService.stopService(it)
+        }
         stopLatencyProbe()
         scope.launch {
-            _isTagPresent.value = false
+            if (sendDisconnectFrame && transport.connectionState.value is ConnectionState.Connected) {
+                transport.sendFrame(
+                    NfcBridgeFrame(
+                        type = MessageType.DISCONNECT,
+                        sequenceId = nextSeq(),
+                        payload = """{"reason":"manual_disconnect"}""".toByteArray(Charsets.UTF_8)
+                    )
+                )
+            }
             transport.disconnect()
             _connectionState.value = ConnectionState.Disconnected
             profileRepository.updateActiveStatus(LedState.DISCONNECTED)
@@ -274,21 +297,24 @@ class BridgeEngine(
                 _connectionState.value = state
                 when (state) {
                     is ConnectionState.Connected -> {
+                        cleanDisconnectRequested = false
                         // El socket está abierto, pero esperamos HELLO_ACK para confirmar enlace 100%
                         _ledStatus.value = LedStatus.AMBER
                         profileRepository.updateActiveStatus(LedState.PAUSED)
                         sendHello()
                     }
                     is ConnectionState.Connecting -> {
+                        cleanDisconnectRequested = false
                         _ledStatus.value = LedStatus.AMBER
                         profileRepository.updateActiveStatus(LedState.PAUSED)
                     }
                     is ConnectionState.Disconnected -> {
                         stopLatencyProbe()
-                        val wasConnected = _ledStatus.value == LedStatus.GREEN
-                        _ledStatus.value = if (wasConnected) LedStatus.AMBER else LedStatus.RED
+                        val keepPausedVisual = !cleanDisconnectRequested && _ledStatus.value == LedStatus.GREEN
+                        cleanDisconnectRequested = false
+                        _ledStatus.value = if (keepPausedVisual) LedStatus.AMBER else LedStatus.RED
                         profileRepository.updateActiveStatus(
-                            if (wasConnected) LedState.PAUSED else LedState.DISCONNECTED
+                            if (keepPausedVisual) LedState.PAUSED else LedState.DISCONNECTED
                         )
                     }
                     is ConnectionState.Error -> {
@@ -356,13 +382,30 @@ class BridgeEngine(
         }
     }
 
-    fun setPaused(paused: Boolean) {
+    fun setPaused(paused: Boolean, notifyRemote: Boolean = true) {
         _isPaused.value = paused
+        if (paused) {
+            _isTagPresent.value = false
+        }
         if (transport.connectionState.value is ConnectionState.Connected) {
             _ledStatus.value = if (paused) LedStatus.AMBER else LedStatus.GREEN
             profileRepository.updateActiveStatus(
                 if (paused) LedState.PAUSED else LedState.CONNECTED
             )
+            context?.let {
+                com.nfcbridge.bridge.service.BridgeForegroundService.syncPauseStateIfRunning(it, paused)
+            }
+            if (notifyRemote) {
+                scope.launch {
+                    transport.sendFrame(
+                        NfcBridgeFrame(
+                            type = MessageType.DEVICE_STATE,
+                            sequenceId = nextSeq(),
+                            payload = """{"paused":$paused}""".toByteArray(Charsets.UTF_8)
+                        )
+                    )
+                }
+            }
         }
     }
 
@@ -482,6 +525,15 @@ class BridgeEngine(
                     pendingPingSeq = null
                 }
             }
+            MessageType.DEVICE_STATE -> {
+                val remotePaused = parseDeviceStatePaused(frame.payload)
+                if (remotePaused != null) {
+                    setPaused(remotePaused, notifyRemote = false)
+                }
+            }
+            MessageType.DISCONNECT -> {
+                finalizeCleanDisconnect(sendDisconnectFrame = false)
+            }
             else -> {
                 // Otros mensajes de control
             }
@@ -529,7 +581,8 @@ class BridgeEngine(
         }
         val helloPayload = PairingTokenCodec.buildHelloPayloadJson(
             deviceName = deviceName,
-            rawTokenPin = profileRepository.activeProfile.value?.tokenPin
+            rawTokenPin = profileRepository.activeProfile.value?.tokenPin,
+            isPaused = _isPaused.value
         )
         val hello = NfcBridgeFrame(
             type = MessageType.HELLO_SYN,
@@ -539,12 +592,21 @@ class BridgeEngine(
         transport.sendFrame(hello)
     }
 
+    private fun parseDeviceStatePaused(payload: ByteArray): Boolean? {
+        if (payload.size == 1 && (payload[0] == 0.toByte() || payload[0] == 1.toByte())) {
+            return payload[0] == 1.toByte()
+        }
+        val str = payload.toString(Charsets.UTF_8)
+        return PAUSED_REGEX.find(str)?.groupValues?.getOrNull(1)?.toBooleanStrictOrNull()
+    }
+
     companion object {
         private const val LATENCY_PROBE_INTERVAL_MS = 5_000L
         private val PC_NAME_REGEX = Regex(""""pc_name"\s*:\s*"([^"]+)"""")
         private val STATUS_REGEX = Regex(""""status"\s*:\s*"([^"]+)"""")
         private val REASON_REGEX = Regex(""""reason"\s*:\s*"([^"]+)"""")
         private val DEVICE_TOKEN_REGEX = Regex(""""device_token"\s*:\s*"([^"]+)"""")
+        private val PAUSED_REGEX = Regex(""""paused"\s*:\s*(true|false)""")
     }
 
     private suspend fun sendTransceiveResponse(seq: Short, status: TransceiveStatus, data: ByteArray) {

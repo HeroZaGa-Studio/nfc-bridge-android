@@ -61,7 +61,11 @@ object PairingTokenCodec {
         return encode(merged)
     }
 
-    fun buildHelloPayloadJson(deviceName: String?, rawTokenPin: String?): ByteArray {
+    fun buildHelloPayloadJson(
+        deviceName: String?,
+        rawTokenPin: String?,
+        isPaused: Boolean = false
+    ): ByteArray {
         val map = parse(rawTokenPin)
         val cleanName = deviceName?.trim()?.takeIf { it.isNotBlank() }
         val pair = map["pair"]?.takeIf { it.isNotBlank() }
@@ -71,6 +75,7 @@ object PairingTokenCodec {
         if (cleanName != null) fields.add(""""device_name":"${escapeJson(cleanName)}"""")
         if (pair != null) fields.add(""""pair_token":"${escapeJson(pair)}"""")
         if (dev != null) fields.add(""""device_token":"${escapeJson(dev)}"""")
+        if (isPaused) fields.add(""""paused":true""")
         if (fields.isEmpty()) return ByteArray(0)
         return fields.joinToString(prefix = "{", postfix = "}").toByteArray(Charsets.UTF_8)
     }
