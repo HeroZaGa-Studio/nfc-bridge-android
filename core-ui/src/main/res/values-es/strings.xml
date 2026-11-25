@@ -359,7 +359,7 @@
     <string name="transport_desc_usb">Cable USB</string>
     <string name="transport_desc_bluetooth">Bluetooth</string>
     <string name="transport_desc_wifi_direct">Wi-Fi Direct</string>
-    <string name="transport_desc_relay">Link remoto</string>
+    <string name="transport_desc_relay">Enlace</string>
     <string name="transport_status_bluetooth">Bluetooth</string>
     <string name="transport_status_wifi_direct">Wi-Fi Direct</string>
     <string name="transport_status_tcp">TCP Red Local</string>

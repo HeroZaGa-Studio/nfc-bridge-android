@@ -354,7 +354,7 @@
     <string name="transport_desc_usb">USB Cable</string>
     <string name="transport_desc_bluetooth">Bluetooth</string>
     <string name="transport_desc_wifi_direct">Wi-Fi Direct</string>
-    <string name="transport_desc_relay">Cloud Link</string>
+    <string name="transport_desc_relay">Link</string>
     <string name="transport_status_bluetooth">Bluetooth</string>
     <string name="transport_status_wifi_direct">Wi-Fi Direct</string>
     <string name="transport_status_tcp">TCP Local Network</string>

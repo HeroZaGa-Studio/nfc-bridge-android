@@ -43,7 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -502,7 +502,7 @@ fun BridgeScreenContent(
                                             TransportType.USB -> Icons.Default.Usb
                                             TransportType.BLUETOOTH -> Icons.Default.Bluetooth
                                             TransportType.WIFI_DIRECT -> Icons.Default.WifiTethering
-                                            TransportType.RELAY -> Icons.Default.CloudQueue
+                                            TransportType.RELAY -> Icons.Default.Link
                                             TransportType.TCP, null -> Icons.Default.Wifi
                                         },
                                         contentDescription = null,

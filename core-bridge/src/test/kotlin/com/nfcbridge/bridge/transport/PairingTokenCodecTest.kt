@@ -75,6 +75,33 @@ class PairingTokenCodecTest {
         assertThat(decoded?.relayWs).isEqualTo("wss://nfc-bridge.hectorzaga96.workers.dev")
         assertThat(decoded?.pairToken).isEqualTo("PAIR-TEST")
 
+        // Compact v2 binary envelope
+        val chBin = byteArrayOf(0xb6.toByte(), 0xf7.toByte(), 0xea.toByte(), 0xcb.toByte(), 0x54, 0x57, 0x5f, 0x75)
+        val pairBin = byteArrayOf(0xf5.toByte(), 0x61, 0x16, 0x29)
+        val pcBin = "HECTOR-MASTER".toByteArray(Charsets.UTF_8)
+        val v2Plain = byteArrayOf(0x03.toByte(), chBin.size.toByte()) +
+            chBin +
+            byteArrayOf(pairBin.size.toByte()) +
+            pairBin +
+            byteArrayOf(pcBin.size.toByte()) +
+            pcBin +
+            byteArrayOf(0x00.toByte())
+        val nonce2 = ByteArray(12) { (it + 2).toByte() }
+        cipher.init(
+            javax.crypto.Cipher.ENCRYPT_MODE,
+            javax.crypto.spec.SecretKeySpec(keyBytes, "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, nonce2)
+        )
+        cipher.updateAAD("nb-link-v1".toByteArray(Charsets.UTF_8))
+        val v2Envelope = "v2." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(nonce2 + cipher.doFinal(v2Plain))
+        val v2Decoded = PairingTokenCodec.decryptRelayEnvelope(v2Envelope)
+        assertThat(v2Decoded).isNotNull()
+        assertThat(v2Decoded?.channel).isEqualTo("nb-b6f7eacb54575f75")
+        assertThat(v2Decoded?.pcName).isEqualTo("HECTOR-MASTER")
+        assertThat(v2Decoded?.relayWs).isEmpty()
+        assertThat(v2Decoded?.pairToken).isEqualTo("PAIR-F5611629")
+        assertThat(v2Envelope.length).isLessThan(90)
+
         val hello = PairingTokenCodec.buildHelloPayloadJson(
             deviceName = "HectorZaG",
             rawTokenPin = null,

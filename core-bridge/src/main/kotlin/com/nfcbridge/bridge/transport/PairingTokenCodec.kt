@@ -162,8 +162,10 @@ object PairingTokenCodec {
 
     fun decryptRelayEnvelope(rawEnvelope: String?): RelayEnvelopeData? {
         val trimmed = rawEnvelope?.trim() ?: return null
-        if (!trimmed.startsWith("v1.")) return null
-        val encodedBody = trimmed.removePrefix("v1.")
+        val isV2 = trimmed.startsWith("v2.")
+        val isV1 = trimmed.startsWith("v1.")
+        if (!isV2 && !isV1) return null
+        val encodedBody = trimmed.substring(3)
         val combined = try {
             Base64.getUrlDecoder().decode(encodedBody)
         } catch (_: Exception) {
@@ -173,17 +175,53 @@ object PairingTokenCodec {
 
         val nonce = combined.copyOfRange(0, 12)
         val ciphertext = combined.copyOfRange(12, combined.size)
-        val plain = try {
+        val plainBytes = try {
             val keyBytes = MessageDigest.getInstance("SHA-256")
                 .digest(RELAY_ENVELOPE_DOMAIN.toByteArray(Charsets.UTF_8))
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(128, nonce))
             cipher.updateAAD(RELAY_ENVELOPE_AAD.toByteArray(Charsets.UTF_8))
-            cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
+            cipher.doFinal(ciphertext)
         } catch (_: Exception) {
             return null
         }
 
+        if (isV2) {
+            var pos = 0
+            fun readLenBytes(): ByteArray? {
+                if (pos >= plainBytes.size) return null
+                val len = plainBytes[pos].toInt() and 0xFF
+                pos += 1
+                if (pos + len > plainBytes.size) return null
+                val slice = plainBytes.copyOfRange(pos, pos + len)
+                pos += len
+                return slice
+            }
+            if (plainBytes.isEmpty()) return null
+            val flags = plainBytes[pos].toInt() and 0xFF
+            pos += 1
+            val chRaw = readLenBytes() ?: return null
+            val pairRaw = readLenBytes() ?: return null
+            val nameRaw = readLenBytes() ?: return null
+            val relayRaw = readLenBytes() ?: return null
+
+            val c = if ((flags and 0x01) != 0) {
+                "nb-" + chRaw.joinToString("") { "%02x".format(it) }
+            } else {
+                chRaw.toString(Charsets.UTF_8)
+            }
+            val p = if ((flags and 0x02) != 0) {
+                "PAIR-" + pairRaw.joinToString("") { "%02X".format(it) }
+            } else {
+                pairRaw.toString(Charsets.UTF_8)
+            }
+            val n = nameRaw.toString(Charsets.UTF_8).ifBlank { "Mi PC Windows" }
+            val r = relayRaw.toString(Charsets.UTF_8)
+            if (c.isBlank() || p.isBlank()) return null
+            return RelayEnvelopeData(channel = c, pcName = n, relayWs = r, pairToken = p)
+        }
+
+        val plain = plainBytes.toString(Charsets.UTF_8)
         val c = unescapeJsonString(ENVELOPE_C_REGEX.find(plain)?.groupValues?.getOrNull(1)) ?: return null
         val n = unescapeJsonString(ENVELOPE_N_REGEX.find(plain)?.groupValues?.getOrNull(1)) ?: "Mi PC Windows"
         val r = unescapeJsonString(ENVELOPE_R_REGEX.find(plain)?.groupValues?.getOrNull(1)) ?: ""
