@@ -5,8 +5,11 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
+import java.io.BufferedReader
+import java.io.InputStreamReader
 
 data class DeviceNameProbeResult(
     val source: String,
@@ -162,12 +165,67 @@ object DeviceNameDebugHelper {
         list.add(DeviceNameProbeResult("Build.DEVICE", Build.DEVICE))
         list.add(DeviceNameProbeResult("Build.PRODUCT", Build.PRODUCT))
 
-        // 7. Escaneo dinámico adicional en Global, System y Secure para detectar claves OEM ocultas (HyperOS/MIUI)
+        // 7. APIs internas de Xiaomi / HyperOS (MiuiSettings, Wifi SoftAP y getprop completo filtrado)
+        list.add(querySettingsValue(context, "MiuiSettings.System.getDeviceName") {
+            val clazz = Class.forName("android.provider.MiuiSettings\$System")
+            val method = clazz.getMethod("getDeviceName", Context::class.java)
+            method.invoke(null, context) as? String
+        })
+        list.add(querySettingsValue(context, "MiuiSettings.System.getString(device_name)") {
+            val clazz = Class.forName("android.provider.MiuiSettings\$System")
+            val method = clazz.getMethod("getString", android.content.ContentResolver::class.java, String::class.java)
+            method.invoke(null, cr, "device_name") as? String
+        })
+        list.add(querySettingsValue(context, "WifiManager.softApConfiguration.ssid") {
+            val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            val cfg = wm?.javaClass?.getMethod("getSoftApConfiguration")?.invoke(wm)
+            val ssidObj = cfg?.javaClass?.getMethod("getWifiSsid")?.invoke(cfg)
+                ?: cfg?.javaClass?.getMethod("getSsid")?.invoke(cfg)
+            ssidObj?.toString()
+        })
+        list.addAll(scanGetProp())
+
+        // 8. Escaneo dinámico adicional en Global, System y Secure para detectar claves OEM ocultas (HyperOS/MIUI)
         list.addAll(scanSettingsTable(context, "Global", Settings.Global.CONTENT_URI, explicitGlobalKeys.toSet()))
         list.addAll(scanSettingsTable(context, "System", Settings.System.CONTENT_URI, explicitSystemKeys.toSet()))
         list.addAll(scanSettingsTable(context, "Secure", Settings.Secure.CONTENT_URI, explicitSecureKeys.toSet()))
 
         return list
+    }
+
+    private fun scanGetProp(): List<DeviceNameProbeResult> {
+        val results = mutableListOf<DeviceNameProbeResult>()
+        val keyHints = listOf("name", "host", "p2p", "hotspot", "ap", "bt", "mishare", "cast")
+        val valueHints = listOf("morduuk", "hector", "zamu", "vero")
+        val skippedPrefixes = listOf("ro.build.", "ro.bootimage.", "ro.system.", "ro.vendor.", "ro.product.build.")
+
+        try {
+            val proc = Runtime.getRuntime().exec(arrayOf("getprop"))
+            BufferedReader(InputStreamReader(proc.inputStream)).use { reader ->
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    val raw = line ?: continue
+                    val sep = raw.indexOf("]: [")
+                    if (sep <= 1 || !raw.startsWith("[") || !raw.endsWith("]")) continue
+                    val key = raw.substring(1, sep)
+                    val value = raw.substring(sep + 4, raw.length - 1)
+                    if (value.isBlank()) continue
+                    if (skippedPrefixes.any { key.startsWith(it) }) continue
+
+                    val lowerKey = key.lowercase()
+                    val lowerVal = value.lowercase()
+                    val matchesVal = valueHints.any { lowerVal.contains(it) }
+                    val matchesKey = keyHints.any { lowerKey.contains(it) } &&
+                        (lowerKey.contains("persist.") || lowerKey.contains("net.") || lowerKey.contains("sys.") || lowerKey.contains("miui") || lowerKey.contains("hyper"))
+                    if (matchesVal || matchesKey) {
+                        results.add(DeviceNameProbeResult("getprop[$key]", value))
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            results.add(DeviceNameProbeResult("getprop", "[Error: ${e.javaClass.simpleName}]"))
+        }
+        return results.sortedBy { it.source }
     }
 
     fun formatReport(probes: List<DeviceNameProbeResult>): String = buildString {
