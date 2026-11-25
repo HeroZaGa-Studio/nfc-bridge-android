@@ -84,19 +84,18 @@ class SettingsRepository(private val context: Context) {
         val persistName = getSystemProperty("persist.sys.device_name")?.trim()
             ?.takeIf { it.isNotBlank() && !isGenericModel(it) }
         val hostnameSuffix = extractModelHostnameSuffix()
-
-        if (persistName != null && hostnameSuffix != null) {
-            val compactPersist = persistName.replace(" ", "")
-            val compactHost = hostnameSuffix.replace(" ", "")
-            val persistMatchesHost =
-                compactPersist.startsWith(compactHost, ignoreCase = true) ||
-                    compactHost.startsWith(compactPersist, ignoreCase = true)
-            // Si coinciden (ej. Xiaomi 11: "Héctor Zamu" vs "HéctorZam"), usar el nombre completo sin truncar.
-            // Si difieren (ej. POCO HyperOS 3: "HectorZaGa Pro" congelado vs "Morduuk"), usar `net.hostname`.
-            return if (persistMatchesHost) persistName else hostnameSuffix
+        val miuiVersion = try {
+            Settings.Global.getString(context.contentResolver, "miui_version_name")?.trim()
+        } catch (_: Exception) {
+            null
         }
-        if (hostnameSuffix != null) return hostnameSuffix
-        if (persistName != null) return persistName
+
+        resolveXiaomiPropDeviceName(
+            sdkInt = Build.VERSION.SDK_INT,
+            miuiVersion = miuiVersion,
+            persistName = persistName,
+            hostnameSuffix = hostnameSuffix
+        )?.let { return it }
 
         // 4. BluetoothAdapter local name (nombre en vivo configurado en Ajustes de Bluetooth)
         try {
@@ -345,5 +344,37 @@ class SettingsRepository(private val context: Context) {
     fun updateLanguage(language: String) {
         val updated = _settingsState.value.copy(language = language)
         updateSettings(updated)
+    }
+
+    companion object {
+        internal fun resolveXiaomiPropDeviceName(
+            sdkInt: Int,
+            miuiVersion: String?,
+            persistName: String?,
+            hostnameSuffix: String?
+        ): String? {
+            if (persistName == null) return hostnameSuffix
+            if (hostnameSuffix == null) return persistName
+
+            val isModernHyperOs = sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                (sdkInt >= Build.VERSION_CODES.VANILLA_ICE_CREAM ||
+                    miuiVersion?.startsWith("2.") == true ||
+                    miuiVersion?.startsWith("3.") == true ||
+                    miuiVersion?.startsWith("816") == true)
+
+            if (isModernHyperOs) {
+                // En HyperOS 2/3 (Android 14-16), `persist.sys.device_name` queda congelado con nombres viejos
+                // (ej. "HectorZaGa Pro") mientras `net.hostname` sí se actualiza ("2311DRK48G-HectorZaG").
+                // Nunca dejamos que `startsWith` devuelva un `persist.sys.device_name` congelado más largo.
+                return hostnameSuffix
+            }
+
+            val compactPersist = persistName.replace(" ", "")
+            val compactHost = hostnameSuffix.replace(" ", "")
+            val persistMatchesHost =
+                compactPersist.startsWith(compactHost, ignoreCase = true) ||
+                    compactHost.startsWith(compactPersist, ignoreCase = true)
+            return if (persistMatchesHost) persistName else hostnameSuffix
+        }
     }
 }
