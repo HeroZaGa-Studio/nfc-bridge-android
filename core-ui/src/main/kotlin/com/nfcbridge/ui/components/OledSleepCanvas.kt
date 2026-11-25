@@ -408,13 +408,13 @@ fun OledSleepCanvas(
 
                 Text(
                     text = stringResource(R.string.sleep_swipe_unlock),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFFE0E0E0),
-                    fontSize = 15.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xFF9E9E9E).copy(alpha = 0.60f),
+                    fontSize = 12.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.graphicsLayer {
-                        alpha = (1f - dragProgress * 1.4f).coerceIn(0.25f, 1f)
+                        alpha = (1f - dragProgress * 1.6f).coerceIn(0f, 1f)
                     }
                 )
             }
