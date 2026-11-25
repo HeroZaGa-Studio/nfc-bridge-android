@@ -91,6 +91,23 @@
     <string name="pairing_wifi_direct">Wi-Fi Direct</string>
     <string name="pairing_wifi_direct_desc">Direct wireless connection without router</string>
 
+    <!-- Bluetooth Pairing Sheet -->
+    <string name="bt_sheet_title">Pair via Bluetooth</string>
+    <string name="bt_sheet_subtitle">Connect directly to your PC running NFC Bridge Driver without Wi-Fi or USB cables.</string>
+    <string name="bt_permission_required_title">Bluetooth permission required</string>
+    <string name="bt_permission_required_desc">Allow NFC Bridge to find and connect to nearby Bluetooth computers.</string>
+    <string name="bt_grant_permission">Allow Bluetooth</string>
+    <string name="bt_bonded_section">PAIRED COMPUTERS</string>
+    <string name="bt_nearby_section">NEARBY DEVICES</string>
+    <string name="bt_scan_nearby">Search nearby PCs</string>
+    <string name="bt_scanning">Scanning nearby Bluetooth devices...</string>
+    <string name="bt_empty_bonded">No paired Bluetooth computers found yet.</string>
+    <string name="bt_pair_and_connect">Pair and connect</string>
+    <string name="bt_pairing_in_progress">Confirm the pairing code on both your PC and phone if prompted...</string>
+    <string name="bt_footer_hint">Make sure NFC Bridge Driver is running and your PC Bluetooth is discoverable.</string>
+    <string name="wifi_direct_coming_soon_title">Wi-Fi Direct (Step 3)</string>
+    <string name="wifi_direct_coming_soon_desc">Direct router-less Wi-Fi P2P pairing is the next step after Bluetooth.</string>
+
     <!-- Computers BottomSheet -->
     <string name="computers_sheet_title">My Computers</string>
     <string name="computers_empty">No saved computers.</string>

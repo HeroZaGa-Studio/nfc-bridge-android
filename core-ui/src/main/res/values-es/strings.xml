@@ -91,6 +91,23 @@
     <string name="pairing_wifi_direct">Wi-Fi Direct</string>
     <string name="pairing_wifi_direct_desc">Conexión inalámbrica directa sin router</string>
 
+    <!-- Panel de Vinculación Bluetooth -->
+    <string name="bt_sheet_title">Vincular por Bluetooth</string>
+    <string name="bt_sheet_subtitle">Conecta directamente con tu PC que ejecuta NFC Bridge Driver sin Wi-Fi ni cable USB.</string>
+    <string name="bt_permission_required_title">Permiso Bluetooth requerido</string>
+    <string name="bt_permission_required_desc">Permite que NFC Bridge busque y se conecte a computadoras cercanas por Bluetooth.</string>
+    <string name="bt_grant_permission">Permitir Bluetooth</string>
+    <string name="bt_bonded_section">COMPUTADORAS EMPAREJADAS</string>
+    <string name="bt_nearby_section">DISPOSITIVOS CERCANOS</string>
+    <string name="bt_scan_nearby">Buscar PCs cercanas</string>
+    <string name="bt_scanning">Buscando dispositivos Bluetooth cercanos...</string>
+    <string name="bt_empty_bonded">Aún no hay computadoras emparejadas por Bluetooth.</string>
+    <string name="bt_pair_and_connect">Emparejar y conectar</string>
+    <string name="bt_pairing_in_progress">Confirma el código de emparejamiento en tu PC y teléfono si aparece...</string>
+    <string name="bt_footer_hint">Asegúrate de que NFC Bridge Driver esté activo y el Bluetooth de tu PC visible.</string>
+    <string name="wifi_direct_coming_soon_title">Wi-Fi Direct (Paso 3)</string>
+    <string name="wifi_direct_coming_soon_desc">La conexión Wi-Fi P2P directa sin router es el siguiente paso después de Bluetooth.</string>
+
     <!-- Computadoras BottomSheet -->
     <string name="computers_sheet_title">Mis Computadoras</string>
     <string name="computers_empty">No tienes computadoras guardadas.</string>

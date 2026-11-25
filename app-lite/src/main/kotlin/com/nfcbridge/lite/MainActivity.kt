@@ -185,8 +185,7 @@ class MainActivity : ComponentActivity() {
                 if (settingsState.autoReconnect) {
                     val active = bridgeEngine.profileRepository.activeProfile.value
                     if (active != null && active.transportType != TransportType.USB) {
-                        bridgeEngine.switchTransport(bridgeEngine.tcpTransport)
-                        bridgeEngine.connect(active.lastUsedEndpoint, active.lastPort)
+                        bridgeEngine.connectToProfile(active)
                     }
                 }
             }

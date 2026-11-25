@@ -115,6 +115,7 @@ fun BridgeScreenContent(
     var showPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showComputersSheet by rememberSaveable { mutableStateOf(false) }
     var showTcpPairingSheet by rememberSaveable { mutableStateOf(false) }
+    var showBluetoothPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showUsbWarningDialog by rememberSaveable { mutableStateOf(false) }
     var usbWarningTitle by rememberSaveable { mutableStateOf("") }
     var usbWarningMessage by rememberSaveable { mutableStateOf("") }
@@ -125,7 +126,7 @@ fun BridgeScreenContent(
 
     // Control de gestos de retroceso en la pantalla principal (Doble tap para salir)
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
-    BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet && !showTcpPairingSheet) {
+    BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet && !showTcpPairingSheet && !showBluetoothPairingSheet) {
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastBackPressTime < 2000) {
             (context as? Activity)?.finish()
@@ -549,14 +550,7 @@ fun BridgeScreenContent(
                                     OutlinedButton(
                                         onClick = {
                                             val profile = activeProfile ?: return@OutlinedButton
-                                            scope.launch {
-                                                if (profile.transportType == TransportType.USB) {
-                                                    engine.connectUsbAoa(context)
-                                                } else {
-                                                    engine.switchTransport(engine.tcpTransport)
-                                                    engine.connect(profile.lastUsedEndpoint, profile.lastPort)
-                                                }
-                                            }
+                                            engine.connectToProfile(profile)
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -700,28 +694,50 @@ fun BridgeScreenContent(
                     },
                     onSelectTransport = { transportType ->
                         showPairingSheet = false
-                        if (transportType == TransportType.USB) {
-                            val isPluggedToHost = com.nfcbridge.bridge.transport.UsbBridgeTransport.isUsbConnectedToHost(context)
+                        when (transportType) {
+                            TransportType.USB -> {
+                                val isPluggedToHost = com.nfcbridge.bridge.transport.UsbBridgeTransport.isUsbConnectedToHost(context)
 
-                            if (!isPluggedToHost) {
-                                usbWarningTitle = context.getString(R.string.pairing_usb_cable)
-                                usbWarningMessage = context.getString(R.string.warn_connect_usb_cable)
-                                showUsbWarningDialog = true
-                            } else {
-                                scope.launch {
-                                    val connected = engine.connectUsbAoa(context)
-                                    if (!connected) {
-                                        usbWarningTitle = context.getString(R.string.warn_no_sync_pc_title)
-                                        usbWarningMessage = context.getString(R.string.warn_no_sync_pc_desc)
-                                        showUsbWarningDialog = true
+                                if (!isPluggedToHost) {
+                                    usbWarningTitle = context.getString(R.string.pairing_usb_cable)
+                                    usbWarningMessage = context.getString(R.string.warn_connect_usb_cable)
+                                    showUsbWarningDialog = true
+                                } else {
+                                    scope.launch {
+                                        val connected = engine.connectUsbAoa(context)
+                                        if (!connected) {
+                                            usbWarningTitle = context.getString(R.string.warn_no_sync_pc_title)
+                                            usbWarningMessage = context.getString(R.string.warn_no_sync_pc_desc)
+                                            showUsbWarningDialog = true
+                                        }
                                     }
                                 }
                             }
-                        } else {
-                            showTcpPairingSheet = true
+                            TransportType.BLUETOOTH -> {
+                                showBluetoothPairingSheet = true
+                            }
+                            TransportType.WIFI_DIRECT -> {
+                                usbWarningTitle = context.getString(R.string.wifi_direct_coming_soon_title)
+                                usbWarningMessage = context.getString(R.string.wifi_direct_coming_soon_desc)
+                                showUsbWarningDialog = true
+                            }
+                            TransportType.TCP -> {
+                                showTcpPairingSheet = true
+                            }
                         }
                     },
                     isNfcEnabled = settingsState.isNfcEnabled
+                )
+            }
+
+            // Panel dedicado de Vinculación Bluetooth RFCOMM
+            if (showBluetoothPairingSheet) {
+                BluetoothPairingBottomSheet(
+                    onConnectProfile = { profile ->
+                        engine.connectToProfile(profile)
+                        showBluetoothPairingSheet = false
+                    },
+                    onDismissRequest = { showBluetoothPairingSheet = false }
                 )
             }
 
@@ -731,12 +747,7 @@ fun BridgeScreenContent(
                     discoveryService = engine.discoveryService,
                     savedProfiles = savedProfiles,
                     onConnectToProfile = { profile ->
-                        scope.launch {
-                            engine.switchTransport(engine.tcpTransport)
-                            engine.profileRepository.addOrUpdateProfile(profile)
-                            engine.profileRepository.selectProfile(profile.id)
-                            engine.connect(profile.lastUsedEndpoint, profile.lastPort)
-                        }
+                        engine.connectToProfile(profile)
                         showTcpPairingSheet = false
                     },
                     onConnectManual = { name, ip, port ->
@@ -800,13 +811,11 @@ fun BridgeScreenContent(
                     profiles = savedProfiles,
                     activeProfileId = activeProfile?.id,
                     onSelectProfile = { id ->
-                        engine.profileRepository.selectProfile(id)
                         val target = savedProfiles.find { it.id == id }
                         if (target != null) {
-                            scope.launch {
-                                engine.switchTransport(engine.tcpTransport)
-                                engine.connect(target.lastUsedEndpoint, target.lastPort)
-                            }
+                            engine.connectToProfile(target)
+                        } else {
+                            engine.profileRepository.selectProfile(id)
                         }
                         showComputersSheet = false
                     },

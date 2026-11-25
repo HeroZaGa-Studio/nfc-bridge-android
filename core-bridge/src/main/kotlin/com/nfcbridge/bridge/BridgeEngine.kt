@@ -1,13 +1,16 @@
 package com.nfcbridge.bridge
 
 import com.nfcbridge.bridge.discovery.LanDiscoveryService
+import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.model.PcProfileRepository
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.nfc.NfcTagEvent
 import com.nfcbridge.bridge.nfc.TransceiveResult
+import com.nfcbridge.bridge.transport.BluetoothBridgeTransport
 import com.nfcbridge.bridge.transport.BridgeTransport
 import com.nfcbridge.bridge.transport.ConnectionState
 import com.nfcbridge.bridge.transport.TcpBridgeTransport
+import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.protocol.codec.FrameCodec
 import com.nfcbridge.protocol.model.MessageType
@@ -67,6 +70,11 @@ class BridgeEngine(
         (transport as? UsbBridgeTransport) ?: UsbBridgeTransport(scope = scope)
     }
 
+    val bluetoothTransport: BluetoothBridgeTransport by lazy {
+        (transport as? BluetoothBridgeTransport)
+            ?: BluetoothBridgeTransport(context = context, scope = scope)
+    }
+
     @Volatile
     var isReadOnlyMode: Boolean = false
     @Volatile
@@ -104,6 +112,34 @@ class BridgeEngine(
         ensureStarted()
         scope.launch {
             transport.connect(target, port)
+        }
+    }
+
+    fun connectToProfile(profile: PcProfile) {
+        scope.launch {
+            when (profile.transportType) {
+                TransportType.BLUETOOTH -> {
+                    switchTransport(bluetoothTransport)
+                    profileRepository.addOrUpdateProfile(profile)
+                    profileRepository.selectProfile(profile.id)
+                    bluetoothTransport.connect(profile.lastUsedEndpoint, 0)
+                }
+                TransportType.TCP -> {
+                    switchTransport(tcpTransport)
+                    profileRepository.addOrUpdateProfile(profile)
+                    profileRepository.selectProfile(profile.id)
+                    tcpTransport.connect(profile.lastUsedEndpoint, profile.lastPort)
+                }
+                TransportType.USB -> {
+                    context?.let { connectUsbAoa(it) }
+                }
+                TransportType.WIFI_DIRECT -> {
+                    switchTransport(tcpTransport)
+                    profileRepository.addOrUpdateProfile(profile)
+                    profileRepository.selectProfile(profile.id)
+                    tcpTransport.connect(profile.lastUsedEndpoint, profile.lastPort)
+                }
+            }
         }
     }
 
