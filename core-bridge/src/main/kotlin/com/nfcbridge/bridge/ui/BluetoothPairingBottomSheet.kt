@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -99,7 +100,9 @@ fun BluetoothPairingBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val parentConfig = LocalConfiguration.current
     val context = LocalContext.current
-    val adapter = remember { BluetoothBridgeTransport.getAdapter(context) }
+    val appContext = remember(context) { context.applicationContext }
+    val adapter = remember { BluetoothBridgeTransport.getAdapter(appContext) }
+    val hasRegistryOwner = LocalActivityResultRegistryOwner.current != null
 
     val requiredPermissions = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -162,24 +165,28 @@ fun BluetoothPairingBottomSheet(
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        hasBtPermissions = results.values.all { it } || checkPermissionsGranted()
-        if (hasBtPermissions) {
-            refreshBondedDevices()
+    val permissionLauncher = if (hasRegistryOwner) {
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestMultiplePermissions()
+        ) { results ->
+            hasBtPermissions = results.values.all { it } || checkPermissionsGranted()
+            if (hasBtPermissions) {
+                refreshBondedDevices()
+            }
         }
+    } else {
+        null
     }
 
     LaunchedEffect(Unit) {
         if (hasBtPermissions) {
             refreshBondedDevices()
         } else if (requiredPermissions.isNotEmpty()) {
-            permissionLauncher.launch(requiredPermissions)
+            permissionLauncher?.launch(requiredPermissions)
         }
     }
 
-    DisposableEffect(context, hasBtPermissions) {
+    DisposableEffect(appContext, hasBtPermissions) {
         val receiver = object : BroadcastReceiver() {
             @SuppressLint("MissingPermission")
             override fun onReceive(ctx: Context, intent: Intent) {
@@ -259,7 +266,7 @@ fun BluetoothPairingBottomSheet(
             addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
         }
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(appContext, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
 
         onDispose {
             try {
@@ -267,9 +274,9 @@ fun BluetoothPairingBottomSheet(
                     @SuppressLint("MissingPermission")
                     adapter.cancelDiscovery()
                 }
-            } catch (_: SecurityException) {}
+            } catch (_: Exception) {}
             try {
-                context.unregisterReceiver(receiver)
+                appContext.unregisterReceiver(receiver)
             } catch (_: Exception) {}
         }
     }
@@ -381,7 +388,7 @@ fun BluetoothPairingBottomSheet(
                             Button(
                                 onClick = {
                                     if (requiredPermissions.isNotEmpty()) {
-                                        permissionLauncher.launch(requiredPermissions)
+                                        permissionLauncher?.launch(requiredPermissions)
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
