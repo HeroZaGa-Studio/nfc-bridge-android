@@ -114,6 +114,10 @@
     <string name="computers_forget">Forget computer</string>
     <string name="computers_add_pc">Add PC</string>
     <string name="computers_delete">Delete computer</string>
+    <string name="computers_edit_pc">Edit name</string>
+    <string name="computers_rename_title">Rename computer</string>
+    <string name="computers_rename_label">Computer name</string>
+    <string name="computers_exit_edit_mode">Exit edit mode</string>
 
     <!-- Hardware Warnings -->
     <string name="nfc_disabled_title">NFC Disabled</string>

@@ -21,5 +21,6 @@ data class PcProfile(
     val transportType: TransportType = TransportType.TCP,
     val tokenPin: String = "",
     val isUsbPrioritized: Boolean = false,
-    val status: LedState = LedState.DISCONNECTED
+    val status: LedState = LedState.DISCONNECTED,
+    val isCustomName: Boolean = false
 )

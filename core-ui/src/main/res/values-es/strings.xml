@@ -114,6 +114,10 @@
     <string name="computers_forget">Olvidar computadora</string>
     <string name="computers_add_pc">Agregar PC</string>
     <string name="computers_delete">Eliminar computadora</string>
+    <string name="computers_edit_pc">Editar nombre</string>
+    <string name="computers_rename_title">Renombrar computadora</string>
+    <string name="computers_rename_label">Nombre de la PC</string>
+    <string name="computers_exit_edit_mode">Salir de edición</string>
 
     <!-- Advertencias de Hardware -->
     <string name="nfc_disabled_title">NFC Desactivado</string>

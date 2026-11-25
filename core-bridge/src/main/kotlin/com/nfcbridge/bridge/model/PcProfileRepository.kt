@@ -57,7 +57,7 @@ class PcProfileRepository(context: Context? = null) {
 
     private fun serializeProfile(p: PcProfile): String {
         val safeName = p.name.replace("\"", "\\\"")
-        return """{"id":"${p.id}","name":"$safeName","osType":"${p.osType.name}","endpoint":"${p.lastUsedEndpoint}","port":${p.lastPort},"transport":"${p.transportType.name}"}"""
+        return """{"id":"${p.id}","name":"$safeName","osType":"${p.osType.name}","endpoint":"${p.lastUsedEndpoint}","port":${p.lastPort},"transport":"${p.transportType.name}","customName":${p.isCustomName}}"""
     }
 
     private fun deserializeProfile(json: String): PcProfile? {
@@ -67,6 +67,7 @@ class PcProfileRepository(context: Context? = null) {
         val endpoint = Regex(""""endpoint"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.getOrNull(1) ?: "127.0.0.1"
         val port = Regex(""""port"\s*:\s*(\d+)""").find(json)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 45362
         val transportStr = Regex(""""transport"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.getOrNull(1) ?: "TCP"
+        val isCustomName = Regex(""""customName"\s*:\s*(true|false)""").find(json)?.groupValues?.getOrNull(1)?.toBoolean() ?: false
 
         val osType = try { OsType.valueOf(osTypeStr) } catch (_: Exception) { OsType.WINDOWS }
         val transport = try { TransportType.valueOf(transportStr) } catch (_: Exception) { TransportType.TCP }
@@ -79,7 +80,8 @@ class PcProfileRepository(context: Context? = null) {
             lastPort = port,
             transportType = transport,
             isUsbPrioritized = false,
-            status = LedState.DISCONNECTED
+            status = LedState.DISCONNECTED,
+            isCustomName = isCustomName
         )
     }
 
@@ -117,6 +119,25 @@ class PcProfileRepository(context: Context? = null) {
             _activeProfile.value = current.firstOrNull()
         }
         persistProfiles()
+    }
+
+    fun renameProfile(id: String, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+
+        val list = _savedProfiles.value.toMutableList()
+        val index = list.indexOfFirst { it.id == id }
+        if (index != -1) {
+            val updated = list[index].copy(name = trimmed, isCustomName = true)
+            list[index] = updated
+            _savedProfiles.value = list
+            if (_activeProfile.value?.id == id) {
+                _activeProfile.value = updated
+            }
+            persistProfiles()
+        } else if (_activeProfile.value?.id == id) {
+            _activeProfile.value = _activeProfile.value?.copy(name = trimmed, isCustomName = true)
+        }
     }
 
     fun setUsbPriority(active: Boolean) {
@@ -174,6 +195,7 @@ class PcProfileRepository(context: Context? = null) {
     fun updateActiveName(name: String) {
         if (name.isBlank()) return
         val current = _activeProfile.value
+        if (current != null && current.isCustomName) return
         val updated = if (current != null) {
             current.copy(name = name)
         } else {

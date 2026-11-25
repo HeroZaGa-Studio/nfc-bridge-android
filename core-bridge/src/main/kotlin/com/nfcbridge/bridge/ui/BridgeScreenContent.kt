@@ -824,6 +824,9 @@ fun BridgeScreenContent(
                         }
                         showComputersSheet = false
                     },
+                    onRenameProfile = { id, newName ->
+                        engine.profileRepository.renameProfile(id, newName)
+                    },
                     onDeleteProfile = { id ->
                         engine.profileRepository.removeProfile(id)
                     },
