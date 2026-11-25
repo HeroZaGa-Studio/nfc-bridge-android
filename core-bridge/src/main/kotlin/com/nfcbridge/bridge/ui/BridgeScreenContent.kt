@@ -117,6 +117,7 @@ fun BridgeScreenContent(
     var showComputersSheet by rememberSaveable { mutableStateOf(false) }
     var showTcpPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showBluetoothPairingSheet by rememberSaveable { mutableStateOf(false) }
+    var showWifiDirectPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showUsbWarningDialog by rememberSaveable { mutableStateOf(false) }
     var usbWarningTitle by rememberSaveable { mutableStateOf("") }
     var usbWarningMessage by rememberSaveable { mutableStateOf("") }
@@ -130,7 +131,7 @@ fun BridgeScreenContent(
 
     // Control de gestos de retroceso en la pantalla principal (Doble tap para salir)
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
-    BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet && !showTcpPairingSheet && !showBluetoothPairingSheet) {
+    BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet && !showTcpPairingSheet && !showBluetoothPairingSheet && !showWifiDirectPairingSheet) {
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastBackPressTime < 2000) {
             (context as? Activity)?.finish()
@@ -685,12 +686,7 @@ fun BridgeScreenContent(
                             context = context,
                             onProfileScanned = { profile ->
                                 showPairingSheet = false
-                                scope.launch {
-                                    engine.switchTransport(engine.tcpTransport)
-                                    engine.profileRepository.addOrUpdateProfile(profile)
-                                    engine.profileRepository.selectProfile(profile.id)
-                                    engine.connect(profile.lastUsedEndpoint, profile.lastPort)
-                                }
+                                engine.connectToProfile(profile)
                             },
                             onInvalidQr = {
                                 Toast.makeText(
@@ -736,9 +732,7 @@ fun BridgeScreenContent(
                                 showBluetoothPairingSheet = true
                             }
                             TransportType.WIFI_DIRECT -> {
-                                usbWarningTitle = context.getString(R.string.wifi_direct_coming_soon_title)
-                                usbWarningMessage = context.getString(R.string.wifi_direct_coming_soon_desc)
-                                showUsbWarningDialog = true
+                                showWifiDirectPairingSheet = true
                             }
                             TransportType.TCP -> {
                                 showTcpPairingSheet = true
@@ -746,6 +740,17 @@ fun BridgeScreenContent(
                         }
                     },
                     isNfcEnabled = settingsState.isNfcEnabled
+                )
+            }
+
+            // Panel dedicado de Vinculación Wi-Fi Direct (P2P + SoftAP automático)
+            if (showWifiDirectPairingSheet) {
+                WifiDirectPairingBottomSheet(
+                    onConnectProfile = { profile ->
+                        engine.connectToProfile(profile)
+                        showWifiDirectPairingSheet = false
+                    },
+                    onDismissRequest = { showWifiDirectPairingSheet = false }
                 )
             }
 

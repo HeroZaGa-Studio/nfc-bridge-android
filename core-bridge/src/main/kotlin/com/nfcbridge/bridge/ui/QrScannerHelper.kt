@@ -12,58 +12,115 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.nfcbridge.bridge.model.OsType
 import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.transport.TransportType
+import com.nfcbridge.bridge.transport.WifiDirectBridgeTransport
+import com.nfcbridge.bridge.transport.WifiDirectCredentials
 import org.json.JSONObject
 import java.util.UUID
 
+private fun buildScannedProfile(
+    host: String,
+    port: Int,
+    name: String,
+    id: String,
+    token: String,
+    transportRaw: String?,
+    ssid: String?,
+    passphrase: String?,
+    p2pAddress: String?
+): PcProfile {
+    val isWifiDirect = transportRaw.equals("wifi_direct", ignoreCase = true) ||
+        transportRaw.equals("wifi-direct", ignoreCase = true) ||
+        !ssid.isNullOrBlank() ||
+        !p2pAddress.isNullOrBlank()
+
+    if (isWifiDirect) {
+        val creds = WifiDirectCredentials(
+            p2pAddress = p2pAddress?.takeIf { it.isNotBlank() },
+            ssid = ssid?.takeIf { it.isNotBlank() },
+            passphrase = passphrase?.takeIf { it.isNotBlank() }
+        )
+        return PcProfile(
+            id = id,
+            name = name,
+            osType = OsType.WINDOWS,
+            transportType = TransportType.WIFI_DIRECT,
+            lastUsedEndpoint = host.ifBlank { WifiDirectBridgeTransport.DEFAULT_SOFTAP_HOST },
+            lastPort = port,
+            tokenPin = creds.encode()
+        )
+    }
+
+    return PcProfile(
+        id = id,
+        name = name,
+        osType = OsType.WINDOWS,
+        transportType = TransportType.TCP,
+        lastUsedEndpoint = host,
+        lastPort = port,
+        tokenPin = token
+    )
+}
+
 /**
  * Parsea el contenido raw de un código QR para extraer la información de vinculación con la PC.
- * Soporta JSON estructurado, esquemas URI nfcbridge:// o cadenas directas IP:Puerto.
+ * Soporta JSON estructurado, esquemas URI nfcbridge:// (TCP o Wi-Fi Direct) o cadenas directas IP:Puerto.
  */
 fun parseQrPayload(raw: String): PcProfile? {
     val trimmed = raw.trim()
     if (trimmed.isEmpty()) return null
 
-    // 1. Formato JSON: {"ip":"192.168.1.50", "port":45362, "name":"PC", "id":"...", "token":"..."}
+    // 1. Formato JSON: {"ip":"192.168.1.50", "port":45362, "name":"PC", "id":"...", "token":"...", "transport":"wifi_direct", "ssid":"...", "pass":"..."}
     try {
         if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
             val json = JSONObject(trimmed)
             val ip = json.optString("ip").ifBlank { json.optString("host") }
-            if (ip.isNotBlank()) {
+            val ssid = json.optString("ssid").takeIf { it.isNotBlank() }
+            val p2p = json.optString("p2p").takeIf { it.isNotBlank() }
+            if (ip.isNotBlank() || ssid != null || p2p != null) {
                 val port = json.optInt("port", 45362)
                 val name = json.optString("name").ifBlank { "Mi PC Windows" }
                 val id = json.optString("id").ifBlank { UUID.randomUUID().toString().take(8).uppercase() }
                 val token = json.optString("token")
-                return PcProfile(
-                    id = id,
+                val pass = json.optString("pass").ifBlank { json.optString("passphrase") }
+                return buildScannedProfile(
+                    host = ip,
+                    port = port,
                     name = name,
-                    osType = OsType.WINDOWS,
-                    transportType = TransportType.TCP,
-                    lastUsedEndpoint = ip,
-                    lastPort = port,
-                    tokenPin = token
+                    id = id,
+                    token = token,
+                    transportRaw = json.optString("transport"),
+                    ssid = ssid,
+                    passphrase = pass,
+                    p2pAddress = p2p
                 )
             }
         }
     } catch (_: Exception) {}
 
-    // 2. Formato URI: nfcbridge://192.168.1.50:45362?name=HECTOR-MASTER&id=9AAD58D9
+    // 2. Formato URI: nfcbridge://192.168.1.50:45362?name=HECTOR-MASTER&id=9AAD58D9[&transport=wifi_direct&ssid=...&pass=...]
     try {
         if (trimmed.startsWith("nfcbridge://", ignoreCase = true) || trimmed.startsWith("http://", ignoreCase = true)) {
             val uri = Uri.parse(trimmed)
             val host = uri.host
-            if (!host.isNullOrBlank()) {
+            val ssid = uri.getQueryParameter("ssid")?.takeIf { it.isNotBlank() }
+            val p2p = uri.getQueryParameter("p2p")?.takeIf { it.isNotBlank() }
+            if (!host.isNullOrBlank() || ssid != null || p2p != null) {
                 val port = if (uri.port > 0) uri.port else 45362
                 val name = uri.getQueryParameter("name")?.ifBlank { null } ?: "Mi PC Windows"
                 val id = uri.getQueryParameter("id")?.ifBlank { null } ?: UUID.randomUUID().toString().take(8).uppercase()
                 val token = uri.getQueryParameter("token") ?: ""
-                return PcProfile(
-                    id = id,
+                val pass = uri.getQueryParameter("pass")?.ifBlank { null }
+                    ?: uri.getQueryParameter("passphrase")
+                return buildScannedProfile(
+                    host = host.orEmpty(),
+                    port = port,
                     name = name,
-                    osType = OsType.WINDOWS,
-                    transportType = TransportType.TCP,
-                    lastUsedEndpoint = host,
-                    lastPort = port,
-                    tokenPin = token
+                    id = id,
+                    token = token,
+                    transportRaw = uri.getQueryParameter("transport"),
+                    ssid = ssid,
+                    passphrase = pass,
+                    p2pAddress = p2p
                 )
             }
         }

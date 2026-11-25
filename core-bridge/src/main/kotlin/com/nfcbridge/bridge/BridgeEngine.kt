@@ -12,6 +12,7 @@ import com.nfcbridge.bridge.transport.ConnectionState
 import com.nfcbridge.bridge.transport.TcpBridgeTransport
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
+import com.nfcbridge.bridge.transport.WifiDirectBridgeTransport
 import com.nfcbridge.protocol.codec.FrameCodec
 import com.nfcbridge.protocol.model.MessageType
 import com.nfcbridge.protocol.model.NfcBridgeFrame
@@ -76,6 +77,11 @@ class BridgeEngine(
     val bluetoothTransport: BluetoothBridgeTransport by lazy {
         (transport as? BluetoothBridgeTransport)
             ?: BluetoothBridgeTransport(context = context, scope = scope)
+    }
+
+    val wifiDirectTransport: WifiDirectBridgeTransport by lazy {
+        (transport as? WifiDirectBridgeTransport)
+            ?: WifiDirectBridgeTransport(context = context, scope = scope)
     }
 
     @Volatile
@@ -162,10 +168,25 @@ class BridgeEngine(
                     context?.let { connectUsbAoa(it) }
                 }
                 TransportType.WIFI_DIRECT -> {
-                    switchTransport(tcpTransport)
-                    profileRepository.addOrUpdateProfile(profile)
-                    profileRepository.selectProfile(profile.id)
-                    tcpTransport.connect(profile.lastUsedEndpoint, profile.lastPort)
+                    val existing = profileRepository.savedProfiles.value.find {
+                        it.transportType == TransportType.WIFI_DIRECT &&
+                            ((it.tokenPin.isNotBlank() && it.tokenPin == profile.tokenPin) ||
+                                it.lastUsedEndpoint.equals(profile.lastUsedEndpoint, ignoreCase = true))
+                    }
+                    val targetProfile = if (existing != null) {
+                        existing.copy(
+                            name = if (existing.isCustomName) existing.name else profile.name,
+                            lastUsedEndpoint = profile.lastUsedEndpoint,
+                            lastPort = profile.lastPort,
+                            tokenPin = profile.tokenPin.ifBlank { existing.tokenPin }
+                        )
+                    } else {
+                        profile
+                    }
+                    switchTransport(wifiDirectTransport)
+                    profileRepository.addOrUpdateProfile(targetProfile)
+                    profileRepository.selectProfile(targetProfile.id)
+                    wifiDirectTransport.connectProfile(targetProfile)
                 }
             }
         }

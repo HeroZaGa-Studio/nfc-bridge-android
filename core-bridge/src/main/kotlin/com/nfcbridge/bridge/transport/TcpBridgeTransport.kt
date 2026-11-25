@@ -22,6 +22,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import javax.net.SocketFactory
 
 /**
  * Transporte cliente TCP de ultra baja latencia con StreamFrameDecoder integrado.
@@ -47,13 +48,24 @@ class TcpBridgeTransport(
     private val frameDecoder = StreamFrameDecoder()
     private var readerJob: Job? = null
 
-    override suspend fun connect(target: String, port: Int): Boolean = withContext(dispatcher) {
+    override suspend fun connect(target: String, port: Int): Boolean =
+        connectOnFactory(target, port, SocketFactory.getDefault())
+
+    /**
+     * Abre la conexión TCP usando un [SocketFactory] específico (útil para enlazar sockets
+     * directamente a una interfaz de red P2P / Wi-Fi Direct sin router).
+     */
+    suspend fun connectOnFactory(
+        target: String,
+        port: Int,
+        socketFactory: SocketFactory
+    ): Boolean = withContext(dispatcher) {
         disconnect()
 
         _connectionState.value = ConnectionState.Connecting("$target:$port")
 
         return@withContext try {
-            val sock = Socket()
+            val sock = socketFactory.createSocket()
             sock.tcpNoDelay = true
             sock.keepAlive = true
             sock.soTimeout = 0 // Bloqueante hasta que haya bytes

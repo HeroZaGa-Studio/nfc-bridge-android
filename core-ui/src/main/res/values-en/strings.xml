@@ -108,6 +108,24 @@
     <string name="wifi_direct_coming_soon_title">Wi-Fi Direct (Step 3)</string>
     <string name="wifi_direct_coming_soon_desc">Direct router-less Wi-Fi P2P pairing is the next step after Bluetooth.</string>
 
+    <!-- Wi-Fi Direct Pairing Sheet -->
+    <string name="wfd_sheet_title">Pair via Wi-Fi Direct</string>
+    <string name="wfd_sheet_subtitle">Connect directly to your Windows PC over P2P or Legacy SoftAP without any router.</string>
+    <string name="wfd_permission_required_title">Nearby Wi-Fi permission required</string>
+    <string name="wfd_permission_required_desc">Allow NFC Bridge to discover nearby Wi-Fi Direct computers.</string>
+    <string name="wfd_grant_permission">Allow Wi-Fi Direct</string>
+    <string name="wfd_nearby_section">NEARBY P2P COMPUTERS</string>
+    <string name="wfd_scanning">Scanning nearby Wi-Fi Direct devices...</string>
+    <string name="wfd_empty_peers">No Wi-Fi Direct computers detected yet. You can also connect using your PC SoftAP credentials.</string>
+    <string name="wfd_scan_again">Search P2P devices</string>
+    <string name="wfd_manual_softap_btn">Connect via SoftAP credentials</string>
+    <string name="wfd_back_to_p2p">Back to P2P search</string>
+    <string name="wfd_ssid_label">Direct Wi-Fi SSID (DIRECT-NB-...)</string>
+    <string name="wfd_passphrase_label">WPA2 Passphrase</string>
+    <string name="wfd_host_label">PC Group IP (default 192.168.137.1)</string>
+    <string name="wfd_connect_softap">Connect to SoftAP</string>
+    <string name="wfd_footer_hint">Make sure NFC Bridge Driver is running on a Windows PC with Wi-Fi enabled.</string>
+
     <!-- Computers BottomSheet -->
     <string name="computers_sheet_title">My Computers</string>
     <string name="computers_empty">No saved computers.</string>
