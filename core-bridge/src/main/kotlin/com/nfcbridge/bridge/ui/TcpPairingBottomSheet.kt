@@ -85,6 +85,8 @@ import com.nfcbridge.bridge.model.OsType
 import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.components.LedState
+import com.nfcbridge.ui.theme.AmberPause
+import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import java.util.UUID
@@ -492,10 +494,12 @@ private fun DiscoveredPcCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val latencyColor = if (pc.latencyMs >= 150L) AmberPause else LedGreen
+
     Surface(
         color = NfcTheme.colors.surfaceCard,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
@@ -544,7 +548,7 @@ private fun DiscoveredPcCard(
                             modifier = Modifier
                                 .size(7.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF10B981))
+                                .background(latencyColor)
                         )
                         Text(
                             text = "${pc.ip}:${pc.port}",
@@ -554,25 +558,19 @@ private fun DiscoveredPcCard(
                         Text(
                             text = "• ${pc.latencyMs} ms",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF10B981),
+                            color = latencyColor,
                             fontSize = 11.5.sp
                         )
                     }
                 }
             }
 
-            Surface(
-                color = NfcTheme.colors.accent,
-                shape = RoundedCornerShape(9999.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.action_connect),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = NfcTheme.colors.onAccent,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = NfcTheme.colors.textMuted,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }

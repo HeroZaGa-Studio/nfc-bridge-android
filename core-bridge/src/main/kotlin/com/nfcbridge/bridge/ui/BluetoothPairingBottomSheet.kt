@@ -14,6 +14,12 @@ import android.os.Build
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,7 +43,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material3.Button
@@ -48,7 +53,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -64,11 +68,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.nfcbridge.bridge.model.OsType
 import com.nfcbridge.bridge.model.PcProfile
@@ -294,6 +300,17 @@ fun BluetoothPairingBottomSheet(
             LocalConfiguration provides parentConfig,
             LocalContext provides context
         ) {
+            val infiniteTransition = rememberInfiniteTransition(label = "BtSearchRotation")
+            val rotation by infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(1200, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "BtRefreshIconRotation"
+            )
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -308,56 +325,42 @@ fun BluetoothPairingBottomSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = NfcTheme.colors.accent.copy(alpha = 0.14f),
-                            modifier = Modifier.size(42.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Bluetooth,
-                                    contentDescription = null,
-                                    tint = NfcTheme.colors.accent,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-                        Column {
-                            Text(
-                                text = stringResource(R.string.bt_sheet_title),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = NfcTheme.colors.textPrimary
-                            )
-                            Text(
-                                text = stringResource(R.string.bt_sheet_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = NfcTheme.colors.textMuted
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.bt_sheet_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 20.sp,
+                            color = NfcTheme.colors.textPrimary
+                        )
+                        Text(
+                            text = stringResource(R.string.bt_sheet_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontSize = 13.5.sp,
+                            color = NfcTheme.colors.textMuted
+                        )
                     }
-                    Row {
-                        if (hasBtPermissions) {
-                            IconButton(onClick = {
+                    if (hasBtPermissions) {
+                        IconButton(
+                            onClick = {
                                 refreshBondedDevices()
                                 startNearbyScan()
-                            }) {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = null,
-                                    tint = NfcTheme.colors.textMuted
-                                )
-                            }
-                        }
-                        IconButton(onClick = onDismissRequest) {
+                            },
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(NfcTheme.colors.surfaceElevated)
+                        ) {
                             Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = stringResource(R.string.action_close),
-                                tint = NfcTheme.colors.textMuted
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = stringResource(R.string.bt_scan_nearby),
+                                tint = NfcTheme.colors.accent,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .then(if (isScanning) Modifier.rotate(rotation) else Modifier)
                             )
                         }
                     }
@@ -472,32 +475,49 @@ fun BluetoothPairingBottomSheet(
                         }
                     }
 
-                    OutlinedButton(
+                    Button(
                         onClick = { startNearbyScan() },
                         enabled = !isScanning,
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NfcTheme.colors.accent,
+                            contentColor = NfcTheme.colors.onAccent,
+                            disabledContainerColor = NfcTheme.colors.accent.copy(alpha = 0.6f),
+                            disabledContentColor = NfcTheme.colors.onAccent.copy(alpha = 0.85f)
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .height(52.dp)
                     ) {
                         if (isScanning) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
-                                color = NfcTheme.colors.accent
+                                color = NfcTheme.colors.onAccent
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.bt_scanning), color = NfcTheme.colors.textPrimary)
+                            Text(
+                                text = stringResource(R.string.bt_scanning),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                color = NfcTheme.colors.onAccent
+                            )
                         } else {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.BluetoothSearching,
                                 contentDescription = null,
-                                tint = NfcTheme.colors.accent,
+                                tint = NfcTheme.colors.onAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.bt_scan_nearby), color = NfcTheme.colors.textPrimary)
+                            Text(
+                                text = stringResource(R.string.bt_scan_nearby),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                color = NfcTheme.colors.onAccent
+                            )
                         }
                     }
 
@@ -560,15 +580,17 @@ private fun BtDeviceCard(
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
-                    .background(NfcTheme.colors.accent.copy(alpha = 0.14f)),
+                    .background(NfcTheme.colors.accent.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -578,11 +600,12 @@ private fun BtDeviceCard(
                     modifier = Modifier.size(20.dp)
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = entry.name,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.5.sp,
                     color = NfcTheme.colors.textPrimary
                 )
                 Text(
@@ -594,7 +617,8 @@ private fun BtDeviceCard(
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = NfcTheme.colors.textMuted
+                tint = NfcTheme.colors.textMuted,
+                modifier = Modifier.size(20.dp)
             )
         }
     }
