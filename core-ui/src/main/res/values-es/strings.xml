@@ -40,7 +40,7 @@
     <string name="sleep_mode_active_notice">Modo Reposo Activo</string>
     <string name="sleep_mode_unlock_hint">Toca dos veces para desbloquear la pantalla</string>
     <string name="sleep_mode_face_down_hint">Coloca el teléfono boca abajo sobre la mesa para activar el reposo automático.</string>
-    <string name="sleep_swipe_unlock">Desliza el candado hacia arriba para desbloquear</string>
+    <string name="sleep_swipe_unlock">Desliza el candado hasta el ícono superior para desbloquear</string>
     <string name="sleep_or_flip">o voltea el celular boca arriba</string>
 
     <!-- Prioridad USB y Detalles -->

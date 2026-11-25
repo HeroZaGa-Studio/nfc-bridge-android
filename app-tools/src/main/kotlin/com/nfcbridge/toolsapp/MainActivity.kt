@@ -46,8 +46,8 @@ import java.util.Locale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.nfcbridge.bridge.BridgeEngine
+import com.nfcbridge.bridge.BridgeSessionHolder
 import com.nfcbridge.bridge.LedStatus
-import com.nfcbridge.bridge.model.PcProfileRepository
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.settings.SettingsRepository
 import com.nfcbridge.bridge.transport.TransportType
@@ -92,25 +92,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private var nfcAdapter: NfcAdapter? = null
-    private val nfcManager = NfcReaderManager()
-    private val usbTransport = UsbBridgeTransport()
+    private lateinit var nfcManager: NfcReaderManager
     private lateinit var bridgeEngine: BridgeEngine
     private lateinit var settingsRepository: SettingsRepository
     private var isActivityResumed by mutableStateOf(false)
 
     private fun syncNfcReaderMode() {
-        val hasProfile = bridgeEngine.profileRepository.activeProfile.value != null
-        val isConnected = bridgeEngine.ledStatus.value == LedStatus.GREEN
-        val isPaused = bridgeEngine.isPaused.value
-        val settings = settingsRepository.settingsState.value
-        val nfcEnabled = (nfcAdapter?.isEnabled == true)
-        val shouldRead = hasProfile && isConnected && !isPaused && nfcEnabled && (isActivityResumed || settings.readWhenMinimized)
-
-        if (shouldRead) {
-            nfcManager.enableReaderMode(this, nfcAdapter)
-        } else {
-            nfcManager.disableReaderMode(this, nfcAdapter)
-        }
+        BridgeSessionHolder.syncNfcSession(
+            activity = this,
+            nfcAdapter = nfcAdapter,
+            isActivityResumed = isActivityResumed,
+            readWhenMinimized = settingsRepository.settingsState.value.readWhenMinimized
+        )
     }
 
     private val nfcStateReceiver = object : BroadcastReceiver() {
@@ -174,14 +167,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         settingsRepository = SettingsRepository(this)
-        val profileRepository = PcProfileRepository(this)
-        bridgeEngine = BridgeEngine(
-            nfcManager = nfcManager,
-            transport = usbTransport,
-            profileRepository = profileRepository,
-            context = this
-        )
-        bridgeEngine.start()
+        bridgeEngine = BridgeSessionHolder.getOrCreateEngine(this)
+        nfcManager = bridgeEngine.nfcManager
 
         val isAvailable = (nfcAdapter != null)
         val isEnabled = (nfcAdapter?.isEnabled == true)
@@ -216,8 +203,7 @@ class MainActivity : ComponentActivity() {
                 if (settingsState.autoReconnect) {
                     val active = bridgeEngine.profileRepository.activeProfile.value
                     if (active != null && active.transportType != TransportType.USB) {
-                        bridgeEngine.switchTransport(bridgeEngine.tcpTransport)
-                        bridgeEngine.connect(active.lastUsedEndpoint, active.lastPort)
+                        bridgeEngine.connectToProfile(active)
                     }
                 }
             }
@@ -448,7 +434,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        bridgeEngine.stop()
+        if (isFinishing) {
+            BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
+            bridgeEngine.stop()
+        }
     }
 }
 

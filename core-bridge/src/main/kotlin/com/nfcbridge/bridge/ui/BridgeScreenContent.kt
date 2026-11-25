@@ -124,6 +124,9 @@ fun BridgeScreenContent(
     val isInspection = androidx.compose.ui.platform.LocalInspectionMode.current
     val context = androidx.compose.ui.platform.LocalContext.current
 
+    // En Modo Reposo, bloquear el botón/gesto atrás del sistema para exigir desbloqueo hasta el objetivo
+    BackHandler(enabled = showSleepMode) { }
+
     // Control de gestos de retroceso en la pantalla principal (Doble tap para salir)
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
     BackHandler(enabled = !showSettings && !showSleepMode && !showPairingSheet && !showComputersSheet && !showTcpPairingSheet && !showBluetoothPairingSheet) {
@@ -156,8 +159,10 @@ fun BridgeScreenContent(
         if (settingsState.activateOnFaceDown && canUseSleepMode) {
             androidx.compose.runtime.DisposableEffect(lifecycleOwner, context, canUseSleepMode) {
                 val detector = com.nfcbridge.bridge.sensor.FaceDownDetector(context) { isFaceDown ->
-                    haptics.performSleepToggle()
-                    showSleepMode = isFaceDown
+                    if (isFaceDown && !showSleepMode) {
+                        haptics.performSleepToggle()
+                        showSleepMode = true
+                    }
                 }
 
                 val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->

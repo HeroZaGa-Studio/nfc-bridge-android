@@ -40,7 +40,7 @@
     <string name="sleep_mode_active_notice">Sleep Mode Active</string>
     <string name="sleep_mode_unlock_hint">Double-tap to unlock screen</string>
     <string name="sleep_mode_face_down_hint">Place phone face down on the table to activate auto sleep.</string>
-    <string name="sleep_swipe_unlock">Swipe up lock to unlock</string>
+    <string name="sleep_swipe_unlock">Drag the lock up to the unlock icon</string>
     <string name="sleep_or_flip">or place phone face up</string>
 
     <!-- USB Priority & Details -->
