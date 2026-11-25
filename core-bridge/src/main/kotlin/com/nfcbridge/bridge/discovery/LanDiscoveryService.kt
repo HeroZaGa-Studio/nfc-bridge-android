@@ -94,7 +94,7 @@ class LanDiscoveryService(
 
                 val broadcastAddresses = getBroadcastAddresses()
                 val pingBytes = PING_PAYLOAD.toByteArray(Charsets.UTF_8)
-                val startTime = System.currentTimeMillis()
+                var lastPingSentNs = System.nanoTime()
 
                 // 1. Enviar datagramas de broadcast a todas las subredes detectadas
                 for (bcast in broadcastAddresses) {
@@ -133,7 +133,8 @@ class LanDiscoveryService(
                         socket.receive(packet)
                         val text = String(packet.data, 0, packet.length, Charsets.UTF_8).trim()
                         val sourceIp = packet.address.hostAddress ?: continue
-                        val latency = (System.currentTimeMillis() - startTime).coerceAtLeast(1L)
+                        val latency = ((System.nanoTime() - lastPingSentNs) / 1_000_000L)
+                            .coerceIn(1L, 9_999L)
 
                         if (text.startsWith("{") && text.endsWith("}")) {
                             try {
@@ -176,8 +177,9 @@ class LanDiscoveryService(
                             }
                         }
                     } catch (_: java.net.SocketTimeoutException) {
-                        // Timeout de lectura por ciclo, reintentar broadcast suave
+                        // Timeout de lectura por ciclo, reintentar broadcast suave con marca de tiempo fresca
                         if (System.currentTimeMillis() + 1000 < deadline) {
+                            lastPingSentNs = System.nanoTime()
                             for (bcast in broadcastAddresses) {
                                 try {
                                     val packet = DatagramPacket(pingBytes, pingBytes.size, bcast, DISCOVERY_PORT)

@@ -51,7 +51,7 @@
     <string name="usb_priority_disable_action">Desactivar prioridad USB</string>
     <string name="usb_priority_release_action">Desactivar puente USB</string>
     <string name="usb_priority_release_hint">Libera el cable para transferir archivos o usar otro perfil en tu PC</string>
-    <string name="usb_cable_latency">Cable USB • &lt;1 ms</string>
+    <string name="usb_cable_latency">Cable USB</string>
 
     <!-- Estados de Pantalla del Lector NFC -->
     <string name="nfc_reader_active">Lector NFC activo</string>
@@ -329,9 +329,9 @@
     <string name="transport_desc_usb">Cable USB</string>
     <string name="transport_desc_bluetooth">Bluetooth</string>
     <string name="transport_desc_wifi_direct">Wi-Fi Direct</string>
-    <string name="transport_status_bluetooth">Bluetooth • 12 ms</string>
-    <string name="transport_status_wifi_direct">Wi-Fi Direct • 2 ms</string>
-    <string name="transport_status_tcp">TCP Red Local • 4 ms</string>
+    <string name="transport_status_bluetooth">Bluetooth</string>
+    <string name="transport_status_wifi_direct">Wi-Fi Direct</string>
+    <string name="transport_status_tcp">TCP Red Local</string>
 
     <string name="sleep_pure_black_oled">Pantalla negro absoluto</string>
     <string name="sleep_pure_black_oled_desc">Oculta todo indicador visual en reposo para máximo ahorro en paneles AMOLED</string>

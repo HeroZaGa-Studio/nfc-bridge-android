@@ -178,4 +178,30 @@ class BridgeEngineTest {
         assertThat(engine.profileRepository.activeProfile.value?.name).isEqualTo("Living Room PC")
         assertThat(engine.profileRepository.activeProfile.value?.id).isEqualTo("A1B2-C3D4-E5F6")
     }
+
+    @Test
+    fun `when HELLO_ACK arrives liveLatencyMs is measured and resets on disconnect`() = testScope.runTest {
+        val fakeTransport = FakeBridgeTransport()
+        val nfcManager = NfcReaderManager(scope = this)
+        val engine = BridgeEngine(nfcManager, fakeTransport, scope = this)
+
+        engine.start()
+        assertThat(engine.liveLatencyMs.value).isNull()
+
+        fakeTransport._state.value = ConnectionState.Connected("192.168.15.3:45362")
+        fakeTransport._incoming.emit(
+            NfcBridgeFrame(
+                type = MessageType.HELLO_ACK,
+                sequenceId = 1,
+                payload = """{"pc_name":"HECTOR-MASTER","status":"ready"}""".toByteArray(Charsets.UTF_8)
+            )
+        )
+
+        assertThat(engine.liveLatencyMs.value).isAtLeast(1L)
+
+        engine.disconnect()
+        assertThat(engine.liveLatencyMs.value).isNull()
+
+        engine.stop()
+    }
 }

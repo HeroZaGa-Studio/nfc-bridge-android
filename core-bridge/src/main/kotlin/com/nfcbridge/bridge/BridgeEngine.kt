@@ -62,6 +62,9 @@ class BridgeEngine(
     private val _isTagPresent = MutableStateFlow(false)
     val isTagPresent: StateFlow<Boolean> = _isTagPresent.asStateFlow()
 
+    private val _liveLatencyMs = MutableStateFlow<Long?>(null)
+    val liveLatencyMs: StateFlow<Long?> = _liveLatencyMs.asStateFlow()
+
     val tcpTransport: TcpBridgeTransport by lazy {
         (transport as? TcpBridgeTransport) ?: TcpBridgeTransport(scope = scope)
     }
@@ -82,9 +85,23 @@ class BridgeEngine(
     @Volatile
     var soundConfirmation: Boolean = true
 
+    private val hapticHelper by lazy {
+        context?.let { com.nfcbridge.bridge.sensor.HapticFeedbackHelper(it) }
+    }
+
     private var tagJob: Job? = null
     private var incomingFramesJob: Job? = null
     private var connectionJob: Job? = null
+    private var latencyJob: Job? = null
+
+    @Volatile
+    private var helloSentNs: Long = 0L
+
+    @Volatile
+    private var pendingPingSeq: Short? = null
+
+    @Volatile
+    private var pendingPingSentNs: Long = 0L
 
     fun ensureStarted() {
         if (connectionJob?.isActive != true || incomingFramesJob?.isActive != true || tagJob?.isActive != true) {
@@ -157,6 +174,7 @@ class BridgeEngine(
 
     fun disconnect() {
         context?.let { BridgeSessionHolder.setBackgroundDispatchEnabled(it, false) }
+        stopLatencyProbe()
         scope.launch {
             _isTagPresent.value = false
             transport.disconnect()
@@ -167,6 +185,7 @@ class BridgeEngine(
     }
 
     fun start() {
+        stopLatencyProbe()
         tagJob?.cancel()
         incomingFramesJob?.cancel()
         connectionJob?.cancel()
@@ -187,6 +206,7 @@ class BridgeEngine(
                         profileRepository.updateActiveStatus(LedState.PAUSED)
                     }
                     is ConnectionState.Disconnected -> {
+                        stopLatencyProbe()
                         val wasConnected = _ledStatus.value == LedStatus.GREEN
                         _ledStatus.value = if (wasConnected) LedStatus.AMBER else LedStatus.RED
                         profileRepository.updateActiveStatus(
@@ -194,6 +214,7 @@ class BridgeEngine(
                         )
                     }
                     is ConnectionState.Error -> {
+                        stopLatencyProbe()
                         _ledStatus.value = LedStatus.RED
                         profileRepository.updateActiveStatus(LedState.DISCONNECTED)
                     }
@@ -209,8 +230,7 @@ class BridgeEngine(
                 when (event) {
                     is NfcTagEvent.Attached -> {
                         _isTagPresent.value = true
-                        if (context != null) {
-                            val haptics = com.nfcbridge.bridge.sensor.HapticFeedbackHelper(context)
+                        hapticHelper?.let { haptics ->
                             if (vibrateOnTag) haptics.performTagDetected()
                             if (soundConfirmation) haptics.playConfirmationSound()
                         }
@@ -248,6 +268,7 @@ class BridgeEngine(
 
     fun stop() {
         context?.let { BridgeSessionHolder.setBackgroundDispatchEnabled(it, false) }
+        stopLatencyProbe()
         _isTagPresent.value = false
         tagJob?.cancel()
         incomingFramesJob?.cancel()
@@ -272,6 +293,7 @@ class BridgeEngine(
      * Libera el cable USB para transferir archivos (MTP) y desbloquea el cambio a perfiles inalámbricos.
      */
     fun releaseUsbBridge() {
+        stopLatencyProbe()
         scope.launch {
             _isTagPresent.value = false
             if (transport is UsbBridgeTransport) {
@@ -306,10 +328,11 @@ class BridgeEngine(
 
                 when (result) {
                     is TransceiveResult.Success -> {
-                        if (isWriteCommand(commandData) && context != null) {
-                            val haptics = com.nfcbridge.bridge.sensor.HapticFeedbackHelper(context)
-                            if (vibrateOnTag) haptics.performTagDetected()
-                            if (soundConfirmation) haptics.playConfirmationSound()
+                        if (isWriteCommand(commandData)) {
+                            hapticHelper?.let { haptics ->
+                                if (vibrateOnTag) haptics.performTagDetected()
+                                if (soundConfirmation) haptics.playConfirmationSound()
+                            }
                         }
                         sendTransceiveResponse(frame.sequenceId, TransceiveStatus.SUCCESS, result.response)
                     }
@@ -325,9 +348,12 @@ class BridgeEngine(
                 }
             }
             MessageType.HELLO_ACK -> {
+                if (helloSentNs > 0L) {
+                    _liveLatencyMs.value = ((System.nanoTime() - helloSentNs) / 1_000_000L).coerceAtLeast(1L)
+                }
                 // Handshake bidireccional confirmado: extraer nombre de la PC del payload
                 val payloadStr = frame.payload.toString(Charsets.UTF_8)
-                val pcName = Regex(""""pc_name"\s*:\s*"([^"]+)"""")
+                val pcName = PC_NAME_REGEX
                     .find(payloadStr)
                     ?.groupValues
                     ?.getOrNull(1)
@@ -341,6 +367,7 @@ class BridgeEngine(
                 profileRepository.updateActiveStatus(
                     if (_isPaused.value) LedState.PAUSED else LedState.CONNECTED
                 )
+                startLatencyProbeLoop()
             }
             MessageType.HEARTBEAT -> {
                 // Responder con HEARTBEAT_ACK reflejando el mismo sequenceId
@@ -350,18 +377,61 @@ class BridgeEngine(
                 )
                 transport.sendFrame(ack)
             }
+            MessageType.HEARTBEAT_ACK -> {
+                if (pendingPingSeq == frame.sequenceId && pendingPingSentNs > 0L) {
+                    val rtt = ((System.nanoTime() - pendingPingSentNs) / 1_000_000L).coerceAtLeast(1L)
+                    _liveLatencyMs.value = rtt
+                    pendingPingSeq = null
+                }
+            }
             else -> {
                 // Otros mensajes de control
             }
         }
     }
 
+    private fun startLatencyProbeLoop() {
+        latencyJob?.cancel()
+        latencyJob = scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(LATENCY_PROBE_INTERVAL_MS)
+                if (_connectionState.value is ConnectionState.Connected) {
+                    val seq = nextSeq()
+                    pendingPingSeq = seq
+                    pendingPingSentNs = System.nanoTime()
+                    transport.sendFrame(
+                        NfcBridgeFrame(
+                            type = MessageType.HEARTBEAT,
+                            sequenceId = seq
+                        )
+                    )
+                } else {
+                    break
+                }
+            }
+        }
+    }
+
+    private fun stopLatencyProbe() {
+        latencyJob?.cancel()
+        latencyJob = null
+        pendingPingSeq = null
+        helloSentNs = 0L
+        _liveLatencyMs.value = null
+    }
+
     private suspend fun sendHello() {
+        helloSentNs = System.nanoTime()
         val hello = NfcBridgeFrame(
             type = MessageType.HELLO_SYN,
             sequenceId = nextSeq()
         )
         transport.sendFrame(hello)
+    }
+
+    companion object {
+        private const val LATENCY_PROBE_INTERVAL_MS = 5_000L
+        private val PC_NAME_REGEX = Regex(""""pc_name"\s*:\s*"([^"]+)"""")
     }
 
     private suspend fun sendTransceiveResponse(seq: Short, status: TransceiveStatus, data: ByteArray) {

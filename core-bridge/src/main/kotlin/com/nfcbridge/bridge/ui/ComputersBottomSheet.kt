@@ -1,18 +1,10 @@
 package com.nfcbridge.bridge.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,14 +13,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -59,6 +49,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,14 +57,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.R
@@ -84,6 +88,7 @@ import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
+import kotlin.math.roundToInt
 
 /**
  * BottomSheet con la lista de computadoras guardadas.
@@ -140,45 +145,11 @@ fun ComputersBottomSheet(
                     .padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Cabecera: Título "Mis computadoras" + Botón morphing "Agregar PC" <-> "X" en modo edición
-                val headerBtnBg by animateColorAsState(
-                    targetValue = if (isEditMode) NfcTheme.colors.surfaceElevated else NfcTheme.colors.accent,
-                    animationSpec = tween(260),
-                    label = "ComputersHeaderBtnBg"
-                )
-                val headerBtnFg by animateColorAsState(
-                    targetValue = if (isEditMode) NfcTheme.colors.textPrimary else NfcTheme.colors.onAccent,
-                    animationSpec = tween(260),
-                    label = "ComputersHeaderBtnFg"
-                )
-                val headerBtnBorder by animateColorAsState(
-                    targetValue = if (isEditMode) NfcTheme.colors.outlineGhost else NfcTheme.colors.accent,
-                    animationSpec = tween(260),
-                    label = "ComputersHeaderBtnBorder"
-                )
-                val headerIconRotation by animateFloatAsState(
-                    targetValue = if (isEditMode) 135f else 0f,
-                    animationSpec = spring(
-                        dampingRatio = 0.72f,
-                        stiffness = Spring.StiffnessMediumLow
-                    ),
-                    label = "ComputersHeaderIconRotation"
-                )
-                val headerIconSize by animateDpAsState(
-                    targetValue = if (isEditMode) 20.dp else 17.dp,
-                    animationSpec = spring(
-                        dampingRatio = 0.8f,
-                        stiffness = Spring.StiffnessMedium
-                    ),
-                    label = "ComputersHeaderIconSize"
-                )
-                val headerBtnPad by animateDpAsState(
-                    targetValue = if (isEditMode) 10.dp else 16.dp,
-                    animationSpec = spring(
-                        dampingRatio = 0.78f,
-                        stiffness = Spring.StiffnessMediumLow
-                    ),
-                    label = "ComputersHeaderBtnPad"
+                // Cabecera: Título "Mis computadoras" + Botón morphing "Agregar PC" <-> "X" (120Hz GPU/Draw-only)
+                val morphProgressState = animateFloatAsState(
+                    targetValue = if (isEditMode) 1f else 0f,
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    label = "ComputersHeaderMorph"
                 )
 
                 Row(
@@ -193,75 +164,17 @@ fun ComputersBottomSheet(
                         fontWeight = FontWeight.SemiBold
                     )
 
-                    Surface(
-                        shape = RoundedCornerShape(9999.dp),
-                        color = headerBtnBg,
-                        border = BorderStroke(1.dp, headerBtnBorder),
-                        modifier = Modifier
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(9999.dp))
-                            .animateContentSize(
-                                animationSpec = spring(
-                                    dampingRatio = 0.78f,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            )
-                            .clickable {
-                                if (isEditMode) {
-                                    isEditMode = false
-                                } else {
-                                    onAddPcClick()
-                                }
-                            }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .height(40.dp)
-                                .padding(horizontal = headerBtnPad)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = stringResource(
-                                    if (isEditMode) R.string.computers_exit_edit_mode else R.string.computers_add_pc
-                                ),
-                                tint = headerBtnFg,
-                                modifier = Modifier
-                                    .size(headerIconSize)
-                                    .rotate(headerIconRotation)
-                            )
-
-                            AnimatedVisibility(
-                                visible = !isEditMode,
-                                enter = expandHorizontally(
-                                    expandFrom = Alignment.Start,
-                                    animationSpec = spring(
-                                        dampingRatio = 0.8f,
-                                        stiffness = Spring.StiffnessMediumLow
-                                    )
-                                ) + fadeIn(tween(180)),
-                                exit = shrinkHorizontally(
-                                    shrinkTowards = Alignment.Start,
-                                    animationSpec = spring(
-                                        dampingRatio = 0.85f,
-                                        stiffness = Spring.StiffnessMedium
-                                    )
-                                ) + fadeOut(tween(130))
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = stringResource(R.string.computers_add_pc),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = headerBtnFg,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
+                    MorphingAddOrExitButton(
+                        isEditMode = isEditMode,
+                        morphProgress = morphProgressState,
+                        onClick = {
+                            if (isEditMode) {
+                                isEditMode = false
+                            } else {
+                                onAddPcClick()
                             }
                         }
-                    }
+                    )
                 }
 
                 // Lista de computadoras guardadas
@@ -292,7 +205,11 @@ fun ComputersBottomSheet(
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(profiles, key = { it.id }) { pc ->
+                        items(
+                            items = profiles,
+                            key = { it.id },
+                            contentType = { "pc_profile_item" }
+                        ) { pc ->
                             val isSelected = pc.id == activeProfileId
                             val ledColor = when (pc.status) {
                                 LedState.CONNECTED -> LedGreen
@@ -531,6 +448,117 @@ fun ComputersBottomSheet(
                     )
                 }
             }
+        )
+    }
+}
+
+/**
+ * Botón morphing de alta eficiencia (cero recomposición por fotograma) que transforma
+ * suavemente la píldora "+ Agregar PC" en un botón circular "×" para salir del modo edición.
+ */
+@Composable
+private fun MorphingAddOrExitButton(
+    isEditMode: Boolean,
+    morphProgress: State<Float>,
+    onClick: () -> Unit
+) {
+    val addLabel = stringResource(R.string.computers_add_pc)
+    val exitDesc = stringResource(R.string.computers_exit_edit_mode)
+    val labelStyle = MaterialTheme.typography.labelMedium
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+
+    val labelWidthPx = remember(addLabel, labelStyle) {
+        textMeasurer.measure(addLabel, style = labelStyle).size.width
+    }
+    val pillHeightPx = with(density) { 40.dp.roundToPx() }
+    val expandedWidthPx = with(density) {
+        (16.dp.toPx() + 17.dp.toPx() + 5.dp.toPx() + labelWidthPx + 16.dp.toPx()).roundToInt()
+    }
+
+    val accentColor = NfcTheme.colors.accent
+    val onAccentColor = NfcTheme.colors.onAccent
+    val elevatedColor = NfcTheme.colors.surfaceElevated
+    val textPrimaryColor = NfcTheme.colors.textPrimary
+    val outlineColor = NfcTheme.colors.outlineGhost
+    val addPainter = rememberVectorPainter(Icons.Default.Add)
+
+    Box(
+        modifier = Modifier
+            .height(40.dp)
+            .semantics {
+                contentDescription = if (isEditMode) exitDesc else addLabel
+            }
+            .layout { measurable, constraints ->
+                val p = morphProgress.value
+                val w = lerp(expandedWidthPx, pillHeightPx, p)
+                val placeable = measurable.measure(
+                    constraints.copy(
+                        minWidth = w,
+                        maxWidth = w,
+                        minHeight = pillHeightPx,
+                        maxHeight = pillHeightPx
+                    )
+                )
+                layout(w, pillHeightPx) {
+                    placeable.placeRelative(0, 0)
+                }
+            }
+            .clip(CircleShape)
+            .drawBehind {
+                val p = morphProgress.value
+                val bg = lerp(accentColor, elevatedColor, p)
+                val brd = lerp(accentColor, outlineColor, p)
+                val radius = size.height / 2f
+                drawRoundRect(
+                    color = bg,
+                    cornerRadius = CornerRadius(radius, radius)
+                )
+                drawRoundRect(
+                    color = brd,
+                    cornerRadius = CornerRadius(radius, radius),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+            .clickable(role = Role.Button, onClick = onClick)
+    ) {
+        Canvas(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .size(20.dp)
+                .graphicsLayer {
+                    val p = morphProgress.value
+                    val startX = 14.5.dp.toPx()
+                    val endX = 10.dp.toPx()
+                    translationX = startX + (endX - startX) * p
+                    rotationZ = 135f * p
+                    val scale = 0.85f + 0.15f * p
+                    scaleX = scale
+                    scaleY = scale
+                }
+        ) {
+            val iconColor = lerp(onAccentColor, textPrimaryColor, morphProgress.value)
+            with(addPainter) {
+                draw(
+                    size = size,
+                    colorFilter = ColorFilter.tint(iconColor)
+                )
+            }
+        }
+
+        Text(
+            text = addLabel,
+            style = labelStyle,
+            color = onAccentColor,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .graphicsLayer {
+                    val p = morphProgress.value
+                    translationX = (16.dp + 17.dp + 5.dp).toPx() - 8.dp.toPx() * p
+                    alpha = (1f - p * 2.5f).coerceIn(0f, 1f)
+                }
         )
     }
 }

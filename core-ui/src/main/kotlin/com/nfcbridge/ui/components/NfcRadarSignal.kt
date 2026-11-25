@@ -3,12 +3,13 @@ package com.nfcbridge.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -17,18 +18,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,18 +71,18 @@ fun NfcRadarSignal(
         label = "RadarColorAnimation"
     )
 
-    val tagPulseScale by androidx.compose.animation.core.animateFloatAsState(
+    val tagPulseScale = animateFloatAsState(
         targetValue = if (isTagPresent) 1.15f else 1.0f,
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-            stiffness = androidx.compose.animation.core.Spring.StiffnessLow
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
         ),
         label = "TagDetectedPulse"
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "RadarPulseTransition")
-
-    val pulseScale1 by if (isActive && !isPaused) {
+    val isPulsing = isActive && !isPaused
+    val pulseScale1 = if (isPulsing) {
+        val infiniteTransition = rememberInfiniteTransition(label = "RadarPulseTransition")
         infiniteTransition.animateFloat(
             initialValue = 1.0f,
             targetValue = 1.25f,
@@ -91,11 +93,12 @@ fun NfcRadarSignal(
             label = "RingPulse1"
         )
     } else {
-        androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1.0f) }
+        remember { mutableFloatStateOf(1.0f) }
     }
 
-    val pulseScale2 by if (isActive && !isPaused) {
-        infiniteTransition.animateFloat(
+    val pulseScale2 = if (isPulsing) {
+        val infiniteTransition2 = rememberInfiniteTransition(label = "RadarPulseTransition2")
+        infiniteTransition2.animateFloat(
             initialValue = 1.15f,
             targetValue = 1.45f,
             animationSpec = infiniteRepeatable(
@@ -105,7 +108,7 @@ fun NfcRadarSignal(
             label = "RingPulse2"
         )
     } else {
-        androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1.15f) }
+        remember { mutableFloatStateOf(1.15f) }
     }
 
     Column(
@@ -113,66 +116,57 @@ fun NfcRadarSignal(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(baseSize * 1.5f),
+            modifier = Modifier
+                .size(baseSize * 1.5f)
+                .drawBehind {
+                    val baseRadius = baseSize.toPx() / 2f
+                    val color = activeColor
+                    val presentBoost = if (isTagPresent) 1.08f else 1.0f
+                    val outerBoost = if (isTagPresent) 1.12f else 1.0f
+
+                    if (isPulsing) {
+                        // Anillo exterior 2 (dibujado en fase Draw sin recomposición ni re-layout)
+                        drawCircle(
+                            color = color.copy(alpha = if (isTagPresent) 0.35f else 0.15f),
+                            radius = baseRadius * pulseScale2.value * outerBoost,
+                            style = Stroke(width = (if (isTagPresent) 2.dp else 1.dp).toPx())
+                        )
+                        // Anillo exterior 1
+                        drawCircle(
+                            color = color.copy(alpha = if (isTagPresent) 0.55f else 0.30f),
+                            radius = baseRadius * pulseScale1.value * presentBoost,
+                            style = Stroke(width = (if (isTagPresent) 2.5.dp else 1.5.dp).toPx())
+                        )
+                    }
+
+                    // Núcleo central relleno + borde
+                    val coreRadius = baseRadius * tagPulseScale.value
+                    drawCircle(
+                        color = color.copy(alpha = if (isTagPresent) 0.22f else 0.12f),
+                        radius = coreRadius
+                    )
+                    drawCircle(
+                        color = color.copy(alpha = if (isTagPresent) 0.90f else 0.60f),
+                        radius = coreRadius,
+                        style = Stroke(width = (if (isTagPresent) 3.dp else 2.dp).toPx())
+                    )
+                },
             contentAlignment = Alignment.Center
         ) {
-            // Anillo exterior difuso 2 (respiración / pulso de tarjeta)
-            if (isActive && !isPaused) {
-                Box(
-                    modifier = Modifier
-                        .size(baseSize * pulseScale2 * (if (isTagPresent) 1.12f else 1.0f))
-                        .clip(CircleShape)
-                        .border(
-                            if (isTagPresent) 2.dp else 1.dp,
-                            activeColor.copy(alpha = if (isTagPresent) 0.35f else 0.15f),
-                            CircleShape
-                        )
-                )
-            }
-
-            // Anillo exterior difuso 1 (respiración / pulso de tarjeta)
-            if (isActive && !isPaused) {
-                Box(
-                    modifier = Modifier
-                        .size(baseSize * pulseScale1 * (if (isTagPresent) 1.08f else 1.0f))
-                        .clip(CircleShape)
-                        .border(
-                            if (isTagPresent) 2.5.dp else 1.5.dp,
-                            activeColor.copy(alpha = if (isTagPresent) 0.55f else 0.30f),
-                            CircleShape
-                        )
-                )
-            }
-
-            // Núcleo central con icono rectangular NFC (o nfc_off si está desactivado)
-            Box(
+            Icon(
+                painter = painterResource(
+                    if (!isNfcEnabled) R.drawable.ic_symbols_nfc_off else R.drawable.ic_symbols_nfc
+                ),
+                contentDescription = null,
+                tint = activeColor,
                 modifier = Modifier
-                    .size(baseSize * tagPulseScale)
-                    .clip(CircleShape)
-                    .background(activeColor.copy(alpha = if (isTagPresent) 0.22f else 0.12f))
-                    .border(
-                        if (isTagPresent) 3.dp else 2.dp,
-                        activeColor.copy(alpha = if (isTagPresent) 0.90f else 0.60f),
-                        CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (!isNfcEnabled) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_symbols_nfc_off),
-                        contentDescription = null,
-                        tint = activeColor,
-                        modifier = Modifier.size(baseSize * 0.45f)
-                    )
-                } else {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_symbols_nfc),
-                        contentDescription = null,
-                        tint = activeColor,
-                        modifier = Modifier.size(baseSize * 0.45f)
-                    )
-                }
-            }
+                    .size(baseSize * 0.45f)
+                    .graphicsLayer {
+                        val s = tagPulseScale.value
+                        scaleX = s
+                        scaleY = s
+                    }
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))

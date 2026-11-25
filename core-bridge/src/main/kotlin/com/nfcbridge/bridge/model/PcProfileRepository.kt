@@ -61,13 +61,13 @@ class PcProfileRepository(context: Context? = null) {
     }
 
     private fun deserializeProfile(json: String): PcProfile? {
-        val id = Regex(""""id"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.getOrNull(1) ?: return null
-        val name = Regex(""""name"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.getOrNull(1) ?: "PC"
-        val osTypeStr = Regex(""""osType"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.getOrNull(1) ?: "WINDOWS"
-        val endpoint = Regex(""""endpoint"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.getOrNull(1) ?: "127.0.0.1"
-        val port = Regex(""""port"\s*:\s*(\d+)""").find(json)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 45362
-        val transportStr = Regex(""""transport"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.getOrNull(1) ?: "TCP"
-        val isCustomName = Regex(""""customName"\s*:\s*(true|false)""").find(json)?.groupValues?.getOrNull(1)?.toBoolean() ?: false
+        val id = ID_REGEX.find(json)?.groupValues?.getOrNull(1) ?: return null
+        val name = NAME_REGEX.find(json)?.groupValues?.getOrNull(1) ?: "PC"
+        val osTypeStr = OS_REGEX.find(json)?.groupValues?.getOrNull(1) ?: "WINDOWS"
+        val endpoint = ENDPOINT_REGEX.find(json)?.groupValues?.getOrNull(1) ?: "127.0.0.1"
+        val port = PORT_REGEX.find(json)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 45362
+        val transportStr = TRANSPORT_REGEX.find(json)?.groupValues?.getOrNull(1) ?: "TCP"
+        val isCustomName = CUSTOM_NAME_REGEX.find(json)?.groupValues?.getOrNull(1)?.toBoolean() ?: false
 
         val osType = try { OsType.valueOf(osTypeStr) } catch (_: Exception) { OsType.WINDOWS }
         val transport = try { TransportType.valueOf(transportStr) } catch (_: Exception) { TransportType.TCP }
@@ -222,6 +222,14 @@ class PcProfileRepository(context: Context? = null) {
     }
 
     companion object {
+        private val ID_REGEX = Regex(""""id"\s*:\s*"([^"]+)"""")
+        private val NAME_REGEX = Regex(""""name"\s*:\s*"([^"]+)"""")
+        private val OS_REGEX = Regex(""""osType"\s*:\s*"([^"]+)"""")
+        private val ENDPOINT_REGEX = Regex(""""endpoint"\s*:\s*"([^"]+)"""")
+        private val PORT_REGEX = Regex(""""port"\s*:\s*(\d+)"""")
+        private val TRANSPORT_REGEX = Regex(""""transport"\s*:\s*"([^"]+)"""")
+        private val CUSTOM_NAME_REGEX = Regex(""""customName"\s*:\s*(true|false)"""")
+
         val DemoProfile = PcProfile(
             id = "8F4A-29C1-E07B",
             name = "Master PC Race",

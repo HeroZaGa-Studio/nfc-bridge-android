@@ -106,6 +106,7 @@ fun BridgeScreenContent(
     val connectionState by engine.connectionState.collectAsState()
     val ledStatus by engine.ledStatus.collectAsState()
     val isPaused by engine.isPaused.collectAsState()
+    val liveLatencyMs by engine.liveLatencyMs.collectAsState()
 
     val activeProfile by engine.profileRepository.activeProfile.collectAsState()
     val savedProfiles by engine.profileRepository.savedProfiles.collectAsState()
@@ -326,7 +327,7 @@ fun BridgeScreenContent(
                             TransportType.WIFI_DIRECT -> stringResource(R.string.transport_desc_wifi_direct)
                             TransportType.TCP, null -> stringResource(R.string.transport_wifi)
                         },
-                        latencyMs = if (isUsbPrioritized) 1L else 4L,
+                        latencyMs = liveLatencyMs,
                         ledState = ledState,
                         isUsbPrioritized = isUsbPrioritized,
                         onPairClick = { showPairingSheet = true },
@@ -395,13 +396,19 @@ fun BridgeScreenContent(
                                         tint = NfcTheme.colors.accent,
                                         modifier = Modifier.size(16.dp)
                                     )
+                                    val transportLabel = when (activeProfile?.transportType) {
+                                        TransportType.USB -> stringResource(R.string.usb_cable_latency)
+                                        TransportType.BLUETOOTH -> stringResource(R.string.transport_status_bluetooth)
+                                        TransportType.WIFI_DIRECT -> stringResource(R.string.transport_status_wifi_direct)
+                                        TransportType.TCP, null -> stringResource(R.string.transport_status_tcp)
+                                    }
+                                    val pillText = if (liveLatencyMs != null) {
+                                        "$transportLabel • $liveLatencyMs ms"
+                                    } else {
+                                        transportLabel
+                                    }
                                     Text(
-                                        text = when (activeProfile?.transportType) {
-                                            TransportType.USB -> stringResource(R.string.usb_cable_latency)
-                                            TransportType.BLUETOOTH -> stringResource(R.string.transport_status_bluetooth)
-                                            TransportType.WIFI_DIRECT -> stringResource(R.string.transport_status_wifi_direct)
-                                            TransportType.TCP, null -> stringResource(R.string.transport_status_tcp)
-                                        },
+                                        text = pillText,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = NfcTheme.colors.textPrimary
                                     )
