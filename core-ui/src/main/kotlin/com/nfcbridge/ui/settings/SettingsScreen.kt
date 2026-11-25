@@ -86,12 +86,16 @@ fun SettingsScreen(
     var isBgPopupAllowed by remember {
         mutableStateOf(BackgroundPopupPermissionHelper.isBackgroundPopupAllowed(context))
     }
+    var isScreenPinningEnabled by remember {
+        mutableStateOf(ScreenPinningHelper.isScreenPinningEnabled(context))
+    }
 
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner, context) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 isBgPopupAllowed = BackgroundPopupPermissionHelper.isBackgroundPopupAllowed(context)
+                isScreenPinningEnabled = ScreenPinningHelper.isScreenPinningEnabled(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -162,6 +166,10 @@ fun SettingsScreen(
                         },
                         onPureBlackOledChange = {
                             onSettingsChanged(settingsState.copy(pureBlackOled = it))
+                        },
+                        showPinningSetupShortcut = !isScreenPinningEnabled,
+                        onOpenPinningSettingsClick = {
+                            ScreenPinningHelper.openScreenPinningSettings(context)
                         }
                     )
                 }

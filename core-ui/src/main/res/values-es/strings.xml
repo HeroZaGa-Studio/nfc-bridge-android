@@ -441,4 +441,6 @@
     <string name="notification_bg_off">Solo primer plano</string>
     <string name="notification_state_active">Lector NFC activo</string>
     <string name="notification_state_paused">Lector NFC en pausa</string>
+    <string name="sleep_pinning_setup_row_title">Activar \"Fijar aplicación\" en el sistema</string>
+    <string name="sleep_pinning_setup_row_desc">No está activo en tu dispositivo. En HyperOS entra en: Huellas dactilares y bloqueo → Privacidad → Permitir fijar aplicaciones (toca aquí para abrir Ajustes).</string>
 </resources>

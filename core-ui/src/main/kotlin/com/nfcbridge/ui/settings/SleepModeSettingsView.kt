@@ -36,6 +36,8 @@ fun SleepModeSettingsView(
     onDeactivateOnFaceUpChange: (Boolean) -> Unit = {},
     onStrictPinningChange: (Boolean) -> Unit,
     onPureBlackOledChange: (Boolean) -> Unit,
+    showPinningSetupShortcut: Boolean = false,
+    onOpenPinningSettingsClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -118,6 +120,14 @@ fun SleepModeSettingsView(
                         checked = state.strictPinning,
                         onCheckedChange = onStrictPinningChange
                     )
+                    if (showPinningSetupShortcut) {
+                        HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                        SettingsActionRow(
+                            title = stringResource(R.string.sleep_pinning_setup_row_title),
+                            subtitle = stringResource(R.string.sleep_pinning_setup_row_desc),
+                            onClick = onOpenPinningSettingsClick
+                        )
+                    }
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsSwitchRow(
                         title = stringResource(R.string.sleep_pure_black_oled),

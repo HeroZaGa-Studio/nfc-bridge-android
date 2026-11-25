@@ -436,4 +436,6 @@
     <string name="notification_bg_off">Foreground only</string>
     <string name="notification_state_active">NFC reader active</string>
     <string name="notification_state_paused">NFC reader paused</string>
+    <string name="sleep_pinning_setup_row_title">Enable \"App Pinning\" in System Settings</string>
+    <string name="sleep_pinning_setup_row_desc">Disabled on your device. On HyperOS go to: Fingerprints &amp; lock → Privacy → Allow pinning apps (tap to open Settings).</string>
 </resources>
