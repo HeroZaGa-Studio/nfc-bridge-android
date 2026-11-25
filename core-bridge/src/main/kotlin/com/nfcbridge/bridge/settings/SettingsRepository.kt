@@ -52,6 +52,17 @@ class SettingsRepository(private val context: Context) {
         return false
     }
 
+    private fun extractModelHostnameSuffix(): String? {
+        val rawHostname = getSystemProperty("net.hostname")?.trim() ?: return null
+        val modelPrefix = "${Build.MODEL}-"
+        val candidate = when {
+            rawHostname.startsWith(modelPrefix, ignoreCase = true) ->
+                rawHostname.substring(modelPrefix.length).trim()
+            else -> return null
+        }
+        return candidate.takeIf { it.isNotBlank() && !isGenericModel(it) }
+    }
+
     fun detectDeviceName(): String {
         // 1. Settings.Global.DEVICE_NAME (AOSP estándar Android 8+ donde Ajustes > Acerca del teléfono escribe el nombre)
         try {
@@ -65,9 +76,27 @@ class SettingsRepository(private val context: Context) {
             if (!name.isNullOrBlank() && !isGenericModel(name)) return name.trim()
         } catch (_: Exception) {}
 
-        // 3. Propiedad de sistema persistente de Xiaomi/MIUI/HyperOS (persist.sys.device_name)
-        val persistName = getSystemProperty("persist.sys.device_name")
-        if (!persistName.isNullOrBlank() && !isGenericModel(persistName)) return persistName.trim()
+        // 3. Propiedades de Xiaomi / HyperOS:
+        //    - En HyperOS 1 / MIUI (Android 13), `persist.sys.device_name` guarda el nombre completo sin truncar
+        //      y `net.hostname` suele ser `<MODEL>-<nombre>` (a veces truncado a ~20 caracteres).
+        //    - En HyperOS 2 / 3 (Android 15/16), `net.hostname` sigue actualizándose con `<MODEL>-<nombre>`
+        //      cuando cambia "Nombre del dispositivo", aunque `persist.sys.device_name` quede congelado.
+        val persistName = getSystemProperty("persist.sys.device_name")?.trim()
+            ?.takeIf { it.isNotBlank() && !isGenericModel(it) }
+        val hostnameSuffix = extractModelHostnameSuffix()
+
+        if (persistName != null && hostnameSuffix != null) {
+            val compactPersist = persistName.replace(" ", "")
+            val compactHost = hostnameSuffix.replace(" ", "")
+            val persistMatchesHost =
+                compactPersist.startsWith(compactHost, ignoreCase = true) ||
+                    compactHost.startsWith(compactPersist, ignoreCase = true)
+            // Si coinciden (ej. Xiaomi 11: "Héctor Zamu" vs "HéctorZam"), usar el nombre completo sin truncar.
+            // Si difieren (ej. POCO HyperOS 3: "HectorZaGa Pro" congelado vs "Morduuk"), usar `net.hostname`.
+            return if (persistMatchesHost) persistName else hostnameSuffix
+        }
+        if (hostnameSuffix != null) return hostnameSuffix
+        if (persistName != null) return persistName
 
         // 4. BluetoothAdapter local name (nombre en vivo configurado en Ajustes de Bluetooth)
         try {
