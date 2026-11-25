@@ -4,10 +4,10 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-val nfcVersionCode = rootProject.extra["nfcVersionCode"] as Int
-val nfcVersionName = rootProject.extra["nfcVersionName"] as String
+val nfcVersionCode = rootProject.extra["nfcLiteVersionCode"] as Int
+val nfcVersionName = rootProject.extra["nfcLiteVersionName"] as String
 val nfcPreReleaseSuffix = rootProject.extra["nfcPreReleaseSuffix"] as String
-val nfcBuildId = rootProject.extra["nfcBuildId"] as String
+val nfcBuildId = rootProject.extra["nfcLiteBuildId"] as String
 
 android {
     namespace = "com.nfcbridge.lite"
@@ -69,14 +69,14 @@ android {
 // Configuración de versión única y nombre de APK (<app>-<version>-<abi>) para cada split ABI
 val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
 @Suppress("UNCHECKED_CAST")
-val formatNfcApkFileName = rootProject.extra["formatNfcApkFileName"] as (String, String?, String) -> String
+val formatNfcApkFileName = rootProject.extra["formatNfcApkFileName"] as (String, String, String?, String) -> String
 android.applicationVariants.all {
     val variantBuildType = buildType.name
     outputs.map { it as com.android.build.gradle.internal.api.ApkVariantOutputImpl }.forEach { output ->
         val abi = output.getFilter(com.android.build.OutputFile.ABI)
         val abiMultiplier = abiCodes[abi] ?: 0
         output.versionCodeOverride = (android.defaultConfig.versionCode ?: 1) * 10 + abiMultiplier
-        output.outputFileName = formatNfcApkFileName("nfc-bridge-lite", abi, variantBuildType)
+        output.outputFileName = formatNfcApkFileName("nfc-bridge-lite", nfcVersionName, abi, variantBuildType)
     }
 }
 

@@ -11,8 +11,26 @@ val versionProps = Properties().apply {
     }
 }
 
-val nfcVersionName: String = (versionProps.getProperty("VERSION_NAME") ?: "0.1.1").trim()
-val nfcVersionCode: Int = (versionProps.getProperty("VERSION_CODE") ?: "111").trim().toIntOrNull() ?: 111
+val nfcLiteVersionName: String = (
+    versionProps.getProperty("LITE_VERSION_NAME")
+        ?: versionProps.getProperty("VERSION_NAME")
+        ?: "0.1.1"
+    ).trim()
+val nfcLiteVersionCode: Int = (
+    versionProps.getProperty("LITE_VERSION_CODE")
+        ?: versionProps.getProperty("VERSION_CODE")
+        ?: "111"
+    ).trim().toIntOrNull() ?: 111
+val nfcToolsVersionName: String = (
+    versionProps.getProperty("TOOLS_VERSION_NAME")
+        ?: versionProps.getProperty("VERSION_NAME")
+        ?: "0.1.1"
+    ).trim()
+val nfcToolsVersionCode: Int = (
+    versionProps.getProperty("TOOLS_VERSION_CODE")
+        ?: versionProps.getProperty("VERSION_CODE")
+        ?: "111"
+    ).trim().toIntOrNull() ?: 111
 val nfcPreReleaseSuffix: String = (versionProps.getProperty("PRE_RELEASE_SUFFIX") ?: "").trim()
 
 val nfcGitSha: String = try {
@@ -28,20 +46,25 @@ val nfcGitSha: String = try {
 }
 
 val nfcBuildTimestamp: String = SimpleDateFormat("yyMMddHHmmss", Locale.US).format(Date())
-val nfcBuildId: String = (
+val customBuildId: String? = (
     providers.gradleProperty("nfc.buildId").orNull
         ?: System.getenv("NFC_BRIDGE_BUILD_ID")
-        ?: "b$nfcVersionCode-$nfcGitSha-$nfcBuildTimestamp"
-    ).trim()
+    )?.trim()?.takeIf { it.isNotEmpty() }
 
-extra["nfcVersionName"] = nfcVersionName
-extra["nfcVersionCode"] = nfcVersionCode
+val nfcLiteBuildId: String = customBuildId ?: "b$nfcLiteVersionCode-$nfcGitSha-$nfcBuildTimestamp"
+val nfcToolsBuildId: String = customBuildId ?: "b$nfcToolsVersionCode-$nfcGitSha-$nfcBuildTimestamp"
+
+extra["nfcLiteVersionName"] = nfcLiteVersionName
+extra["nfcLiteVersionCode"] = nfcLiteVersionCode
+extra["nfcLiteBuildId"] = nfcLiteBuildId
+extra["nfcToolsVersionName"] = nfcToolsVersionName
+extra["nfcToolsVersionCode"] = nfcToolsVersionCode
+extra["nfcToolsBuildId"] = nfcToolsBuildId
 extra["nfcPreReleaseSuffix"] = nfcPreReleaseSuffix
-extra["nfcBuildId"] = nfcBuildId
-extra["formatNfcApkFileName"] = { appSlug: String, abi: String?, buildTypeName: String ->
+extra["formatNfcApkFileName"] = { appSlug: String, appVersion: String, abi: String?, buildTypeName: String ->
     val abiLabel = abi ?: "universal"
     val suffix = if (buildTypeName == "release") "" else "-$buildTypeName"
-    "$appSlug-$nfcVersionName-$abiLabel$suffix.apk"
+    "$appSlug-$appVersion-$abiLabel$suffix.apk"
 }
 
 plugins {
