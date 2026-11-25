@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -214,10 +215,20 @@ fun BridgeScreenContent(
             engine.soundConfirmation = settingsState.soundConfirmation
         }
 
-        // Mostrar error real de conexión si Bluetooth / TCP / USB falla
+        // Mostrar error real de conexión si Bluetooth / TCP / USB / Relay falla
         androidx.compose.runtime.LaunchedEffect(connectionState) {
             val err = connectionState as? ConnectionState.Error ?: return@LaunchedEffect
             Toast.makeText(context, err.message, Toast.LENGTH_LONG).show()
+        }
+
+        androidx.compose.runtime.LaunchedEffect(engine) {
+            engine.pairingRejectedEvent.collect {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.pairing_error_rejected),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
 
         // Permiso POST_NOTIFICATIONS en tiempo de ejecución (Android 13+) para mostrar la notificación de sesión activa
@@ -374,6 +385,7 @@ fun BridgeScreenContent(
                             TransportType.USB -> stringResource(R.string.transport_desc_usb)
                             TransportType.BLUETOOTH -> stringResource(R.string.transport_desc_bluetooth)
                             TransportType.WIFI_DIRECT -> stringResource(R.string.transport_desc_wifi_direct)
+                            TransportType.RELAY -> stringResource(R.string.transport_desc_relay)
                             TransportType.TCP, null -> stringResource(R.string.transport_wifi)
                         },
                         latencyMs = liveLatencyMs,
@@ -440,6 +452,7 @@ fun BridgeScreenContent(
                                             TransportType.USB -> Icons.Default.Usb
                                             TransportType.BLUETOOTH -> Icons.Default.Bluetooth
                                             TransportType.WIFI_DIRECT -> Icons.Default.WifiTethering
+                                            TransportType.RELAY -> Icons.Default.CloudQueue
                                             TransportType.TCP, null -> Icons.Default.Wifi
                                         },
                                         contentDescription = null,
@@ -450,6 +463,7 @@ fun BridgeScreenContent(
                                         TransportType.USB -> stringResource(R.string.usb_cable_latency)
                                         TransportType.BLUETOOTH -> stringResource(R.string.transport_status_bluetooth)
                                         TransportType.WIFI_DIRECT -> stringResource(R.string.transport_status_wifi_direct)
+                                        TransportType.RELAY -> stringResource(R.string.transport_status_relay)
                                         TransportType.TCP, null -> stringResource(R.string.transport_status_tcp)
                                     }
                                     val pillText = if (liveLatencyMs != null) {
@@ -775,6 +789,10 @@ fun BridgeScreenContent(
                             }
                             TransportType.WIFI_DIRECT -> {
                                 showWifiDirectPairingSheet = true
+                            }
+                            TransportType.RELAY -> {
+                                // El enlace Link único se escanea desde "Escanear código QR" o se abre directamente desde un link nfcbridge://
+                                showPairingSheet = true
                             }
                             TransportType.TCP -> {
                                 showTcpPairingSheet = true

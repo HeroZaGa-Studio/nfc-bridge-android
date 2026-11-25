@@ -56,17 +56,20 @@ class PcProfileRepository(context: Context? = null) {
     }
 
     private fun serializeProfile(p: PcProfile): String {
-        val safeName = p.name.replace("\"", "\\\"")
-        return """{"id":"${p.id}","name":"$safeName","osType":"${p.osType.name}","endpoint":"${p.lastUsedEndpoint}","port":${p.lastPort},"transport":"${p.transportType.name}","customName":${p.isCustomName}}"""
+        val safeName = p.name.replace("\\", "\\\\").replace("\"", "\\\"")
+        val safeEndpoint = p.lastUsedEndpoint.replace("\\", "\\\\").replace("\"", "\\\"")
+        val safeToken = p.tokenPin.replace("\\", "\\\\").replace("\"", "\\\"")
+        return """{"id":"${p.id}","name":"$safeName","osType":"${p.osType.name}","endpoint":"$safeEndpoint","port":${p.lastPort},"transport":"${p.transportType.name}","token":"$safeToken","customName":${p.isCustomName}}"""
     }
 
     private fun deserializeProfile(json: String): PcProfile? {
         val id = ID_REGEX.find(json)?.groupValues?.getOrNull(1) ?: return null
-        val name = NAME_REGEX.find(json)?.groupValues?.getOrNull(1) ?: "PC"
+        val name = NAME_REGEX.find(json)?.groupValues?.getOrNull(1)?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "PC"
         val osTypeStr = OS_REGEX.find(json)?.groupValues?.getOrNull(1) ?: "WINDOWS"
-        val endpoint = ENDPOINT_REGEX.find(json)?.groupValues?.getOrNull(1) ?: "127.0.0.1"
+        val endpoint = ENDPOINT_REGEX.find(json)?.groupValues?.getOrNull(1)?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "127.0.0.1"
         val port = PORT_REGEX.find(json)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 45362
         val transportStr = TRANSPORT_REGEX.find(json)?.groupValues?.getOrNull(1) ?: "TCP"
+        val tokenPin = TOKEN_REGEX.find(json)?.groupValues?.getOrNull(1)?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: ""
         val isCustomName = CUSTOM_NAME_REGEX.find(json)?.groupValues?.getOrNull(1)?.toBoolean() ?: false
 
         val osType = try { OsType.valueOf(osTypeStr) } catch (_: Exception) { OsType.WINDOWS }
@@ -79,6 +82,7 @@ class PcProfileRepository(context: Context? = null) {
             lastUsedEndpoint = endpoint,
             lastPort = port,
             transportType = transport,
+            tokenPin = tokenPin,
             isUsbPrioritized = false,
             status = LedState.DISCONNECTED,
             isCustomName = isCustomName
@@ -192,6 +196,21 @@ class PcProfileRepository(context: Context? = null) {
         }
     }
 
+    fun updateActiveToken(tokenPin: String) {
+        val current = _activeProfile.value ?: return
+        val updated = current.copy(tokenPin = tokenPin)
+        _activeProfile.value = updated
+        if (updated.transportType != TransportType.USB) {
+            val list = _savedProfiles.value.toMutableList()
+            val index = list.indexOfFirst { it.id == updated.id }
+            if (index != -1) {
+                list[index] = updated
+                _savedProfiles.value = list
+                persistProfiles()
+            }
+        }
+    }
+
     fun updateActiveName(name: String) {
         if (name.isBlank()) return
         val current = _activeProfile.value
@@ -228,6 +247,7 @@ class PcProfileRepository(context: Context? = null) {
         private val ENDPOINT_REGEX = Regex(""""endpoint"\s*:\s*"([^"]+)"""")
         private val PORT_REGEX = Regex(""""port"\s*:\s*(\d+)"""")
         private val TRANSPORT_REGEX = Regex(""""transport"\s*:\s*"([^"]+)"""")
+        private val TOKEN_REGEX = Regex(""""token"\s*:\s*"([^"]*)"""")
         private val CUSTOM_NAME_REGEX = Regex(""""customName"\s*:\s*(true|false)"""")
 
         val DemoProfile = PcProfile(

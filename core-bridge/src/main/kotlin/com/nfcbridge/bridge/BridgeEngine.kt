@@ -9,6 +9,8 @@ import com.nfcbridge.bridge.nfc.TransceiveResult
 import com.nfcbridge.bridge.transport.BluetoothBridgeTransport
 import com.nfcbridge.bridge.transport.BridgeTransport
 import com.nfcbridge.bridge.transport.ConnectionState
+import com.nfcbridge.bridge.transport.PairingTokenCodec
+import com.nfcbridge.bridge.transport.RelayBridgeTransport
 import com.nfcbridge.bridge.transport.TcpBridgeTransport
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
@@ -84,6 +86,14 @@ class BridgeEngine(
             ?: WifiDirectBridgeTransport(context = context, scope = scope)
     }
 
+    val relayTransport: RelayBridgeTransport by lazy {
+        (transport as? RelayBridgeTransport)
+            ?: RelayBridgeTransport(scope = scope)
+    }
+
+    private val _pairingRejectedEvent = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val pairingRejectedEvent: kotlinx.coroutines.flow.SharedFlow<String> = _pairingRejectedEvent
+
     @Volatile
     var isReadOnlyMode: Boolean = false
     @Volatile
@@ -148,7 +158,8 @@ class BridgeEngine(
                     }
                     val targetProfile = if (existing != null) {
                         existing.copy(
-                            name = if (existing.isCustomName) existing.name else profile.name
+                            name = if (existing.isCustomName) existing.name else profile.name,
+                            tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, profile.tokenPin)
                         )
                     } else {
                         profile
@@ -159,10 +170,23 @@ class BridgeEngine(
                     bluetoothTransport.connect(targetProfile.lastUsedEndpoint, 0)
                 }
                 TransportType.TCP -> {
+                    val existing = profileRepository.savedProfiles.value.find {
+                        it.transportType == TransportType.TCP &&
+                            it.lastUsedEndpoint.equals(profile.lastUsedEndpoint, ignoreCase = true) &&
+                            it.lastPort == profile.lastPort
+                    }
+                    val targetProfile = if (existing != null) {
+                        existing.copy(
+                            name = if (existing.isCustomName) existing.name else profile.name,
+                            tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, profile.tokenPin)
+                        )
+                    } else {
+                        profile
+                    }
                     switchTransport(tcpTransport)
-                    profileRepository.addOrUpdateProfile(profile)
-                    profileRepository.selectProfile(profile.id)
-                    tcpTransport.connect(profile.lastUsedEndpoint, profile.lastPort)
+                    profileRepository.addOrUpdateProfile(targetProfile)
+                    profileRepository.selectProfile(targetProfile.id)
+                    tcpTransport.connect(targetProfile.lastUsedEndpoint, targetProfile.lastPort)
                 }
                 TransportType.USB -> {
                     context?.let { connectUsbAoa(it) }
@@ -178,7 +202,7 @@ class BridgeEngine(
                             name = if (existing.isCustomName) existing.name else profile.name,
                             lastUsedEndpoint = profile.lastUsedEndpoint,
                             lastPort = profile.lastPort,
-                            tokenPin = profile.tokenPin.ifBlank { existing.tokenPin }
+                            tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, profile.tokenPin)
                         )
                     } else {
                         profile
@@ -187,6 +211,28 @@ class BridgeEngine(
                     profileRepository.addOrUpdateProfile(targetProfile)
                     profileRepository.selectProfile(targetProfile.id)
                     wifiDirectTransport.connectProfile(targetProfile)
+                }
+                TransportType.RELAY -> {
+                    val incomingChannel = PairingTokenCodec.parse(profile.tokenPin)["channel"]
+                    val existing = profileRepository.savedProfiles.value.find { saved ->
+                        saved.transportType == TransportType.RELAY &&
+                            (saved.id == profile.id ||
+                                (!incomingChannel.isNullOrBlank() &&
+                                    PairingTokenCodec.parse(saved.tokenPin)["channel"] == incomingChannel))
+                    }
+                    val targetProfile = if (existing != null) {
+                        existing.copy(
+                            name = if (existing.isCustomName) existing.name else profile.name,
+                            lastUsedEndpoint = profile.lastUsedEndpoint,
+                            tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, profile.tokenPin)
+                        )
+                    } else {
+                        profile
+                    }
+                    switchTransport(relayTransport)
+                    profileRepository.addOrUpdateProfile(targetProfile)
+                    profileRepository.selectProfile(targetProfile.id)
+                    relayTransport.connectProfile(targetProfile)
                 }
             }
         }
@@ -383,8 +429,28 @@ class BridgeEngine(
                 if (helloSentNs > 0L) {
                     _liveLatencyMs.value = ((System.nanoTime() - helloSentNs) / 1_000_000L).coerceAtLeast(1L)
                 }
-                // Handshake bidireccional confirmado: extraer nombre de la PC del payload
+                // Handshake bidireccional confirmado: extraer estado, nombre de la PC y device_token permanente
                 val payloadStr = frame.payload.toString(Charsets.UTF_8)
+                val status = STATUS_REGEX.find(payloadStr)?.groupValues?.getOrNull(1)
+                if (status.equals("rejected", ignoreCase = true)) {
+                    val reason = REASON_REGEX.find(payloadStr)?.groupValues?.getOrNull(1) ?: "rejected"
+                    _pairingRejectedEvent.tryEmit(reason)
+                    disconnect()
+                    return
+                }
+
+                val permanentDeviceToken = DEVICE_TOKEN_REGEX
+                    .find(payloadStr)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?.takeIf { it.isNotBlank() }
+                if (permanentDeviceToken != null) {
+                    val currentToken = profileRepository.activeProfile.value?.tokenPin
+                    profileRepository.updateActiveToken(
+                        PairingTokenCodec.withPermanentDeviceToken(currentToken, permanentDeviceToken)
+                    )
+                }
+
                 val pcName = PC_NAME_REGEX
                     .find(payloadStr)
                     ?.groupValues
@@ -454,9 +520,21 @@ class BridgeEngine(
 
     private suspend fun sendHello() {
         helloSentNs = System.nanoTime()
+        val deviceName = context?.let {
+            try {
+                com.nfcbridge.bridge.settings.SettingsRepository(it).settingsState.value.deviceName
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val helloPayload = PairingTokenCodec.buildHelloPayloadJson(
+            deviceName = deviceName,
+            rawTokenPin = profileRepository.activeProfile.value?.tokenPin
+        )
         val hello = NfcBridgeFrame(
             type = MessageType.HELLO_SYN,
-            sequenceId = nextSeq()
+            sequenceId = nextSeq(),
+            payload = helloPayload
         )
         transport.sendFrame(hello)
     }
@@ -464,6 +542,9 @@ class BridgeEngine(
     companion object {
         private const val LATENCY_PROBE_INTERVAL_MS = 5_000L
         private val PC_NAME_REGEX = Regex(""""pc_name"\s*:\s*"([^"]+)"""")
+        private val STATUS_REGEX = Regex(""""status"\s*:\s*"([^"]+)"""")
+        private val REASON_REGEX = Regex(""""reason"\s*:\s*"([^"]+)"""")
+        private val DEVICE_TOKEN_REGEX = Regex(""""device_token"\s*:\s*"([^"]+)"""")
     }
 
     private suspend fun sendTransceiveResponse(seq: Short, status: TransceiveStatus, data: ByteArray) {

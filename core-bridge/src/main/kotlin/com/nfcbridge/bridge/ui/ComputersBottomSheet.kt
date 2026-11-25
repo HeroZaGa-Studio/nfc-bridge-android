@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Usb
@@ -220,12 +221,14 @@ fun ComputersBottomSheet(
                                 TransportType.USB -> Icons.Default.Usb
                                 TransportType.BLUETOOTH -> Icons.Default.Bluetooth
                                 TransportType.WIFI_DIRECT -> Icons.Default.WifiTethering
+                                TransportType.RELAY -> Icons.Default.CloudQueue
                                 TransportType.TCP -> Icons.Default.Wifi
                             }
                             val transportContentDesc = when (pc.transportType) {
                                 TransportType.USB -> stringResource(R.string.transport_desc_usb)
                                 TransportType.BLUETOOTH -> stringResource(R.string.transport_desc_bluetooth)
                                 TransportType.WIFI_DIRECT -> stringResource(R.string.transport_desc_wifi_direct)
+                                TransportType.RELAY -> stringResource(R.string.transport_desc_relay)
                                 TransportType.TCP -> stringResource(R.string.transport_wifi)
                             }
 

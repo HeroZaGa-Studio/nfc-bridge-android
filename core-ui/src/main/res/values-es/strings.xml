@@ -352,9 +352,12 @@
     <string name="transport_desc_usb">Cable USB</string>
     <string name="transport_desc_bluetooth">Bluetooth</string>
     <string name="transport_desc_wifi_direct">Wi-Fi Direct</string>
+    <string name="transport_desc_relay">Link remoto</string>
     <string name="transport_status_bluetooth">Bluetooth</string>
     <string name="transport_status_wifi_direct">Wi-Fi Direct</string>
     <string name="transport_status_tcp">TCP Red Local</string>
+    <string name="transport_status_relay">Link</string>
+    <string name="pairing_error_rejected">QR expirado o token inválido. Genera un nuevo QR en tu PC.</string>
 
     <string name="sleep_pure_black_oled">Pantalla negro absoluto</string>
     <string name="sleep_pure_black_oled_desc">Oculta todo indicador visual en reposo para máximo ahorro en paneles AMOLED</string>

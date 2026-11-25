@@ -178,6 +178,7 @@ class MainActivity : ComponentActivity() {
 
         handleNfcIntent(intent)
         handleUsbAccessoryIntent(intent)
+        handleDeepLinkIntent(intent)
 
         setContent {
             var selectedTabIndex by remember { mutableIntStateOf(0) }
@@ -359,6 +360,13 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         handleNfcIntent(intent)
         handleUsbAccessoryIntent(intent)
+        handleDeepLinkIntent(intent)
+    }
+
+    private fun handleDeepLinkIntent(intent: Intent?) {
+        val rawUri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
+        val profile = com.nfcbridge.bridge.ui.parseQrPayload(rawUri) ?: return
+        bridgeEngine.connectToProfile(profile)
     }
 
     private fun handleUsbAccessoryIntent(intent: Intent?) {

@@ -347,9 +347,12 @@
     <string name="transport_desc_usb">USB Cable</string>
     <string name="transport_desc_bluetooth">Bluetooth</string>
     <string name="transport_desc_wifi_direct">Wi-Fi Direct</string>
+    <string name="transport_desc_relay">Cloud Link</string>
     <string name="transport_status_bluetooth">Bluetooth</string>
     <string name="transport_status_wifi_direct">Wi-Fi Direct</string>
     <string name="transport_status_tcp">TCP Local Network</string>
+    <string name="transport_status_relay">Link</string>
+    <string name="pairing_error_rejected">QR expired or invalid token. Please generate a new QR on your PC.</string>
 
     <string name="sleep_pure_black_oled">Pure black screen</string>
     <string name="sleep_pure_black_oled_desc">Hides all visual indicators in sleep mode for maximum AMOLED savings</string>

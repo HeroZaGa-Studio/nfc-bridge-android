@@ -18,6 +18,7 @@ enum class TransportType {
     TCP,
     WIFI_DIRECT,
     BLUETOOTH,
+    RELAY,
     USB
 }
 
