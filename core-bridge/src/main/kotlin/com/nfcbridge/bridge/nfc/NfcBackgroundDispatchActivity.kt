@@ -52,12 +52,16 @@ class NfcBackgroundDispatchActivity : Activity() {
         }
 
         val engine = BridgeSessionHolder.currentEngineOrNull()
+        val readWhenMinimized = com.nfcbridge.bridge.settings.SettingsRepository(this)
+            .settingsState.value.readWhenMinimized
         if (tag == null ||
             engine == null ||
             engine.profileRepository.activeProfile.value == null ||
             engine.ledStatus.value != LedStatus.GREEN ||
-            engine.isPaused.value
+            engine.isPaused.value ||
+            !readWhenMinimized
         ) {
+            BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
             finishWithoutAnimation()
             return
         }

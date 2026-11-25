@@ -156,6 +156,7 @@ class BridgeEngine(
     }
 
     fun disconnect() {
+        context?.let { BridgeSessionHolder.setBackgroundDispatchEnabled(it, false) }
         scope.launch {
             _isTagPresent.value = false
             transport.disconnect()
@@ -246,6 +247,7 @@ class BridgeEngine(
     }
 
     fun stop() {
+        context?.let { BridgeSessionHolder.setBackgroundDispatchEnabled(it, false) }
         _isTagPresent.value = false
         tagJob?.cancel()
         incomingFramesJob?.cancel()

@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         settingsRepository = SettingsRepository(this)
         bridgeEngine = BridgeSessionHolder.getOrCreateEngine(this)
@@ -360,8 +361,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing) {
+        isActivityResumed = false
+        if (!isChangingConfigurations) {
             BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
+            nfcManager.disableReaderMode(this, nfcAdapter)
+        }
+        if (isFinishing) {
             bridgeEngine.stop()
         }
     }

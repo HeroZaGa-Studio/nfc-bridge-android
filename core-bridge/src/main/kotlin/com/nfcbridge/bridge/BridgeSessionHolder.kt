@@ -11,7 +11,10 @@ import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 /**
  * Contenedor compartido de la sesión activa para que `MainActivity`,
@@ -25,6 +28,15 @@ object BridgeSessionHolder {
     @Volatile
     private var engineInstance: BridgeEngine? = null
 
+    @Volatile
+    private var stateSyncJob: Job? = null
+
+    @Volatile
+    private var lastIsActivityResumed: Boolean = false
+
+    @Volatile
+    private var lastReadWhenMinimized: Boolean = false
+
     fun getOrCreateEngine(context: Context): BridgeEngine {
         val existing = engineInstance
         if (existing != null) return existing
@@ -32,6 +44,9 @@ object BridgeSessionHolder {
         return synchronized(this) {
             engineInstance ?: run {
                 val appContext = context.applicationContext
+                // Limpiar cualquier estado residual de un cierre forzado anterior
+                setBackgroundDispatchEnabled(appContext, false)
+
                 val nfcManager = NfcReaderManager(scope = appScope)
                 val usbTransport = UsbBridgeTransport(scope = appScope)
                 val profileRepository = PcProfileRepository(appContext)
@@ -44,17 +59,51 @@ object BridgeSessionHolder {
                 ).also { created ->
                     created.start()
                     engineInstance = created
+                    startBackgroundSyncObserver(appContext, created)
                 }
+            }
+        }
+    }
+
+    private fun startBackgroundSyncObserver(appContext: Context, engine: BridgeEngine) {
+        stateSyncJob?.cancel()
+        stateSyncJob = appScope.launch {
+            combine(
+                engine.ledStatus,
+                engine.isPaused,
+                engine.profileRepository.activeProfile
+            ) { _, _, _ -> Unit }.collect {
+                syncBackgroundDispatchFromState(appContext)
             }
         }
     }
 
     fun currentEngineOrNull(): BridgeEngine? = engineInstance
 
+    fun isSessionReadyForReading(context: Context, nfcAdapter: NfcAdapter? = NfcAdapter.getDefaultAdapter(context)): Boolean {
+        val engine = engineInstance ?: return false
+        val hasProfile = engine.profileRepository.activeProfile.value != null
+        val isConnected = engine.ledStatus.value == LedStatus.GREEN
+        val isPaused = engine.isPaused.value
+        val nfcEnabled = (nfcAdapter?.isEnabled == true)
+        return hasProfile && isConnected && !isPaused && nfcEnabled
+    }
+
+    fun syncBackgroundDispatchFromState(
+        context: Context,
+        nfcAdapter: NfcAdapter? = NfcAdapter.getDefaultAdapter(context)
+    ) {
+        val allowBackgroundDispatch =
+            isSessionReadyForReading(context, nfcAdapter) &&
+                !lastIsActivityResumed &&
+                lastReadWhenMinimized
+        setBackgroundDispatchEnabled(context.applicationContext, allowBackgroundDispatch)
+    }
+
     /**
      * Sincroniza la lectura NFC en primer plano (`enableReaderMode`, solo con Activity resumida)
      * y el receptor transparente en segundo plano (`NfcBackgroundDispatchActivity`) cuando está
-     * activada la opción "Leer con la app minimizada".
+     * activada la opción "Leer con la app minimizada" y existe una sesión activa conectada y no pausada.
      */
     fun syncNfcSession(
         activity: Activity,
@@ -62,24 +111,29 @@ object BridgeSessionHolder {
         isActivityResumed: Boolean,
         readWhenMinimized: Boolean
     ) {
-        val engine = currentEngineOrNull() ?: return
-        val hasProfile = engine.profileRepository.activeProfile.value != null
-        val isConnected = engine.ledStatus.value == LedStatus.GREEN
-        val isPaused = engine.isPaused.value
-        val nfcEnabled = (nfcAdapter?.isEnabled == true)
-        val sessionReady = hasProfile && isConnected && !isPaused && nfcEnabled
+        lastIsActivityResumed = isActivityResumed
+        lastReadWhenMinimized = readWhenMinimized
 
-        if (sessionReady && isActivityResumed) {
-            engine.nfcManager.enableReaderMode(activity, nfcAdapter)
+        val engine = currentEngineOrNull() ?: return
+        val nfcEnabled = (nfcAdapter?.isEnabled == true)
+        val sessionReady = isSessionReadyForReading(activity.applicationContext, nfcAdapter)
+
+        if (isActivityResumed && nfcEnabled) {
+            // Si la app está abierta pero desconectada o pausada, entra en modo pasivo silencioso
+            // para evitar que Android muestre el aviso del sistema "Tarjeta NFC detectada".
+            engine.nfcManager.enableReaderMode(
+                activity = activity,
+                nfcAdapter = nfcAdapter,
+                passiveIgnore = !sessionReady
+            )
         } else {
             // Siempre liberar ReaderMode en onPause/segundo plano para que:
             // 1) Android pueda re-activarlo limpiamente al volver a onResume()
-            // 2) El Tag Dispatcher del sistema pueda despachar tags al receptor minimizado
+            // 2) El Tag Dispatcher del sistema pueda despachar tags al receptor minimizado si aplica
             engine.nfcManager.disableReaderMode(activity, nfcAdapter)
         }
 
-        val allowBackgroundDispatch = sessionReady && !isActivityResumed && readWhenMinimized
-        setBackgroundDispatchEnabled(activity.applicationContext, allowBackgroundDispatch)
+        syncBackgroundDispatchFromState(activity.applicationContext, nfcAdapter)
     }
 
     fun setBackgroundDispatchEnabled(context: Context, enabled: Boolean) {

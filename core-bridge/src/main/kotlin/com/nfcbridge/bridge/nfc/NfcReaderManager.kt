@@ -40,6 +40,8 @@ class NfcReaderManager(
     private var currentAdapter: NfcAdapter? = null
     private var activeActivityRef: WeakReference<Activity>? = null
     private var isReaderActive: Boolean = false
+    @Volatile
+    private var isPassiveIgnoreMode: Boolean = false
     private var activeUidHex: String? = null
     private var presenceJob: Job? = null
 
@@ -55,15 +57,24 @@ class NfcReaderManager(
 
     /**
      * Habilita el modo lector exclusivo sobre la Activity.
-     * Con EXTRA_READER_PRESENCE_CHECK_DELAY calibrado para detección continua mientras la tarjeta siga apoyada.
+     * Con `passiveIgnore = true` absorbe silenciosamente el campo NFC mientras la app está abierta
+     * pero desconectada o pausada, evitando que Android muestre avisos del sistema.
      */
-    fun enableReaderMode(activity: Activity, nfcAdapter: NfcAdapter?) {
+    fun enableReaderMode(activity: Activity, nfcAdapter: NfcAdapter?, passiveIgnore: Boolean = false) {
         if (nfcAdapter == null || !nfcAdapter.isEnabled) return
-        if (isReaderActive && currentAdapter === nfcAdapter && activeActivityRef?.get() === activity) {
+        if (isReaderActive &&
+            isPassiveIgnoreMode == passiveIgnore &&
+            currentAdapter === nfcAdapter &&
+            activeActivityRef?.get() === activity
+        ) {
             return
+        }
+        if (isReaderActive && isPassiveIgnoreMode != passiveIgnore) {
+            disableReaderMode(activity, nfcAdapter)
         }
         this.currentAdapter = nfcAdapter
         this.activeActivityRef = WeakReference(activity)
+        this.isPassiveIgnoreMode = passiveIgnore
         this.isReaderActive = true
 
         val options = Bundle().apply {
@@ -72,7 +83,9 @@ class NfcReaderManager(
 
         try {
             nfcAdapter.enableReaderMode(activity, { tag ->
-                scope.launch { onTagDiscovered(tag) }
+                if (!isPassiveIgnoreMode) {
+                    scope.launch { onTagDiscovered(tag) }
+                }
             }, readerFlags, options)
         } catch (_: Exception) {
             isReaderActive = false
@@ -85,6 +98,7 @@ class NfcReaderManager(
     fun disableReaderMode(activity: Activity, nfcAdapter: NfcAdapter?) {
         if (!isReaderActive && activeTag == null) return
         isReaderActive = false
+        isPassiveIgnoreMode = false
         activeActivityRef = null
         try {
             nfcAdapter?.disableReaderMode(activity)

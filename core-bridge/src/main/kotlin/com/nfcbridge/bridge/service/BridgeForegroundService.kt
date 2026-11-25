@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import com.nfcbridge.bridge.BridgeSessionHolder
 import com.nfcbridge.ui.R
 
 /**
@@ -25,6 +26,7 @@ class BridgeForegroundService : Service() {
 
         const val ACTION_START = "com.nfcbridge.action.START"
         const val ACTION_STOP = "com.nfcbridge.action.STOP"
+        const val ACTION_DISCONNECT_NOTIFICATION = "com.nfcbridge.action.DISCONNECT"
         const val ACTION_TOGGLE_PAUSE = "com.nfcbridge.action.TOGGLE_PAUSE"
 
         const val EXTRA_PC_NAME = "extra_pc_name"
@@ -58,7 +60,15 @@ class BridgeForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            ACTION_DISCONNECT_NOTIFICATION -> {
+                BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
+                BridgeSessionHolder.currentEngineOrNull()?.disconnect()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return START_NOT_STICKY
+            }
             ACTION_STOP -> {
+                BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -81,7 +91,20 @@ class BridgeForegroundService : Service() {
             }
         }
 
-        return START_STICKY
+        return START_NOT_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
+        BridgeSessionHolder.currentEngineOrNull()?.stop()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onDestroy() {
+        BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -111,7 +134,7 @@ class BridgeForegroundService : Service() {
         )
 
         val stopIntent = Intent(this, BridgeForegroundService::class.java).apply {
-            action = ACTION_STOP
+            action = ACTION_DISCONNECT_NOTIFICATION
         }
         val stopPendingIntent = PendingIntent.getService(
             this,
