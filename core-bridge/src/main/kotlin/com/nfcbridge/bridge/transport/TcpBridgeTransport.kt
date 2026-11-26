@@ -86,7 +86,7 @@ class TcpBridgeTransport(
         disconnect()
 
         _connectionState.value = ConnectionState.Connecting("$target:$port")
-        val normalizedExpected = expectedCertSha256?.trim()?.lowercase()?.takeIf { it.length == 64 }
+        val expectedBytes = decodeExpectedSha256(expectedCertSha256)
 
         return@withContext try {
             val rawSock = socketFactory.createSocket()
@@ -103,8 +103,7 @@ class TcpBridgeTransport(
                         ?: throw CertificateException("El servidor no presentó certificado TLS")
                     val digestBytes = MessageDigest.getInstance("SHA-256").digest(leaf.encoded)
                     val actualHex = digestBytes.joinToString("") { "%02x".format(it) }
-                    if (normalizedExpected != null) {
-                        val expectedBytes = hexToBytes(normalizedExpected)
+                    if (expectedBytes != null) {
                         if (!MessageDigest.isEqual(digestBytes, expectedBytes)) {
                             throw CertificateException("Huella TLS de la PC no coincide con el QR")
                         }
@@ -129,7 +128,7 @@ class TcpBridgeTransport(
             }
             sslSock.soTimeout = 0 // Bloqueante hasta que haya bytes
 
-            if (normalizedExpected == null) {
+            if (expectedBytes == null) {
                 observedSha256?.let { fp -> onCertObserved?.invoke(fp) }
             }
 
@@ -147,6 +146,22 @@ class TcpBridgeTransport(
         } catch (e: Exception) {
             _connectionState.value = ConnectionState.Error(e.message ?: "Failed to connect TLS/TCP socket")
             false
+        }
+    }
+
+    private fun decodeExpectedSha256(raw: String?): ByteArray? {
+        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (trimmed.length == 64 && trimmed.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            return hexToBytes(trimmed.lowercase())
+        }
+        return try {
+            val decoded = android.util.Base64.decode(
+                trimmed,
+                android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP
+            )
+            decoded.takeIf { it.size == 32 }
+        } catch (_: Exception) {
+            null
         }
     }
 
