@@ -62,9 +62,12 @@ extra["nfcToolsVersionCode"] = nfcToolsVersionCode
 extra["nfcToolsBuildId"] = nfcToolsBuildId
 extra["nfcPreReleaseSuffix"] = nfcPreReleaseSuffix
 extra["formatNfcApkFileName"] = { appSlug: String, appVersion: String, abi: String?, buildTypeName: String ->
-    val abiLabel = abi ?: "universal"
     val suffix = if (buildTypeName == "release") "" else "-$buildTypeName"
-    "$appSlug-$appVersion-$abiLabel$suffix.apk"
+    if (abi.isNullOrBlank()) {
+        "$appSlug-$appVersion$suffix.apk"
+    } else {
+        "$appSlug-$appVersion-$abi$suffix.apk"
+    }
 }
 
 plugins {

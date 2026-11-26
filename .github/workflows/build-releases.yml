@@ -33,14 +33,12 @@ jobs:
           # Copiar y organizar APKs de Lite
           find app-lite/build/outputs/apk/release -name "*.apk" -not -name "*unaligned*" | while read file; do
             filename=$(basename "$file")
-            clean_name=$(echo "$filename" | sed 's/app-lite/NFCBridgeLite/g' | sed 's/-release//g')
-            cp "$file" "release-apks/${clean_name}.apk"
+            cp "$file" "release-apks/$filename"
           done
           # Copiar y organizar APKs de Tools
           find app-tools/build/outputs/apk/release -name "*.apk" -not -name "*unaligned*" | while read file; do
             filename=$(basename "$file")
-            clean_name=$(echo "$filename" | sed 's/app-tools/NFCBridgeTools/g' | sed 's/-release//g')
-            cp "$file" "release-apks/${clean_name}.apk"
+            cp "$file" "release-apks/$filename"
           done
           ls -la release-apks/
 
