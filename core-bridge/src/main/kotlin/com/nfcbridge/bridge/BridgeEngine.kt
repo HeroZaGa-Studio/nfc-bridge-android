@@ -38,6 +38,19 @@ enum class LedStatus {
     RED     // Desconectado o error de hardware
 }
 
+enum class PauseReason(val wireName: String) {
+    NONE("none"),
+    MANUAL("manual"),
+    MINIMIZED("minimized"),
+    SCREEN_LOCKED("screen_locked"),
+    NFC_DISABLED("nfc_disabled");
+
+    companion object {
+        fun fromWireName(value: String?): PauseReason =
+            entries.firstOrNull { it.wireName.equals(value, ignoreCase = true) } ?: MANUAL
+    }
+}
+
 /**
  * Motor central del puente NFC (Fases L1 y L2).
  * Orquesta la captura de hardware NFC, la transcepción en tiempo real,
@@ -61,6 +74,13 @@ class BridgeEngine(
 
     private val _isPaused = MutableStateFlow(false)
     val isPaused: StateFlow<Boolean> = _isPaused.asStateFlow()
+
+    private val _pauseReason = MutableStateFlow(PauseReason.NONE)
+    val pauseReason: StateFlow<PauseReason> = _pauseReason.asStateFlow()
+
+    private val pauseLock = Any()
+    private var manualPaused = false
+    private val autoPauseReasons = LinkedHashSet<PauseReason>()
 
     private val _isTagPresent = MutableStateFlow(false)
     val isTagPresent: StateFlow<Boolean> = _isTagPresent.asStateFlow()
@@ -314,11 +334,11 @@ class BridgeEngine(
 
     private fun finalizeCleanDisconnect(sendDisconnectFrame: Boolean) {
         cleanDisconnectRequested = true
-        _isPaused.value = false
+        resetPauseStateLocked()
         _isTagPresent.value = false
         context?.let {
-            BridgeSessionHolder.setBackgroundDispatchEnabled(it, false)
             com.nfcbridge.bridge.service.BridgeForegroundService.stopService(it)
+            BridgeSessionHolder.requestTileUpdate(it)
         }
         stopLatencyProbe()
         scope.launch {
@@ -364,19 +384,22 @@ class BridgeEngine(
                     is ConnectionState.Disconnected -> {
                         stopLatencyProbe()
                         cleanDisconnectRequested = false
-                        _isPaused.value = false
+                        resetPauseStateLocked()
                         _isTagPresent.value = false
                         _ledStatus.value = LedStatus.RED
                         profileRepository.updateActiveStatus(LedState.DISCONNECTED)
                         context?.let {
-                            BridgeSessionHolder.setBackgroundDispatchEnabled(it, false)
                             com.nfcbridge.bridge.service.BridgeForegroundService.stopService(it)
+                            BridgeSessionHolder.requestTileUpdate(it)
                         }
                     }
                     is ConnectionState.Error -> {
                         stopLatencyProbe()
                         _ledStatus.value = LedStatus.RED
                         profileRepository.updateActiveStatus(LedState.DISCONNECTED)
+                        context?.let {
+                            BridgeSessionHolder.requestTileUpdate(it)
+                        }
                     }
                 }
             }
@@ -427,7 +450,6 @@ class BridgeEngine(
     }
 
     fun stop() {
-        context?.let { BridgeSessionHolder.setBackgroundDispatchEnabled(it, false) }
         stopLatencyProbe()
         _isTagPresent.value = false
         tagJob?.cancel()
@@ -436,10 +458,52 @@ class BridgeEngine(
         scope.launch {
             transport.disconnect()
         }
+        context?.let { BridgeSessionHolder.requestTileUpdate(it) }
     }
 
     fun setPaused(paused: Boolean, notifyRemote: Boolean = true) {
+        synchronized(pauseLock) {
+            manualPaused = paused
+        }
+        applyEffectivePauseState(notifyRemote = notifyRemote)
+    }
+
+    fun setAutoPauseReason(reason: PauseReason, active: Boolean, notifyRemote: Boolean = true) {
+        require(reason != PauseReason.NONE && reason != PauseReason.MANUAL)
+        val changed = synchronized(pauseLock) {
+            if (active) autoPauseReasons.add(reason) else autoPauseReasons.remove(reason)
+        }
+        if (changed) {
+            applyEffectivePauseState(notifyRemote = notifyRemote)
+        }
+    }
+
+    private fun resetPauseStateLocked() {
+        synchronized(pauseLock) {
+            manualPaused = false
+            autoPauseReasons.clear()
+        }
+        _isPaused.value = false
+        _pauseReason.value = PauseReason.NONE
+    }
+
+    private fun computeEffectivePauseReason(): PauseReason = synchronized(pauseLock) {
+        when {
+            autoPauseReasons.contains(PauseReason.NFC_DISABLED) -> PauseReason.NFC_DISABLED
+            autoPauseReasons.contains(PauseReason.SCREEN_LOCKED) -> PauseReason.SCREEN_LOCKED
+            autoPauseReasons.contains(PauseReason.MINIMIZED) -> PauseReason.MINIMIZED
+            manualPaused -> PauseReason.MANUAL
+            else -> PauseReason.NONE
+        }
+    }
+
+    private fun applyEffectivePauseState(notifyRemote: Boolean = true) {
+        val reason = computeEffectivePauseReason()
+        val paused = reason != PauseReason.NONE
+        val prevPaused = _isPaused.value
+        val prevReason = _pauseReason.value
         _isPaused.value = paused
+        _pauseReason.value = reason
         if (paused) {
             _isTagPresent.value = false
         }
@@ -449,19 +513,24 @@ class BridgeEngine(
                 if (paused) LedState.PAUSED else LedState.CONNECTED
             )
             context?.let {
-                com.nfcbridge.bridge.service.BridgeForegroundService.syncPauseStateIfRunning(it, paused)
+                com.nfcbridge.bridge.service.BridgeForegroundService.syncPauseStateIfRunning(it, paused, reason)
+                BridgeSessionHolder.requestTileUpdate(it)
             }
-            if (notifyRemote) {
-                scope.launch {
-                    transport.sendFrame(
-                        NfcBridgeFrame(
-                            type = MessageType.DEVICE_STATE,
-                            sequenceId = nextSeq(),
-                            payload = """{"paused":$paused}""".toByteArray(Charsets.UTF_8)
-                        )
-                    )
-                }
+            if (notifyRemote && (prevPaused != paused || prevReason != reason)) {
+                sendDeviceStateFrame(paused, reason)
             }
+        }
+    }
+
+    private fun sendDeviceStateFrame(paused: Boolean, reason: PauseReason) {
+        scope.launch {
+            transport.sendFrame(
+                NfcBridgeFrame(
+                    type = MessageType.DEVICE_STATE,
+                    sequenceId = nextSeq(),
+                    payload = """{"paused":$paused,"reason":"${reason.wireName}"}""".toByteArray(Charsets.UTF_8)
+                )
+            )
         }
     }
 
@@ -604,11 +673,7 @@ class BridgeEngine(
                 if (pcName != null) {
                     profileRepository.updateActiveName(pcName)
                 }
-                val finalStatus = if (_isPaused.value) LedStatus.AMBER else LedStatus.GREEN
-                _ledStatus.value = finalStatus
-                profileRepository.updateActiveStatus(
-                    if (_isPaused.value) LedState.PAUSED else LedState.CONNECTED
-                )
+                applyEffectivePauseState(notifyRemote = _isPaused.value)
                 lastRemoteActivityNs = System.nanoTime()
                 startLatencyProbeLoop()
             }

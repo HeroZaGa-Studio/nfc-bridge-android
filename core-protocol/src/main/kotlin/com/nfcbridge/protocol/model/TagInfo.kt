@@ -25,7 +25,11 @@ data class TagInfo(
     val historicalBytes: ByteArray = ByteArray(0)
 ) {
     val isNfcA: Boolean get() = (technologyMask.toInt() and TechnologyFlags.NFC_A.toInt()) != 0
+    val isNfcB: Boolean get() = (technologyMask.toInt() and TechnologyFlags.NFC_B.toInt()) != 0
     val isIsoDep: Boolean get() = (technologyMask.toInt() and TechnologyFlags.ISO_DEP.toInt()) != 0
+    val isNfcF: Boolean get() = (technologyMask.toInt() and TechnologyFlags.NFC_F.toInt()) != 0
+    val isNfcV: Boolean get() = (technologyMask.toInt() and TechnologyFlags.NFC_V.toInt()) != 0
+    val isMifareClassic: Boolean get() = (technologyMask.toInt() and TechnologyFlags.MIFARE_CLASSIC.toInt()) != 0
     val isMifareUltralight: Boolean get() = (technologyMask.toInt() and TechnologyFlags.MIFARE_ULTRALIGHT.toInt()) != 0
 
     fun uidToHex(): String = uid.joinToString("") { "%02X".format(it) }

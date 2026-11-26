@@ -46,7 +46,6 @@ data class AppSettingsState(
     // 3. Lector NFC y Seguridad
     val vibrateOnTag: Boolean = true,
     val soundConfirmation: Boolean = false,
-    val readWhenMinimized: Boolean = true,
     val readOnlyMode: Boolean = false,
 
     // 4. Conexión y Sistema

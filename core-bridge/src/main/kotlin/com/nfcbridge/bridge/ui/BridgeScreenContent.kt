@@ -90,6 +90,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.LedStatus
+import com.nfcbridge.bridge.PauseReason
 import com.nfcbridge.bridge.model.OsType
 import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.transport.ConnectionState
@@ -111,6 +112,44 @@ import com.nfcbridge.ui.theme.RedDisconnect
 import com.nfcbridge.ui.theme.RedDisconnectBorder
 import com.nfcbridge.ui.theme.RedDisconnectSoft
 
+@Composable
+fun BridgeTopHeader(
+    title: String,
+    hasUpdateAvailable: Boolean,
+    onSettingsClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontSize = 24.sp,
+            color = NfcTheme.colors.textPrimary,
+            fontWeight = FontWeight.SemiBold
+        )
+        IconButton(
+            onClick = onSettingsClick,
+            colors = IconButtonDefaults.iconButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = NfcTheme.colors.textMuted
+            )
+        ) {
+            SettingsUpdateIcon(
+                hasUpdate = hasUpdateAvailable,
+                contentDescription = stringResource(R.string.action_settings),
+                tint = NfcTheme.colors.textMuted,
+                badgeColor = NfcTheme.colors.accent,
+                cutoutColor = NfcTheme.colors.canvasDark,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+}
+
 /**
  * Pantalla central del puente compartida entre NFC Bridge Lite y la pestaña Sync de Tools.
  * Diseñada siguiendo estrictamente las maquetas de Google Stitch (Fase L1, L2 y L4).
@@ -122,11 +161,19 @@ fun BridgeScreenContent(
     onOpenPairing: () -> Unit = {},
     modifier: Modifier = Modifier,
     settingsState: AppSettingsState = AppSettingsState(),
-    onSettingsChanged: (AppSettingsState) -> Unit = {}
+    onSettingsChanged: (AppSettingsState) -> Unit = {},
+    appTitle: String? = null,
+    showHeader: Boolean = true,
+    useOuterScaffold: Boolean = true,
+    externalShowSettings: Boolean? = null,
+    onExternalShowSettingsChange: ((Boolean) -> Unit)? = null,
+    externalOpenSleepMode: Boolean = false,
+    onExternalOpenSleepModeConsumed: () -> Unit = {}
 ) {
     val connectionState by engine.connectionState.collectAsState()
     val ledStatus by engine.ledStatus.collectAsState()
     val isPaused by engine.isPaused.collectAsState()
+    val pauseReason by engine.pauseReason.collectAsState()
     val liveLatencyMs by engine.liveLatencyMs.collectAsState()
 
     val activeProfile by engine.profileRepository.activeProfile.collectAsState()
@@ -136,7 +183,9 @@ fun BridgeScreenContent(
     val invalidPairingNotice by engine.invalidPairingNotice.collectAsState()
 
     var showSleepMode by rememberSaveable { mutableStateOf(false) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var internalShowSettings by rememberSaveable { mutableStateOf(false) }
+    val showSettings = externalShowSettings ?: internalShowSettings
+    val setShowSettings: (Boolean) -> Unit = onExternalShowSettingsChange ?: { internalShowSettings = it }
     val isSleepActive = showSleepMode && !showSettings
     var showPairingSheet by rememberSaveable { mutableStateOf(false) }
     var showComputersSheet by rememberSaveable { mutableStateOf(false) }
@@ -169,7 +218,7 @@ fun BridgeScreenContent(
 
     val hasActiveSession = ((connectionState is ConnectionState.Connected || activeProfile?.status == LedState.CONNECTED || (isPaused && activeProfile?.status == LedState.PAUSED)) && activeProfile != null && (ledStatus == LedStatus.GREEN || (isPaused && ledStatus == LedStatus.AMBER))) || isInspection
     val canUseSleepMode = !isInspection && activeProfile != null && connectionState is ConnectionState.Connected && ledStatus == LedStatus.GREEN && settingsState.isNfcEnabled
-    val canAutoSleepWithSensor = canUseSleepMode && !showSettings && settingsState.activateOnFaceDown
+    val canAutoSleepWithSensor = canUseSleepMode && !showSettings && (settingsState.activateOnFaceDown || settingsState.deactivateOnFaceUp)
     val isUsbPrioritized = activeProfile?.isUsbPrioritized == true
 
     if (!isInspection) {
@@ -183,18 +232,34 @@ fun BridgeScreenContent(
             }
         }
 
+        androidx.compose.runtime.LaunchedEffect(externalOpenSleepMode, canUseSleepMode) {
+            if (externalOpenSleepMode) {
+                if (canUseSleepMode) {
+                    setShowSettings(false)
+                    showSleepMode = true
+                }
+                onExternalOpenSleepModeConsumed()
+            }
+        }
+
         // Detección automática al poner el teléfono boca abajo y desactivación al voltear boca arriba
         // (SOLO activo fuera de Ajustes, si hay PC conectada, NFC encendido, app en primer plano y desbloqueado)
         if (canAutoSleepWithSensor) {
-            androidx.compose.runtime.DisposableEffect(lifecycleOwner, context, canAutoSleepWithSensor) {
+            androidx.compose.runtime.DisposableEffect(
+                lifecycleOwner,
+                context,
+                canAutoSleepWithSensor,
+                settingsState.activateOnFaceDown,
+                settingsState.deactivateOnFaceUp
+            ) {
                 val detector = com.nfcbridge.bridge.sensor.FaceDownDetector(context) { isFaceDown ->
                     if (!showSettings) {
                         if (isFaceDown) {
-                            if (!showSleepMode) {
+                            if (settingsState.activateOnFaceDown && !showSleepMode) {
                                 haptics.performSleepToggle()
                                 showSleepMode = true
                             }
-                        } else if ((settingsState.deactivateOnFaceUp || settingsState.activateOnFaceDown) && showSleepMode) {
+                        } else if (settingsState.deactivateOnFaceUp && showSleepMode) {
                             haptics.performSleepToggle()
                             showSleepMode = false
                         }
@@ -314,7 +379,7 @@ fun BridgeScreenContent(
             activeProfile?.lastUsedEndpoint,
             activeProfile?.lastPort,
             isPaused,
-            settingsState.readWhenMinimized,
+            pauseReason,
             currentAccentArgb,
             hasNotificationPermission
         ) {
@@ -338,9 +403,9 @@ fun BridgeScreenContent(
                     context = context,
                     pcName = currentProfile.name,
                     isPaused = isPaused,
+                    pauseReason = pauseReason,
                     transportType = currentProfile.transportType,
                     endpoint = endpointSummary,
-                    readWhenMinimized = settingsState.readWhenMinimized,
                     accentColor = currentAccentArgb
                 )
             } else {
@@ -368,54 +433,27 @@ fun BridgeScreenContent(
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = if (isSleepActive) Color.Black else NfcTheme.colors.canvasDark
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
+    val mainBody: @Composable (Modifier) -> Unit = { contentContainerModifier ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = contentContainerModifier.fillMaxSize()) {
                 Column(
-                    modifier = Modifier
+                modifier = if (useOuterScaffold) {
+                    Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                } else {
+                    Modifier.fillMaxSize()
+                },
                 verticalArrangement = if (activeProfile == null) Arrangement.Top else Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // 1. ZONA SUPERIOR: Encabezado (Común a todos los estados)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.app_name_lite),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontSize = 24.sp,
-                        color = NfcTheme.colors.textPrimary,
-                        fontWeight = FontWeight.SemiBold
+                // 1. ZONA SUPERIOR: Encabezado (Común a todos los estados cuando está habilitado)
+                if (showHeader) {
+                    BridgeTopHeader(
+                        title = appTitle ?: stringResource(R.string.app_name_lite),
+                        hasUpdateAvailable = updateUiState.hasUpdateAvailable,
+                        onSettingsClick = { setShowSettings(true) }
                     )
-                    IconButton(
-                        onClick = { showSettings = true },
-                        colors = IconButtonDefaults.iconButtonColors(
-                            containerColor = Color.Transparent,
-                            contentColor = NfcTheme.colors.textMuted
-                        )
-                    ) {
-                        SettingsUpdateIcon(
-                            hasUpdate = updateUiState.hasUpdateAvailable,
-                            contentDescription = stringResource(R.string.action_settings),
-                            tint = NfcTheme.colors.textMuted,
-                            badgeColor = NfcTheme.colors.accent,
-                            cutoutColor = NfcTheme.colors.canvasDark,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
                 }
 
                 if (activeProfile == null) {
@@ -1073,12 +1111,16 @@ fun BridgeScreenContent(
                 )
             }
 
-            // Pantalla de Configuración Completa
-            if (showSettings) {
+            // Pantalla de Configuración Completa (cuando se administra internamente, p. ej. Lite)
+            if (showSettings && onExternalShowSettingsChange == null) {
                 com.nfcbridge.ui.settings.SettingsScreen(
-                    onDismissRequest = { showSettings = false },
+                    onDismissRequest = { setShowSettings(false) },
                     settingsState = settingsState,
-                    onSettingsChanged = onSettingsChanged
+                    onSettingsChanged = onSettingsChanged,
+                    antennaProbeEvents = engine.nfcManager.antennaProbeHits,
+                    onAntennaProbeActiveChange = { active ->
+                        engine.nfcManager.isAntennaProbeActive = active
+                    }
                 )
             }
 
@@ -1091,6 +1133,17 @@ fun BridgeScreenContent(
                 )
             }
         }
+    }
+
+    if (useOuterScaffold) {
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            containerColor = if (isSleepActive) Color.Black else NfcTheme.colors.canvasDark
+        ) { innerPadding ->
+            mainBody(Modifier.padding(innerPadding))
+        }
+    } else {
+        mainBody(modifier)
     }
 }
 

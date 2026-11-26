@@ -1,13 +1,16 @@
 package com.nfcbridge.bridge
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.pm.PackageManager
 import android.nfc.NfcAdapter
+import android.os.Build
+import android.service.quicksettings.TileService
 import com.nfcbridge.bridge.model.PcProfileRepository
-import com.nfcbridge.bridge.nfc.NfcBackgroundDispatchActivity
 import com.nfcbridge.bridge.nfc.NfcReaderManager
+import com.nfcbridge.bridge.service.BridgeForegroundService
+import com.nfcbridge.bridge.service.BridgeTileService
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.ui.settings.NfcBridgeLog
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +22,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Contenedor compartido de la sesión activa para que `MainActivity`,
- * `BridgeForegroundService` y `NfcBackgroundDispatchActivity` operen sobre
+ * `BridgeForegroundService` y `BridgeTileService` operen sobre
  * el mismo `BridgeEngine` y `NfcReaderManager`.
  */
 object BridgeSessionHolder {
@@ -33,10 +36,8 @@ object BridgeSessionHolder {
     private var stateSyncJob: Job? = null
 
     @Volatile
-    private var lastIsActivityResumed: Boolean = false
-
-    @Volatile
-    private var lastReadWhenMinimized: Boolean = false
+    var isAppInForeground: Boolean = false
+        private set
 
     fun getOrCreateEngine(context: Context): BridgeEngine {
         val existing = engineInstance
@@ -45,9 +46,6 @@ object BridgeSessionHolder {
         return synchronized(this) {
             engineInstance ?: run {
                 val appContext = context.applicationContext
-                // Limpiar cualquier estado residual de un cierre forzado anterior
-                setBackgroundDispatchEnabled(appContext, false)
-
                 val nfcManager = NfcReaderManager(scope = appScope)
                 val usbTransport = UsbBridgeTransport(scope = appScope)
                 val profileRepository = PcProfileRepository(appContext)
@@ -60,28 +58,31 @@ object BridgeSessionHolder {
                 ).also { created ->
                     created.start()
                     engineInstance = created
-                    startBackgroundSyncObserver(appContext, created)
+                    startTileSyncObserver(appContext, created)
                 }
             }
         }
     }
 
-    private fun startBackgroundSyncObserver(appContext: Context, engine: BridgeEngine) {
+    private fun startTileSyncObserver(appContext: Context, engine: BridgeEngine) {
         stateSyncJob?.cancel()
         stateSyncJob = appScope.launch {
             combine(
                 engine.ledStatus,
-                engine.isPaused,
+                engine.pauseReason,
                 engine.profileRepository.activeProfile
             ) { _, _, _ -> Unit }.collect {
-                syncBackgroundDispatchFromState(appContext)
+                requestTileUpdate(appContext)
             }
         }
     }
 
     fun currentEngineOrNull(): BridgeEngine? = engineInstance
 
-    fun isSessionReadyForReading(context: Context, nfcAdapter: NfcAdapter? = NfcAdapter.getDefaultAdapter(context)): Boolean {
+    fun isSessionReadyForReading(
+        context: Context,
+        nfcAdapter: NfcAdapter? = NfcAdapter.getDefaultAdapter(context)
+    ): Boolean {
         val engine = engineInstance ?: return false
         val hasProfile = engine.profileRepository.activeProfile.value != null
         val isConnected = engine.ledStatus.value == LedStatus.GREEN
@@ -90,77 +91,79 @@ object BridgeSessionHolder {
         return hasProfile && isConnected && !isPaused && nfcEnabled
     }
 
-    fun syncBackgroundDispatchFromState(
-        context: Context,
-        nfcAdapter: NfcAdapter? = NfcAdapter.getDefaultAdapter(context)
-    ) {
-        val allowBackgroundDispatch =
-            isSessionReadyForReading(context, nfcAdapter) &&
-                !lastIsActivityResumed &&
-                lastReadWhenMinimized
-        NfcBridgeLog.log(
-            "Session",
-            "syncBg: ready=${isSessionReadyForReading(context, nfcAdapter)} resumed=$lastIsActivityResumed prefMin=$lastReadWhenMinimized -> allowBg=$allowBackgroundDispatch"
-        )
-        setBackgroundDispatchEnabled(context.applicationContext, allowBackgroundDispatch)
-    }
-
     /**
-     * Sincroniza la lectura NFC en primer plano (`enableReaderMode`, solo con Activity resumida)
-     * y el receptor transparente en segundo plano (`NfcBackgroundDispatchActivity`) cuando está
-     * activada la opción "Leer con la app minimizada" y existe una sesión activa conectada y no pausada.
+     * Sincroniza la lectura NFC en primer plano (`enableReaderMode` solo con la app activa
+     * y pantalla desbloqueada) y los motivos automáticos de pausa ámbar en `BridgeEngine`
+     * (`MINIMIZED`, `SCREEN_LOCKED`, `NFC_DISABLED`).
      */
     fun syncNfcSession(
         activity: Activity,
         nfcAdapter: NfcAdapter?,
-        isActivityResumed: Boolean,
-        readWhenMinimized: Boolean
+        isForeground: Boolean,
+        isActivityResumed: Boolean
     ) {
-        lastIsActivityResumed = isActivityResumed
-        lastReadWhenMinimized = readWhenMinimized
-
+        isAppInForeground = isForeground
         val engine = currentEngineOrNull() ?: return
+        val keyguardManager = activity.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        val isScreenLocked = keyguardManager?.isKeyguardLocked == true
         val nfcEnabled = (nfcAdapter?.isEnabled == true)
+
+        engine.setAutoPauseReason(PauseReason.NFC_DISABLED, !nfcEnabled)
+        engine.setAutoPauseReason(PauseReason.SCREEN_LOCKED, isScreenLocked)
+        engine.setAutoPauseReason(PauseReason.MINIMIZED, !isForeground)
+
         val sessionReady = isSessionReadyForReading(activity.applicationContext, nfcAdapter)
 
-        if (isActivityResumed && nfcEnabled) {
-            // Si la app está abierta pero desconectada o pausada, entra en modo pasivo silencioso
-            // para evitar que Android muestre el aviso del sistema "Tarjeta NFC detectada".
+        if (isActivityResumed && nfcEnabled && !isScreenLocked) {
             engine.nfcManager.enableReaderMode(
                 activity = activity,
                 nfcAdapter = nfcAdapter,
                 passiveIgnore = !sessionReady
             )
         } else {
-            // Siempre liberar ReaderMode en onPause/segundo plano para que:
-            // 1) Android pueda re-activarlo limpiamente al volver a onResume()
-            // 2) El Tag Dispatcher del sistema pueda despachar tags al receptor minimizado si aplica
             engine.nfcManager.disableReaderMode(activity, nfcAdapter)
         }
 
-        syncBackgroundDispatchFromState(activity.applicationContext, nfcAdapter)
+        requestTileUpdate(activity.applicationContext)
     }
 
-    fun setBackgroundDispatchEnabled(context: Context, enabled: Boolean) {
-        val appContext = context.applicationContext
-        val component = ComponentName(appContext, NfcBackgroundDispatchActivity::class.java)
-        val desiredState = if (enabled) {
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        } else {
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+    /**
+     * Refresca inmediatamente los estados de entorno (`SCREEN_LOCKED`, `NFC_DISABLED`)
+     * ante broadcasts del sistema como bloqueo de pantalla o cambio de adaptador NFC.
+     */
+    fun refreshEnvironmentState(
+        context: Context,
+        forceScreenLocked: Boolean? = null,
+        nfcAdapter: NfcAdapter? = NfcAdapter.getDefaultAdapter(context)
+    ) {
+        val engine = currentEngineOrNull() ?: return
+        val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        val isScreenLocked = forceScreenLocked ?: (keyguardManager?.isKeyguardLocked == true)
+        val nfcEnabled = (nfcAdapter?.isEnabled == true)
+
+        engine.setAutoPauseReason(PauseReason.NFC_DISABLED, !nfcEnabled)
+        engine.setAutoPauseReason(PauseReason.SCREEN_LOCKED, isScreenLocked)
+
+        if (engine.isPaused.value) {
+            BridgeForegroundService.syncPauseStateIfRunning(
+                context = context,
+                isPaused = true,
+                pauseReason = engine.pauseReason.value
+            )
         }
+        requestTileUpdate(context)
+    }
+
+    fun requestTileUpdate(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+        val appContext = context.applicationContext
         try {
-            val current = appContext.packageManager.getComponentEnabledSetting(component)
-            if (current != desiredState) {
-                appContext.packageManager.setComponentEnabledSetting(
-                    component,
-                    desiredState,
-                    PackageManager.DONT_KILL_APP
-                )
-                NfcBridgeLog.log("BgComp", "setEnabled=$enabled (prev=$current -> $desiredState)")
-            }
+            TileService.requestListeningState(
+                appContext,
+                ComponentName(appContext, BridgeTileService::class.java)
+            )
         } catch (e: Exception) {
-            NfcBridgeLog.log("BgComp", "setEnabled($enabled) error: ${e.message}")
+            NfcBridgeLog.log("QuickTile", "requestListeningState error: ${e.message}")
         }
     }
 }

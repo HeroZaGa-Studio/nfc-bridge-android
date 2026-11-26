@@ -22,7 +22,13 @@ local.properties
 captures/
 *.log
 
-# Signing keys
+# Signing keys & secrets
 *.jks
 *.keystore
-dist/
+*.p12
+*.pfx
+*.pepk
+keystore.properties
+signing/
+.env
+.env.*

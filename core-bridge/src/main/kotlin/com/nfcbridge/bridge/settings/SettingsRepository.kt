@@ -229,7 +229,6 @@ class SettingsRepository(private val context: Context) {
 
             vibrateOnTag = prefs.getBoolean("vibrate_on_tag", true),
             soundConfirmation = prefs.getBoolean("sound_confirmation", false),
-            readWhenMinimized = prefs.getBoolean("read_when_minimized", true),
             readOnlyMode = prefs.getBoolean("read_only_mode", false),
 
             autoReconnect = prefs.getBoolean("auto_reconnect", true),
@@ -294,7 +293,6 @@ class SettingsRepository(private val context: Context) {
             .putBoolean("pure_black_oled", updatedState.pureBlackOled)
             .putBoolean("vibrate_on_tag", updatedState.vibrateOnTag)
             .putBoolean("sound_confirmation", updatedState.soundConfirmation)
-            .putBoolean("read_when_minimized", updatedState.readWhenMinimized)
             .putBoolean("read_only_mode", updatedState.readOnlyMode)
             .putBoolean("auto_reconnect", updatedState.autoReconnect)
             .putBoolean("auto_usb_priority", updatedState.autoUsbPriority)

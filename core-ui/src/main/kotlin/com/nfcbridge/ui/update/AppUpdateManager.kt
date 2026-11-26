@@ -298,7 +298,8 @@ object AppUpdateManager {
             if (hit != null) return hit
         }
         return apks.firstOrNull {
-            it.optString("name", "").lowercase().contains("-universal")
+            val n = it.optString("name", "").lowercase()
+            n.contains("-universal") || (!n.contains("-arm64-v8a") && !n.contains("-armeabi-v7a") && !n.contains("-x86_64"))
         } ?: apks.firstOrNull()
     }
 

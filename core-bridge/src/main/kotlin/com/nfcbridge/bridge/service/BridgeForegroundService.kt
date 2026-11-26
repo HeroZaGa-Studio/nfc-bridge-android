@@ -19,6 +19,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.nfcbridge.bridge.BridgeSessionHolder
+import com.nfcbridge.bridge.PauseReason
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.R
 
@@ -39,10 +40,11 @@ class BridgeForegroundService : Service() {
 
         const val EXTRA_PC_NAME = "extra_pc_name"
         const val EXTRA_IS_PAUSED = "extra_is_paused"
+        const val EXTRA_PAUSE_REASON = "extra_pause_reason"
         const val EXTRA_TRANSPORT_TYPE = "extra_transport_type"
         const val EXTRA_ENDPOINT = "extra_endpoint"
-        const val EXTRA_READ_WHEN_MINIMIZED = "extra_read_when_minimized"
         const val EXTRA_ACCENT_COLOR = "extra_accent_color"
+        const val EXTRA_OPEN_SLEEP_MODE = "extra_open_sleep_mode"
 
         private const val DEFAULT_ACCENT = 0xFF3B82F6.toInt()
         private const val AMBER_PAUSED = 0xFFF59E0B.toInt()
@@ -60,7 +62,7 @@ class BridgeForegroundService : Service() {
         private var lastEndpoint: String = ""
 
         @Volatile
-        private var lastReadWhenMinimized: Boolean = true
+        private var lastPauseReason: PauseReason = PauseReason.NONE
 
         @Volatile
         private var lastAccentColor: Int = DEFAULT_ACCENT
@@ -69,24 +71,24 @@ class BridgeForegroundService : Service() {
             context: Context,
             pcName: String = "PC",
             isPaused: Boolean = false,
+            pauseReason: PauseReason = if (isPaused) PauseReason.MANUAL else PauseReason.NONE,
             transportType: TransportType = TransportType.TCP,
             endpoint: String = "",
-            readWhenMinimized: Boolean = true,
             accentColor: Int = DEFAULT_ACCENT
         ) {
             lastPcName = pcName
             lastTransportType = transportType
             lastEndpoint = endpoint
-            lastReadWhenMinimized = readWhenMinimized
+            lastPauseReason = if (isPaused) pauseReason else PauseReason.NONE
             lastAccentColor = accentColor
 
             val intent = Intent(context, BridgeForegroundService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_PC_NAME, pcName)
                 putExtra(EXTRA_IS_PAUSED, isPaused)
+                putExtra(EXTRA_PAUSE_REASON, lastPauseReason.name)
                 putExtra(EXTRA_TRANSPORT_TYPE, transportType.name)
                 putExtra(EXTRA_ENDPOINT, endpoint)
-                putExtra(EXTRA_READ_WHEN_MINIMIZED, readWhenMinimized)
                 putExtra(EXTRA_ACCENT_COLOR, accentColor)
             }
             try {
@@ -98,7 +100,7 @@ class BridgeForegroundService : Service() {
                 isServiceRunning = true
                 com.nfcbridge.ui.settings.NfcBridgeLog.log(
                     "FGS",
-                    "startService pc=$pcName transport=${transportType.name} paused=$isPaused bg=$readWhenMinimized"
+                    "startService pc=$pcName transport=${transportType.name} paused=$isPaused reason=${lastPauseReason.name}"
                 )
             } catch (e: Exception) {
                 com.nfcbridge.ui.settings.NfcBridgeLog.log("FGS", "startService err=${e.message}")
@@ -113,15 +115,19 @@ class BridgeForegroundService : Service() {
             } catch (_: Exception) {}
         }
 
-        fun syncPauseStateIfRunning(context: Context, isPaused: Boolean) {
+        fun syncPauseStateIfRunning(
+            context: Context,
+            isPaused: Boolean,
+            pauseReason: PauseReason = if (isPaused) PauseReason.MANUAL else PauseReason.NONE
+        ) {
             if (!isServiceRunning) return
             startService(
                 context = context,
                 pcName = lastPcName,
                 isPaused = isPaused,
+                pauseReason = pauseReason,
                 transportType = lastTransportType,
                 endpoint = lastEndpoint,
-                readWhenMinimized = lastReadWhenMinimized,
                 accentColor = lastAccentColor
             )
         }
@@ -136,7 +142,6 @@ class BridgeForegroundService : Service() {
         when (intent?.action) {
             ACTION_DISCONNECT_NOTIFICATION -> {
                 isServiceRunning = false
-                BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
                 BridgeSessionHolder.currentEngineOrNull()?.disconnect()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -144,7 +149,6 @@ class BridgeForegroundService : Service() {
             }
             ACTION_STOP -> {
                 isServiceRunning = false
-                BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -156,10 +160,10 @@ class BridgeForegroundService : Service() {
                     engine.setPaused(nextPaused)
                     val notification = buildNotification(
                         pcName = lastPcName,
-                        isPaused = nextPaused,
+                        isPaused = engine.isPaused.value,
+                        pauseReason = engine.pauseReason.value,
                         transportType = lastTransportType,
                         endpoint = lastEndpoint,
-                        readWhenMinimized = lastReadWhenMinimized,
                         accentColor = lastAccentColor
                     )
                     startForegroundCompat(notification)
@@ -170,28 +174,27 @@ class BridgeForegroundService : Service() {
                 isServiceRunning = true
                 val pcName = intent?.getStringExtra(EXTRA_PC_NAME) ?: lastPcName
                 val isPaused = intent?.getBooleanExtra(EXTRA_IS_PAUSED, false) ?: false
+                val pauseReason = intent?.getStringExtra(EXTRA_PAUSE_REASON)?.let { raw ->
+                    try { PauseReason.valueOf(raw) } catch (_: Exception) { PauseReason.MANUAL }
+                } ?: if (isPaused) PauseReason.MANUAL else PauseReason.NONE
                 val transportType = intent?.getStringExtra(EXTRA_TRANSPORT_TYPE)?.let { raw ->
                     try { TransportType.valueOf(raw) } catch (_: Exception) { lastTransportType }
                 } ?: lastTransportType
                 val endpoint = intent?.getStringExtra(EXTRA_ENDPOINT) ?: lastEndpoint
-                val readWhenMinimized = intent?.getBooleanExtra(
-                    EXTRA_READ_WHEN_MINIMIZED,
-                    lastReadWhenMinimized
-                ) ?: lastReadWhenMinimized
                 val accentColor = intent?.getIntExtra(EXTRA_ACCENT_COLOR, lastAccentColor) ?: lastAccentColor
 
                 lastPcName = pcName
                 lastTransportType = transportType
                 lastEndpoint = endpoint
-                lastReadWhenMinimized = readWhenMinimized
+                lastPauseReason = if (isPaused) pauseReason else PauseReason.NONE
                 lastAccentColor = accentColor
 
                 val notification = buildNotification(
                     pcName = pcName,
                     isPaused = isPaused,
+                    pauseReason = lastPauseReason,
                     transportType = transportType,
                     endpoint = endpoint,
-                    readWhenMinimized = readWhenMinimized,
                     accentColor = accentColor
                 )
                 startForegroundCompat(notification)
@@ -216,8 +219,8 @@ class BridgeForegroundService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         isServiceRunning = false
-        BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
         BridgeSessionHolder.currentEngineOrNull()?.stop()
+        BridgeSessionHolder.requestTileUpdate(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
         super.onTaskRemoved(rootIntent)
@@ -225,7 +228,7 @@ class BridgeForegroundService : Service() {
 
     override fun onDestroy() {
         isServiceRunning = false
-        BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
+        BridgeSessionHolder.requestTileUpdate(this)
         super.onDestroy()
     }
 
@@ -324,9 +327,9 @@ class BridgeForegroundService : Service() {
     private fun buildNotification(
         pcName: String,
         isPaused: Boolean,
+        pauseReason: PauseReason,
         transportType: TransportType,
         endpoint: String,
-        readWhenMinimized: Boolean,
         accentColor: Int
     ): Notification {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
@@ -336,6 +339,19 @@ class BridgeForegroundService : Service() {
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+
+        val sleepLaunchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            putExtra(EXTRA_OPEN_SLEEP_MODE, true)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        val sleepPendingIntent = sleepLaunchIntent?.let {
+            PendingIntent.getActivity(
+                this,
+                3,
+                it,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
 
         val pauseIntent = Intent(this, BridgeForegroundService::class.java).apply {
             action = ACTION_TOGGLE_PAUSE
@@ -359,25 +375,26 @@ class BridgeForegroundService : Service() {
 
         val transportName = transportLabel(transportType)
         val endpointLabel = formatEndpointSummary(transportType, endpoint)
-        val stateLabel = if (isPaused) {
-            getString(R.string.notification_state_paused)
-        } else {
+        val stateLabel = if (!isPaused) {
             getString(R.string.notification_state_active)
-        }
-        val bgLabel = if (readWhenMinimized) {
-            getString(R.string.notification_bg_on)
         } else {
-            getString(R.string.notification_bg_off)
+            when (pauseReason) {
+                PauseReason.MINIMIZED -> getString(R.string.notification_state_paused_minimized)
+                PauseReason.SCREEN_LOCKED -> getString(R.string.notification_state_paused_locked)
+                PauseReason.NFC_DISABLED -> getString(R.string.notification_state_paused_nfc)
+                PauseReason.MANUAL, PauseReason.NONE -> getString(R.string.notification_state_paused)
+            }
         }
+        val foregroundHint = getString(R.string.notification_subtext_foreground)
 
         val effectiveColor = if (isPaused) AMBER_PAUSED else accentColor
         val largeIconBitmap = createTransportBadgeBitmap(transportType, effectiveColor)
-        val expandedText = "$stateLabel • $endpointLabel\n$bgLabel"
+        val expandedText = "$stateLabel • $endpointLabel\n$foregroundHint"
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("$pcName • $transportName")
             .setContentText("$stateLabel • $endpointLabel")
-            .setSubText(bgLabel)
+            .setSubText(foregroundHint)
             .setSmallIcon(transportVectorRes(transportType))
             .setLargeIcon(largeIconBitmap)
             .setColor(effectiveColor)
@@ -392,6 +409,16 @@ class BridgeForegroundService : Service() {
                 if (isPaused) getString(R.string.action_resume) else getString(R.string.action_pause),
                 pausePendingIntent
             )
+
+        if (sleepPendingIntent != null) {
+            builder.addAction(
+                R.drawable.ic_symbols_bedtime,
+                getString(R.string.action_sleep_mode),
+                sleepPendingIntent
+            )
+        }
+
+        return builder
             .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
                 getString(R.string.action_disconnect),

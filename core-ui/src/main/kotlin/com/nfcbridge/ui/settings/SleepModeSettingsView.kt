@@ -91,15 +91,21 @@ fun SleepModeSettingsView(
                 border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.sleep_activate_face_down),
-                    description = stringResource(R.string.sleep_activate_face_down_desc),
-                    checked = state.activateOnFaceDown,
-                    onCheckedChange = { enabled ->
-                        onActivateOnFaceDownChange(enabled)
-                        onDeactivateOnFaceUpChange(enabled)
-                    }
-                )
+                Column {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.sleep_activate_face_down),
+                        description = stringResource(R.string.sleep_activate_face_down_desc),
+                        checked = state.activateOnFaceDown,
+                        onCheckedChange = onActivateOnFaceDownChange
+                    )
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.sleep_deactivate_face_up),
+                        description = stringResource(R.string.sleep_deactivate_face_up_desc),
+                        checked = state.deactivateOnFaceUp,
+                        onCheckedChange = onDeactivateOnFaceUpChange
+                    )
+                }
             }
         }
 

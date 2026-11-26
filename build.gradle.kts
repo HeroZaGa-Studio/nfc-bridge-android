@@ -61,6 +61,37 @@ extra["nfcToolsVersionName"] = nfcToolsVersionName
 extra["nfcToolsVersionCode"] = nfcToolsVersionCode
 extra["nfcToolsBuildId"] = nfcToolsBuildId
 extra["nfcPreReleaseSuffix"] = nfcPreReleaseSuffix
+
+val keystoreProps = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+val nfcKeystoreFile: String? = (
+    System.getenv("NFC_KEYSTORE_PATH")
+        ?: keystoreProps.getProperty("storeFile")
+    )?.trim()?.takeIf { it.isNotEmpty() && rootProject.file(it).exists() }
+val nfcKeystorePassword: String? = (
+    System.getenv("NFC_KEYSTORE_PASSWORD")
+        ?: keystoreProps.getProperty("storePassword")
+    )?.takeIf { it.isNotEmpty() }
+val nfcKeyAlias: String? = (
+    System.getenv("NFC_KEY_ALIAS")
+        ?: keystoreProps.getProperty("keyAlias")
+    )?.trim()?.takeIf { it.isNotEmpty() }
+val nfcKeyPassword: String? = (
+    System.getenv("NFC_KEY_PASSWORD")
+        ?: keystoreProps.getProperty("keyPassword")
+    )?.takeIf { it.isNotEmpty() }
+
+extra["nfcHasReleaseSigning"] =
+    nfcKeystoreFile != null && nfcKeystorePassword != null && nfcKeyAlias != null && nfcKeyPassword != null
+extra["nfcKeystoreFile"] = nfcKeystoreFile ?: ""
+extra["nfcKeystorePassword"] = nfcKeystorePassword ?: ""
+extra["nfcKeyAlias"] = nfcKeyAlias ?: ""
+extra["nfcKeyPassword"] = nfcKeyPassword ?: ""
+
 extra["formatNfcApkFileName"] = { appSlug: String, appVersion: String, abi: String?, buildTypeName: String ->
     val suffix = if (buildTypeName == "release") "" else "-$buildTypeName"
     if (abi.isNullOrBlank()) {

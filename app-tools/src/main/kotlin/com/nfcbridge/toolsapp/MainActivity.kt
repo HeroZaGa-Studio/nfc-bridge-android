@@ -5,18 +5,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
-import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
 import android.nfc.NfcAdapter
-import android.nfc.Tag
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
@@ -25,6 +24,7 @@ import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -38,72 +38,60 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import java.util.Locale
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.nfcbridge.bridge.BridgeActivitySupport
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.BridgeSessionHolder
-import com.nfcbridge.bridge.LedStatus
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.settings.SettingsRepository
 import com.nfcbridge.bridge.transport.TransportType
-import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.bridge.ui.BridgeScreenContent
-import kotlinx.coroutines.launch
+import com.nfcbridge.bridge.ui.BridgeTopHeader
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.settings.AppThemeMode
+import com.nfcbridge.ui.settings.SettingsScreen
 import com.nfcbridge.ui.theme.NfcBridgeTheme
 import com.nfcbridge.ui.theme.NfcTheme
+import com.nfcbridge.ui.update.AppUpdateManager
+import java.util.Locale
 
 enum class ToolsTab(val titleRes: Int, val icon: ImageVector) {
-    SYNC(R.string.nav_tab_sync, Icons.Default.Sync),
     READ(R.string.nav_tab_read, Icons.Default.Nfc),
     WRITE(R.string.nav_tab_write, Icons.Default.Edit),
     OTHER(R.string.nav_tab_other, Icons.Default.Build),
-    TASKS(R.string.nav_tab_tasks, Icons.Default.TaskAlt)
+    TASKS(R.string.nav_tab_tasks, Icons.Default.TaskAlt),
+    SYNC(R.string.nav_tab_sync, Icons.Default.Sync)
 }
 
 class MainActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: Context) {
-        val prefs = newBase.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
-        val lang = prefs.getString("language", "en") ?: "en"
-        val locale = when (lang) {
-            "es" -> Locale("es")
-            "en" -> Locale("en")
-            else -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    android.content.res.Resources.getSystem().configuration.locales[0]
-                } else {
-                    @Suppress("DEPRECATION")
-                    android.content.res.Resources.getSystem().configuration.locale
-                }
-            }
-        }
-        Locale.setDefault(locale)
-        val config = Configuration(newBase.resources.configuration)
-        config.setLocale(locale)
-        val context = newBase.createConfigurationContext(config)
-        super.attachBaseContext(context)
+        super.attachBaseContext(BridgeActivitySupport.wrapBaseContext(newBase))
     }
 
     private var nfcAdapter: NfcAdapter? = null
     private lateinit var nfcManager: NfcReaderManager
     private lateinit var bridgeEngine: BridgeEngine
     private lateinit var settingsRepository: SettingsRepository
+    private var isForeground by mutableStateOf(false)
     private var isActivityResumed by mutableStateOf(false)
+    private var pendingOpenSleepMode by mutableStateOf(false)
 
     private fun syncNfcReaderMode() {
         BridgeSessionHolder.syncNfcSession(
             activity = this,
             nfcAdapter = nfcAdapter,
-            isActivityResumed = isActivityResumed,
-            readWhenMinimized = settingsRepository.settingsState.value.readWhenMinimized
+            isForeground = isForeground,
+            isActivityResumed = isActivityResumed
         )
     }
 
@@ -116,57 +104,30 @@ class MainActivity : ComponentActivity() {
                     isAvailable = (nfcAdapter != null),
                     isEnabled = isEnabled
                 )
+                BridgeSessionHolder.refreshEnvironmentState(context ?: this@MainActivity, nfcAdapter = nfcAdapter)
                 syncNfcReaderMode()
             }
         }
     }
 
+    private val screenStateReceiver = BridgeActivitySupport.createScreenStateReceiver {
+        syncNfcReaderMode()
+    }
+
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            val action = intent?.action ?: return
             val ctx = context ?: return
-
-            when (action) {
-                UsbManager.ACTION_USB_ACCESSORY_ATTACHED -> {
-                    val accessory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY)
-                    }
-                    if (settingsRepository.settingsState.value.autoUsbPriority) {
-                        bridgeEngine.scope.launch {
-                            bridgeEngine.connectUsbAoa(ctx, accessory)
-                        }
-                    }
-                }
-                UsbManager.ACTION_USB_ACCESSORY_DETACHED -> {
-                    if (bridgeEngine.profileRepository.activeProfile.value?.isUsbPrioritized == true) {
-                        bridgeEngine.releaseUsbBridge()
-                    }
-                }
-                "android.hardware.usb.action.USB_STATE",
-                Intent.ACTION_POWER_CONNECTED,
-                Intent.ACTION_POWER_DISCONNECTED -> {
-                    val isHost = UsbBridgeTransport.isUsbConnectedToHost(ctx)
-                    if (!isHost && bridgeEngine.profileRepository.activeProfile.value?.isUsbPrioritized == true) {
-                        bridgeEngine.releaseUsbBridge()
-                    } else if (isHost && settingsRepository.settingsState.value.autoUsbPriority) {
-                        val accessory = UsbBridgeTransport.findMatchingAccessory(ctx)
-                        if (accessory != null) {
-                            bridgeEngine.scope.launch {
-                                bridgeEngine.connectUsbAoa(ctx, accessory)
-                            }
-                        }
-                    }
-                }
-            }
+            BridgeActivitySupport.handleUsbBroadcast(
+                context = ctx,
+                intent = intent,
+                engine = bridgeEngine,
+                autoUsbPriority = settingsRepository.settingsState.value.autoUsbPriority
+            )
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         settingsRepository = SettingsRepository(this)
         settingsRepository.updateAppBuildInfo(
@@ -181,30 +142,57 @@ class MainActivity : ComponentActivity() {
         val isEnabled = (nfcAdapter?.isEnabled == true)
         settingsRepository.updateNfcHardwareState(isAvailable, isEnabled)
 
-        handleNfcIntent(intent)
-        handleUsbAccessoryIntent(intent)
-        handleDeepLinkIntent(intent)
+        registerReceiver(nfcStateReceiver, IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED))
+        registerReceiver(
+            screenStateReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+        )
+
+        if (BridgeActivitySupport.consumeOpenSleepModeExtra(intent)) {
+            pendingOpenSleepMode = true
+        }
+        BridgeActivitySupport.handleNfcIntent(intent, bridgeEngine)
+        BridgeActivitySupport.handleUsbAccessoryIntent(
+            this,
+            intent,
+            bridgeEngine,
+            settingsRepository.settingsState.value.autoUsbPriority
+        )
+        BridgeActivitySupport.handleDeepLinkIntent(intent, bridgeEngine)
 
         setContent {
-            var selectedTabIndex by remember { mutableIntStateOf(0) }
+            var selectedTabIndex by rememberSaveable { mutableIntStateOf(ToolsTab.SYNC.ordinal) }
+            var showSettings by rememberSaveable { mutableStateOf(false) }
+
             val settingsState by settingsRepository.settingsState.collectAsState()
+            val updateUiState by AppUpdateManager.state.collectAsState()
             val activeProfile by bridgeEngine.profileRepository.activeProfile.collectAsState()
             val ledStatus by bridgeEngine.ledStatus.collectAsState()
             val isPaused by bridgeEngine.isPaused.collectAsState()
+
+            LaunchedEffect(pendingOpenSleepMode) {
+                if (pendingOpenSleepMode) {
+                    showSettings = false
+                    selectedTabIndex = ToolsTab.SYNC.ordinal
+                }
+            }
 
             LaunchedEffect(
                 activeProfile,
                 ledStatus,
                 isPaused,
                 settingsState.isNfcEnabled,
-                settingsState.readWhenMinimized,
+                isForeground,
                 isActivityResumed
             ) {
                 syncNfcReaderMode()
             }
 
             LaunchedEffect(settingsState.language) {
-                updateLocaleConfiguration(settingsState.language)
+                BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
             }
 
             LaunchedEffect(settingsState.autoReconnect) {
@@ -232,20 +220,9 @@ class MainActivity : ComponentActivity() {
             }
 
             val currentLocale = remember(settingsState.language) {
-                val loc = when (settingsState.language) {
-                    "es" -> Locale("es")
-                    "en" -> Locale("en")
-                    else -> {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                            android.content.res.Resources.getSystem().configuration.locales[0]
-                        } else {
-                            @Suppress("DEPRECATION")
-                            android.content.res.Resources.getSystem().configuration.locale
-                        }
-                    }
+                BridgeActivitySupport.resolveLocale(settingsState.language).also {
+                    Locale.setDefault(it)
                 }
-                Locale.setDefault(loc)
-                loc
             }
 
             val localizedConfiguration = remember(currentLocale, settingsState.language) {
@@ -265,15 +242,11 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(settingsState.pureBlackBackground, isDarkTheme) {
-                val window = this@MainActivity.window
-                if (settingsState.pureBlackBackground && isDarkTheme) {
-                    window.statusBarColor = android.graphics.Color.BLACK
-                    window.navigationBarColor = android.graphics.Color.BLACK
-                } else {
-                    val barColor = if (isDarkTheme) android.graphics.Color.parseColor("#0A0D14") else android.graphics.Color.parseColor("#F8F9FA")
-                    window.statusBarColor = barColor
-                    window.navigationBarColor = barColor
-                }
+                BridgeActivitySupport.applyWindowSystemBars(
+                    window = this@MainActivity.window,
+                    pureBlackBackground = settingsState.pureBlackBackground,
+                    isDarkTheme = isDarkTheme
+                )
             }
 
             CompositionLocalProvider(
@@ -287,59 +260,99 @@ class MainActivity : ComponentActivity() {
                     customAccent = if (settingsState.dynamicColors) null else settingsState.accentColor,
                     pureBlackBackground = settingsState.pureBlackBackground
                 ) {
-                    Scaffold(
-                        modifier = Modifier.fillMaxSize(),
-                        containerColor = NfcTheme.colors.canvasDark,
-                        bottomBar = {
-                            NavigationBar(
-                                containerColor = NfcTheme.colors.surfaceCard,
-                                contentColor = NfcTheme.colors.textPrimary
-                            ) {
-                                ToolsTab.entries.forEachIndexed { index, tab ->
-                                    val isSelected = selectedTabIndex == index
-                                    NavigationBarItem(
-                                        selected = isSelected,
-                                        onClick = { selectedTabIndex = index },
-                                        icon = {
-                                            Icon(
-                                                imageVector = tab.icon,
-                                                contentDescription = stringResource(tab.titleRes)
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Scaffold(
+                            modifier = Modifier.fillMaxSize(),
+                            containerColor = NfcTheme.colors.canvasDark,
+                            bottomBar = {
+                                NavigationBar(
+                                    containerColor = NfcTheme.colors.surfaceCard,
+                                    contentColor = NfcTheme.colors.textPrimary
+                                ) {
+                                    ToolsTab.entries.forEachIndexed { index, tab ->
+                                        val isSelected = selectedTabIndex == index
+                                        NavigationBarItem(
+                                            selected = isSelected,
+                                            onClick = { selectedTabIndex = index },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = tab.icon,
+                                                    contentDescription = stringResource(tab.titleRes)
+                                                )
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = stringResource(tab.titleRes),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            },
+                                            colors = NavigationBarItemDefaults.colors(
+                                                selectedIconColor = NfcTheme.colors.accent,
+                                                selectedTextColor = NfcTheme.colors.accent,
+                                                unselectedIconColor = NfcTheme.colors.textMuted,
+                                                unselectedTextColor = NfcTheme.colors.textMuted,
+                                                indicatorColor = NfcTheme.colors.accentSoft
                                             )
-                                        },
-                                        label = { Text(text = stringResource(tab.titleRes)) },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = NfcTheme.colors.accent,
-                                            selectedTextColor = NfcTheme.colors.accent,
-                                            unselectedIconColor = NfcTheme.colors.textMuted,
-                                            unselectedTextColor = NfcTheme.colors.textMuted,
-                                            indicatorColor = NfcTheme.colors.accentSoft
                                         )
-                                    )
+                                    }
+                                }
+                            }
+                        ) { innerPadding ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(innerPadding)
+                                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                            ) {
+                                BridgeTopHeader(
+                                    title = stringResource(R.string.app_name_tools),
+                                    hasUpdateAvailable = updateUiState.hasUpdateAvailable,
+                                    onSettingsClick = { showSettings = true }
+                                )
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                ) {
+                                    when (ToolsTab.entries[selectedTabIndex]) {
+                                        ToolsTab.READ -> PlaceholderScreen(title = stringResource(R.string.nav_tab_read))
+                                        ToolsTab.WRITE -> PlaceholderScreen(title = stringResource(R.string.nav_tab_write))
+                                        ToolsTab.OTHER -> PlaceholderScreen(title = stringResource(R.string.nav_tab_other))
+                                        ToolsTab.TASKS -> PlaceholderScreen(title = stringResource(R.string.nav_tab_tasks))
+                                        ToolsTab.SYNC -> {
+                                            BridgeScreenContent(
+                                                engine = bridgeEngine,
+                                                settingsState = settingsState,
+                                                onSettingsChanged = { updated ->
+                                                    settingsRepository.updateSettings(updated)
+                                                },
+                                                showHeader = false,
+                                                useOuterScaffold = false,
+                                                externalShowSettings = showSettings,
+                                                onExternalShowSettingsChange = { showSettings = it },
+                                                externalOpenSleepMode = pendingOpenSleepMode,
+                                                onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                    ) { innerPadding ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(innerPadding)
-                        ) {
-                            when (ToolsTab.entries[selectedTabIndex]) {
-                                ToolsTab.SYNC -> {
-                                    BridgeScreenContent(
-                                        engine = bridgeEngine,
-                                        settingsState = settingsState,
-                                        onSettingsChanged = { updated ->
-                                            settingsRepository.updateSettings(updated)
-                                        },
-                                        onOpenPairing = {}
-                                    )
+
+                        if (showSettings) {
+                            SettingsScreen(
+                                onDismissRequest = { showSettings = false },
+                                settingsState = settingsState,
+                                onSettingsChanged = { updated ->
+                                    settingsRepository.updateSettings(updated)
+                                },
+                                antennaProbeEvents = bridgeEngine.nfcManager.antennaProbeHits,
+                                onAntennaProbeActiveChange = { active ->
+                                    bridgeEngine.nfcManager.isAntennaProbeActive = active
                                 }
-                                ToolsTab.READ -> PlaceholderScreen(title = stringResource(R.string.nav_tab_read))
-                                ToolsTab.WRITE -> PlaceholderScreen(title = stringResource(R.string.nav_tab_write))
-                                ToolsTab.OTHER -> PlaceholderScreen(title = stringResource(R.string.nav_tab_other))
-                                ToolsTab.TASKS -> PlaceholderScreen(title = stringResource(R.string.nav_tab_tasks))
-                            }
+                            )
                         }
                     }
                 }
@@ -347,92 +360,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun updateLocaleConfiguration(languageCode: String) {
-        val locale = when (languageCode) {
-            "es" -> Locale("es")
-            "en" -> Locale("en")
-            else -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    android.content.res.Resources.getSystem().configuration.locales[0]
-                } else {
-                    @Suppress("DEPRECATION")
-                    android.content.res.Resources.getSystem().configuration.locale
-                }
-            }
-        }
-        Locale.setDefault(locale)
-        val config = Configuration(resources.configuration)
-        config.setLocale(locale)
-        @Suppress("DEPRECATION")
-        resources.updateConfiguration(config, resources.displayMetrics)
-        @Suppress("DEPRECATION")
-        applicationContext.resources.updateConfiguration(config, applicationContext.resources.displayMetrics)
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleNfcIntent(intent)
-        handleUsbAccessoryIntent(intent)
-        handleDeepLinkIntent(intent)
+        if (BridgeActivitySupport.consumeOpenSleepModeExtra(intent)) {
+            pendingOpenSleepMode = true
+        }
+        BridgeActivitySupport.handleNfcIntent(intent, bridgeEngine)
+        BridgeActivitySupport.handleUsbAccessoryIntent(
+            this,
+            intent,
+            bridgeEngine,
+            settingsRepository.settingsState.value.autoUsbPriority
+        )
+        BridgeActivitySupport.handleDeepLinkIntent(intent, bridgeEngine)
     }
 
-    private fun handleDeepLinkIntent(intent: Intent?) {
-        val rawUri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
-        val profile = com.nfcbridge.bridge.ui.parseQrPayload(rawUri) ?: return
-        bridgeEngine.connectToProfile(profile)
-    }
-
-    private fun handleUsbAccessoryIntent(intent: Intent?) {
-        if (intent?.action != UsbManager.ACTION_USB_ACCESSORY_ATTACHED) return
-        val accessory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY)
-        }
-        if (accessory != null && settingsRepository.settingsState.value.autoUsbPriority) {
-            bridgeEngine.scope.launch {
-                bridgeEngine.connectUsbAoa(this@MainActivity, accessory)
-            }
-        }
-    }
-
-    private fun handleNfcIntent(intent: Intent?) {
-        if (intent == null) return
-        val hasProfile = bridgeEngine.profileRepository.activeProfile.value != null
-        val isConnected = bridgeEngine.ledStatus.value == LedStatus.GREEN
-        val isPaused = bridgeEngine.isPaused.value
-        if (!hasProfile || !isConnected || isPaused) return
-
-        val action = intent.action
-        if (action == NfcAdapter.ACTION_TECH_DISCOVERED ||
-            action == NfcAdapter.ACTION_TAG_DISCOVERED ||
-            action == NfcAdapter.ACTION_NDEF_DISCOVERED
-        ) {
-            val tag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(NfcAdapter.EXTRA_TAG, Tag::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(NfcAdapter.EXTRA_TAG)
-            }
-            if (tag != null) {
-                bridgeEngine.scope.launch {
-                    nfcManager.onTagDiscovered(tag)
-                }
-            }
-        }
+    override fun onStart() {
+        super.onStart()
+        isForeground = true
+        syncNfcReaderMode()
     }
 
     override fun onResume() {
         super.onResume()
+        isForeground = true
         isActivityResumed = true
         settingsRepository.refreshDeviceName()
         val isEnabled = (nfcAdapter?.isEnabled == true)
         settingsRepository.updateNfcHardwareState(nfcAdapter != null, isEnabled)
         syncNfcReaderMode()
-        val filter = IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED)
-        registerReceiver(nfcStateReceiver, filter)
         val usbFilter = IntentFilter().apply {
             addAction(UsbManager.ACTION_USB_ACCESSORY_ATTACHED)
             addAction(UsbManager.ACTION_USB_ACCESSORY_DETACHED)
@@ -441,7 +398,7 @@ class MainActivity : ComponentActivity() {
             addAction(Intent.ACTION_POWER_DISCONNECTED)
         }
         registerReceiver(usbReceiver, usbFilter)
-        handleNfcIntent(intent)
+        BridgeActivitySupport.handleNfcIntent(intent, bridgeEngine)
     }
 
     override fun onPause() {
@@ -449,18 +406,27 @@ class MainActivity : ComponentActivity() {
         isActivityResumed = false
         syncNfcReaderMode()
         try {
-            unregisterReceiver(nfcStateReceiver)
-        } catch (_: Exception) {}
-        try {
             unregisterReceiver(usbReceiver)
         } catch (_: Exception) {}
     }
 
+    override fun onStop() {
+        super.onStop()
+        isForeground = false
+        syncNfcReaderMode()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        isForeground = false
         isActivityResumed = false
+        try {
+            unregisterReceiver(nfcStateReceiver)
+        } catch (_: Exception) {}
+        try {
+            unregisterReceiver(screenStateReceiver)
+        } catch (_: Exception) {}
         if (!isChangingConfigurations) {
-            BridgeSessionHolder.setBackgroundDispatchEnabled(this, false)
             nfcManager.disableReaderMode(this, nfcAdapter)
         }
         if (isFinishing) {
@@ -477,7 +443,7 @@ private fun PlaceholderScreen(title: String) {
     ) {
         Text(
             text = title,
-            style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleLarge,
             color = NfcTheme.colors.textMuted
         )
     }

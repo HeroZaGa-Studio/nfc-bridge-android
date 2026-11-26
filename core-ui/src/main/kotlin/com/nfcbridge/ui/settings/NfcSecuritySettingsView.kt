@@ -25,12 +25,9 @@ fun NfcSecuritySettingsView(
     onBackClick: () -> Unit,
     onVibrateChange: (Boolean) -> Unit,
     onSoundChange: (Boolean) -> Unit,
-    onReadWhenMinimizedChange: (Boolean) -> Unit,
     onReadOnlyModeChange: (Boolean) -> Unit,
     onLocateAntennaClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    showBackgroundPopupWarning: Boolean = false,
-    onOpenBackgroundPopupClick: () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
@@ -71,21 +68,6 @@ fun NfcSecuritySettingsView(
                         onCheckedChange = onSoundChange
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.nfc_sec_minimized),
-                        description = stringResource(R.string.nfc_sec_minimized_desc),
-                        checked = state.readWhenMinimized,
-                        onCheckedChange = onReadWhenMinimizedChange
-                    )
-                    if (showBackgroundPopupWarning && state.readWhenMinimized) {
-                        HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                        SettingsActionRow(
-                            title = stringResource(R.string.nfc_sec_bg_popup_row_title),
-                            subtitle = stringResource(R.string.nfc_sec_bg_popup_row_desc),
-                            onClick = onOpenBackgroundPopupClick
-                        )
-                    }
-                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(
                         title = stringResource(R.string.nfc_sec_locate_antenna),
                         subtitle = stringResource(R.string.nfc_sec_locate_antenna_desc),
@@ -105,14 +87,12 @@ fun NfcSecuritySettingsView(
                 border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.nfc_sec_readonly),
-                        description = stringResource(R.string.nfc_sec_readonly_desc),
-                        checked = state.readOnlyMode,
-                        onCheckedChange = onReadOnlyModeChange
-                    )
-                }
+                SettingsSwitchRow(
+                    title = stringResource(R.string.nfc_sec_readonly),
+                    description = stringResource(R.string.nfc_sec_readonly_desc),
+                    checked = state.readOnlyMode,
+                    onCheckedChange = onReadOnlyModeChange
+                )
             }
         }
     }

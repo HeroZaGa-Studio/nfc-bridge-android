@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Sync
@@ -39,14 +40,18 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,9 +59,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +74,8 @@ import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.update.AppUpdateManager
 import com.nfcbridge.ui.update.AppUpdateUiState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Pantalla principal de Configuración de NFC Bridge Lite según los diseños de Google Stitch.
@@ -77,7 +86,9 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     initialSection: SettingsSection = SettingsSection.MAIN,
     settingsState: AppSettingsState = AppSettingsState(),
-    onSettingsChanged: (AppSettingsState) -> Unit = {}
+    onSettingsChanged: (AppSettingsState) -> Unit = {},
+    antennaProbeEvents: Flow<String>? = null,
+    onAntennaProbeActiveChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val updateUiState by AppUpdateManager.state.collectAsState()
@@ -89,19 +100,14 @@ fun SettingsScreen(
     var showLogsDialog by rememberSaveable { mutableStateOf(false) }
     var showQuickTileDialog by rememberSaveable { mutableStateOf(false) }
     var showDeviceNameDebugDialog by rememberSaveable { mutableStateOf(false) }
-    var showBgPopupDialog by rememberSaveable { mutableStateOf(false) }
-    var isBgPopupAllowed by remember {
-        mutableStateOf(BackgroundPopupPermissionHelper.isBackgroundPopupAllowed(context))
-    }
     var isScreenPinningEnabled by remember {
         mutableStateOf(ScreenPinningHelper.isScreenPinningEnabled(context))
     }
 
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
-    androidx.compose.runtime.DisposableEffect(lifecycleOwner, context) {
+    DisposableEffect(lifecycleOwner, context) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                isBgPopupAllowed = BackgroundPopupPermissionHelper.isBackgroundPopupAllowed(context)
                 isScreenPinningEnabled = ScreenPinningHelper.isScreenPinningEnabled(context)
             }
         }
@@ -167,7 +173,10 @@ fun SettingsScreen(
                         state = settingsState,
                         onBackClick = { currentSection = SettingsSection.MAIN },
                         onActivateOnFaceDownChange = {
-                            onSettingsChanged(settingsState.copy(activateOnFaceDown = it, deactivateOnFaceUp = it))
+                            onSettingsChanged(settingsState.copy(activateOnFaceDown = it))
+                        },
+                        onDeactivateOnFaceUpChange = {
+                            onSettingsChanged(settingsState.copy(deactivateOnFaceUp = it))
                         },
                         onStrictPinningChange = {
                             onSettingsChanged(settingsState.copy(strictPinning = it))
@@ -191,21 +200,10 @@ fun SettingsScreen(
                         onSoundChange = {
                             onSettingsChanged(settingsState.copy(soundConfirmation = it))
                         },
-                        onReadWhenMinimizedChange = { enabled ->
-                            onSettingsChanged(settingsState.copy(readWhenMinimized = enabled))
-                            if (enabled) {
-                                isBgPopupAllowed = BackgroundPopupPermissionHelper.isBackgroundPopupAllowed(context)
-                                if (!isBgPopupAllowed) {
-                                    showBgPopupDialog = true
-                                }
-                            }
-                        },
                         onReadOnlyModeChange = {
                             onSettingsChanged(settingsState.copy(readOnlyMode = it))
                         },
-                        onLocateAntennaClick = { showAntennaDialog = true },
-                        showBackgroundPopupWarning = !isBgPopupAllowed,
-                        onOpenBackgroundPopupClick = { showBgPopupDialog = true }
+                        onLocateAntennaClick = { showAntennaDialog = true }
                     )
                 }
                 SettingsSection.CONNECTION -> {
@@ -349,20 +347,159 @@ fun SettingsScreen(
             )
         }
 
-        // Diálogo de ubicación de la antena NFC
+        // Asistente interactivo de ubicación de la antena NFC (10 s)
         if (showAntennaDialog) {
+            var probeSessionId by remember { mutableIntStateOf(0) }
+            var secondsLeft by remember(probeSessionId) { mutableIntStateOf(10) }
+            var detectedUid by remember(probeSessionId) { mutableStateOf<String?>(null) }
+            val hapticFeedback = LocalHapticFeedback.current
+
+            DisposableEffect(probeSessionId, settingsState.isNfcEnabled) {
+                val canProbe = settingsState.isNfcEnabled
+                onAntennaProbeActiveChange(canProbe)
+                onDispose {
+                    onAntennaProbeActiveChange(false)
+                }
+            }
+
+            LaunchedEffect(probeSessionId, settingsState.isNfcEnabled, detectedUid) {
+                if (!settingsState.isNfcEnabled || detectedUid != null) return@LaunchedEffect
+                while (secondsLeft > 0) {
+                    delay(1_000L)
+                    secondsLeft -= 1
+                }
+                onAntennaProbeActiveChange(false)
+            }
+
+            LaunchedEffect(probeSessionId, antennaProbeEvents, settingsState.isNfcEnabled) {
+                if (!settingsState.isNfcEnabled || antennaProbeEvents == null) return@LaunchedEffect
+                antennaProbeEvents.collect { uid ->
+                    if (detectedUid == null && secondsLeft > 0) {
+                        detectedUid = uid
+                        onAntennaProbeActiveChange(false)
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                }
+            }
+
             AlertDialog(
-                onDismissRequest = { showAntennaDialog = false },
-                title = { Text(text = stringResource(R.string.antenna_loc_title), color = NfcTheme.colors.textPrimary) },
-                text = {
+                onDismissRequest = {
+                    onAntennaProbeActiveChange(false)
+                    showAntennaDialog = false
+                },
+                title = {
                     Text(
-                        text = stringResource(R.string.antenna_loc_desc),
-                        color = NfcTheme.colors.textMuted,
-                        style = MaterialTheme.typography.bodyMedium
+                        text = stringResource(R.string.antenna_loc_title),
+                        color = NfcTheme.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold
                     )
                 },
+                text = {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        when {
+                            !settingsState.isNfcEnabled -> {
+                                Icon(
+                                    imageVector = Icons.Default.Nfc,
+                                    contentDescription = null,
+                                    tint = NfcTheme.colors.textMuted,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.antenna_wizard_nfc_off),
+                                    color = NfcTheme.colors.textMuted,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            detectedUid != null -> {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = NfcTheme.colors.ledGreen,
+                                    modifier = Modifier.size(40.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.antenna_wizard_detected_title),
+                                    color = NfcTheme.colors.ledGreen,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = stringResource(R.string.antenna_wizard_detected_desc, detectedUid ?: ""),
+                                    color = NfcTheme.colors.textMuted,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            secondsLeft <= 0 -> {
+                                Icon(
+                                    imageVector = Icons.Default.Nfc,
+                                    contentDescription = null,
+                                    tint = NfcTheme.colors.textMuted,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.antenna_wizard_timeout_title),
+                                    color = NfcTheme.colors.textPrimary,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = stringResource(R.string.antenna_wizard_timeout_desc),
+                                    color = NfcTheme.colors.textMuted,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            else -> {
+                                Icon(
+                                    imageVector = Icons.Default.Nfc,
+                                    contentDescription = null,
+                                    tint = NfcTheme.colors.accent,
+                                    modifier = Modifier.size(40.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.antenna_wizard_subtitle),
+                                    color = NfcTheme.colors.textMuted,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = TextAlign.Center
+                                )
+                                LinearProgressIndicator(
+                                    progress = { (secondsLeft / 10f).coerceIn(0f, 1f) },
+                                    color = NfcTheme.colors.accent,
+                                    trackColor = NfcTheme.colors.outlineGhost,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Text(
+                                    text = stringResource(R.string.antenna_wizard_countdown, secondsLeft),
+                                    color = NfcTheme.colors.accent,
+                                    style = MonoSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                },
+                dismissButton = if (settingsState.isNfcEnabled && (detectedUid != null || secondsLeft <= 0)) {
+                    {
+                        TextButton(onClick = { probeSessionId += 1 }) {
+                            Text(stringResource(R.string.antenna_wizard_retry), color = NfcTheme.colors.accent)
+                        }
+                    }
+                } else null,
                 confirmButton = {
-                    TextButton(onClick = { showAntennaDialog = false }) {
+                    TextButton(
+                        onClick = {
+                            onAntennaProbeActiveChange(false)
+                            showAntennaDialog = false
+                        }
+                    ) {
                         Text(stringResource(R.string.action_close), color = NfcTheme.colors.accent)
                     }
                 },
@@ -582,52 +719,6 @@ fun SettingsScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { showQuickTileDialog = false }) {
-                        Text(
-                            text = stringResource(R.string.action_close),
-                            color = NfcTheme.colors.textMuted
-                        )
-                    }
-                },
-                containerColor = NfcTheme.colors.surfaceCard
-            )
-        }
-
-        // Diálogo guía para activar ventanas emergentes en segundo plano (Xiaomi / HyperOS)
-        if (showBgPopupDialog) {
-            AlertDialog(
-                onDismissRequest = { showBgPopupDialog = false },
-                title = {
-                    Text(
-                        text = stringResource(R.string.nfc_sec_bg_popup_dialog_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = NfcTheme.colors.textPrimary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                },
-                text = {
-                    Text(
-                        text = stringResource(R.string.nfc_sec_bg_popup_dialog_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NfcTheme.colors.textMuted
-                    )
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            showBgPopupDialog = false
-                            BackgroundPopupPermissionHelper.openBackgroundPermissions(context)
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NfcTheme.colors.accent,
-                            contentColor = NfcTheme.colors.onAccent
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(stringResource(R.string.nfc_sec_bg_popup_open_settings))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showBgPopupDialog = false }) {
                         Text(
                             text = stringResource(R.string.action_close),
                             color = NfcTheme.colors.textMuted

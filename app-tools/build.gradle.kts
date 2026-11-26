@@ -39,8 +39,26 @@ android {
         }
     }
 
+    val hasReleaseSigning = rootProject.extra["nfcHasReleaseSigning"] as Boolean
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = rootProject.file(rootProject.extra["nfcKeystoreFile"] as String)
+                storePassword = rootProject.extra["nfcKeystorePassword"] as String
+                keyAlias = rootProject.extra["nfcKeyAlias"] as String
+                keyPassword = rootProject.extra["nfcKeyPassword"] as String
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             if (nfcPreReleaseSuffix.isNotEmpty()) versionNameSuffix = "-$nfcPreReleaseSuffix"
             isMinifyEnabled = true
             isShrinkResources = true
