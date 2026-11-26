@@ -70,3 +70,10 @@ Los APKs resultantes se generan en:
 - [Arquitectura Detallada](docs/ARCHITECTURE.md)
 - [Protocolo Binario v1](docs/PROTOCOL.md)
 - [Sistema de Diseño Google Stitch](docs/DESIGN.md)
+
+---
+
+## 📄 Licencia
+
+Distribuido bajo la licencia **GNU General Public License v3.0 (`GPL-3.0-only`)**.  
+Copyright (c) 2026 Hector Zarate (`@HectorZaGa`). Consulta el archivo [LICENSE](LICENSE) para más detalles.
