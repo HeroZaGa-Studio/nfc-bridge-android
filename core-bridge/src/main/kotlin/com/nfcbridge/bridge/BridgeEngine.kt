@@ -142,6 +142,9 @@ class BridgeEngine(
     private var pendingPingSentNs: Long = 0L
 
     @Volatile
+    private var lastRemoteActivityNs: Long = 0L
+
+    @Volatile
     private var cleanDisconnectRequested: Boolean = false
 
     @Volatile
@@ -360,12 +363,15 @@ class BridgeEngine(
                     }
                     is ConnectionState.Disconnected -> {
                         stopLatencyProbe()
-                        val keepPausedVisual = !cleanDisconnectRequested && _ledStatus.value == LedStatus.GREEN
                         cleanDisconnectRequested = false
-                        _ledStatus.value = if (keepPausedVisual) LedStatus.AMBER else LedStatus.RED
-                        profileRepository.updateActiveStatus(
-                            if (keepPausedVisual) LedState.PAUSED else LedState.DISCONNECTED
-                        )
+                        _isPaused.value = false
+                        _isTagPresent.value = false
+                        _ledStatus.value = LedStatus.RED
+                        profileRepository.updateActiveStatus(LedState.DISCONNECTED)
+                        context?.let {
+                            BridgeSessionHolder.setBackgroundDispatchEnabled(it, false)
+                            com.nfcbridge.bridge.service.BridgeForegroundService.stopService(it)
+                        }
                     }
                     is ConnectionState.Error -> {
                         stopLatencyProbe()
@@ -479,6 +485,7 @@ class BridgeEngine(
     }
 
     private suspend fun handleIncomingFrame(frame: NfcBridgeFrame) {
+        lastRemoteActivityNs = System.nanoTime()
         when (frame.type) {
             MessageType.TRANSCEIVE_REQ -> {
                 val req = FrameCodec.decodeTransceiveRequestPayload(frame.payload)
@@ -602,6 +609,7 @@ class BridgeEngine(
                 profileRepository.updateActiveStatus(
                     if (_isPaused.value) LedState.PAUSED else LedState.CONNECTED
                 )
+                lastRemoteActivityNs = System.nanoTime()
                 startLatencyProbeLoop()
             }
             MessageType.HEARTBEAT -> {
@@ -652,15 +660,24 @@ class BridgeEngine(
             while (true) {
                 kotlinx.coroutines.delay(LATENCY_PROBE_INTERVAL_MS)
                 if (_connectionState.value is ConnectionState.Connected) {
+                    val lastActivity = lastRemoteActivityNs
+                    if (lastActivity > 0L && (System.nanoTime() - lastActivity) > REMOTE_DEAD_TIMEOUT_NS) {
+                        finalizeCleanDisconnect(sendDisconnectFrame = false)
+                        break
+                    }
                     val seq = nextSeq()
                     pendingPingSeq = seq
                     pendingPingSentNs = System.nanoTime()
-                    transport.sendFrame(
+                    val ok = transport.sendFrame(
                         NfcBridgeFrame(
                             type = MessageType.HEARTBEAT,
                             sequenceId = seq
                         )
                     )
+                    if (!ok) {
+                        finalizeCleanDisconnect(sendDisconnectFrame = false)
+                        break
+                    }
                 } else {
                     break
                 }
@@ -673,6 +690,7 @@ class BridgeEngine(
         latencyJob = null
         pendingPingSeq = null
         helloSentNs = 0L
+        lastRemoteActivityNs = 0L
         _liveLatencyMs.value = null
     }
 
@@ -934,7 +952,8 @@ class BridgeEngine(
     }
 
     companion object {
-        private const val LATENCY_PROBE_INTERVAL_MS = 5_000L
+        private const val LATENCY_PROBE_INTERVAL_MS = 3_000L
+        private const val REMOTE_DEAD_TIMEOUT_NS = 7_500_000_000L
         private val PC_NAME_REGEX = Regex(""""pc_name"\s*:\s*"([^"]+)"""")
         private val STATUS_REGEX = Regex(""""status"\s*:\s*"([^"]+)"""")
         private val REASON_REGEX = Regex(""""reason"\s*:\s*"([^"]+)"""")

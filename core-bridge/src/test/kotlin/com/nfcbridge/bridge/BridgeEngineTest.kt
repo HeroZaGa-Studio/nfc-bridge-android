@@ -279,6 +279,33 @@ class BridgeEngineTest {
     }
 
     @Test
+    fun `when transport drops unexpectedly profile disconnects cleanly and stays saved`() = testScope.runTest {
+        val fakeTransport = FakeBridgeTransport()
+        val nfcManager = NfcReaderManager(scope = this)
+        val engine = BridgeEngine(nfcManager, fakeTransport, scope = this)
+
+        engine.start()
+        fakeTransport._state.value = ConnectionState.Connected("192.168.15.3:45362")
+        fakeTransport._incoming.emit(
+            NfcBridgeFrame(
+                type = MessageType.HELLO_ACK,
+                sequenceId = 1,
+                payload = """{"pc_name":"HECTOR-MASTER","status":"ready"}""".toByteArray(Charsets.UTF_8)
+            )
+        )
+        assertThat(engine.ledStatus.value).isEqualTo(LedStatus.GREEN)
+
+        // Simular cierre abrupto del driver (EOF / caída sin frame DISCONNECT)
+        fakeTransport._state.value = ConnectionState.Disconnected
+
+        assertThat(engine.ledStatus.value).isEqualTo(LedStatus.RED)
+        assertThat(engine.profileRepository.savedProfiles.value).hasSize(1)
+        assertThat(engine.profileRepository.activeProfile.value?.status).isEqualTo(com.nfcbridge.ui.components.LedState.DISCONNECTED)
+
+        engine.stop()
+    }
+
+    @Test
     fun `when USB_PRIORITY_HINT arrives it emits usbAutoPriorityHint`() = testScope.runTest {
         val fakeTransport = FakeBridgeTransport()
         val nfcManager = NfcReaderManager(scope = this)
