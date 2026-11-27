@@ -680,18 +680,40 @@ fun ToolsWriteScreen(controller: ToolsController) {
     if (showClearRecordsDialog) {
         AlertDialog(
             onDismissRequest = { showClearRecordsDialog = false },
-            title = { Text("¿Limpiar registros?") },
-            text = { Text("Se quitarán todos los registros de la lista actual para escribir.") },
+            containerColor = NfcTheme.colors.surfaceCard,
+            tonalElevation = 0.dp,
+            title = {
+                Text(
+                    text = "¿Limpiar registros?",
+                    fontWeight = FontWeight.SemiBold,
+                    color = NfcTheme.colors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "Se quitarán todos los registros de la lista actual para escribir.",
+                    color = NfcTheme.colors.textMuted
+                )
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    controller.updateWriteRecords(emptyList())
-                    showClearRecordsDialog = false
-                }) {
-                    Text("Limpiar", color = NfcTheme.colors.accent)
+                Button(
+                    onClick = {
+                        controller.updateWriteRecords(emptyList())
+                        showClearRecordsDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NfcTheme.colors.accent,
+                        contentColor = NfcTheme.colors.onAccent
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Limpiar")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearRecordsDialog = false }) { Text("Cancelar") }
+                TextButton(onClick = { showClearRecordsDialog = false }) {
+                    Text("Cancelar", color = NfcTheme.colors.textMuted)
+                }
             }
         )
     }

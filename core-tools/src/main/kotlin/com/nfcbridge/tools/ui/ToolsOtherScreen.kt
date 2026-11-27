@@ -414,32 +414,76 @@ fun ToolsOtherScreen(
     if (lockStep == 1) {
         AlertDialog(
             onDismissRequest = { lockStep = 0 },
-            title = { Text("Bloqueo permanente (Paso 1/2)") },
-            text = { Text("Una vez bloqueada la etiqueta en solo lectura, NUNCA podrá volver a escribirse ni borrarse. ¿Continuar?") },
+            containerColor = NfcTheme.colors.surfaceCard,
+            tonalElevation = 0.dp,
+            title = {
+                Text(
+                    text = "Bloqueo permanente (Paso 1/2)",
+                    fontWeight = FontWeight.SemiBold,
+                    color = NfcTheme.colors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "Una vez bloqueada la etiqueta en solo lectura, NUNCA podrá volver a escribirse ni borrarse. ¿Continuar?",
+                    color = NfcTheme.colors.textMuted
+                )
+            },
             confirmButton = {
-                TextButton(onClick = { lockStep = 2 }) {
-                    Text("Continuar", color = RedDisconnect)
+                Button(
+                    onClick = { lockStep = 2 },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RedDisconnect,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Continuar")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { lockStep = 0 }) { Text("Cancelar") }
+                TextButton(onClick = { lockStep = 0 }) {
+                    Text("Cancelar", color = NfcTheme.colors.textMuted)
+                }
             }
         )
     } else if (lockStep == 2) {
         AlertDialog(
             onDismissRequest = { lockStep = 0 },
-            title = { Text("Confirmación final (Paso 2/2)") },
-            text = { Text("Confirma que deseas armar el bloqueo irreversible de la próxima etiqueta que acerques.") },
+            containerColor = NfcTheme.colors.surfaceCard,
+            tonalElevation = 0.dp,
+            title = {
+                Text(
+                    text = "Confirmación final (Paso 2/2)",
+                    fontWeight = FontWeight.SemiBold,
+                    color = NfcTheme.colors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "Confirma que deseas armar el bloqueo irreversible de la próxima etiqueta que acerques.",
+                    color = NfcTheme.colors.textMuted
+                )
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    lockStep = 0
-                    controller.setOperationMode(ToolsOperationMode.LOCK)
-                }) {
-                    Text("SÍ, BLOQUEAR", color = RedDisconnect, fontWeight = FontWeight.Bold)
+                Button(
+                    onClick = {
+                        lockStep = 0
+                        controller.setOperationMode(ToolsOperationMode.LOCK)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RedDisconnect,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("SÍ, BLOQUEAR", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { lockStep = 0 }) { Text("Cancelar") }
+                TextButton(onClick = { lockStep = 0 }) {
+                    Text("Cancelar", color = NfcTheme.colors.textMuted)
+                }
             }
         )
     }
@@ -447,6 +491,8 @@ fun ToolsOtherScreen(
     if (showAdvancedDisclaimer) {
         AlertDialog(
             onDismissRequest = { showAdvancedDisclaimer = false },
+            containerColor = NfcTheme.colors.surfaceCard,
+            tonalElevation = 0.dp,
             icon = {
                 Icon(
                     imageVector = Icons.Default.Warning,
@@ -472,15 +518,18 @@ fun ToolsOtherScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showAdvancedDisclaimer = false
-                    showAdvancedCommands = true
-                }) {
-                    Text(
-                        text = "Yo asumo",
-                        color = NfcTheme.colors.accent,
-                        fontWeight = FontWeight.Bold
-                    )
+                Button(
+                    onClick = {
+                        showAdvancedDisclaimer = false
+                        showAdvancedCommands = true
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NfcTheme.colors.accent,
+                        contentColor = NfcTheme.colors.onAccent
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Yo asumo")
                 }
             },
             dismissButton = {

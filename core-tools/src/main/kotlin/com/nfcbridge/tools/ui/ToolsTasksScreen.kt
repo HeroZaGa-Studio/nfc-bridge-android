@@ -480,15 +480,37 @@ private fun ClearTasksConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("¿Limpiar secuencia de tareas?") },
-        text = { Text("Se eliminarán todas las tareas configuradas de la lista actual.") },
+        containerColor = NfcTheme.colors.surfaceCard,
+        tonalElevation = 0.dp,
+        title = {
+            Text(
+                text = "¿Limpiar secuencia de tareas?",
+                fontWeight = FontWeight.SemiBold,
+                color = NfcTheme.colors.textPrimary
+            )
+        },
+        text = {
+            Text(
+                text = "Se eliminarán todas las tareas configuradas de la lista actual.",
+                color = NfcTheme.colors.textMuted
+            )
+        },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text("Limpiar", color = NfcTheme.colors.accent)
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NfcTheme.colors.accent,
+                    contentColor = NfcTheme.colors.onAccent
+                ),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Limpiar")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar", color = NfcTheme.colors.textMuted)
+            }
         }
     )
 }

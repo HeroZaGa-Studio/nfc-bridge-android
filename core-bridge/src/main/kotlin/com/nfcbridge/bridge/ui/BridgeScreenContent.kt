@@ -1114,7 +1114,8 @@ fun BridgeScreenContent(
                             Text(stringResource(R.string.action_accept))
                         }
                     },
-                    containerColor = NfcTheme.colors.surfaceCard
+                    containerColor = NfcTheme.colors.surfaceCard,
+                    tonalElevation = 0.dp
                 )
             }
 
@@ -1163,7 +1164,8 @@ fun BridgeScreenContent(
                             )
                         }
                     },
-                    containerColor = NfcTheme.colors.surfaceCard
+                    containerColor = NfcTheme.colors.surfaceCard,
+                    tonalElevation = 0.dp
                 )
             }
 
@@ -1213,7 +1215,8 @@ fun BridgeScreenContent(
                             )
                         }
                     },
-                    containerColor = NfcTheme.colors.surfaceCard
+                    containerColor = NfcTheme.colors.surfaceCard,
+                    tonalElevation = 0.dp
                 )
             }
 

@@ -323,6 +323,7 @@ fun ToolsNfcTapDialog(
     AlertDialog(
         onDismissRequest = dismissAction,
         containerColor = NfcTheme.colors.surfaceCard,
+        tonalElevation = 0.dp,
         title = {
             Text(
                 text = modalTitle,

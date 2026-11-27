@@ -173,7 +173,7 @@
     <string name="accent_color_title">Accent Color</string>
     <string name="dynamic_colors_title">Dynamic Colors</string>
     <string name="dynamic_colors_desc">Automatically use your system color palette (Material You)</string>
-    <string name="preset_or_manual_color">Preset or custom color</string>
+    <string name="preset_or_manual_color">Custom colors</string>
     <string name="appearance_dark_theme">Dark Theme</string>
     <string name="appearance_material_you">Material You</string>
     <string name="appearance_custom_accent">Custom Accent Color</string>

@@ -88,6 +88,7 @@ fun ConnectionSettingsView(
                         title = stringResource(R.string.conn_device_model),
                         subtitle = stringResource(R.string.conn_device_model_desc),
                         trailingText = state.deviceModel,
+                        showChevron = false,
                         onClick = {}
                     )
                 }

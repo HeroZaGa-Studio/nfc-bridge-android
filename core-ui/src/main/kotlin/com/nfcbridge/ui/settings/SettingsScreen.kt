@@ -638,7 +638,8 @@ fun SettingsScreen(
                         Text(stringResource(R.string.action_close), color = NfcTheme.colors.accent)
                     }
                 },
-                containerColor = NfcTheme.colors.surfaceCard
+                containerColor = NfcTheme.colors.surfaceCard,
+                tonalElevation = 0.dp
             )
         }
 
@@ -682,7 +683,8 @@ fun SettingsScreen(
                         Text(stringResource(R.string.action_close), color = NfcTheme.colors.accent)
                     }
                 },
-                containerColor = NfcTheme.colors.surfaceCard
+                containerColor = NfcTheme.colors.surfaceCard,
+                tonalElevation = 0.dp
             )
         }
 
@@ -745,7 +747,8 @@ fun SettingsScreen(
                         Text(stringResource(R.string.action_close), color = NfcTheme.colors.accent)
                     }
                 },
-                containerColor = NfcTheme.colors.surfaceCard
+                containerColor = NfcTheme.colors.surfaceCard,
+                tonalElevation = 0.dp
             )
         }
 
@@ -860,7 +863,8 @@ fun SettingsScreen(
                         )
                     }
                 },
-                containerColor = NfcTheme.colors.surfaceCard
+                containerColor = NfcTheme.colors.surfaceCard,
+                tonalElevation = 0.dp
             )
         }
 
@@ -906,7 +910,8 @@ fun SettingsScreen(
                         )
                     }
                 },
-                containerColor = NfcTheme.colors.surfaceCard
+                containerColor = NfcTheme.colors.surfaceCard,
+                tonalElevation = 0.dp
             )
         }
     }

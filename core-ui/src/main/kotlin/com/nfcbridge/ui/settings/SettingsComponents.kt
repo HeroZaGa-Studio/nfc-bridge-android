@@ -288,6 +288,7 @@ fun SettingsActionRow(
     subtitle: String,
     onClick: () -> Unit,
     trailingText: String? = null,
+    showChevron: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -329,12 +330,14 @@ fun SettingsActionRow(
                     color = NfcTheme.colors.textMuted
                 )
             }
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = NfcTheme.colors.textMuted,
-                modifier = Modifier.size(20.dp)
-            )
+            if (showChevron) {
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = NfcTheme.colors.textMuted,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
