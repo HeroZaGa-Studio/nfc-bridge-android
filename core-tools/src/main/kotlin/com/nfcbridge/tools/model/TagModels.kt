@@ -11,8 +11,8 @@ enum class ChipFamily(val displayName: String, val defaultUserBytes: Int, val de
     MIFARE_ULTRALIGHT_C("MIFARE Ultralight C", 144, 48),
     MIFARE_CLASSIC_1K("MIFARE Classic 1K", 752, 64),
     MIFARE_CLASSIC_4K("MIFARE Classic 4K", 3440, 256),
-    MIFARE_DESFIRE("MIFARE DESFire", 4096, 0),
-    ISO_DEP("ISO-DEP (ISO 14443-4)", 4096, 0),
+    MIFARE_DESFIRE("MIFARE DESFire", 0, 0),
+    ISO_DEP("ISO-DEP (ISO 14443-4)", 0, 0),
     FELICA("FeliCa (NFC-F)", 2048, 0),
     ISO_15693("ISO 15693 (NFC-V)", 256, 64),
     UNKNOWN("NFC Tag", 0, 0)

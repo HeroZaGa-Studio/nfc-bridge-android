@@ -349,7 +349,8 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(innerPadding)
-                                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                                    .padding(horizontal = 20.dp)
+                                    .padding(top = 16.dp)
                             ) {
                                 BridgeTopHeader(
                                     title = stringResource(R.string.app_name_tools),
@@ -366,26 +367,28 @@ class MainActivity : ComponentActivity() {
                                 )
 
                                 val currentTab = ToolsTab.entries[selectedTabIndex]
-                                if (currentTab != ToolsTab.SYNC && !isSyncEnabled) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                }
-                                if (isSyncEnabled && currentTab != ToolsTab.SYNC) {
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    ToolsSyncActiveBanner(
-                                        pcName = activeProfile?.name,
-                                        ledStatus = ledStatus,
-                                        isPaused = isPaused,
-                                        onSleepClick = {
-                                            pendingOpenSleepMode = true
-                                            selectedTabIndex = ToolsTab.SYNC.ordinal
-                                        },
-                                        onTogglePauseClick = {
-                                            bridgeEngine.setPaused(!isPaused)
-                                        },
-                                        onTurnOffClick = {
-                                            toolsController.setSyncModeEnabled(false)
-                                        }
-                                    )
+                                if (currentTab != ToolsTab.SYNC) {
+                                    if (isSyncEnabled) {
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        ToolsSyncActiveBanner(
+                                            pcName = activeProfile?.name,
+                                            ledStatus = ledStatus,
+                                            isPaused = isPaused,
+                                            onSleepClick = {
+                                                pendingOpenSleepMode = true
+                                                selectedTabIndex = ToolsTab.SYNC.ordinal
+                                            },
+                                            onTogglePauseClick = {
+                                                bridgeEngine.setPaused(!isPaused)
+                                            },
+                                            onTurnOffClick = {
+                                                toolsController.setSyncModeEnabled(false)
+                                            }
+                                        )
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                    } else {
+                                        Spacer(modifier = Modifier.height(28.dp))
+                                    }
                                 }
 
                                 Box(
@@ -405,26 +408,30 @@ class MainActivity : ComponentActivity() {
                                         ToolsTab.OTHER -> ToolsOtherScreen(controller = toolsController)
                                         ToolsTab.TASKS -> ToolsTasksScreen(controller = toolsController)
                                         ToolsTab.SYNC -> {
-                                            Column(modifier = Modifier.fillMaxSize()) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(bottom = 16.dp)
+                                            ) {
+                                                BridgeScreenContent(
+                                                    engine = bridgeEngine,
+                                                    settingsState = settingsState,
+                                                    onSettingsChanged = { updated ->
+                                                        settingsRepository.updateSettings(updated)
+                                                    },
+                                                    showHeader = false,
+                                                    useOuterScaffold = false,
+                                                    externalShowSettings = showSettings,
+                                                    onExternalShowSettingsChange = { showSettings = it },
+                                                    externalOpenSleepMode = pendingOpenSleepMode,
+                                                    onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false }
+                                                )
                                                 if (!isSyncEnabled) {
-                                                    Spacer(modifier = Modifier.height(10.dp))
                                                     ToolsSyncOffCard(
-                                                        onEnableClick = { toolsController.setSyncModeEnabled(true) }
-                                                    )
-                                                }
-                                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                                    BridgeScreenContent(
-                                                        engine = bridgeEngine,
-                                                        settingsState = settingsState,
-                                                        onSettingsChanged = { updated ->
-                                                            settingsRepository.updateSettings(updated)
-                                                        },
-                                                        showHeader = false,
-                                                        useOuterScaffold = false,
-                                                        externalShowSettings = showSettings,
-                                                        onExternalShowSettingsChange = { showSettings = it },
-                                                        externalOpenSleepMode = pendingOpenSleepMode,
-                                                        onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false }
+                                                        onEnableClick = { toolsController.setSyncModeEnabled(true) },
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopCenter)
+                                                            .padding(top = 12.dp)
                                                     )
                                                 }
                                             }
@@ -541,41 +548,19 @@ private fun ToolsSyncHeaderIcon(
     ledStatus: LedStatus,
     onClick: () -> Unit
 ) {
-    val dotColor = when {
-        !isSyncEnabled -> Color.Transparent
+    val tint = when {
+        !isSyncEnabled -> NfcTheme.colors.textMuted
         ledStatus == LedStatus.GREEN && hasActiveSession -> LedGreen
         ledStatus == LedStatus.AMBER && hasActiveSession -> AmberPause
         else -> NfcTheme.colors.accent
     }
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (isSyncEnabled) NfcTheme.colors.accentSoft else Color.Transparent,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (isSyncEnabled) NfcTheme.colors.accent.copy(alpha = 0.45f) else NfcTheme.colors.outlineGhost
-        ),
-        modifier = Modifier
-            .size(38.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = if (isSyncEnabled) Icons.Default.Sync else Icons.Default.SyncDisabled,
-                contentDescription = stringResource(R.string.tools_sync_toggle_cd),
-                tint = if (isSyncEnabled) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
-                modifier = Modifier.size(20.dp)
-            )
-            if (isSyncEnabled) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(5.dp)
-                        .size(7.dp)
-                        .background(dotColor, CircleShape)
-                )
-            }
-        }
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = if (isSyncEnabled) Icons.Default.Sync else Icons.Default.SyncDisabled,
+            contentDescription = stringResource(R.string.tools_sync_toggle_cd),
+            tint = tint,
+            modifier = Modifier.size(24.dp)
+        )
     }
 }
 
@@ -681,12 +666,15 @@ private fun ToolsSyncActiveBanner(
 }
 
 @Composable
-private fun ToolsSyncOffCard(onEnableClick: () -> Unit) {
+private fun ToolsSyncOffCard(
+    onEnableClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = NfcTheme.colors.surfaceCard,
         border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier

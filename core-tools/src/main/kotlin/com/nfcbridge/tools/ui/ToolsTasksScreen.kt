@@ -2,6 +2,7 @@ package com.nfcbridge.tools.ui
 
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -21,43 +22,47 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Http
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -89,9 +95,13 @@ import com.nfcbridge.ui.theme.RedDisconnect
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.UUID
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class TasksSubView {
+    MAIN,
+    ADD_TASK,
+    MORE_OPTIONS
+}
+
 @Composable
 fun ToolsTasksScreen(controller: ToolsController) {
     val context = LocalContext.current
@@ -102,9 +112,11 @@ fun ToolsTasksScreen(controller: ToolsController) {
     val activeMode by controller.activeOperation.collectAsState()
     val opResult by controller.lastOperationResult.collectAsState()
 
-    var editingRule by remember { mutableStateOf<TagTaskRule?>(null) }
-    var showRuleDialog by remember { mutableStateOf(false) }
-    var showMoreSheet by remember { mutableStateOf(false) }
+    var subView by remember { mutableStateOf(TasksSubView.MAIN) }
+
+    BackHandler(enabled = subView != TasksSubView.MAIN) {
+        subView = TasksSubView.MAIN
+    }
 
     val exportTasksLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -114,7 +126,7 @@ fun ToolsTasksScreen(controller: ToolsController) {
                 context.contentResolver.openOutputStream(uri)?.use { out ->
                     out.write(engine.exportRulesJson().toByteArray())
                 }
-                Toast.makeText(context, "Tareas exportadas", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Perfiles de tareas exportados", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
             }
@@ -135,6 +147,41 @@ fun ToolsTasksScreen(controller: ToolsController) {
         }
     }
 
+    when (subView) {
+        TasksSubView.ADD_TASK -> {
+            TasksAddCategoryView(
+                onBack = { subView = TasksSubView.MAIN },
+                onCategoryClick = { label ->
+                    Toast.makeText(context, "$label — próximamente", Toast.LENGTH_SHORT).show()
+                }
+            )
+            return
+        }
+        TasksSubView.MORE_OPTIONS -> {
+            TasksMoreOptionsView(
+                masterEnabled = masterEnabled,
+                onToggleMaster = { engine.setMasterEnabled(it) },
+                onClearList = {
+                    engine.clearRules()
+                    Toast.makeText(context, "Lista de tareas borrada", Toast.LENGTH_SHORT).show()
+                },
+                onExportProfiles = { exportTasksLauncher.launch("nfc_bridge_tasks.json") },
+                onImportProfiles = { importTasksLauncher.launch(arrayOf("application/json", "*/*")) },
+                onImportFromTag = {
+                    Toast.makeText(context, "Importar desde etiqueta — próximamente", Toast.LENGTH_SHORT).show()
+                },
+                logsCount = logs.size,
+                onClearLogs = {
+                    engine.clearLogs()
+                    Toast.makeText(context, "Registro de ejecuciones limpiado", Toast.LENGTH_SHORT).show()
+                },
+                onBack = { subView = TasksSubView.MAIN }
+            )
+            return
+        }
+        TasksSubView.MAIN -> Unit
+    }
+
     val armedMsg = if (activeMode == ToolsOperationMode.WRITE_TASKS_TAG) {
         "Acerca una etiqueta NFC para grabar el disparador de tareas"
     } else null
@@ -145,7 +192,7 @@ fun ToolsTasksScreen(controller: ToolsController) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(top = 20.dp, bottom = 12.dp),
+            contentPadding = PaddingValues(top = 0.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (hasBanner) {
@@ -167,10 +214,7 @@ fun ToolsTasksScreen(controller: ToolsController) {
                     title = stringResource(ToolsR.string.tools_tasks_add_title),
                     subtitle = stringResource(ToolsR.string.tools_tasks_add_subtitle),
                     accentBadge = true,
-                    onClick = {
-                        editingRule = null
-                        showRuleDialog = true
-                    }
+                    onClick = { subView = TasksSubView.ADD_TASK }
                 )
             }
 
@@ -180,7 +224,7 @@ fun ToolsTasksScreen(controller: ToolsController) {
                     title = stringResource(R.string.tools_write_more_options),
                     subtitle = stringResource(ToolsR.string.tools_tasks_more_subtitle),
                     accentBadge = false,
-                    onClick = { showMoreSheet = true }
+                    onClick = { subView = TasksSubView.MORE_OPTIONS }
                 )
             }
 
@@ -208,13 +252,7 @@ fun ToolsTasksScreen(controller: ToolsController) {
                 items(rules, key = { it.id }) { rule ->
                     val idx = rules.indexOfFirst { it.id == rule.id }
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable {
-                                editingRule = rule
-                                showRuleDialog = true
-                            },
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         color = NfcTheme.colors.surfaceCard,
                         border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost)
@@ -299,6 +337,60 @@ fun ToolsTasksScreen(controller: ToolsController) {
                     }
                 }
             }
+
+            if (logs.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Ejecuciones recientes",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NfcTheme.colors.textPrimary
+                        )
+                        TextButton(onClick = { engine.clearLogs() }) {
+                            Text("Limpiar", color = NfcTheme.colors.accent)
+                        }
+                    }
+                }
+                items(logs.take(10), key = { "${it.timestampMs}_${it.ruleName}" }) { log ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = NfcTheme.colors.surfaceCard,
+                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .background(if (log.success) LedGreen else RedDisconnect, CircleShape)
+                            )
+                            Column {
+                                Text(
+                                    text = "${formatTaskTime(log.timestampMs)} • ${log.ruleName}",
+                                    style = MonoSmall,
+                                    color = NfcTheme.colors.textPrimary
+                                )
+                                Text(
+                                    text = log.detail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = NfcTheme.colors.textMuted
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Pie anclado inferior: Grabar tareas en etiqueta
@@ -330,29 +422,132 @@ fun ToolsTasksScreen(controller: ToolsController) {
             )
         }
     }
+}
 
-    if (showMoreSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showMoreSheet = false },
-            containerColor = NfcTheme.colors.surfaceCard
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+@Composable
+private fun TasksAddCategoryView(
+    onBack: () -> Unit,
+    onCategoryClick: (String) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            TasksSubHeader(
+                title = stringResource(ToolsR.string.tools_tasks_add_title),
+                onBack = onBack
+            )
+        }
+
+        // 1. Conectividad y Puente
+        item {
+            TasksSectionLabel("Conectividad y Redes")
+        }
+        item {
+            ToolsCard {
+                TaskGroupedRow(Icons.Default.Bolt, "Redes", "Administre sus redes Wi-Fi y Bluetooth") {
+                    onCategoryClick("Redes")
+                }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(Icons.Default.Sync, "Puente PC (NFC Bridge)", "Activar Sync, pausar o entrar en Modo Reposo") {
+                    onCategoryClick("Puente PC")
+                }
+            }
+        }
+
+        // 2. Sonido, Pantalla y Configuración
+        item {
+            TasksSectionLabel("Sistema y Dispositivo")
+        }
+        item {
+            ToolsCard {
+                TaskGroupedRow(Icons.AutoMirrored.Filled.VolumeUp, "Sonido y medios de comunicación", "Controles de sonido y volumen") {
+                    onCategoryClick("Sonido y medios")
+                }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(Icons.Default.Brightness6, "Visualización", "Configurar los ajustes de la pantalla") {
+                    onCategoryClick("Visualización")
+                }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(Icons.Default.Settings, "Configuración", "Administrar la configuración de su dispositivo") {
+                    onCategoryClick("Configuración")
+                }
+            }
+        }
+
+        // 3. Aplicaciones, Archivos y Lógica
+        item {
+            TasksSectionLabel("Aplicaciones y Automatización")
+        }
+        item {
+            ToolsCard {
+                TaskGroupedRow(Icons.Default.Apps, "Aplicaciones", "Tareas ligadas a las aplicaciones") {
+                    onCategoryClick("Aplicaciones")
+                }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(Icons.Default.Phone, "Teléfono y alertas", "Funciones telefónicas y notificaciones") {
+                    onCategoryClick("Teléfono y alertas")
+                }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(Icons.Default.FolderOpen, "Operaciones en los archivos", "Gestión de archivos, carpetas y webhooks") {
+                    onCategoryClick("Operaciones en archivos")
+                }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(Icons.Default.Extension, "Diverso", "Otras tareas generales") {
+                    onCategoryClick("Diverso")
+                }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(Icons.Default.Code, "Bloques condicionales", "Incluya sus tareas con condiciones") {
+                    onCategoryClick("Bloques condicionales")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TasksMoreOptionsView(
+    masterEnabled: Boolean,
+    onToggleMaster: (Boolean) -> Unit,
+    onClearList: () -> Unit,
+    onExportProfiles: () -> Unit,
+    onImportProfiles: () -> Unit,
+    onImportFromTag: () -> Unit,
+    logsCount: Int,
+    onClearLogs: () -> Unit,
+    onBack: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            TasksSubHeader(
+                title = stringResource(R.string.tools_write_more_options),
+                onBack = onBack
+            )
+        }
+
+        item {
+            TasksSectionLabel("Lista y ejecución")
+        }
+        item {
+            ToolsCard {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             text = stringResource(ToolsR.string.tools_tasks_master_enable),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
                             color = NfcTheme.colors.textPrimary
                         )
                         Text(
@@ -363,232 +558,115 @@ fun ToolsTasksScreen(controller: ToolsController) {
                     }
                     Switch(
                         checked = masterEnabled,
-                        onCheckedChange = { engine.setMasterEnabled(it) }
+                        onCheckedChange = onToggleMaster,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = NfcTheme.colors.onAccent,
+                            checkedTrackColor = NfcTheme.colors.accent,
+                            checkedBorderColor = Color.Transparent
+                        )
                     )
                 }
-
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(Icons.Default.DeleteSweep, "Borrar lista", "Borra la lista actual de tareas", onClick = onClearList)
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(
+                    Icons.Default.History,
+                    "Limpiar historial de ejecuciones",
+                    if (logsCount > 0) "$logsCount registro(s) recientes" else "Sin registros recientes",
+                    onClick = onClearLogs
+                )
+            }
+        }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { exportTasksLauncher.launch("nfc_bridge_tasks.json") },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Exportar", maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = { importTasksLauncher.launch(arrayOf("application/json", "*/*")) },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Importar", maxLines = 1)
-                    }
-                }
-
-                if (logs.isNotEmpty()) {
-                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Ejecuciones recientes",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NfcTheme.colors.textPrimary
-                        )
-                        TextButton(onClick = { engine.clearLogs() }) {
-                            Text("Limpiar", color = NfcTheme.colors.accent)
-                        }
-                    }
-                    logs.take(15).forEach { log ->
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = NfcTheme.colors.surfaceElevated,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .background(if (log.success) LedGreen else RedDisconnect, CircleShape)
-                                )
-                                Column {
-                                    Text(
-                                        text = "${formatTaskTime(log.timestampMs)} • ${log.ruleName}",
-                                        style = MonoSmall,
-                                        color = NfcTheme.colors.textPrimary
-                                    )
-                                    Text(
-                                        text = log.detail,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = NfcTheme.colors.textMuted
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
+        item {
+            TasksSectionLabel("Perfiles y etiquetas")
+        }
+        item {
+            ToolsCard {
+                TaskGroupedRow(Icons.Default.Download, "Exportar perfiles de tareas", "Exporta tus tareas en formato JSON", onClick = onExportProfiles)
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(Icons.Default.UploadFile, "Importar perfiles de tareas", "Importa tareas desde un archivo JSON", onClick = onImportProfiles)
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(Icons.Default.Nfc, "Importar tareas desde una etiqueta", "Añadir tareas desde una etiqueta existente", onClick = onImportFromTag)
             }
         }
     }
+}
 
-    if (showRuleDialog) {
-        TaskRuleEditorDialog(
-            initial = editingRule,
-            onDismiss = { showRuleDialog = false },
-            onSave = { saved ->
-                engine.addOrUpdateRule(saved)
-                showRuleDialog = false
-            }
+@Composable
+private fun TasksSubHeader(
+    title: String,
+    onBack: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.action_back),
+                tint = NfcTheme.colors.textPrimary
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = NfcTheme.colors.textPrimary
         )
     }
 }
 
 @Composable
-private fun TaskRuleEditorDialog(
-    initial: TagTaskRule?,
-    onDismiss: () -> Unit,
-    onSave: (TagTaskRule) -> Unit
-) {
-    var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
-    var enabled by remember(initial) { mutableStateOf(initial?.enabled ?: true) }
-    var triggerType by remember(initial) { mutableStateOf(initial?.triggerType ?: TaskTriggerType.ANY_TAG) }
-    var triggerFilter by remember(initial) { mutableStateOf(initial?.triggerFilter ?: "") }
-    var actionType by remember(initial) { mutableStateOf(initial?.actionType ?: TaskActionType.OPEN_URL) }
-    var actionParam by remember(initial) { mutableStateOf(initial?.actionParam ?: "") }
-    var secondaryParam by remember(initial) { mutableStateOf(initial?.secondaryParam ?: "") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Nueva tarea NFC" else "Editar tarea NFC") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Tarea activa",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NfcTheme.colors.textPrimary
-                    )
-                    Switch(
-                        checked = enabled,
-                        onCheckedChange = { enabled = it }
-                    )
-                }
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nombre de la regla") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text("Disparador", style = MaterialTheme.typography.labelLarge, color = NfcTheme.colors.accent)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TaskTriggerType.entries.forEach { trig ->
-                        FilterChip(
-                            selected = triggerType == trig,
-                            onClick = { triggerType = trig },
-                            label = {
-                                Text(
-                                    when (trig) {
-                                        TaskTriggerType.ANY_TAG -> "Cualquier tag"
-                                        TaskTriggerType.BY_UID -> "Por UID específico"
-                                        TaskTriggerType.BY_NDEF_CONTAINS -> "Si NDEF contiene texto"
-                                    }
-                                )
-                            }
-                        )
-                    }
-                }
-                if (triggerType != TaskTriggerType.ANY_TAG) {
-                    OutlinedTextField(
-                        value = triggerFilter,
-                        onValueChange = { triggerFilter = it },
-                        label = {
-                            Text(if (triggerType == TaskTriggerType.BY_UID) "UID (ej. 04:AA:BB...)" else "Texto a buscar")
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                Text("Acción a ejecutar", style = MaterialTheme.typography.labelLarge, color = NfcTheme.colors.accent)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TaskActionType.entries.forEach { act ->
-                        FilterChip(
-                            selected = actionType == act,
-                            onClick = { actionType = act },
-                            label = { Text(actionTitle(act)) }
-                        )
-                    }
-                }
-
-                if (actionType != TaskActionType.OPEN_WIFI_SETTINGS && actionType != TaskActionType.OPEN_BLUETOOTH_SETTINGS) {
-                    OutlinedTextField(
-                        value = actionParam,
-                        onValueChange = { actionParam = it },
-                        label = { Text(primaryParamLabel(actionType)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                if (actionType == TaskActionType.WEBHOOK_HTTP || actionType == TaskActionType.SHOW_NOTIFICATION) {
-                    OutlinedTextField(
-                        value = secondaryParam,
-                        onValueChange = { secondaryParam = it },
-                        label = {
-                            Text(
-                                if (actionType == TaskActionType.WEBHOOK_HTTP) "Método (POST / GET)" else "Mensaje secundario"
-                            )
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onSave(
-                    TagTaskRule(
-                        id = initial?.id ?: UUID.randomUUID().toString(),
-                        name = name.trim().ifBlank { actionTitle(actionType) },
-                        enabled = enabled,
-                        triggerType = triggerType,
-                        triggerFilter = triggerFilter.trim(),
-                        actionType = actionType,
-                        actionParam = actionParam.trim(),
-                        secondaryParam = secondaryParam.trim()
-                    )
-                )
-            }) { Text("Guardar") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
-        }
+private fun TasksSectionLabel(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = NfcTheme.colors.textPrimary
     )
+}
+
+@Composable
+private fun TaskGroupedRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    tint: Color = NfcTheme.colors.accent,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = NfcTheme.colors.textPrimary
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = NfcTheme.colors.textMuted
+            )
+        }
+        Icon(
+            imageVector = Icons.Default.ChevronRight,
+            contentDescription = null,
+            tint = NfcTheme.colors.textMuted,
+            modifier = Modifier.size(20.dp)
+        )
+    }
 }
 
 private fun actionIcon(type: TaskActionType): ImageVector = when (type) {
@@ -596,7 +674,7 @@ private fun actionIcon(type: TaskActionType): ImageVector = when (type) {
     TaskActionType.OPEN_APP -> Icons.Default.Apps
     TaskActionType.WEBHOOK_HTTP -> Icons.Default.Http
     TaskActionType.SHOW_NOTIFICATION -> Icons.Default.Notifications
-    TaskActionType.SET_VOLUME_MODE -> Icons.Default.VolumeUp
+    TaskActionType.SET_VOLUME_MODE -> Icons.AutoMirrored.Filled.VolumeUp
     TaskActionType.OPEN_WIFI_SETTINGS -> Icons.Default.Wifi
     TaskActionType.OPEN_BLUETOOTH_SETTINGS -> Icons.Default.Bluetooth
     TaskActionType.TOGGLE_SYNC_MODE -> Icons.Default.Sync
@@ -611,16 +689,6 @@ private fun actionTitle(type: TaskActionType): String = when (type) {
     TaskActionType.OPEN_WIFI_SETTINGS -> "Abrir panel Wi-Fi"
     TaskActionType.OPEN_BLUETOOTH_SETTINGS -> "Abrir Bluetooth"
     TaskActionType.TOGGLE_SYNC_MODE -> "Cambiar modo Sync"
-}
-
-private fun primaryParamLabel(type: TaskActionType): String = when (type) {
-    TaskActionType.OPEN_URL -> "URL (ej. https://...)"
-    TaskActionType.OPEN_APP -> "Package ID (ej. com.spotify.music)"
-    TaskActionType.WEBHOOK_HTTP -> "URL Webhook (ej. http://192.168.1.50:8123/...)"
-    TaskActionType.SHOW_NOTIFICATION -> "Título de notificación"
-    TaskActionType.SET_VOLUME_MODE -> "NORMAL, VIBRATE, SILENT o 0..100"
-    TaskActionType.TOGGLE_SYNC_MODE -> "ON, OFF o TOGGLE"
-    else -> "Parámetro"
 }
 
 private fun triggerLabel(rule: TagTaskRule): String = when (rule.triggerType) {

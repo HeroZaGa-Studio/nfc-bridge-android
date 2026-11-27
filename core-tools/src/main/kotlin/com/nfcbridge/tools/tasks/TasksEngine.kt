@@ -128,6 +128,13 @@ class TasksEngine(
         }
     }
 
+    fun clearRules() {
+        synchronized(lock) {
+            _rules.value = emptyList()
+            saveRules(emptyList())
+        }
+    }
+
     fun moveRule(id: String, delta: Int) {
         synchronized(lock) {
             val list = _rules.value.toMutableList()

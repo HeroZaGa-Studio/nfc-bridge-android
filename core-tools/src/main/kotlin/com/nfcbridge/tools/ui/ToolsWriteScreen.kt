@@ -178,7 +178,7 @@ fun ToolsWriteScreen(controller: ToolsController) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(top = 20.dp, bottom = 12.dp),
+            contentPadding = PaddingValues(top = 0.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (hasBanner) {
@@ -415,7 +415,9 @@ fun ToolsWriteScreen(controller: ToolsController) {
                     .height(4.dp)
                     .clip(RoundedCornerShape(4.dp)),
                 color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
-                trackColor = NfcTheme.colors.surfaceElevated
+                trackColor = NfcTheme.colors.surfaceElevated,
+                gapSize = 0.dp,
+                drawStopIndicator = {}
             )
 
             Row(

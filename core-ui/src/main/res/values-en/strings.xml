@@ -486,7 +486,7 @@
     <string name="tools_sync_banner_sleep">Sleep</string>
     <string name="tools_sync_banner_off">Turn off</string>
     <string name="tools_sync_off_banner_title">Sync mode is OFF</string>
-    <string name="tools_sync_off_banner_desc">The NFC antenna is free for Read, Write, Other and Tasks.</string>
+    <string name="tools_sync_off_banner_desc">The NFC antenna is free for Read, Write, Others and Tasks.</string>
     <string name="tools_sync_off_banner_enable">Enable Sync</string>
 
     <!-- Tools Suite: Read / Write / Other / HCE -->

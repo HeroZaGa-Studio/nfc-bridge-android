@@ -62,6 +62,6 @@ class ChipInspectorAndCsvTest {
             ChipInspector.resolveTagStandardLabel(
                 listOf("android.nfc.tech.IsoDep", "android.nfc.tech.NfcA")
             )
-        ).isEqualTo("ISO 14443-4 / 3A")
+        ).isEqualTo("ISO 14443-4")
     }
 }

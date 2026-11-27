@@ -83,9 +83,71 @@ fun ToolsReadScreen(
         selectedScanId?.let { id -> history.firstOrNull { it.id == id } } ?: lastScan ?: history.firstOrNull()
     }
 
+    if (displayedScan == null && history.isEmpty()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 16.dp)
+        ) {
+            if (isSyncEnabled) {
+                ToolsCard(borderColor = AmberPause.copy(alpha = 0.45f)) {
+                    Text(
+                        text = stringResource(R.string.tools_read_sync_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AmberPause
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                ToolsCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .background(NfcTheme.colors.accentSoft, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Nfc,
+                                contentDescription = null,
+                                tint = NfcTheme.colors.accent,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.tools_read_wait_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NfcTheme.colors.textPrimary,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = stringResource(R.string.tools_read_wait_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NfcTheme.colors.textMuted,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 20.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (isSyncEnabled) {
@@ -155,17 +217,23 @@ fun ToolsReadScreen(
                 )
             }
 
-            item {
-                Text(
-                    text = stringResource(R.string.tools_ndef_records_title, displayedScan.ndefRecords.size),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = NfcTheme.colors.textPrimary,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
+            val showNdefSection = displayedScan.maxNdefBytes > 0 ||
+                displayedScan.totalUserBytes > 0 ||
+                displayedScan.isNdefFormatted ||
+                displayedScan.ndefRecords.isNotEmpty()
+            if (showNdefSection) {
+                item {
+                    Text(
+                        text = stringResource(R.string.tools_ndef_records_title, displayedScan.ndefRecords.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NfcTheme.colors.textPrimary,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
             }
 
-            if (displayedScan.ndefRecords.isEmpty()) {
+            if (showNdefSection && displayedScan.ndefRecords.isEmpty()) {
                 item {
                     ToolsCard {
                         Text(
@@ -175,7 +243,7 @@ fun ToolsReadScreen(
                         )
                     }
                 }
-            } else {
+            } else if (displayedScan.ndefRecords.isNotEmpty()) {
                 items(displayedScan.ndefRecords, key = { "${displayedScan.id}_${it.index}" }) { rec ->
                     ToolsCard {
                         Row(
@@ -342,6 +410,17 @@ private fun TagTechnicalCard(
         TagMemoryProtection.UNKNOWN -> NfcTheme.colors.textPrimary
     }
 
+    val capMax = if (scan.maxNdefBytes > 0) scan.maxNdefBytes else scan.totalUserBytes
+    val hasMemoryLayout = capMax > 0 || scan.isNdefFormatted
+    val badgeText = if (hasMemoryLayout) {
+        if (scan.isWritable) "RW" else "RO"
+    } else if (scan.technologies.any { it.contains("IsoDep", ignoreCase = true) }) {
+        "ISO-DEP"
+    } else {
+        "NFC"
+    }
+    val badgeColor = if (hasMemoryLayout) protectionColor else NfcTheme.colors.accent
+
     ToolsCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -363,12 +442,12 @@ private fun TagTechnicalCard(
             }
             Surface(
                 shape = RoundedCornerShape(9999.dp),
-                color = protectionColor.copy(alpha = 0.14f)
+                color = badgeColor.copy(alpha = 0.14f)
             ) {
                 Text(
-                    text = if (scan.isWritable) "RW" else "RO",
+                    text = badgeText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = protectionColor,
+                    color = badgeColor,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
@@ -386,28 +465,35 @@ private fun TagTechnicalCard(
                 mono = true
             )
         }
-        val capMax = if (scan.maxNdefBytes > 0) scan.maxNdefBytes else scan.totalUserBytes
-        val unitLabel = if (scan.pageSizeBytes == 16) "bloques" else "pág."
-        ToolsKvRow(
-            stringResource(R.string.tools_capacity_label),
-            "${scan.usedNdefBytes} / $capMax B" + if (scan.totalPages > 0) " (${scan.totalPages} $unitLabel)" else ""
-        )
-        if (scan.memorySummary.isNotBlank()) {
-            ToolsKvRow("Memoria", scan.memorySummary)
+        if (scan.historicalHex.isNotEmpty()) {
+            val histLabel = if (scan.technologies.any { it.contains("IsoDep", ignoreCase = true) }) "ATS" else "Histórico"
+            ToolsKvRow(histLabel, "0x${scan.historicalHex}", mono = true)
         }
-        if (capMax > 0) {
-            val pct = (scan.usedNdefBytes.toFloat() / capMax.toFloat()).coerceIn(0f, 1f)
-            LinearProgressIndicator(
-                progress = { pct },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                color = NfcTheme.colors.accent,
-                trackColor = NfcTheme.colors.surfaceElevated
+        if (hasMemoryLayout) {
+            val unitLabel = if (scan.pageSizeBytes == 16) "bloques" else "pág."
+            ToolsKvRow(
+                stringResource(R.string.tools_capacity_label),
+                "${scan.usedNdefBytes} / $capMax B" + if (scan.totalPages > 0) " (${scan.totalPages} $unitLabel)" else ""
             )
+            if (scan.memorySummary.isNotBlank()) {
+                ToolsKvRow("Memoria", scan.memorySummary)
+            }
+            if (capMax > 0) {
+                val pct = (scan.usedNdefBytes.toFloat() / capMax.toFloat()).coerceIn(0f, 1f)
+                LinearProgressIndicator(
+                    progress = { pct },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = NfcTheme.colors.accent,
+                    trackColor = NfcTheme.colors.surfaceElevated,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {}
+                )
+            }
+            ToolsKvRow(stringResource(R.string.tools_protection_label), protectionLabel)
         }
-        ToolsKvRow(stringResource(R.string.tools_protection_label), protectionLabel)
 
         Row(
             modifier = Modifier

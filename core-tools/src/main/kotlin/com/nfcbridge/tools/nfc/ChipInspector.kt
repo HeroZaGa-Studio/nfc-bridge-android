@@ -102,8 +102,7 @@ object ChipInspector {
         val hasNfcF = techList.any { it.endsWith("NfcF") }
         val hasNfcV = techList.any { it.endsWith("NfcV") }
         return when {
-            hasIsoDep && hasNfcB -> "ISO 14443-4 / 3B"
-            hasIsoDep -> "ISO 14443-4 / 3A"
+            hasIsoDep -> "ISO 14443-4"
             hasNfcA -> "ISO 14443-3A"
             hasNfcB -> "ISO 14443-3B"
             hasNfcF -> "JIS X 6319-4 (FeliCa)"
@@ -127,6 +126,9 @@ object ChipInspector {
         ChipFamily.MIFARE_ULTRALIGHT,
         ChipFamily.MIFARE_ULTRALIGHT_C ->
             if (totalPages > 0) "$userBytes B útiles : $totalPages páginas ($pageSizeBytes B/pág.)" else ""
+        ChipFamily.MIFARE_DESFIRE,
+        ChipFamily.ISO_DEP,
+        ChipFamily.FELICA -> if (userBytes > 0) "$userBytes B NDEF" else ""
         else -> if (userBytes > 0) "$userBytes bytes útiles" else ""
     }
 
