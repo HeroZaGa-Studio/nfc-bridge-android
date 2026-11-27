@@ -366,6 +366,9 @@ class MainActivity : ComponentActivity() {
                                 )
 
                                 val currentTab = ToolsTab.entries[selectedTabIndex]
+                                if (currentTab != ToolsTab.SYNC && !isSyncEnabled) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
                                 if (isSyncEnabled && currentTab != ToolsTab.SYNC) {
                                     Spacer(modifier = Modifier.height(10.dp))
                                     ToolsSyncActiveBanner(

@@ -80,7 +80,7 @@ class ToolsController(
     private val _verifyAfterWrite = MutableStateFlow(prefs.getBoolean(KEY_VERIFY_AFTER_WRITE, true))
     val verifyAfterWrite: StateFlow<Boolean> = _verifyAfterWrite.asStateFlow()
 
-    private val _historyLimit = MutableStateFlow(prefs.getInt(KEY_HISTORY_LIMIT, 200))
+    private val _historyLimit = MutableStateFlow(prefs.getInt(KEY_HISTORY_LIMIT, 50).coerceIn(10, 200))
     val historyLimit: StateFlow<Int> = _historyLimit.asStateFlow()
 
     private val _autoSaveToVault = MutableStateFlow(prefs.getBoolean(KEY_AUTO_SAVE_VAULT, true))
@@ -172,7 +172,7 @@ class ToolsController(
     }
 
     fun setHistoryLimit(limit: Int) {
-        val clamped = limit.coerceIn(10, 1000)
+        val clamped = limit.coerceIn(10, 200)
         _historyLimit.value = clamped
         prefs.edit().putInt(KEY_HISTORY_LIMIT, clamped).apply()
     }

@@ -145,7 +145,7 @@ fun ToolsTasksScreen(controller: ToolsController) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(top = 14.dp, bottom = 12.dp),
+            contentPadding = PaddingValues(top = 20.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (hasBanner) {

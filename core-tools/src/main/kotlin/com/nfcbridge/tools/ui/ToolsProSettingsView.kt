@@ -8,7 +8,9 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
@@ -33,7 +37,8 @@ import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,10 +56,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.ui.settings.SettingsSectionHeader
@@ -77,6 +84,7 @@ fun ToolsProSettingsView(
     val vaultEntries by controller.passwordVault.entries.collectAsState()
 
     var showAddKeyDialog by remember { mutableStateOf(false) }
+    var showHistoryLimitMenu by remember { mutableStateOf(false) }
     var revealedId by remember { mutableStateOf<String?>(null) }
 
     val exportProfilesLauncher = rememberLauncherForActivityResult(
@@ -139,7 +147,7 @@ fun ToolsProSettingsView(
 
         // 1. Preferencias de lectura, escritura e historial
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "ESCRITURA, SEGURIDAD E HISTORIAL")
+            SettingsSectionHeader(title = "Escritura, seguridad e historial")
             Surface(
                 color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
@@ -161,21 +169,89 @@ fun ToolsProSettingsView(
                         onCheckedChange = { controller.setConfirmDangerousOps(it) }
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Límite del historial de lecturas ($historyLimit)",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = NfcTheme.colors.textPrimary,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(50, 200, 500).forEach { limit ->
-                                FilterChip(
-                                    selected = historyLimit == limit,
-                                    onClick = { controller.setHistoryLimit(limit) },
-                                    label = { Text("$limit") }
-                                )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "Límite del historial",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = NfcTheme.colors.textPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Máximo de lecturas recientes guardadas localmente",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NfcTheme.colors.textMuted,
+                                lineHeight = 18.sp
+                            )
+                        }
+                        Box {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = NfcTheme.colors.surfaceElevated,
+                                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { showHistoryLimitMenu = true }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "$historyLimit",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NfcTheme.colors.textPrimary
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDropDown,
+                                        contentDescription = null,
+                                        tint = NfcTheme.colors.textMuted,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            DropdownMenu(
+                                expanded = showHistoryLimitMenu,
+                                onDismissRequest = { showHistoryLimitMenu = false }
+                            ) {
+                                listOf(10, 20, 50, 75, 100, 200).forEach { limit ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "$limit lecturas",
+                                                fontWeight = if (historyLimit == limit) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = if (historyLimit == limit) NfcTheme.colors.accent else NfcTheme.colors.textPrimary
+                                            )
+                                        },
+                                        trailingIcon = if (historyLimit == limit) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = NfcTheme.colors.accent,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        } else null,
+                                        onClick = {
+                                            controller.setHistoryLimit(limit)
+                                            showHistoryLimitMenu = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -185,7 +261,7 @@ fun ToolsProSettingsView(
 
         // 2. Bóveda cifrada de contraseñas NFC
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "BÓVEDA CIFRADA DE CONTRASEÑAS NFC")
+            SettingsSectionHeader(title = "Bóveda cifrada de contraseñas NFC")
             Surface(
                 color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
@@ -278,7 +354,7 @@ fun ToolsProSettingsView(
 
         // 3. Backups y contrato SYNC_DATA
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "RESPALDOS Y SINCRONIZACIÓN PRO")
+            SettingsSectionHeader(title = "Respaldos y sincronización")
             ToolsCard {
                 OutlinedButton(
                     onClick = { exportProfilesLauncher.launch("nfc-bridge-tools-profiles.json") },

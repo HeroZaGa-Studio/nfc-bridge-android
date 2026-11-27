@@ -85,7 +85,7 @@ fun ToolsReadScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 14.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(top = 20.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (isSyncEnabled) {
