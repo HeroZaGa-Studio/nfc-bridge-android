@@ -144,7 +144,7 @@ fun WifiDirectPairingBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = NfcTheme.colors.canvasDark,
+        containerColor = NfcTheme.colors.surfaceCard,
         tonalElevation = 0.dp,
         modifier = modifier
             .statusBarsPadding()
@@ -342,7 +342,8 @@ fun WifiDirectPairingBottomSheet(
                         onValueChange = { softApSsid = it },
                         label = { Text(stringResource(R.string.wfd_ssid_label)) },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = NfcTheme.inputShape,
+                        colors = NfcTheme.outlinedTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -351,7 +352,8 @@ fun WifiDirectPairingBottomSheet(
                         onValueChange = { softApPass = it },
                         label = { Text(stringResource(R.string.wfd_passphrase_label)) },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = NfcTheme.inputShape,
+                        colors = NfcTheme.outlinedTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -360,7 +362,8 @@ fun WifiDirectPairingBottomSheet(
                         onValueChange = { softApHostIp = it },
                         label = { Text(stringResource(R.string.wfd_host_label)) },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = NfcTheme.inputShape,
+                        colors = NfcTheme.outlinedTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
 

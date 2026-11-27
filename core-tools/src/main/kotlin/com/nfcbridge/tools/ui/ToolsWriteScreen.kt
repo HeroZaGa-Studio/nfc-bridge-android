@@ -742,6 +742,8 @@ fun ToolsWriteScreen(controller: ToolsController) {
                     onValueChange = { profileName = it },
                     label = { Text("Nombre del perfil") },
                     singleLine = true,
+                    shape = NfcTheme.inputShape,
+                    colors = NfcTheme.outlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -945,6 +947,8 @@ private fun RecordFormDialog(
                     label = { Text(def.label) },
                     placeholder = { if (def.placeholder.isNotEmpty()) Text(def.placeholder) },
                     singleLine = def.singleLine,
+                    shape = NfcTheme.inputShape,
+                    colors = NfcTheme.outlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }

@@ -74,7 +74,7 @@ fun RelayPairingBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = NfcTheme.colors.canvasDark,
+        containerColor = NfcTheme.colors.surfaceCard,
         tonalElevation = 0.dp,
         modifier = modifier
             .statusBarsPadding()
@@ -182,7 +182,8 @@ fun RelayPairingBottomSheet(
                     singleLine = true,
                     isError = invalidError,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = NfcTheme.inputShape,
+                    colors = NfcTheme.outlinedTextFieldColors()
                 )
 
                 if (invalidError) {

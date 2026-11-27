@@ -177,7 +177,7 @@ fun PairingBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = NfcTheme.colors.canvasDark,
+        containerColor = NfcTheme.colors.surfaceCard,
         tonalElevation = 0.dp,
         modifier = modifier
             .statusBarsPadding()

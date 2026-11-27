@@ -108,6 +108,7 @@ import com.nfcbridge.ui.R
 import com.nfcbridge.ui.settings.AppThemeMode
 import com.nfcbridge.ui.settings.ParallaxSettingsHost
 import com.nfcbridge.ui.settings.SettingsScreen
+import com.nfcbridge.ui.settings.SmoothCollapseSlot
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.NfcBridgeTheme
@@ -495,16 +496,10 @@ class MainActivity : ComponentActivity() {
                                     }
 
                                     if (currentTab != ToolsTab.SYNC) {
-                                        val topGap by animateDpAsState(
-                                            targetValue = if (isSyncEnabled) 12.dp else 28.dp,
-                                            animationSpec = tween(240),
-                                            label = "ToolsTopGap"
-                                        )
-                                        Spacer(modifier = Modifier.height(topGap))
-                                        AnimatedVisibility(
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        SmoothCollapseSlot(
                                             visible = isSyncEnabled,
-                                            enter = fadeIn(tween(220)) + expandVertically(tween(240)),
-                                            exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
+                                            collapsedHeight = 16.dp
                                         ) {
                                             Column {
                                                 ToolsSyncActiveBanner(

@@ -1,7 +1,10 @@
 package com.nfcbridge.ui.theme
 
 import android.os.Build
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -10,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
 /**
  * Tema principal de NFC Bridge basado en las especificaciones oficiales de Google Stitch y Material You.
@@ -156,4 +160,21 @@ object NfcTheme {
     val colors: NfcCustomColors
         @Composable
         get() = LocalNfcColors.current
+
+    val inputShape: RoundedCornerShape = RoundedCornerShape(14.dp)
+
+    @Composable
+    fun outlinedTextFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        disabledContainerColor = Color.Transparent,
+        errorContainerColor = Color.Transparent,
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary,
+        focusedBorderColor = colors.accent,
+        unfocusedBorderColor = colors.outlineGhost,
+        focusedLabelColor = colors.accent,
+        unfocusedLabelColor = colors.textMuted,
+        cursorColor = colors.accent
+    )
 }

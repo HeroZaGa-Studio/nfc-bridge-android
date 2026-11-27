@@ -65,6 +65,7 @@ import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.TagMemoryProtection
 import com.nfcbridge.tools.model.TagScanResult
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.settings.SmoothCollapseSlot
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
@@ -92,11 +93,7 @@ fun ToolsReadScreen(
     val showSyncWarning = isSyncEnabled && !isBridgePaused
 
     Column(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible = showSyncWarning,
-            enter = fadeIn(tween(220)) + expandVertically(tween(240)),
-            exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
-        ) {
+        SmoothCollapseSlot(visible = showSyncWarning) {
             Column {
                 ToolsCard(borderColor = AmberPause.copy(alpha = 0.45f)) {
                     Text(

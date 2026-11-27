@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -117,6 +118,7 @@ fun ToolsOtherScreen(
     val bridgeConnState by controller.bridgeConnectionState.collectAsState()
 
     var showAdvancedCommands by rememberSaveable { mutableStateOf(false) }
+    var showAdvancedDisclaimer by remember { mutableStateOf(false) }
     var lockStep by remember { mutableStateOf(0) } // 1 = primer aviso, 2 = confirmación final
     var passwordDialogMode by remember { mutableStateOf<ToolsOperationMode?>(null) }
     var pwdInput by remember { mutableStateOf("") }
@@ -398,7 +400,7 @@ fun ToolsOtherScreen(
                     subtitle = "Envía comandos hex en NfcA, IsoDep, NfcF, NfcV y más",
                     showChevron = true
                 ) {
-                    showAdvancedCommands = true
+                    showAdvancedDisclaimer = true
                 }
             }
         }
@@ -438,6 +440,53 @@ fun ToolsOtherScreen(
             },
             dismissButton = {
                 TextButton(onClick = { lockStep = 0 }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    if (showAdvancedDisclaimer) {
+        AlertDialog(
+            onDismissRequest = { showAdvancedDisclaimer = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = RedDisconnect,
+                    modifier = Modifier.size(28.dp)
+                )
+            },
+            title = {
+                Text(
+                    text = "Aviso de no responsabilidad",
+                    fontWeight = FontWeight.SemiBold,
+                    color = NfcTheme.colors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "Únicamente para usuarios experimentados.\n\n" +
+                        "Atención: un comando incorrecto puede corromper definitivamente tu etiqueta NFC.\n\n" +
+                        "No asumimos ninguna responsabilidad por daños ocasionados en tus equipos o dispositivos.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NfcTheme.colors.textMuted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showAdvancedDisclaimer = false
+                    showAdvancedCommands = true
+                }) {
+                    Text(
+                        text = "Yo asumo",
+                        color = NfcTheme.colors.accent,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAdvancedDisclaimer = false }) {
+                    Text("Cancelar", color = NfcTheme.colors.textMuted)
+                }
             }
         )
     }
@@ -488,6 +537,8 @@ fun ToolsOtherScreen(
                     onValueChange = { pwdInput = it },
                     label = { Text("Contraseña (4 caracteres ó 8 hex, ej. 1234)") },
                     singleLine = true,
+                    shape = NfcTheme.inputShape,
+                    colors = NfcTheme.outlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (mode == ToolsOperationMode.SET_PASSWORD) {
@@ -496,6 +547,8 @@ fun ToolsOtherScreen(
                         onValueChange = { pwdStartPage = it.filter { c -> c.isDigit() } },
                         label = { Text("Proteger desde página (ej. 4)") },
                         singleLine = true,
+                        shape = NfcTheme.inputShape,
+                        colors = NfcTheme.outlinedTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -704,10 +757,12 @@ private fun ToolsAdvancedCommandsView(
             .padding(bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ToolsCard {
+        ToolsCard(itemSpacing = 0.dp) {
             // Selector de I/O Class
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -772,10 +827,10 @@ private fun ToolsAdvancedCommandsView(
                 }
             }
 
-            // Campo Data + Botón lupa para presets
+            // Campo Data (Hex) + Botón lupa 1:1 alineado al marco del input
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedTextField(
@@ -785,15 +840,18 @@ private fun ToolsAdvancedCommandsView(
                     label = { Text("Data (Hex)") },
                     textStyle = MonoSmall,
                     singleLine = true,
+                    shape = NfcTheme.inputShape,
+                    colors = NfcTheme.outlinedTextFieldColors(),
                     modifier = Modifier.weight(1f)
                 )
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = NfcTheme.inputShape,
                     color = NfcTheme.colors.surfaceElevated,
                     border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                     modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .padding(top = 8.dp)
+                        .size(56.dp)
+                        .clip(NfcTheme.inputShape)
                         .clickable { showPresetsSheet = true }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -806,6 +864,8 @@ private fun ToolsAdvancedCommandsView(
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             Button(
                 onClick = {

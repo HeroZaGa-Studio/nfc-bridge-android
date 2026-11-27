@@ -140,7 +140,7 @@ fun TcpPairingBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = NfcTheme.colors.canvasDark,
+        containerColor = NfcTheme.colors.surfaceCard,
         tonalElevation = 0.dp,
         modifier = modifier
             .statusBarsPadding()
@@ -715,7 +715,8 @@ private fun ManualContent(
             onValueChange = onNameChange,
             label = { Text(stringResource(R.string.pair_pc_name_hint)) },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            shape = NfcTheme.inputShape,
+            colors = NfcTheme.outlinedTextFieldColors(),
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -728,7 +729,8 @@ private fun ManualContent(
                 onValueChange = onIpChange,
                 label = { Text(stringResource(R.string.pair_manual_ip_hint)) },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = NfcTheme.inputShape,
+                colors = NfcTheme.outlinedTextFieldColors(),
                 modifier = Modifier.weight(2f)
             )
             OutlinedTextField(
@@ -736,7 +738,8 @@ private fun ManualContent(
                 onValueChange = onPortChange,
                 label = { Text(stringResource(R.string.pair_port_label)) },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = NfcTheme.inputShape,
+                colors = NfcTheme.outlinedTextFieldColors(),
                 modifier = Modifier.weight(1f)
             )
         }

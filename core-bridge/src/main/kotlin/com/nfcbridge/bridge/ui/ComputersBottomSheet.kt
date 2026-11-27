@@ -129,7 +129,7 @@ fun ComputersBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = NfcTheme.colors.canvasDark,
+        containerColor = NfcTheme.colors.surfaceCard,
         tonalElevation = 0.dp,
         modifier = modifier
             .statusBarsPadding()
@@ -444,15 +444,9 @@ fun ComputersBottomSheet(
                     onValueChange = { editNameDraft = it },
                     label = { Text(stringResource(R.string.computers_rename_label)) },
                     singleLine = true,
+                    shape = NfcTheme.inputShape,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NfcTheme.colors.accent,
-                        unfocusedBorderColor = NfcTheme.colors.outlineGhost,
-                        focusedLabelColor = NfcTheme.colors.accent,
-                        unfocusedLabelColor = NfcTheme.colors.textMuted,
-                        focusedTextColor = NfcTheme.colors.textPrimary,
-                        unfocusedTextColor = NfcTheme.colors.textPrimary
-                    )
+                    colors = NfcTheme.outlinedTextFieldColors()
                 )
 
                 Row(

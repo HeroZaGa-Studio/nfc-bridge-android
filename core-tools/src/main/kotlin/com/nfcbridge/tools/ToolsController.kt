@@ -295,9 +295,11 @@ class ToolsController(
     private fun applySyncSuspension(syncEnabled: Boolean, triggerReconnect: Boolean) {
         bridgeEngine.suspendForLocalTools(!syncEnabled)
         if (syncEnabled && triggerReconnect && settingsRepository.settingsState.value.autoReconnect) {
-            val active = bridgeEngine.profileRepository.activeProfile.value
-            if (active != null && active.transportType != TransportType.USB) {
-                bridgeEngine.connectToProfile(active)
+            scope.launch(Dispatchers.IO) {
+                val active = bridgeEngine.profileRepository.activeProfile.value
+                if (active != null && active.transportType != TransportType.USB) {
+                    bridgeEngine.connectToProfile(active)
+                }
             }
         }
     }

@@ -506,6 +506,8 @@ fun ToolsProSettingsView(
                     onValueChange = { uid = it },
                     label = { Text("UID del tag (hex)") },
                     singleLine = true,
+                    shape = NfcTheme.inputShape,
+                    colors = NfcTheme.outlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -513,6 +515,8 @@ fun ToolsProSettingsView(
                     onValueChange = { label = it },
                     label = { Text("Etiqueta (ej. Puerta Casa)") },
                     singleLine = true,
+                    shape = NfcTheme.inputShape,
+                    colors = NfcTheme.outlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -520,6 +524,8 @@ fun ToolsProSettingsView(
                     onValueChange = { pwd = it },
                     label = { Text("Contraseña (4 chars o 8 hex)") },
                     singleLine = true,
+                    shape = NfcTheme.inputShape,
+                    colors = NfcTheme.outlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 

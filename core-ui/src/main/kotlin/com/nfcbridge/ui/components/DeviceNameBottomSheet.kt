@@ -59,7 +59,7 @@ fun DeviceNameBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = NfcTheme.colors.canvasDark,
+        containerColor = NfcTheme.colors.surfaceCard,
         tonalElevation = 0.dp,
         modifier = modifier
     ) {
@@ -128,16 +128,8 @@ fun DeviceNameBottomSheet(
                             color = NfcTheme.colors.textMuted
                         )
                     },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = NfcTheme.colors.surfaceCard,
-                        unfocusedContainerColor = NfcTheme.colors.surfaceCard,
-                        focusedTextColor = NfcTheme.colors.textPrimary,
-                        unfocusedTextColor = NfcTheme.colors.textPrimary,
-                        focusedBorderColor = NfcTheme.colors.accent,
-                        unfocusedBorderColor = NfcTheme.colors.outlineGhost,
-                        cursorColor = NfcTheme.colors.accent
-                    ),
+                    shape = NfcTheme.inputShape,
+                    colors = NfcTheme.outlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
