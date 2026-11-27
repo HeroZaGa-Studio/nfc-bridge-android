@@ -128,11 +128,24 @@ class BridgeEngine(
     data class InvalidPairingNotice(
         val profileId: String,
         val pcName: String,
-        val reason: String
+        val reason: String,
+        val transportType: TransportType? = null
     )
 
+    private val invalidPairingQueue = ArrayDeque<InvalidPairingNotice>()
     private val _invalidPairingNotice = MutableStateFlow<InvalidPairingNotice?>(null)
     val invalidPairingNotice: StateFlow<InvalidPairingNotice?> = _invalidPairingNotice.asStateFlow()
+
+    private fun enqueueInvalidNotice(notice: InvalidPairingNotice) {
+        val current = _invalidPairingNotice.value
+        if (current == null) {
+            _invalidPairingNotice.value = notice
+            return
+        }
+        if (current.profileId != notice.profileId && invalidPairingQueue.none { it.profileId == notice.profileId }) {
+            invalidPairingQueue.addLast(notice)
+        }
+    }
 
     @Volatile
     var isReadOnlyMode: Boolean = false
@@ -614,10 +627,15 @@ class BridgeEngine(
                         currentProf != null &&
                         currentProf.transportType != TransportType.USB
                     ) {
-                        _invalidPairingNotice.value = InvalidPairingNotice(
-                            profileId = currentProf.id,
-                            pcName = currentProf.name,
-                            reason = reason
+                        previousProfileBeforeSwitch = null
+                        wasConnectedBeforeSwitch = false
+                        enqueueInvalidNotice(
+                            InvalidPairingNotice(
+                                profileId = currentProf.id,
+                                pcName = currentProf.name,
+                                reason = reason,
+                                transportType = currentProf.transportType
+                            )
                         )
                     } else if (reason != "switch_declined_by_pc" && !curTok.isNullOrBlank()) {
                         val cleaned = when (reason) {
@@ -672,6 +690,49 @@ class BridgeEngine(
 
                 if (pcName != null) {
                     profileRepository.updateActiveName(pcName)
+                }
+
+                val resolvedPcName = pcName ?: profileRepository.activeProfile.value?.name
+                if (!resolvedPcName.isNullOrBlank()) {
+                    val pendingRevoked = profileRepository.getPendingRevocations(resolvedPcName)
+                    if (pendingRevoked.isNotEmpty()) {
+                        val idsJson = pendingRevoked.joinToString(",") { "\"$it\"" }
+                        val revokedPayload =
+                            """{"pc_name":"${resolvedPcName.replace("\"", "")}","revoked_device_ids":[$idsJson],"active":false,"reason":"deleted_on_mobile"}"""
+                        transport.sendFrame(
+                            NfcBridgeFrame(
+                                type = MessageType.PROFILE_REVOKED,
+                                sequenceId = nextSeq(),
+                                payload = revokedPayload.toByteArray(Charsets.UTF_8)
+                            )
+                        )
+                        profileRepository.clearPendingRevocations(resolvedPcName, pendingRevoked)
+                    }
+
+                    val serverTrustedIds = PairingTokenCodec.parseStringListField(payloadStr, "trusted_device_ids")
+                    if (serverTrustedIds != null) {
+                        val trustedSet = serverTrustedIds.toHashSet()
+                        val activeId = profileRepository.activeProfile.value?.id
+                        profileRepository.savedProfiles.value
+                            .filter { prof ->
+                                prof.id != activeId &&
+                                    prof.transportType != TransportType.USB &&
+                                    prof.name.equals(resolvedPcName, ignoreCase = true)
+                            }
+                            .forEach { sibling ->
+                                val devTok = PairingTokenCodec.extractDeviceToken(sibling.tokenPin)
+                                if (devTok != null && PairingTokenCodec.devicePublicId(devTok) !in trustedSet) {
+                                    enqueueInvalidNotice(
+                                        InvalidPairingNotice(
+                                            profileId = sibling.id,
+                                            pcName = sibling.name,
+                                            reason = "deleted_on_pc",
+                                            transportType = sibling.transportType
+                                        )
+                                    )
+                                }
+                            }
+                    }
                 }
                 applyEffectivePauseState(notifyRemote = _isPaused.value)
                 lastRemoteActivityNs = System.nanoTime()
@@ -812,9 +873,23 @@ class BridgeEngine(
 
     fun dismissInvalidPairingNotice(deleteProfile: Boolean) {
         val notice = _invalidPairingNotice.value
-        _invalidPairingNotice.value = null
         if (deleteProfile && notice != null) {
             profileRepository.removeProfile(notice.profileId)
+        }
+        val nextNotice = if (invalidPairingQueue.isEmpty()) null else invalidPairingQueue.removeFirst()
+        _invalidPairingNotice.value = nextNotice
+        if (nextNotice == null &&
+            deleteProfile &&
+            _connectionState.value !is ConnectionState.Connected &&
+            _connectionState.value !is ConnectionState.Connecting
+        ) {
+            val candidate = profileRepository.activeProfile.value
+            if (candidate != null &&
+                candidate.transportType != TransportType.USB &&
+                candidate.id != notice?.profileId
+            ) {
+                connectToProfile(candidate)
+            }
         }
     }
 
@@ -824,6 +899,8 @@ class BridgeEngine(
         val active = profileRepository.activeProfile.value
         val isActive = active?.id == profileId
         val isConnected = _connectionState.value is ConnectionState.Connected
+        val devToken = PairingTokenCodec.extractDeviceToken(target?.tokenPin)
+        val devId = devToken?.let { PairingTokenCodec.devicePublicId(it) }
 
         if (target != null && isConnected && (isActive || active?.name.equals(target.name, ignoreCase = true))) {
             scope.launch {
@@ -835,7 +912,8 @@ class BridgeEngine(
                     TransportType.TCP -> "tcp"
                 }
                 val ch = PairingTokenCodec.parse(target.tokenPin)["channel"].orEmpty()
-                val json = """{"pc_name":"${target.name.replace("\"", "")}","transport":"$trName","channel":"$ch","active":$isActive,"reason":"deleted_on_mobile"}"""
+                val devIdField = if (devId != null) ""","device_id":"$devId"""" else ""
+                val json = """{"pc_name":"${target.name.replace("\"", "")}","transport":"$trName","channel":"$ch"$devIdField,"active":$isActive,"reason":"deleted_on_mobile"}"""
                 transport.sendFrame(
                     NfcBridgeFrame(
                         type = MessageType.PROFILE_REVOKED,
@@ -850,6 +928,9 @@ class BridgeEngine(
                 profileRepository.removeProfile(profileId)
             }
         } else {
+            if (target != null && devId != null && target.transportType != TransportType.USB) {
+                profileRepository.queuePendingRevocation(target.name, devId)
+            }
             profileRepository.removeProfile(profileId)
         }
     }
@@ -866,6 +947,13 @@ class BridgeEngine(
         }
 
         val matching = profileRepository.savedProfiles.value.filter { prof ->
+            if (!directive.revokedDeviceId.isNullOrBlank()) {
+                val pubId = PairingTokenCodec.extractDeviceToken(prof.tokenPin)
+                    ?.let { PairingTokenCodec.devicePublicId(it) }
+                if (pubId == directive.revokedDeviceId) {
+                    return@filter true
+                }
+            }
             val typeOk = targetType == null || prof.transportType == targetType
             val chOk = !directive.channel.isNullOrBlank() &&
                 PairingTokenCodec.parse(prof.tokenPin)["channel"] == directive.channel
@@ -876,21 +964,46 @@ class BridgeEngine(
             typeOk && (chOk || epOk || nameOk)
         }
 
-        val targetProf = matching.firstOrNull()
-            ?: if (directive.isActive) {
-                profileRepository.activeProfile.value?.takeIf { it.transportType != TransportType.USB }
-            } else {
-                null
+        val extraMissing = directive.remainingDeviceIds?.let { remaining ->
+            val remainingSet = remaining.toHashSet()
+            profileRepository.savedProfiles.value.filter { prof ->
+                prof.transportType != TransportType.USB &&
+                    prof.name.equals(directive.pcName, ignoreCase = true) &&
+                    matching.none { it.id == prof.id } &&
+                    PairingTokenCodec.extractDeviceToken(prof.tokenPin)
+                        ?.let { PairingTokenCodec.devicePublicId(it) !in remainingSet } == true
             }
+        }.orEmpty()
 
-        if (targetProf != null) {
-            _invalidPairingNotice.value = InvalidPairingNotice(
-                profileId = targetProf.id,
-                pcName = targetProf.name,
-                reason = "deleted_on_pc"
-            )
+        val allRevoked = (matching + extraMissing).distinctBy { it.id }
+        if (allRevoked.isNotEmpty()) {
+            allRevoked.forEach { prof ->
+                enqueueInvalidNotice(
+                    InvalidPairingNotice(
+                        profileId = prof.id,
+                        pcName = prof.name,
+                        reason = "deleted_on_pc",
+                        transportType = prof.transportType
+                    )
+                )
+            }
+        } else if (directive.isActive) {
+            profileRepository.activeProfile.value
+                ?.takeIf { it.transportType != TransportType.USB }
+                ?.let { activeProf ->
+                    enqueueInvalidNotice(
+                        InvalidPairingNotice(
+                            profileId = activeProf.id,
+                            pcName = activeProf.name,
+                            reason = "deleted_on_pc",
+                            transportType = activeProf.transportType
+                        )
+                    )
+                }
         }
         if (directive.isActive) {
+            previousProfileBeforeSwitch = null
+            wasConnectedBeforeSwitch = false
             finalizeCleanDisconnect(sendDisconnectFrame = false)
         }
     }

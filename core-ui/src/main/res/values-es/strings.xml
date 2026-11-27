@@ -206,7 +206,6 @@
     <!-- ======================================================= -->
     <!-- 2. TEXTOS EXCLUSIVOS DE NFC BRIDGE LITE                 -->
     <!-- ======================================================= -->
-    <string name="app_name">NFC Bridge</string>
     <string name="app_name_lite">NFC Bridge Lite</string>
     <string name="lite_tagline">Puente NFC de ultra baja latencia para tu PC</string>
     <string name="lite_footer_info">Versión ligera optimizada para puente de hardware continuo.</string>

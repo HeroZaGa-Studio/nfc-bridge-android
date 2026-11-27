@@ -35,7 +35,9 @@ data class ProfileRevokedDirective(
     val transport: String?,
     val channel: String?,
     val endpoint: String?,
-    val isActive: Boolean
+    val isActive: Boolean,
+    val revokedDeviceId: String? = null,
+    val remainingDeviceIds: List<String>? = null
 )
 
 /**
@@ -282,8 +284,32 @@ object PairingTokenCodec {
             transport = extractStr("transport")?.lowercase(),
             channel = extractStr("channel"),
             endpoint = extractStr("endpoint"),
-            isActive = activeMatch
+            isActive = activeMatch,
+            revokedDeviceId = extractStr("revoked_device_id"),
+            remainingDeviceIds = parseStringListField(json, "remaining_device_ids")
         )
+    }
+
+    fun devicePublicId(deviceToken: String): String {
+        var hash: ULong = 0xcbf29ce484222325uL
+        for (b in deviceToken.toByteArray(Charsets.UTF_8)) {
+            hash = hash xor b.toUByte().toULong()
+            hash *= 0x100000001b3uL
+        }
+        val masked = (hash and 0x0000_FFFF_FFFF_FFFFuL).toLong()
+        return String.format(java.util.Locale.US, "dev-%012x", masked)
+    }
+
+    fun extractDeviceToken(raw: String?): String? =
+        parse(raw)["dev"]?.trim()?.takeIf { it.isNotBlank() }
+
+    fun parseStringListField(json: String, key: String): List<String>? {
+        val arrRegex = Regex(""""${Regex.escape(key)}"\s*:\s*\[([^\]]*)\]""")
+        val body = arrRegex.find(json)?.groupValues?.getOrNull(1) ?: return null
+        val itemRegex = Regex(""""((?:[^"\\]|\\.)*)"""")
+        return itemRegex.findAll(body)
+            .mapNotNull { unescapeJsonString(it.groupValues.getOrNull(1))?.trim()?.takeIf { s -> s.isNotEmpty() } }
+            .toList()
     }
 
     private fun unescapeJsonString(raw: String?): String? {

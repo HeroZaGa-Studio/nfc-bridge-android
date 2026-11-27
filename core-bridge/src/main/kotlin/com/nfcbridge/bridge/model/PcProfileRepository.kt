@@ -24,11 +24,15 @@ class PcProfileRepository(context: Context? = null) {
 
     private var previousProfileBeforeUsb: PcProfile? = null
 
+    private val pendingRevocations = linkedSetOf<String>()
+
     init {
         loadFromPrefs()
     }
 
     private fun loadFromPrefs() {
+        prefs?.getStringSet("pending_revoked_entries", emptySet())
+            ?.let { pendingRevocations.addAll(it) }
         val raw = prefs?.getString("saved_profiles_json", null) ?: return
         try {
             val list = mutableListOf<PcProfile>()
@@ -53,6 +57,35 @@ class PcProfileRepository(context: Context? = null) {
             .putString("saved_profiles_json", jsonArray)
             .putString("active_profile_id", _activeProfile.value?.id)
             .apply()
+    }
+
+    fun queuePendingRevocation(pcName: String, deviceId: String) {
+        val key = "${pcName.trim().lowercase()}|${deviceId.trim()}"
+        if (pcName.isBlank() || deviceId.isBlank()) return
+        if (pendingRevocations.add(key)) {
+            prefs?.edit()?.putStringSet("pending_revoked_entries", pendingRevocations.toSet())?.apply()
+        }
+    }
+
+    fun getPendingRevocations(pcName: String): List<String> {
+        val prefix = "${pcName.trim().lowercase()}|"
+        return pendingRevocations
+            .filter { it.startsWith(prefix) }
+            .map { it.removePrefix(prefix) }
+            .filter { it.isNotBlank() }
+    }
+
+    fun clearPendingRevocations(pcName: String, sentIds: Collection<String>) {
+        val prefix = "${pcName.trim().lowercase()}|"
+        var changed = false
+        for (id in sentIds) {
+            if (pendingRevocations.remove("$prefix$id")) {
+                changed = true
+            }
+        }
+        if (changed) {
+            prefs?.edit()?.putStringSet("pending_revoked_entries", pendingRevocations.toSet())?.apply()
+        }
     }
 
     private fun serializeProfile(p: PcProfile): String {

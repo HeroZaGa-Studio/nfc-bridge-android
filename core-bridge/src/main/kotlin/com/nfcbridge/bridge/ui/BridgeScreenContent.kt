@@ -196,10 +196,51 @@ fun BridgeScreenContent(
     var showUsbWarningDialog by rememberSaveable { mutableStateOf(false) }
     var usbWarningTitle by rememberSaveable { mutableStateOf("") }
     var usbWarningMessage by rememberSaveable { mutableStateOf("") }
+    var pendingBluetoothProfile by remember { mutableStateOf<PcProfile?>(null) }
 
     val scope = rememberCoroutineScope()
     val isInspection = androidx.compose.ui.platform.LocalInspectionMode.current
     val context = androidx.compose.ui.platform.LocalContext.current
+
+    val btPermissionLauncher = if (LocalActivityResultRegistryOwner.current != null) {
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestMultiplePermissions()
+        ) { results ->
+            val granted = com.nfcbridge.bridge.transport.BluetoothBridgeTransport.hasConnectPermission(context) ||
+                results[Manifest.permission.BLUETOOTH_CONNECT] == true
+            val pending = pendingBluetoothProfile
+            pendingBluetoothProfile = null
+            if (granted && pending != null) {
+                engine.connectToProfile(pending)
+            } else if (!granted && pending != null) {
+                Toast.makeText(
+                    context,
+                    "Permiso BLUETOOTH_CONNECT faltante",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    } else {
+        null
+    }
+
+    fun connectWithPermissionGate(profile: PcProfile) {
+        if (profile.transportType == TransportType.BLUETOOTH &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !com.nfcbridge.bridge.transport.BluetoothBridgeTransport.hasConnectPermission(context) &&
+            btPermissionLauncher != null
+        ) {
+            pendingBluetoothProfile = profile
+            btPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.BLUETOOTH_CONNECT,
+                    Manifest.permission.BLUETOOTH_SCAN
+                )
+            )
+            return
+        }
+        engine.connectToProfile(profile)
+    }
 
     // En Modo Reposo, bloquear el botón/gesto atrás del sistema para exigir desbloqueo hasta el objetivo
     BackHandler(enabled = isSleepActive) { }
@@ -319,6 +360,25 @@ fun BridgeScreenContent(
         // Mostrar error real de conexión si Bluetooth / TCP / USB / Relay falla
         androidx.compose.runtime.LaunchedEffect(connectionState) {
             val err = connectionState as? ConnectionState.Error ?: return@LaunchedEffect
+            val isBtMissingPerm = err.message.contains("BLUETOOTH_CONNECT", ignoreCase = true) ||
+                err.message.contains("Permiso Bluetooth requerido", ignoreCase = true)
+            val cur = activeProfile
+            if (isBtMissingPerm &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                !com.nfcbridge.bridge.transport.BluetoothBridgeTransport.hasConnectPermission(context) &&
+                btPermissionLauncher != null &&
+                cur?.transportType == TransportType.BLUETOOTH &&
+                pendingBluetoothProfile == null
+            ) {
+                pendingBluetoothProfile = cur
+                btPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.BLUETOOTH_CONNECT,
+                        Manifest.permission.BLUETOOTH_SCAN
+                    )
+                )
+                return@LaunchedEffect
+            }
             Toast.makeText(context, err.message, Toast.LENGTH_LONG).show()
         }
 
@@ -729,7 +789,7 @@ fun BridgeScreenContent(
                                     OutlinedButton(
                                         onClick = {
                                             val profile = activeProfile ?: return@OutlinedButton
-                                            engine.connectToProfile(profile)
+                                            connectWithPermissionGate(profile)
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -834,7 +894,7 @@ fun BridgeScreenContent(
                             context = context,
                             onProfileScanned = { profile ->
                                 showPairingSheet = false
-                                engine.connectToProfile(profile)
+                                connectWithPermissionGate(profile)
                             },
                             onInvalidQr = {
                                 Toast.makeText(
@@ -1043,6 +1103,14 @@ fun BridgeScreenContent(
 
             // Aviso explícito cuando un perfil fue eliminado en Sync / la PC o sus credenciales ya no son válidas
             invalidPairingNotice?.let { notice ->
+                val displayPcName = when (notice.transportType) {
+                    TransportType.TCP -> "${notice.pcName} (Wi-Fi)"
+                    TransportType.WIFI_DIRECT -> "${notice.pcName} (Wi-Fi Direct)"
+                    TransportType.BLUETOOTH -> "${notice.pcName} (Bluetooth)"
+                    TransportType.RELAY -> "${notice.pcName} (Cloud Relay)"
+                    TransportType.USB -> "${notice.pcName} (USB)"
+                    null -> notice.pcName
+                }
                 AlertDialog(
                     onDismissRequest = { engine.dismissInvalidPairingNotice(deleteProfile = false) },
                     title = {
@@ -1054,7 +1122,7 @@ fun BridgeScreenContent(
                     },
                     text = {
                         Text(
-                            text = stringResource(R.string.invalid_pairing_dialog_message, notice.pcName),
+                            text = stringResource(R.string.invalid_pairing_dialog_message, displayPcName),
                             color = NfcTheme.colors.textMuted
                         )
                     },
@@ -1091,7 +1159,7 @@ fun BridgeScreenContent(
                     onSelectProfile = { id ->
                         val target = savedProfiles.find { it.id == id }
                         if (target != null) {
-                            engine.connectToProfile(target)
+                            connectWithPermissionGate(target)
                         } else {
                             engine.profileRepository.selectProfile(id)
                         }
