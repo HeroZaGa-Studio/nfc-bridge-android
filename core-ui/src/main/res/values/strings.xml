@@ -221,6 +221,7 @@
     <string name="nav_tab_write">Write</string>
     <string name="nav_tab_other">Others</string>
     <string name="nav_tab_tasks">Tasks</string>
+    <string name="shortcut_pair_pc">Pair PC</string>
 
     <string name="read_waiting_title">Ready to Read</string>
     <string name="read_waiting_desc">Hold an NFC card or tag near the back of your phone.</string>

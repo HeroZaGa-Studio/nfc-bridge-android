@@ -5,6 +5,13 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -169,303 +176,305 @@ fun ToolsTasksScreen(
         }
     }
 
-    when (subView) {
-        TasksSubView.ADD_TASK -> {
-            TasksAddCategoryView(
-                onCategoryClick = { label ->
-                    Toast.makeText(context, "$label — próximamente", Toast.LENGTH_SHORT).show()
-                }
-            )
-            return
-        }
-        TasksSubView.MORE_OPTIONS -> {
-            TasksMoreOptionsView(
-                masterEnabled = masterEnabled,
-                onToggleMaster = { engine.setMasterEnabled(it) },
-                onClearList = { showClearTasksDialog = true },
-                onExportProfiles = { exportTasksLauncher.launch("nfc_bridge_tasks.json") },
-                onImportProfiles = { importTasksLauncher.launch(arrayOf("application/json", "*/*")) },
-                onImportFromTag = {
-                    Toast.makeText(context, "Importar desde etiqueta — próximamente", Toast.LENGTH_SHORT).show()
-                },
-                logsCount = logs.size,
-                onClearLogs = {
-                    engine.clearLogs()
-                    Toast.makeText(context, "Registro de ejecuciones limpiado", Toast.LENGTH_SHORT).show()
-                }
-            )
-            if (showClearTasksDialog) {
-                ClearTasksConfirmDialog(
-                    onDismiss = { showClearTasksDialog = false },
-                    onConfirm = {
-                        engine.clearRules()
-                        showClearTasksDialog = false
-                        Toast.makeText(context, "Lista de tareas borrada", Toast.LENGTH_SHORT).show()
-                    }
-                )
-            }
-            return
-        }
-        TasksSubView.MAIN -> Unit
-    }
-
-    val armedMsg = if (activeMode == ToolsOperationMode.WRITE_TASKS_TAG) {
-        "Acerca una etiqueta NFC para grabar el disparador de tareas"
-    } else null
-    val hasBanner = armedMsg != null || opResult != null
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(top = 0.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (hasBanner) {
-                item {
-                    ToolsOperationBanner(
-                        activeMode = activeMode,
-                        result = opResult,
-                        armedMessage = armedMsg,
-                        onCancelMode = { controller.setOperationMode(ToolsOperationMode.INSPECT) },
-                        onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
-                    )
-                }
-            }
-
-            // Tarjetas superiores estilo Stitch
-            item {
-                ToolsStitchActionCard(
-                    icon = Icons.Default.Add,
-                    title = stringResource(ToolsR.string.tools_tasks_add_title),
-                    subtitle = stringResource(ToolsR.string.tools_tasks_add_subtitle),
-                    accentBadge = true,
-                    onClick = { subView = TasksSubView.ADD_TASK }
-                )
-            }
-
-            item {
-                ToolsStitchActionCard(
-                    icon = Icons.Default.Build,
-                    title = stringResource(R.string.tools_write_more_options),
-                    subtitle = stringResource(ToolsR.string.tools_tasks_more_subtitle),
-                    accentBadge = false,
-                    onClick = { subView = TasksSubView.MORE_OPTIONS }
-                )
-            }
-
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(ToolsR.string.tools_tasks_seq_header, rules.size),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = NfcTheme.colors.textPrimary
-                    )
-                    if (rules.isNotEmpty()) {
-                        Text(
-                            text = stringResource(R.string.tools_read_clear_history),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NfcTheme.colors.accent,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { showClearTasksDialog = true }
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-
-            if (rules.isEmpty()) {
-                item {
-                    ToolsCard {
-                        Text(
-                            text = stringResource(ToolsR.string.tools_tasks_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = NfcTheme.colors.textMuted
-                        )
-                    }
-                }
+    AnimatedContent(
+        targetState = subView,
+        transitionSpec = {
+            if (targetState != TasksSubView.MAIN) {
+                (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 8 }) togetherWith
+                    (fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { -it / 8 })
             } else {
-                items(rules, key = { it.id }) { rule ->
-                    val idx = rules.indexOfFirst { it.id == rule.id }
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        color = NfcTheme.colors.surfaceCard,
-                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DragIndicator,
-                                contentDescription = null,
-                                tint = NfcTheme.colors.textMuted,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .background(NfcTheme.colors.surfaceElevated, RoundedCornerShape(10.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = actionIcon(rule.actionType),
-                                    contentDescription = null,
-                                    tint = if (rule.enabled) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = rule.name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = NfcTheme.colors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${triggerLabel(rule)} • ${actionLabel(rule)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = NfcTheme.colors.textMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (rules.size > 1 && idx > 0) {
-                                    IconButton(
-                                        onClick = { engine.moveRule(rule.id, -1) },
-                                        modifier = Modifier.size(30.dp)
-                                    ) {
-                                        Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                                if (rules.size > 1 && idx in 0 until rules.lastIndex) {
-                                    IconButton(
-                                        onClick = { engine.moveRule(rule.id, 1) },
-                                        modifier = Modifier.size(30.dp)
-                                    ) {
-                                        Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                                IconButton(
-                                    onClick = { engine.runRuleManually(rule) },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.Default.PlayArrow, contentDescription = stringResource(ToolsR.string.tools_tasks_run_now), tint = NfcTheme.colors.accent, modifier = Modifier.size(18.dp))
-                                }
-                                IconButton(
-                                    onClick = { engine.deleteRule(rule.id) },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        }
-                    }
-                }
+                (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { -it / 8 }) togetherWith
+                    (fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { it / 8 })
             }
-
-            if (logs.isNotEmpty()) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Ejecuciones recientes",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NfcTheme.colors.textPrimary
-                        )
-                        TextButton(onClick = { engine.clearLogs() }) {
-                            Text("Limpiar", color = NfcTheme.colors.accent)
-                        }
+        },
+        label = "TasksSubViewTransition"
+    ) { activeView ->
+        when (activeView) {
+            TasksSubView.ADD_TASK -> {
+                TasksAddCategoryView(
+                    onCategoryClick = { label ->
+                        Toast.makeText(context, "$label — próximamente", Toast.LENGTH_SHORT).show()
                     }
-                }
-                items(logs.take(10), key = { "${it.timestampMs}_${it.ruleName}" }) { log ->
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = NfcTheme.colors.surfaceCard,
-                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-                        modifier = Modifier.fillMaxWidth()
+                )
+            }
+            TasksSubView.MORE_OPTIONS -> {
+                TasksMoreOptionsView(
+                    masterEnabled = masterEnabled,
+                    onToggleMaster = { engine.setMasterEnabled(it) },
+                    onClearList = { showClearTasksDialog = true },
+                    onExportProfiles = { exportTasksLauncher.launch("nfc_bridge_tasks.json") },
+                    onImportProfiles = { importTasksLauncher.launch(arrayOf("application/json", "*/*")) },
+                    onImportFromTag = {
+                        Toast.makeText(context, "Importar desde etiqueta — próximamente", Toast.LENGTH_SHORT).show()
+                    },
+                    logsCount = logs.size,
+                    onClearLogs = {
+                        engine.clearLogs()
+                        Toast.makeText(context, "Registro de ejecuciones limpiado", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
+            TasksSubView.MAIN -> {
+                val armedMsg = if (activeMode == ToolsOperationMode.WRITE_TASKS_TAG) {
+                    "Acerca una etiqueta NFC para grabar el disparador de tareas"
+                } else null
+                val hasBanner = armedMsg != null || opResult != null
+
+                Column(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(top = 0.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .background(if (log.success) LedGreen else RedDisconnect, CircleShape)
+                        if (hasBanner) {
+                            item {
+                                ToolsOperationBanner(
+                                    activeMode = activeMode,
+                                    result = opResult,
+                                    armedMessage = armedMsg,
+                                    onCancelMode = { controller.setOperationMode(ToolsOperationMode.INSPECT) },
+                                    onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
+                                )
+                            }
+                        }
+
+                        // Tarjetas superiores estilo Stitch
+                        item {
+                            ToolsStitchActionCard(
+                                icon = Icons.Default.Add,
+                                title = stringResource(ToolsR.string.tools_tasks_add_title),
+                                subtitle = stringResource(ToolsR.string.tools_tasks_add_subtitle),
+                                accentBadge = true,
+                                onClick = { subView = TasksSubView.ADD_TASK }
                             )
-                            Column {
+                        }
+
+                        item {
+                            ToolsStitchActionCard(
+                                icon = Icons.Default.Build,
+                                title = stringResource(R.string.tools_write_more_options),
+                                subtitle = stringResource(ToolsR.string.tools_tasks_more_subtitle),
+                                accentBadge = false,
+                                onClick = { subView = TasksSubView.MORE_OPTIONS }
+                            )
+                        }
+
+                        item {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
-                                    text = "${formatTaskTime(log.timestampMs)} • ${log.ruleName}",
-                                    style = MonoSmall,
+                                    text = stringResource(ToolsR.string.tools_tasks_seq_header, rules.size),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = NfcTheme.colors.textPrimary
                                 )
-                                Text(
-                                    text = log.detail,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = NfcTheme.colors.textMuted
-                                )
+                                if (rules.isNotEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.tools_read_clear_history),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NfcTheme.colors.accent,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { showClearTasksDialog = true }
+                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (rules.isEmpty()) {
+                            item {
+                                ToolsCard {
+                                    Text(
+                                        text = stringResource(ToolsR.string.tools_tasks_empty),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = NfcTheme.colors.textMuted
+                                    )
+                                }
+                            }
+                        } else {
+                            items(rules, key = { it.id }) { rule ->
+                                val idx = rules.indexOfFirst { it.id == rule.id }
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = NfcTheme.colors.surfaceCard,
+                                    border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.DragIndicator,
+                                            contentDescription = null,
+                                            tint = NfcTheme.colors.textMuted,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .background(NfcTheme.colors.surfaceElevated, RoundedCornerShape(10.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = actionIcon(rule.actionType),
+                                                contentDescription = null,
+                                                tint = if (rule.enabled) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                        }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = rule.name,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = NfcTheme.colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${triggerLabel(rule)} • ${actionLabel(rule)}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = NfcTheme.colors.textMuted,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (rules.size > 1 && idx > 0) {
+                                                IconButton(
+                                                    onClick = { engine.moveRule(rule.id, -1) },
+                                                    modifier = Modifier.size(30.dp)
+                                                ) {
+                                                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(16.dp))
+                                                }
+                                            }
+                                            if (rules.size > 1 && idx in 0 until rules.lastIndex) {
+                                                IconButton(
+                                                    onClick = { engine.moveRule(rule.id, 1) },
+                                                    modifier = Modifier.size(30.dp)
+                                                ) {
+                                                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(16.dp))
+                                                }
+                                            }
+                                            IconButton(
+                                                onClick = { engine.runRuleManually(rule) },
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(Icons.Default.PlayArrow, contentDescription = stringResource(ToolsR.string.tools_tasks_run_now), tint = NfcTheme.colors.accent, modifier = Modifier.size(18.dp))
+                                            }
+                                            IconButton(
+                                                onClick = { engine.deleteRule(rule.id) },
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (logs.isNotEmpty()) {
+                            item {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Ejecuciones recientes",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NfcTheme.colors.textPrimary
+                                    )
+                                    TextButton(onClick = { engine.clearLogs() }) {
+                                        Text("Limpiar", color = NfcTheme.colors.accent)
+                                    }
+                                }
+                            }
+                            items(logs.take(10), key = { "${it.timestampMs}_${it.ruleName}" }) { log ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = NfcTheme.colors.surfaceCard,
+                                    border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .background(if (log.success) LedGreen else RedDisconnect, CircleShape)
+                                        )
+                                        Column {
+                                            Text(
+                                                text = "${formatTaskTime(log.timestampMs)} • ${log.ruleName}",
+                                                style = MonoSmall,
+                                                color = NfcTheme.colors.textPrimary
+                                            )
+                                            Text(
+                                                text = log.detail,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = NfcTheme.colors.textMuted
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
+
+                    // Pie anclado inferior: Grabar tareas en etiqueta
+                    Button(
+                        onClick = {
+                            if (rules.none { it.enabled }) {
+                                Toast.makeText(context, "Activa o agrega al menos una tarea primero", Toast.LENGTH_SHORT).show()
+                            } else {
+                                controller.setOperationMode(ToolsOperationMode.WRITE_TASKS_TAG)
+                            }
+                        },
+                        enabled = rules.isNotEmpty(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = 12.dp)
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NfcTheme.colors.accent,
+                            contentColor = NfcTheme.colors.onAccent
+                        )
+                    ) {
+                        Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(ToolsR.string.tools_tasks_write_tag),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
-        }
-
-        // Pie anclado inferior: Grabar tareas en etiqueta
-        Button(
-            onClick = {
-                if (rules.none { it.enabled }) {
-                    Toast.makeText(context, "Activa o agrega al menos una tarea primero", Toast.LENGTH_SHORT).show()
-                } else {
-                    controller.setOperationMode(ToolsOperationMode.WRITE_TASKS_TAG)
-                }
-            },
-            enabled = rules.isNotEmpty(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp, bottom = 12.dp)
-                .height(50.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = NfcTheme.colors.accent,
-                contentColor = NfcTheme.colors.onAccent
-            )
-        ) {
-            Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(ToolsR.string.tools_tasks_write_tag),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
-            )
         }
     }
 

@@ -94,6 +94,7 @@ class ToolsController(
     val profilesRepository = WriteProfilesRepository(context)
     val passwordVault = NfcPasswordVault(context)
     val bridgeConnectionState = bridgeEngine.connectionState
+    val isBridgePaused = bridgeEngine.isPaused
     val tasksEngine = TasksEngine(context) { param ->
         when (param) {
             "ON" -> setSyncModeEnabled(true)
@@ -294,7 +295,7 @@ class ToolsController(
         listenerJob?.cancel()
         listenerJob = scope.launch {
             bridgeEngine.nfcManager.events.collect { event ->
-                if (_isSyncModeEnabled.value) return@collect
+                if (_isSyncModeEnabled.value && !bridgeEngine.isPaused.value) return@collect
                 if (event !is NfcTagEvent.Attached) return@collect
                 handleLocalTag(event.tag)
             }

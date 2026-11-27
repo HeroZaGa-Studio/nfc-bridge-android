@@ -72,8 +72,8 @@ object BridgeShortcutManager {
             buildShortcut(
                 context = activity,
                 id = "lite_pair_pc",
-                shortLabel = localizedContext.getString(R.string.pair_computer_button),
-                longLabel = localizedContext.getString(R.string.pair_computer_button),
+                shortLabel = localizedContext.getString(R.string.shortcut_pair_pc),
+                longLabel = localizedContext.getString(R.string.shortcut_pair_pc),
                 icon = renderBareShortcutIcon(activity, R.drawable.ic_symbols_sync),
                 intent = shortcutIntent(activity) {
                     putExtra(EXTRA_SHORTCUT_ACTION, ACTION_PAIR)
@@ -143,13 +143,13 @@ object BridgeShortcutManager {
             )
         )
 
-        // 3. Vincular computadora (icono Sync)
+        // 3. Vincular PC (icono Sync)
         items.add(
             buildShortcut(
                 context = activity,
                 id = "tools_pair_pc",
-                shortLabel = localizedContext.getString(R.string.pair_computer_button),
-                longLabel = localizedContext.getString(R.string.pair_computer_button),
+                shortLabel = localizedContext.getString(R.string.shortcut_pair_pc),
+                longLabel = localizedContext.getString(R.string.shortcut_pair_pc),
                 icon = renderBareShortcutIcon(activity, R.drawable.ic_symbols_sync),
                 intent = shortcutIntent(activity) {
                     putExtra(EXTRA_SHORTCUT_ACTION, ACTION_PAIR)

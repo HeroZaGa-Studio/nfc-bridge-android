@@ -6,8 +6,14 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -59,9 +65,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -76,6 +86,69 @@ import com.nfcbridge.ui.update.AppUpdateManager
 import com.nfcbridge.ui.update.AppUpdateUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+
+/**
+ * Contenedor de transición parallax de doble velocidad para Configuración:
+ * al abrir empuja la vista principal hacia la izquierda; al volver atrás,
+ * Configuración regresa hacia la derecha por encima a una velocidad propia
+ * mientras la vista principal recupera su posición debajo.
+ */
+@Composable
+fun ParallaxSettingsHost(
+    showSettings: Boolean,
+    mainContent: @Composable () -> Unit,
+    settingsContent: @Composable () -> Unit
+) {
+    val underPushFraction by animateFloatAsState(
+        targetValue = if (showSettings) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (showSettings) 300 else 380,
+            easing = FastOutSlowInEasing
+        ),
+        label = "SettingsUnderlyingPush"
+    )
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(0f)
+                .graphicsLayer {
+                    translationX = -size.width * 0.28f * underPushFraction
+                }
+        ) {
+            mainContent()
+            if (underPushFraction > 0.002f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.35f * underPushFraction))
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showSettings,
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(1f),
+            enter = slideInHorizontally(
+                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+            ) { fullWidth -> fullWidth },
+            exit = slideOutHorizontally(
+                animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)
+            ) { fullWidth -> fullWidth }
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .shadow(16.dp)
+            ) {
+                settingsContent()
+            }
+        }
+    }
+}
 
 /**
  * Pantalla principal de Configuración de NFC Bridge Lite según los diseños de Google Stitch.

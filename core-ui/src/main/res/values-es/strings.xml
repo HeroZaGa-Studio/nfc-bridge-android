@@ -222,6 +222,7 @@
     <string name="nav_tab_write">Escribir</string>
     <string name="nav_tab_other">Otros</string>
     <string name="nav_tab_tasks">Tareas</string>
+    <string name="shortcut_pair_pc">Vincular PC</string>
 
     <!-- Pestaña Leer -->
     <string name="read_waiting_title">Listo para Leer</string>

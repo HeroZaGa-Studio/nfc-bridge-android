@@ -23,6 +23,14 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -179,7 +187,8 @@ fun BridgeScreenContent(
     externalOpenSleepMode: Boolean = false,
     onExternalOpenSleepModeConsumed: () -> Unit = {},
     externalOpenPairing: Boolean = false,
-    onExternalOpenPairingConsumed: () -> Unit = {}
+    onExternalOpenPairingConsumed: () -> Unit = {},
+    syncOffBanner: (@Composable () -> Unit)? = null
 ) {
     val connectionState by engine.connectionState.collectAsState()
     val ledStatus by engine.ledStatus.collectAsState()
@@ -584,24 +593,36 @@ fun BridgeScreenContent(
                         null
                     }
 
-                    BridgePcCard(
-                        pcName = activeProfile?.name,
-                        pcId = activeProfile?.id,
-                        osName = activeProfile?.osType?.name ?: "WINDOWS",
-                        transportDesc = when (activeProfile?.transportType) {
-                            TransportType.USB -> stringResource(R.string.transport_desc_usb)
-                            TransportType.BLUETOOTH -> stringResource(R.string.transport_desc_bluetooth)
-                            TransportType.WIFI_DIRECT -> stringResource(R.string.transport_desc_wifi_direct)
-                            TransportType.RELAY -> stringResource(R.string.transport_desc_relay)
-                            TransportType.TCP, null -> stringResource(R.string.transport_wifi)
+                    AnimatedContent(
+                        targetState = syncOffBanner != null,
+                        transitionSpec = {
+                            fadeIn(tween(220)) togetherWith fadeOut(tween(180))
                         },
-                        latencyMs = liveLatencyMs,
-                        ledState = ledState,
-                        pauseReasonText = pauseReasonText,
-                        isUsbPrioritized = isUsbPrioritized,
-                        onPairClick = { showPairingSheet = true },
-                        onOpenComputersSheet = { showComputersSheet = true }
-                    )
+                        label = "SyncTopCardSwap"
+                    ) { showOffBanner ->
+                        if (showOffBanner && syncOffBanner != null) {
+                            syncOffBanner()
+                        } else {
+                            BridgePcCard(
+                                pcName = activeProfile?.name,
+                                pcId = activeProfile?.id,
+                                osName = activeProfile?.osType?.name ?: "WINDOWS",
+                                transportDesc = when (activeProfile?.transportType) {
+                                    TransportType.USB -> stringResource(R.string.transport_desc_usb)
+                                    TransportType.BLUETOOTH -> stringResource(R.string.transport_desc_bluetooth)
+                                    TransportType.WIFI_DIRECT -> stringResource(R.string.transport_desc_wifi_direct)
+                                    TransportType.RELAY -> stringResource(R.string.transport_desc_relay)
+                                    TransportType.TCP, null -> stringResource(R.string.transport_wifi)
+                                },
+                                latencyMs = liveLatencyMs,
+                                ledState = ledState,
+                                pauseReasonText = pauseReasonText,
+                                isUsbPrioritized = isUsbPrioritized,
+                                onPairClick = { showPairingSheet = true },
+                                onOpenComputersSheet = { showComputersSheet = true }
+                            )
+                        }
+                    }
 
                     Spacer(modifier = Modifier.weight(1f))
 
@@ -1224,17 +1245,18 @@ fun BridgeScreenContent(
                 )
             }
 
-            // Pantalla de Configuración Completa (cuando se administra internamente, p. ej. Lite)
-            if (showSettings && onExternalShowSettingsChange == null) {
-                com.nfcbridge.ui.settings.SettingsScreen(
-                    onDismissRequest = { setShowSettings(false) },
-                    settingsState = settingsState,
-                    onSettingsChanged = onSettingsChanged,
-                    antennaProbeEvents = engine.nfcManager.antennaProbeHits,
-                    onAntennaProbeActiveChange = { active ->
-                        engine.nfcManager.isAntennaProbeActive = active
-                    }
-                )
+            // Banner flotante de Sync apagado cuando aún no hay ninguna computadora guardada
+            if (activeProfile == null) {
+                AnimatedVisibility(
+                    visible = syncOffBanner != null,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 16.dp),
+                    enter = fadeIn(tween(220)) + expandVertically(tween(240)),
+                    exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
+                ) {
+                    syncOffBanner?.invoke()
+                }
             }
 
             // Modo Reposo en Dialog de pantalla completa para cubrir cualquier panel abierto (Mis Computadoras, Vincular, etc.)
@@ -1248,15 +1270,37 @@ fun BridgeScreenContent(
         }
     }
 
-    if (useOuterScaffold) {
-        Scaffold(
-            modifier = modifier.fillMaxSize(),
-            containerColor = if (isSleepActive) Color.Black else NfcTheme.colors.canvasDark
-        ) { innerPadding ->
-            mainBody(Modifier.padding(innerPadding))
+    val coreScaffoldContent: @Composable () -> Unit = {
+        if (useOuterScaffold) {
+            Scaffold(
+                modifier = modifier.fillMaxSize(),
+                containerColor = if (isSleepActive) Color.Black else NfcTheme.colors.canvasDark
+            ) { innerPadding ->
+                mainBody(Modifier.padding(innerPadding))
+            }
+        } else {
+            mainBody(modifier)
         }
+    }
+
+    if (onExternalShowSettingsChange == null) {
+        com.nfcbridge.ui.settings.ParallaxSettingsHost(
+            showSettings = showSettings,
+            mainContent = coreScaffoldContent,
+            settingsContent = {
+                com.nfcbridge.ui.settings.SettingsScreen(
+                    onDismissRequest = { setShowSettings(false) },
+                    settingsState = settingsState,
+                    onSettingsChanged = onSettingsChanged,
+                    antennaProbeEvents = engine.nfcManager.antennaProbeHits,
+                    onAntennaProbeActiveChange = { active ->
+                        engine.nfcManager.isAntennaProbeActive = active
+                    }
+                )
+            }
+        )
     } else {
-        mainBody(modifier)
+        coreScaffoldContent()
     }
 }
 

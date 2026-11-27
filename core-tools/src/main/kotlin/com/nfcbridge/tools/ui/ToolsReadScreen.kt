@@ -4,6 +4,12 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,6 +81,7 @@ fun ToolsReadScreen(
 ) {
     val context = LocalContext.current
     val isSyncEnabled by controller.isSyncModeEnabled.collectAsState()
+    val isBridgePaused by controller.isBridgePaused.collectAsState()
     val lastScan by controller.lastScan.collectAsState()
     val history by controller.historyRepository.history.collectAsState()
     var selectedScanId by remember { mutableStateOf<String?>(null) }
@@ -82,14 +89,15 @@ fun ToolsReadScreen(
     val displayedScan = remember(lastScan, history, selectedScanId) {
         selectedScanId?.let { id -> history.firstOrNull { it.id == id } } ?: lastScan ?: history.firstOrNull()
     }
+    val showSyncWarning = isSyncEnabled && !isBridgePaused
 
-    if (displayedScan == null && history.isEmpty()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = 16.dp)
+    Column(modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = showSyncWarning,
+            enter = fadeIn(tween(220)) + expandVertically(tween(240)),
+            exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
         ) {
-            if (isSyncEnabled) {
+            Column {
                 ToolsCard(borderColor = AmberPause.copy(alpha = 0.45f)) {
                     Text(
                         text = stringResource(R.string.tools_read_sync_warning),
@@ -97,11 +105,16 @@ fun ToolsReadScreen(
                         color = AmberPause
                     )
                 }
+                Spacer(modifier = Modifier.height(12.dp))
             }
+        }
+
+        if (displayedScan == null && history.isEmpty()) {
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 ToolsCard {
@@ -141,28 +154,15 @@ fun ToolsReadScreen(
                     }
                 }
             }
-        }
-        return
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (isSyncEnabled) {
-            item {
-                ToolsCard(borderColor = AmberPause.copy(alpha = 0.45f)) {
-                    Text(
-                        text = stringResource(R.string.tools_read_sync_warning),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AmberPause
-                    )
-                }
-            }
-        }
-
-        if (displayedScan == null) {
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (displayedScan == null) {
             item {
                 ToolsCard {
                     Column(
@@ -385,6 +385,8 @@ fun ToolsReadScreen(
                         }
                     }
                 }
+            }
+        }
             }
         }
     }
