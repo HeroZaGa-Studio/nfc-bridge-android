@@ -235,7 +235,7 @@ fun ToolsOtherScreen(
             )
         }
         item {
-            ToolsCard {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 OtherActionRow(Icons.Default.ContentCopy, "Copiar una etiqueta", "Lee el origen y lo replica en otro tag") {
                     controller.resetCloneTemplate()
                     controller.setOperationMode(ToolsOperationMode.CLONE_ONCE)
@@ -275,7 +275,7 @@ fun ToolsOtherScreen(
             )
         }
         item {
-            ToolsCard {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 OtherActionRow(Icons.Default.Memory, "Leer la memoria (Hex + ASCII)", "Inspecciona página por página y prepara dump .bin") {
                     controller.setOperationMode(ToolsOperationMode.DUMP_READ)
                 }
@@ -286,17 +286,19 @@ fun ToolsOtherScreen(
                 val dump = lastDump
                 if (dump != null && dump.success && dump.rawDump.isNotEmpty()) {
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                    OutlinedButton(
-                        onClick = {
-                            val fname = "${dump.chipFamily.name.lowercase()}_${dump.uidHex}.bin"
-                            saveBinLauncher.launch(fname)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Guardar último dump (${dump.rawDump.size} B)")
+                    Box(modifier = Modifier.padding(16.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val fname = "${dump.chipFamily.name.lowercase()}_${dump.uidHex}.bin"
+                                saveBinLauncher.launch(fname)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Guardar último dump (${dump.rawDump.size} B)")
+                        }
                     }
                 }
             }
@@ -344,7 +346,7 @@ fun ToolsOtherScreen(
             )
         }
         item {
-            ToolsCard {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 OtherActionRow(Icons.Default.Key, "Establecer contraseña (NTAG21x)", "Protege escritura con PWD de 4 bytes") {
                     pwdInput = ""
                     pwdStartPage = "4"
@@ -368,7 +370,7 @@ fun ToolsOtherScreen(
             )
         }
         item {
-            ToolsCard {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 OtherActionRow(
                     icon = Icons.Default.Sync,
                     title = stringResource(ToolsR.string.tools_other_pc_sync_title),
@@ -389,7 +391,7 @@ fun ToolsOtherScreen(
             )
         }
         item {
-            ToolsCard {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 OtherActionRow(
                     icon = Icons.Default.Terminal,
                     title = "Comandos NFC avanzados",
@@ -1034,9 +1036,8 @@ private fun OtherActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

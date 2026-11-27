@@ -507,7 +507,7 @@ private fun TasksAddCategoryView(
             TasksSectionLabel("Conectividad y Redes")
         }
         item {
-            ToolsCard {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 TaskGroupedRow(Icons.Default.Bolt, "Redes", "Administre sus redes Wi-Fi y Bluetooth") {
                     onCategoryClick("Redes")
                 }
@@ -523,7 +523,7 @@ private fun TasksAddCategoryView(
             TasksSectionLabel("Sistema y Dispositivo")
         }
         item {
-            ToolsCard {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 TaskGroupedRow(Icons.AutoMirrored.Filled.VolumeUp, "Sonido y medios de comunicación", "Controles de sonido y volumen") {
                     onCategoryClick("Sonido y medios")
                 }
@@ -543,7 +543,7 @@ private fun TasksAddCategoryView(
             TasksSectionLabel("Aplicaciones y Automatización")
         }
         item {
-            ToolsCard {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 TaskGroupedRow(Icons.Default.Apps, "Aplicaciones", "Tareas ligadas a las aplicaciones") {
                     onCategoryClick("Aplicaciones")
                 }
@@ -588,13 +588,12 @@ private fun TasksMoreOptionsView(
             TasksSectionLabel("Lista y ejecución")
         }
         item {
-            ToolsCard {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
                         .clickable(role = Role.Switch) { onToggleMaster(!masterEnabled) }
-                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -637,7 +636,7 @@ private fun TasksMoreOptionsView(
             TasksSectionLabel("Perfiles y etiquetas")
         }
         item {
-            ToolsCard {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 TaskGroupedRow(Icons.Default.Download, "Exportar perfiles de tareas", "Exporta tus tareas en formato JSON", onClick = onExportProfiles)
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 TaskGroupedRow(Icons.Default.UploadFile, "Importar perfiles de tareas", "Importa tareas desde un archivo JSON", onClick = onImportProfiles)
@@ -695,9 +694,8 @@ private fun TaskGroupedRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

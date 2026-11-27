@@ -242,18 +242,15 @@ fun AppearanceSettingsView(
                 border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
+                Column {
                     // Switch de Material You (Colores dinámicos)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
                             .clickable(role = Role.Switch) {
                                 onDynamicColorsChange(!state.dynamicColors)
-                            },
+                            }
+                            .padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -298,55 +295,60 @@ fun AppearanceSettingsView(
                     if (!state.dynamicColors) {
                         HorizontalDivider(color = NfcTheme.colors.outlineGhost)
 
-                        Text(
-                            text = stringResource(R.string.preset_or_manual_color),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = NfcTheme.colors.textMuted
-                        )
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.preset_or_manual_color),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NfcTheme.colors.textMuted
+                            )
 
-                        // Paleta de colores preestablecidos (2 filas de 4)
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                presetColors.take(4).forEach { (color, hex) ->
-                                    ColorSwatchCircle(
-                                        color = color,
-                                        selected = !state.dynamicColors && state.accentHex.equals(hex, ignoreCase = true),
-                                        onClick = { onAccentColorChange(color, hex) }
-                                    )
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                presetColors.drop(4).forEach { (color, hex) ->
-                                    ColorSwatchCircle(
-                                        color = color,
-                                        selected = !state.dynamicColors && state.accentHex.equals(hex, ignoreCase = true),
-                                        onClick = { onAccentColorChange(color, hex) }
-                                    )
-                                }
-                                // Botón libre selector personalizado (BottomSheet Stitch)
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(NfcTheme.colors.surfaceElevated)
-                                        .border(1.dp, NfcTheme.colors.outlineGhost, CircleShape)
-                                        .clickable(onClick = onOpenCustomColorPicker),
-                                    contentAlignment = Alignment.Center
+                            // Paleta de colores preestablecidos (2 filas de 4)
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Colorize,
-                                        contentDescription = stringResource(R.string.custom_color_title),
-                                        tint = NfcTheme.colors.textPrimary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    presetColors.take(4).forEach { (color, hex) ->
+                                        ColorSwatchCircle(
+                                            color = color,
+                                            selected = !state.dynamicColors && state.accentHex.equals(hex, ignoreCase = true),
+                                            onClick = { onAccentColorChange(color, hex) }
+                                        )
+                                    }
                                 }
-                                Spacer(modifier = Modifier.size(44.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    presetColors.drop(4).forEach { (color, hex) ->
+                                        ColorSwatchCircle(
+                                            color = color,
+                                            selected = !state.dynamicColors && state.accentHex.equals(hex, ignoreCase = true),
+                                            onClick = { onAccentColorChange(color, hex) }
+                                        )
+                                    }
+                                    // Botón libre selector personalizado (BottomSheet Stitch)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(NfcTheme.colors.surfaceElevated)
+                                            .border(1.dp, NfcTheme.colors.outlineGhost, CircleShape)
+                                            .clickable(onClick = onOpenCustomColorPicker),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Colorize,
+                                            contentDescription = stringResource(R.string.custom_color_title),
+                                            tint = NfcTheme.colors.textPrimary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.size(44.dp))
+                                }
                             }
                         }
                     }
