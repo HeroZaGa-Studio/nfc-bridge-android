@@ -62,16 +62,30 @@ extra["nfcToolsVersionCode"] = nfcToolsVersionCode
 extra["nfcToolsBuildId"] = nfcToolsBuildId
 extra["nfcPreReleaseSuffix"] = nfcPreReleaseSuffix
 
+val keystoreFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {
-    val file = rootProject.file("keystore.properties")
-    if (file.exists()) {
-        file.inputStream().use { load(it) }
+    if (keystoreFile.exists()) {
+        keystoreFile.inputStream().use { load(it) }
     }
 }
-val nfcKeystoreFile: String? = (
-    System.getenv("NFC_KEYSTORE_PATH")
-        ?: keystoreProps.getProperty("storeFile")
-    )?.trim()?.takeIf { it.isNotEmpty() && rootProject.file(it).exists() }
+val rawStoreFileFromLines: String? = if (keystoreFile.exists()) {
+    keystoreFile.readLines(Charsets.UTF_8)
+        .firstOrNull { line ->
+            val t = line.trimStart()
+            !t.startsWith("#") && !t.startsWith("!") && t.substringBefore('=', "").trim() == "storeFile"
+        }
+        ?.substringAfter('=', "")
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+} else {
+    null
+}
+val nfcKeystoreFile: String? = listOfNotNull(
+    System.getenv("NFC_KEYSTORE_PATH")?.trim()?.takeIf { it.isNotEmpty() },
+    keystoreProps.getProperty("storeFile")?.trim()?.takeIf { it.isNotEmpty() },
+    rawStoreFileFromLines?.replace('\\', '/')?.takeIf { it.isNotEmpty() },
+    rawStoreFileFromLines
+).firstOrNull { rootProject.file(it).exists() }
 val nfcKeystorePassword: String? = (
     System.getenv("NFC_KEYSTORE_PASSWORD")
         ?: keystoreProps.getProperty("storePassword")
@@ -85,8 +99,13 @@ val nfcKeyPassword: String? = (
         ?: keystoreProps.getProperty("keyPassword")
     )?.takeIf { it.isNotEmpty() }
 
-extra["nfcHasReleaseSigning"] =
+val nfcHasReleaseSigningComputed =
     nfcKeystoreFile != null && nfcKeystorePassword != null && nfcKeyAlias != null && nfcKeyPassword != null
+if (keystoreFile.exists() && !nfcHasReleaseSigningComputed) {
+    logger.warn("[NFC Bridge] keystore.properties existe pero falta storeFile válido, alias o contraseñas; usando respaldo temporal si aplica.")
+}
+
+extra["nfcHasReleaseSigning"] = nfcHasReleaseSigningComputed
 extra["nfcKeystoreFile"] = nfcKeystoreFile ?: ""
 extra["nfcKeystorePassword"] = nfcKeystorePassword ?: ""
 extra["nfcKeyAlias"] = nfcKeyAlias ?: ""
