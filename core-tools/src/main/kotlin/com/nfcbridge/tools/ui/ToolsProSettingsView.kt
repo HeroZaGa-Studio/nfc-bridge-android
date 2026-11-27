@@ -1,0 +1,361 @@
+package com.nfcbridge.tools.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.nfcbridge.tools.R as ToolsR
+import com.nfcbridge.tools.ToolsController
+import com.nfcbridge.ui.settings.SettingsSectionHeader
+import com.nfcbridge.ui.settings.SettingsSwitchRow
+import com.nfcbridge.ui.settings.SettingsTopBar
+import com.nfcbridge.ui.theme.MonoSmall
+import com.nfcbridge.ui.theme.NfcTheme
+
+@Composable
+fun ToolsProSettingsView(
+    controller: ToolsController,
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val verifyAfterWrite by controller.verifyAfterWrite.collectAsState()
+    val historyLimit by controller.historyLimit.collectAsState()
+    val autoSaveVault by controller.autoSaveToVault.collectAsState()
+    val confirmDangerous by controller.confirmDangerousOps.collectAsState()
+    val vaultEntries by controller.passwordVault.entries.collectAsState()
+
+    var showAddKeyDialog by remember { mutableStateOf(false) }
+    var revealedId by remember { mutableStateOf<String?>(null) }
+
+    val exportProfilesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(controller.profilesRepository.exportProfilesJson().toByteArray())
+                }
+                Toast.makeText(context, "Perfiles exportados", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val exportHistoryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(controller.historyRepository.exportJson().toByteArray())
+                }
+                Toast.makeText(context, "Historial exportado", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val importProfilesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                val n = controller.profilesRepository.importProfilesJson(raw)
+                Toast.makeText(context, "$n perfil(es) restaurado(s)", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .navigationBarsPadding()
+            .padding(bottom = 48.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        SettingsTopBar(
+            title = stringResource(ToolsR.string.tools_pro_settings_title),
+            onBackClick = onBackClick
+        )
+
+        // 1. Preferencias de lectura, escritura e historial
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsSectionHeader(title = "ESCRITURA, SEGURIDAD E HISTORIAL")
+            Surface(
+                color = NfcTheme.colors.surfaceCard,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    SettingsSwitchRow(
+                        title = "Verificación post-escritura",
+                        description = "Re-lee automáticamente tras escribir o clonar para detectar grabaciones incompletas",
+                        checked = verifyAfterWrite,
+                        onCheckedChange = { controller.setVerifyAfterWrite(it) }
+                    )
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                    SettingsSwitchRow(
+                        title = "Confirmaciones de seguridad",
+                        description = "Exige doble confirmación antes de bloquear tags de forma irreversible",
+                        checked = confirmDangerous,
+                        onCheckedChange = { controller.setConfirmDangerousOps(it) }
+                    )
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Límite del historial de lecturas ($historyLimit)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = NfcTheme.colors.textPrimary,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(50, 200, 500).forEach { limit ->
+                                FilterChip(
+                                    selected = historyLimit == limit,
+                                    onClick = { controller.setHistoryLimit(limit) },
+                                    label = { Text("$limit") }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Bóveda cifrada de contraseñas NFC
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsSectionHeader(title = "BÓVEDA CIFRADA DE CONTRASEÑAS NFC")
+            Surface(
+                color = NfcTheme.colors.surfaceCard,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    SettingsSwitchRow(
+                        title = "Guardar claves automáticamente",
+                        description = "Al proteger un tag NTAG21x en la pestaña Otro, cifra su UID y clave con Android Keystore",
+                        checked = autoSaveVault,
+                        onCheckedChange = { controller.setAutoSaveToVault(it) }
+                    )
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Llaves guardadas (${vaultEntries.size})",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = NfcTheme.colors.textPrimary
+                            )
+                            TextButton(onClick = { showAddKeyDialog = true }) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Agregar", color = NfcTheme.colors.accent)
+                            }
+                        }
+                        if (vaultEntries.isEmpty()) {
+                            Text(
+                                text = "Aún no hay contraseñas guardadas en la bóveda cifrada.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NfcTheme.colors.textMuted
+                            )
+                        } else {
+                            vaultEntries.forEach { entry ->
+                                val revealed = revealedId == entry.id
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = NfcTheme.colors.surfaceElevated,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(entry.label, fontWeight = FontWeight.SemiBold, color = NfcTheme.colors.textPrimary)
+                                            Text("UID: ${entry.uidHex}", style = MonoSmall, color = NfcTheme.colors.textMuted)
+                                            Text(
+                                                text = if (revealed) "PWD: ${entry.passwordHex}" else "PWD: ••••••••",
+                                                style = MonoSmall,
+                                                color = NfcTheme.colors.accent
+                                            )
+                                        }
+                                        Row {
+                                            IconButton(onClick = { revealedId = if (revealed) null else entry.id }) {
+                                                Icon(
+                                                    if (revealed) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                    contentDescription = null,
+                                                    tint = NfcTheme.colors.textMuted
+                                                )
+                                            }
+                                            IconButton(onClick = {
+                                                val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                                cb?.setPrimaryClip(ClipData.newPlainText("NFC PWD", entry.passwordHex))
+                                                Toast.makeText(context, "Clave copiada", Toast.LENGTH_SHORT).show()
+                                            }) {
+                                                Icon(Icons.Default.ContentCopy, contentDescription = null, tint = NfcTheme.colors.textMuted)
+                                            }
+                                            IconButton(onClick = { controller.passwordVault.removeEntry(entry.id) }) {
+                                                Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Backups y contrato SYNC_DATA
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsSectionHeader(title = "RESPALDOS Y SINCRONIZACIÓN PRO")
+            ToolsCard {
+                OutlinedButton(
+                    onClick = { exportProfilesLauncher.launch("nfc-bridge-tools-profiles.json") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Respaldar perfiles (JSON)")
+                }
+                OutlinedButton(
+                    onClick = { importProfilesLauncher.launch(arrayOf("application/json", "*/*")) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Restaurar perfiles (JSON)")
+                }
+                OutlinedButton(
+                    onClick = { exportHistoryLauncher.launch("nfc-bridge-history.json") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Exportar historial completo (JSON)")
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 4.dp)
+                ) {
+                    Icon(Icons.Default.Key, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = "Protocolo SYNC_DATA (0x50) listo para sincronización PC ↔ Móvil con Windows Tools.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NfcTheme.colors.textMuted
+                    )
+                }
+            }
+        }
+    }
+
+    if (showAddKeyDialog) {
+        var uid by remember { mutableStateOf("") }
+        var label by remember { mutableStateOf("") }
+        var pwd by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddKeyDialog = false },
+            title = { Text("Agregar clave a Bóveda") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = uid, onValueChange = { uid = it }, label = { Text("UID del tag (hex)") }, singleLine = true)
+                    OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Etiqueta (ej. Puerta Casa)") }, singleLine = true)
+                    OutlinedTextField(value = pwd, onValueChange = { pwd = it }, label = { Text("Contraseña (4 chars o 8 hex)") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val parsed = controller.parsePassword4Bytes(pwd)
+                    if (uid.trim().isEmpty() || parsed == null) {
+                        Toast.makeText(context, "UID y contraseña válidos requeridos", Toast.LENGTH_SHORT).show()
+                    } else {
+                        controller.passwordVault.savePassword(
+                            uidHex = uid,
+                            label = label,
+                            chipName = "Manual",
+                            passwordHex = parsed.joinToString("") { "%02X".format(it) }
+                        )
+                        showAddKeyDialog = false
+                    }
+                }) { Text("Guardar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddKeyDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
+}

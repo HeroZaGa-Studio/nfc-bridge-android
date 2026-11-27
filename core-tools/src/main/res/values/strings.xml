@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tools_tasks_title">Local NFC Tasks</string>
+    <string name="tools_tasks_master_enable">Run tasks on tag scan</string>
+    <string name="tools_tasks_master_desc">Executes enabled automations when Sync is OFF</string>
+    <string name="tools_tasks_add">New task</string>
+    <string name="tools_tasks_empty">No tasks yet. Create rules to open links, run webhooks, adjust volume, or toggle Sync.</string>
+    <string name="tools_tasks_run_now">Test</string>
+    <string name="tools_pro_settings_title">Pro Tools &amp; Vault</string>
+    <string name="tools_pro_settings_subtitle">History, Verify-after-Write, encrypted NFC password vault &amp; backups</string>
+</resources>

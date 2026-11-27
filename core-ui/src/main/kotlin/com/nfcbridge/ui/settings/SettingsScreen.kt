@@ -88,7 +88,10 @@ fun SettingsScreen(
     settingsState: AppSettingsState = AppSettingsState(),
     onSettingsChanged: (AppSettingsState) -> Unit = {},
     antennaProbeEvents: Flow<String>? = null,
-    onAntennaProbeActiveChange: (Boolean) -> Unit = {}
+    onAntennaProbeActiveChange: (Boolean) -> Unit = {},
+    proMenuTitle: String? = null,
+    proMenuSubtitle: String? = null,
+    proSettingsView: (@Composable (onBackClick: () -> Unit) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val updateUiState by AppUpdateManager.state.collectAsState()
@@ -142,6 +145,9 @@ fun SettingsScreen(
                         onBackClick = onDismissRequest,
                         state = settingsState,
                         updateUiState = updateUiState,
+                        proMenuTitle = proMenuTitle,
+                        proMenuSubtitle = proMenuSubtitle,
+                        hasProSection = proSettingsView != null,
                         onNavigate = { currentSection = it }
                     )
                 }
@@ -305,6 +311,9 @@ fun SettingsScreen(
                             showDeviceNameDebugDialog = true
                         }
                     )
+                }
+                SettingsSection.PRO_TOOLS -> {
+                    proSettingsView?.invoke { currentSection = SettingsSection.MAIN }
                 }
             }
         }
@@ -782,6 +791,9 @@ private fun MainSettingsMenu(
     onBackClick: () -> Unit,
     state: AppSettingsState,
     updateUiState: AppUpdateUiState,
+    proMenuTitle: String? = null,
+    proMenuSubtitle: String? = null,
+    hasProSection: Boolean = false,
     onNavigate: (SettingsSection) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -896,6 +908,15 @@ private fun MainSettingsMenu(
                 },
                 onClick = { onNavigate(SettingsSection.DIAGNOSTICS) }
             )
+
+            if (hasProSection && !proMenuTitle.isNullOrBlank()) {
+                SettingsMenuCard(
+                    iconDrawableRes = R.drawable.ic_symbols_settings,
+                    title = proMenuTitle,
+                    subtitle = proMenuSubtitle.orEmpty(),
+                    onClick = { onNavigate(SettingsSection.PRO_TOOLS) }
+                )
+            }
         }
 
         // Pie de página de Stitch

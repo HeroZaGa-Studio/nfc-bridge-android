@@ -82,9 +82,12 @@ import com.nfcbridge.bridge.settings.SettingsRepository
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.ui.BridgeScreenContent
 import com.nfcbridge.bridge.ui.BridgeTopHeader
+import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ui.ToolsOtherScreen
+import com.nfcbridge.tools.ui.ToolsProSettingsView
 import com.nfcbridge.tools.ui.ToolsReadScreen
+import com.nfcbridge.tools.ui.ToolsTasksScreen
 import com.nfcbridge.tools.ui.ToolsWriteScreen
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.settings.AppThemeMode
@@ -397,7 +400,7 @@ class MainActivity : ComponentActivity() {
                                         )
                                         ToolsTab.WRITE -> ToolsWriteScreen(controller = toolsController)
                                         ToolsTab.OTHER -> ToolsOtherScreen(controller = toolsController)
-                                        ToolsTab.TASKS -> PlaceholderScreen(title = stringResource(R.string.nav_tab_tasks))
+                                        ToolsTab.TASKS -> ToolsTasksScreen(controller = toolsController)
                                         ToolsTab.SYNC -> {
                                             Column(modifier = Modifier.fillMaxSize()) {
                                                 if (!isSyncEnabled) {
@@ -438,6 +441,14 @@ class MainActivity : ComponentActivity() {
                                 antennaProbeEvents = bridgeEngine.nfcManager.antennaProbeHits,
                                 onAntennaProbeActiveChange = { active ->
                                     bridgeEngine.nfcManager.isAntennaProbeActive = active
+                                },
+                                proMenuTitle = stringResource(ToolsR.string.tools_pro_settings_title),
+                                proMenuSubtitle = stringResource(ToolsR.string.tools_pro_settings_subtitle),
+                                proSettingsView = { onBack ->
+                                    ToolsProSettingsView(
+                                        controller = toolsController,
+                                        onBackClick = onBack
+                                    )
                                 }
                             )
                         }
@@ -710,30 +721,6 @@ private fun ToolsSyncOffCard(onEnableClick: () -> Unit) {
                 Text(
                     text = stringResource(R.string.tools_sync_off_banner_enable),
                     style = MaterialTheme.typography.labelLarge
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(title: String, subtitle: String? = null) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                color = NfcTheme.colors.textMuted
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = NfcTheme.colors.textMuted
                 )
             }
         }

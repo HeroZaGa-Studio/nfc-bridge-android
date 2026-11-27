@@ -1,0 +1,308 @@
+package com.nfcbridge.tools.tasks
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
+import com.nfcbridge.tools.model.TagScanResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+
+@Serializable
+enum class TaskTriggerType {
+    ANY_TAG,
+    BY_UID,
+    BY_NDEF_CONTAINS
+}
+
+@Serializable
+enum class TaskActionType {
+    OPEN_URL,
+    OPEN_APP,
+    WEBHOOK_HTTP,
+    SHOW_NOTIFICATION,
+    SET_VOLUME_MODE,
+    OPEN_WIFI_SETTINGS,
+    OPEN_BLUETOOTH_SETTINGS,
+    TOGGLE_SYNC_MODE
+}
+
+@Serializable
+data class TagTaskRule(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val enabled: Boolean = true,
+    val triggerType: TaskTriggerType = TaskTriggerType.ANY_TAG,
+    val triggerFilter: String = "",
+    val actionType: TaskActionType,
+    val actionParam: String = "",
+    val secondaryParam: String = "",
+    val createdAtMs: Long = System.currentTimeMillis()
+)
+
+data class TaskExecutionLog(
+    val timestampMs: Long,
+    val ruleName: String,
+    val success: Boolean,
+    val detail: String
+)
+
+/**
+ * Motor de automatizaciones locales (`Tareas`) al escanear tags NFC cuando `Sync` está en OFF.
+ */
+class TasksEngine(
+    private val context: Context?,
+    private val rulesFile: File,
+    private val onToggleSyncRequest: (String) -> Unit = {},
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+) {
+    constructor(
+        context: Context,
+        onToggleSyncRequest: (String) -> Unit
+    ) : this(
+        context = context.applicationContext,
+        rulesFile = File(context.filesDir, "tools_tasks_rules.json"),
+        onToggleSyncRequest = onToggleSyncRequest
+    )
+
+    private val lock = Any()
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    private val _tasksMasterEnabled = MutableStateFlow(true)
+    val tasksMasterEnabled: StateFlow<Boolean> = _tasksMasterEnabled.asStateFlow()
+
+    private val _rules = MutableStateFlow<List<TagTaskRule>>(loadRules())
+    val rules: StateFlow<List<TagTaskRule>> = _rules.asStateFlow()
+
+    private val _logs = MutableStateFlow<List<TaskExecutionLog>>(emptyList())
+    val logs: StateFlow<List<TaskExecutionLog>> = _logs.asStateFlow()
+
+    fun setMasterEnabled(enabled: Boolean) {
+        _tasksMasterEnabled.value = enabled
+    }
+
+    fun addOrUpdateRule(rule: TagTaskRule) {
+        synchronized(lock) {
+            val list = _rules.value.toMutableList()
+            list.removeAll { it.id == rule.id }
+            list.add(0, rule)
+            _rules.value = list
+            saveRules(list)
+        }
+    }
+
+    fun toggleRuleEnabled(id: String, enabled: Boolean) {
+        synchronized(lock) {
+            val list = _rules.value.map { if (it.id == id) it.copy(enabled = enabled) else it }
+            _rules.value = list
+            saveRules(list)
+        }
+    }
+
+    fun deleteRule(id: String) {
+        synchronized(lock) {
+            val list = _rules.value.filterNot { it.id == id }
+            _rules.value = list
+            saveRules(list)
+        }
+    }
+
+    fun clearLogs() {
+        _logs.value = emptyList()
+    }
+
+    fun onTagScanned(scan: TagScanResult): Int {
+        if (!_tasksMasterEnabled.value) return 0
+        val matching = findMatchingRules(_rules.value, scan)
+        matching.forEach { rule -> executeRuleAsync(rule, scan) }
+        return matching.size
+    }
+
+    fun runRuleManually(rule: TagTaskRule) {
+        executeRuleAsync(rule, null)
+    }
+
+    private fun executeRuleAsync(rule: TagTaskRule, scan: TagScanResult?) {
+        scope.launch {
+            val (ok, detail) = try {
+                executeRuleSync(rule, scan)
+            } catch (e: Exception) {
+                false to (e.message ?: "Error")
+            }
+            val entry = TaskExecutionLog(
+                timestampMs = System.currentTimeMillis(),
+                ruleName = rule.name,
+                success = ok,
+                detail = detail
+            )
+            _logs.value = (listOf(entry) + _logs.value).take(40)
+        }
+    }
+
+    private fun executeRuleSync(rule: TagTaskRule, scan: TagScanResult?): Pair<Boolean, String> {
+        val ctx = context ?: return false to "Sin contexto Android"
+        return when (rule.actionType) {
+            TaskActionType.OPEN_URL -> {
+                val raw = rule.actionParam.trim()
+                val uri = if (raw.contains("://")) raw else "https://$raw"
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                ctx.startActivity(intent)
+                true to "URL abierta: $uri"
+            }
+            TaskActionType.OPEN_APP -> {
+                val pkg = rule.actionParam.trim()
+                val launch = ctx.packageManager.getLaunchIntentForPackage(pkg)?.apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                } ?: return false to "App no encontrada: $pkg"
+                ctx.startActivity(launch)
+                true to "App iniciada: $pkg"
+            }
+            TaskActionType.WEBHOOK_HTTP -> {
+                val urlStr = rule.actionParam.trim()
+                val method = rule.secondaryParam.ifBlank { "POST" }.uppercase()
+                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    requestMethod = method
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    if (method == "POST") {
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    }
+                }
+                if (method == "POST") {
+                    val body = """{"uid":"${scan?.uidHex ?: "MANUAL"}","chip":"${scan?.chipDisplayName ?: "-"}","rule":"${rule.name}"}"""
+                    conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                }
+                val code = conn.responseCode
+                conn.disconnect()
+                (code in 200..299) to "HTTP $method -> $code"
+            }
+            TaskActionType.SHOW_NOTIFICATION -> {
+                val mgr = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val ch = NotificationChannel(TASK_CHANNEL_ID, "NFC Bridge Tasks", NotificationManager.IMPORTANCE_DEFAULT)
+                    mgr.createNotificationChannel(ch)
+                }
+                val title = rule.actionParam.ifBlank { rule.name }
+                val body = rule.secondaryParam.ifBlank {
+                    scan?.let { "Tag ${it.chipDisplayName} (${it.uidColonHex})" } ?: "Tarea ejecutada"
+                }
+                val notif = NotificationCompat.Builder(ctx, TASK_CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.stat_notify_more)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setAutoCancel(true)
+                    .build()
+                mgr.notify((System.currentTimeMillis() % 100000).toInt(), notif)
+                true to "Notificación mostrada"
+            }
+            TaskActionType.SET_VOLUME_MODE -> {
+                val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val mode = rule.actionParam.trim().uppercase()
+                when (mode) {
+                    "SILENT" -> {
+                        am.ringerMode = AudioManager.RINGER_MODE_SILENT
+                        true to "Modo silencio"
+                    }
+                    "VIBRATE" -> {
+                        am.ringerMode = AudioManager.RINGER_MODE_VIBRATE
+                        true to "Modo vibración"
+                    }
+                    "NORMAL" -> {
+                        am.ringerMode = AudioManager.RINGER_MODE_NORMAL
+                        true to "Modo sonido normal"
+                    }
+                    else -> {
+                        val pct = mode.toIntOrNull()?.coerceIn(0, 100)
+                            ?: return false to "Usa NORMAL, VIBRATE, SILENT o 0..100"
+                        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        val target = (max * (pct / 100f)).toInt().coerceIn(0, max)
+                        am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+                        true to "Volumen multimedia al $pct%"
+                    }
+                }
+            }
+            TaskActionType.OPEN_WIFI_SETTINGS -> {
+                val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    Settings.Panel.ACTION_WIFI
+                } else {
+                    Settings.ACTION_WIFI_SETTINGS
+                }
+                ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true to "Panel Wi-Fi abierto"
+            }
+            TaskActionType.OPEN_BLUETOOTH_SETTINGS -> {
+                ctx.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true to "Ajustes Bluetooth abiertos"
+            }
+            TaskActionType.TOGGLE_SYNC_MODE -> {
+                val arg = rule.actionParam.ifBlank { "ON" }.uppercase()
+                onToggleSyncRequest(arg)
+                true to "Modo Sync -> $arg"
+            }
+        }
+    }
+
+    private fun loadRules(): List<TagTaskRule> {
+        if (!rulesFile.exists()) return emptyList()
+        return try {
+            json.decodeFromString<List<TagTaskRule>>(rulesFile.readText())
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveRules(list: List<TagTaskRule>) {
+        try {
+            rulesFile.writeText(json.encodeToString(list))
+        } catch (_: Exception) {}
+    }
+
+    companion object {
+        private const val TASK_CHANNEL_ID = "nfc_bridge_tools_tasks"
+
+        fun findMatchingRules(rules: List<TagTaskRule>, scan: TagScanResult): List<TagTaskRule> {
+            val normUid = scan.uidHex.replace(":", "").replace("-", "").uppercase()
+            val ndefJoined = scan.ndefRecords.joinToString("\n") {
+                "${it.summary} ${it.detailLines.joinToString(" ")}"
+            }
+            return rules.filter { rule ->
+                if (!rule.enabled) return@filter false
+                when (rule.triggerType) {
+                    TaskTriggerType.ANY_TAG -> true
+                    TaskTriggerType.BY_UID -> {
+                        val expected = rule.triggerFilter.replace(":", "").replace("-", "").trim().uppercase()
+                        expected.isNotEmpty() && normUid == expected
+                    }
+                    TaskTriggerType.BY_NDEF_CONTAINS -> {
+                        val q = rule.triggerFilter.trim()
+                        q.isNotEmpty() && ndefJoined.contains(q, ignoreCase = true)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -26,6 +26,9 @@ enum class MessageType(val code: Byte) {
     SWITCH_TRANSPORT(0x41.toByte()),
     PROFILE_REVOKED(0x42.toByte()),
 
+    // Sincronización Pro Tools <-> Tools (0x50 - 0x5F)
+    SYNC_DATA(0x50.toByte()),
+
     // Errores Genéricos (0xF0 - 0xFF)
     ERROR_FRAME(0xFF.toByte());
 

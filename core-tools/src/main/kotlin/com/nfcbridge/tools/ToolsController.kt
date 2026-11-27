@@ -14,8 +14,10 @@ import com.nfcbridge.tools.model.WriteOperationResult
 import com.nfcbridge.tools.ndef.NdefCodec
 import com.nfcbridge.tools.nfc.ChipInspector
 import com.nfcbridge.tools.nfc.TagLowLevelEngine
+import com.nfcbridge.tools.storage.NfcPasswordVault
 import com.nfcbridge.tools.storage.TagHistoryRepository
 import com.nfcbridge.tools.storage.WriteProfilesRepository
+import com.nfcbridge.tools.tasks.TasksEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -77,8 +79,22 @@ class ToolsController(
     private val _historyLimit = MutableStateFlow(prefs.getInt(KEY_HISTORY_LIMIT, 200))
     val historyLimit: StateFlow<Int> = _historyLimit.asStateFlow()
 
+    private val _autoSaveToVault = MutableStateFlow(prefs.getBoolean(KEY_AUTO_SAVE_VAULT, true))
+    val autoSaveToVault: StateFlow<Boolean> = _autoSaveToVault.asStateFlow()
+
+    private val _confirmDangerousOps = MutableStateFlow(prefs.getBoolean(KEY_CONFIRM_DANGEROUS, true))
+    val confirmDangerousOps: StateFlow<Boolean> = _confirmDangerousOps.asStateFlow()
+
     val historyRepository = TagHistoryRepository(context) { _historyLimit.value }
     val profilesRepository = WriteProfilesRepository(context)
+    val passwordVault = NfcPasswordVault(context)
+    val tasksEngine = TasksEngine(context) { param ->
+        when (param) {
+            "ON" -> setSyncModeEnabled(true)
+            "OFF" -> setSyncModeEnabled(false)
+            else -> toggleSyncMode()
+        }
+    }
 
     private val _activeOperation = MutableStateFlow(ToolsOperationMode.INSPECT)
     val activeOperation: StateFlow<ToolsOperationMode> = _activeOperation.asStateFlow()
@@ -127,6 +143,9 @@ class ToolsController(
     private var listenerJob: Job? = null
 
     init {
+        onLocalTagScannedForTasks = { scan ->
+            tasksEngine.onTagScanned(scan)
+        }
         applySyncSuspension(_isSyncModeEnabled.value, triggerReconnect = false)
         startListeningNfcEvents()
     }
@@ -151,6 +170,16 @@ class ToolsController(
         val clamped = limit.coerceIn(10, 1000)
         _historyLimit.value = clamped
         prefs.edit().putInt(KEY_HISTORY_LIMIT, clamped).apply()
+    }
+
+    fun setAutoSaveToVault(enabled: Boolean) {
+        _autoSaveToVault.value = enabled
+        prefs.edit().putBoolean(KEY_AUTO_SAVE_VAULT, enabled).apply()
+    }
+
+    fun setConfirmDangerousOps(enabled: Boolean) {
+        _confirmDangerousOps.value = enabled
+        prefs.edit().putBoolean(KEY_CONFIRM_DANGEROUS, enabled).apply()
     }
 
     fun setOperationMode(mode: ToolsOperationMode) {
@@ -233,8 +262,19 @@ class ToolsController(
                     onLocalTagScannedForTasks?.invoke(scan)
                 }
                 ToolsOperationMode.WRITE_NDEF -> {
-                    val res = TagLowLevelEngine.writeNdefMessage(tag, _writeRecords.value, verifyAfterWrite = verify)
-                    _lastOperationResult.value = res
+                    val scan = ChipInspector.inspectTag(tag)
+                    val vaultPwd = passwordVault.findByUid(scan.uidHex)?.let { NdefCodec.hexToBytes(it.passwordHex) }
+                    val res = TagLowLevelEngine.writeNdefMessage(
+                        tag = tag,
+                        specs = _writeRecords.value,
+                        verifyAfterWrite = verify,
+                        password4Bytes = vaultPwd
+                    )
+                    _lastOperationResult.value = if (res.success && vaultPwd != null) {
+                        res.copy(message = "${res.message} (desbloqueada con Bóveda)")
+                    } else {
+                        res
+                    }
                     if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
                 }
                 ToolsOperationMode.WRITE_CSV_BATCH -> {
@@ -305,29 +345,48 @@ class ToolsController(
                     val res = if (pwdBytes == null) {
                         WriteOperationResult(success = false, message = "Ingresa 4 caracteres o 8 dígitos hex (4 bytes)")
                     } else {
-                        TagLowLevelEngine.setNtagPassword(
+                        val writeRes = TagLowLevelEngine.setNtagPassword(
                             tag = tag,
                             family = scan.chipFamily,
                             pwd4Bytes = pwdBytes,
                             protectFromPage = _pendingPassword.value.protectFromPage
                         )
+                        if (writeRes.success && _autoSaveToVault.value) {
+                            passwordVault.savePassword(
+                                uidHex = scan.uidHex,
+                                label = "${scan.chipDisplayName} (${scan.uidHex.take(6)})",
+                                chipName = scan.chipDisplayName,
+                                passwordHex = NdefCodec.bytesToHex(pwdBytes)
+                            )
+                            writeRes.copy(message = "${writeRes.message} y guardada en Bóveda cifrada")
+                        } else {
+                            writeRes
+                        }
                     }
                     _lastOperationResult.value = res
                     if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
                 }
                 ToolsOperationMode.REMOVE_PASSWORD -> {
                     val scan = ChipInspector.inspectTag(tag)
-                    val pwdBytes = parsePassword4Bytes(_pendingPassword.value.pwdHexOrAscii)
+                    val manualBytes = parsePassword4Bytes(_pendingPassword.value.pwdHexOrAscii)
+                    val vaultBytes = passwordVault.findByUid(scan.uidHex)?.let { NdefCodec.hexToBytes(it.passwordHex) }
+                    val pwdBytes = manualBytes ?: vaultBytes
                     val res = if (pwdBytes == null) {
                         WriteOperationResult(success = false, message = "Ingresa la contraseña actual de 4 bytes")
                     } else {
-                        TagLowLevelEngine.removeNtagPassword(tag, scan.chipFamily, pwdBytes)
+                        val remRes = TagLowLevelEngine.removeNtagPassword(tag, scan.chipFamily, pwdBytes)
+                        if (remRes.success) {
+                            passwordVault.findByUid(scan.uidHex)?.let { passwordVault.removeEntry(it.id) }
+                        }
+                        remRes
                     }
                     _lastOperationResult.value = res
                     if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
                 }
                 ToolsOperationMode.DUMP_READ -> {
-                    val dump = TagLowLevelEngine.readMemoryDump(tag)
+                    val scan = ChipInspector.inspectTag(tag)
+                    val vaultPwd = passwordVault.findByUid(scan.uidHex)?.let { NdefCodec.hexToBytes(it.passwordHex) }
+                    val dump = TagLowLevelEngine.readMemoryDump(tag, unlockPwd4Bytes = vaultPwd)
                     _lastDump.value = dump
                     _lastOperationResult.value = WriteOperationResult(
                         success = dump.success,
@@ -341,11 +400,13 @@ class ToolsController(
                     _activeOperation.value = ToolsOperationMode.INSPECT
                 }
                 ToolsOperationMode.DUMP_WRITE -> {
+                    val scan = ChipInspector.inspectTag(tag)
+                    val vaultPwd = passwordVault.findByUid(scan.uidHex)?.let { NdefCodec.hexToBytes(it.passwordHex) }
                     val bin = _pendingDumpToWrite.value
                     val res = if (bin == null) {
                         WriteOperationResult(success = false, message = "No hay archivo .bin seleccionado")
                     } else {
-                        TagLowLevelEngine.writeMemoryDump(tag, bin, verifyAfterWrite = verify)
+                        TagLowLevelEngine.writeMemoryDump(tag, bin, unlockPwd4Bytes = vaultPwd, verifyAfterWrite = verify)
                     }
                     _lastOperationResult.value = res
                     if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
@@ -398,5 +459,7 @@ class ToolsController(
         private const val KEY_SYNC_ENABLED = "tools_sync_mode_enabled"
         private const val KEY_VERIFY_AFTER_WRITE = "tools_verify_after_write"
         private const val KEY_HISTORY_LIMIT = "tools_history_limit"
+        private const val KEY_AUTO_SAVE_VAULT = "tools_auto_save_vault"
+        private const val KEY_CONFIRM_DANGEROUS = "tools_confirm_dangerous"
     }
 }

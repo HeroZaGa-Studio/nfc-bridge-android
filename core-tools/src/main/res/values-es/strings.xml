@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tools_tasks_title">Tareas NFC locales</string>
+    <string name="tools_tasks_master_enable">Ejecutar tareas al leer tags</string>
+    <string name="tools_tasks_master_desc">Dispara las reglas activas al escanear con Sync apagado</string>
+    <string name="tools_tasks_add">Nueva tarea</string>
+    <string name="tools_tasks_empty">Aún no hay tareas. Crea reglas para abrir enlaces/apps, lanzar webhooks, cambiar sonido o conmutar Sync.</string>
+    <string name="tools_tasks_run_now">Probar</string>
+    <string name="tools_pro_settings_title">Herramientas Pro y Bóveda</string>
+    <string name="tools_pro_settings_subtitle">Historial, verificación post-escritura, bóveda cifrada y respaldos</string>
+</resources>

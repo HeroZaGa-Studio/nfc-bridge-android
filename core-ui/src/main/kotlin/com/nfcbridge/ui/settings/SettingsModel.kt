@@ -12,7 +12,8 @@ enum class SettingsSection {
     SLEEP_MODE,
     NFC_SECURITY,
     CONNECTION,
-    DIAGNOSTICS
+    DIAGNOSTICS,
+    PRO_TOOLS
 }
 
 /**
