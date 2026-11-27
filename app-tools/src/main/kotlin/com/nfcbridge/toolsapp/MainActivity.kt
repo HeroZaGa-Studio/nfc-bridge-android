@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Nfc
@@ -232,6 +233,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var selectedTabIndex by rememberSaveable { mutableIntStateOf(ToolsTab.READ.ordinal) }
             var showSettings by rememberSaveable { mutableStateOf(false) }
+            var tasksSubHeader by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
             val settingsState by settingsRepository.settingsState.collectAsState()
             val updateUiState by AppUpdateManager.state.collectAsState()
@@ -412,21 +414,49 @@ class MainActivity : ComponentActivity() {
                                     .padding(horizontal = 20.dp)
                                     .padding(top = 16.dp)
                             ) {
-                                BridgeTopHeader(
-                                    title = stringResource(R.string.app_name_tools),
-                                    hasUpdateAvailable = updateUiState.hasUpdateAvailable,
-                                    onSettingsClick = { showSettings = true },
-                                    extraActions = {
-                                        ToolsSyncHeaderIcon(
-                                            isSyncEnabled = isSyncEnabled,
-                                            hasActiveSession = activeProfile != null && (ledStatus == LedStatus.GREEN || ledStatus == LedStatus.AMBER),
-                                            ledStatus = ledStatus,
-                                            onClick = { toolsController.toggleSyncMode() }
+                                val currentTab = ToolsTab.entries[selectedTabIndex]
+                                if (currentTab == ToolsTab.TASKS && tasksSubHeader != null) {
+                                    val (subTitle, onSubBack) = tasksSubHeader!!
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        IconButton(onClick = onSubBack, modifier = Modifier.size(40.dp)) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                                contentDescription = stringResource(R.string.action_back),
+                                                tint = NfcTheme.colors.textPrimary
+                                            )
+                                        }
+                                        Text(
+                                            text = subTitle,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontSize = 22.sp,
+                                            color = NfcTheme.colors.textPrimary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                )
+                                } else {
+                                    BridgeTopHeader(
+                                        title = stringResource(R.string.app_name_tools),
+                                        hasUpdateAvailable = updateUiState.hasUpdateAvailable,
+                                        onSettingsClick = { showSettings = true },
+                                        extraActions = {
+                                            ToolsSyncHeaderIcon(
+                                                isSyncEnabled = isSyncEnabled,
+                                                hasActiveSession = activeProfile != null && (ledStatus == LedStatus.GREEN || ledStatus == LedStatus.AMBER),
+                                                ledStatus = ledStatus,
+                                                onClick = { toolsController.toggleSyncMode() }
+                                            )
+                                        }
+                                    )
+                                }
 
-                                val currentTab = ToolsTab.entries[selectedTabIndex]
                                 if (currentTab != ToolsTab.SYNC) {
                                     if (isSyncEnabled) {
                                         Spacer(modifier = Modifier.height(12.dp))
@@ -466,7 +496,12 @@ class MainActivity : ComponentActivity() {
                                         )
                                         ToolsTab.WRITE -> ToolsWriteScreen(controller = toolsController)
                                         ToolsTab.OTHER -> ToolsOtherScreen(controller = toolsController)
-                                        ToolsTab.TASKS -> ToolsTasksScreen(controller = toolsController)
+                                        ToolsTab.TASKS -> ToolsTasksScreen(
+                                            controller = toolsController,
+                                            onSubViewHeaderChange = { title, onBack ->
+                                                tasksSubHeader = if (title != null && onBack != null) title to onBack else null
+                                            }
+                                        )
                                         ToolsTab.SYNC -> {
                                             Box(
                                                 modifier = Modifier

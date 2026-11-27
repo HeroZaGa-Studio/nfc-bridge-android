@@ -115,6 +115,7 @@ fun ToolsWriteScreen(controller: ToolsController) {
 
     var showSaveProfileDialog by remember { mutableStateOf(false) }
     var showProfilesDialog by remember { mutableStateOf(false) }
+    var showClearRecordsDialog by remember { mutableStateOf(false) }
 
     val totalBytes = remember(records) { NdefCodec.calculateMessageByteSize(records) }
     val knownMaxBytes = lastScan?.let { if (it.maxNdefBytes > 0) it.maxNdefBytes else it.totalUserBytes } ?: 0
@@ -244,13 +245,32 @@ fun ToolsWriteScreen(controller: ToolsController) {
             }
 
             item {
-                Text(
-                    text = stringResource(ToolsR.string.tools_write_records_header, records.size),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = NfcTheme.colors.textPrimary,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(ToolsR.string.tools_write_records_header, records.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                    if (records.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.tools_read_clear_history),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NfcTheme.colors.accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showClearRecordsDialog = true }
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
             }
 
             if (records.isEmpty()) {
@@ -319,7 +339,6 @@ fun ToolsWriteScreen(controller: ToolsController) {
                                             },
                                             onDrag = { change, dragAmount ->
                                                 change.consume()
-                                                draggingOffsetY += dragAmount.y
                                                 val list = latestRecords
                                                 val cur = list.indexOfFirst {
                                                     it.id.ifBlank { "${list.indexOf(it)}_${it.type}" } == itemKey
@@ -327,6 +346,26 @@ fun ToolsWriteScreen(controller: ToolsController) {
                                                 if (cur < 0) return@detectDragGestures
                                                 val visible = listState.layoutInfo.visibleItemsInfo
                                                 val curInfo = visible.firstOrNull { it.key == itemKey } ?: return@detectDragGestures
+
+                                                val firstSpec = list.firstOrNull()
+                                                val firstKey = firstSpec?.let { it.id.ifBlank { "0_${it.type}" } }
+                                                val firstInfo = firstKey?.let { fk -> visible.firstOrNull { it.key == fk } }
+                                                val minY = when {
+                                                    cur == 0 -> 0f
+                                                    firstInfo != null -> (firstInfo.offset - curInfo.offset).toFloat().coerceAtMost(0f)
+                                                    else -> Float.NEGATIVE_INFINITY
+                                                }
+
+                                                val lastSpec = list.lastOrNull()
+                                                val lastKey = lastSpec?.let { it.id.ifBlank { "${list.lastIndex}_${it.type}" } }
+                                                val lastInfo = lastKey?.let { lk -> visible.firstOrNull { it.key == lk } }
+                                                val maxY = when {
+                                                    cur == list.lastIndex -> 0f
+                                                    lastInfo != null -> (lastInfo.offset - curInfo.offset).toFloat().coerceAtLeast(0f)
+                                                    else -> Float.POSITIVE_INFINITY
+                                                }
+
+                                                draggingOffsetY = (draggingOffsetY + dragAmount.y).coerceIn(minY, maxY)
                                                 val curCenterY = curInfo.offset + curInfo.size / 2f + draggingOffsetY
 
                                                 if (cur > 0) {
@@ -338,7 +377,8 @@ fun ToolsWriteScreen(controller: ToolsController) {
                                                         val moved = mutable.removeAt(cur)
                                                         mutable.add(cur - 1, moved)
                                                         controller.updateWriteRecords(mutable)
-                                                        draggingOffsetY += (curInfo.offset - prevInfo.offset)
+                                                        draggingOffsetY = (draggingOffsetY + (curInfo.offset - prevInfo.offset))
+                                                            .coerceAtLeast(if (cur - 1 == 0) 0f else Float.NEGATIVE_INFINITY)
                                                         return@detectDragGestures
                                                     }
                                                 }
@@ -352,7 +392,8 @@ fun ToolsWriteScreen(controller: ToolsController) {
                                                         val moved = mutable.removeAt(cur)
                                                         mutable.add(cur + 1, moved)
                                                         controller.updateWriteRecords(mutable)
-                                                        draggingOffsetY -= (nextInfo.offset - curInfo.offset)
+                                                        draggingOffsetY = (draggingOffsetY - (nextInfo.offset - curInfo.offset))
+                                                            .coerceAtMost(if (cur + 1 == list.lastIndex) 0f else Float.POSITIVE_INFINITY)
                                                     }
                                                 }
                                             }
@@ -646,6 +687,25 @@ fun ToolsWriteScreen(controller: ToolsController) {
                 }
                 controller.updateWriteRecords(list)
                 editingMeta = null
+            }
+        )
+    }
+
+    if (showClearRecordsDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearRecordsDialog = false },
+            title = { Text("¿Limpiar registros?") },
+            text = { Text("Se quitarán todos los registros de la lista actual para escribir.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    controller.updateWriteRecords(emptyList())
+                    showClearRecordsDialog = false
+                }) {
+                    Text("Limpiar", color = NfcTheme.colors.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearRecordsDialog = false }) { Text("Cancelar") }
             }
         )
     }

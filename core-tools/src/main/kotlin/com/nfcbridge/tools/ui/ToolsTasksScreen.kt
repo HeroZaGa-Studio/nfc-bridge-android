@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -66,6 +67,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,7 +106,10 @@ private enum class TasksSubView {
 }
 
 @Composable
-fun ToolsTasksScreen(controller: ToolsController) {
+fun ToolsTasksScreen(
+    controller: ToolsController,
+    onSubViewHeaderChange: (title: String?, onBack: (() -> Unit)?) -> Unit = { _, _ -> }
+) {
     val context = LocalContext.current
     val engine = controller.tasksEngine
     val masterEnabled by engine.tasksMasterEnabled.collectAsState()
@@ -113,6 +119,22 @@ fun ToolsTasksScreen(controller: ToolsController) {
     val opResult by controller.lastOperationResult.collectAsState()
 
     var subView by remember { mutableStateOf(TasksSubView.MAIN) }
+    var showClearTasksDialog by remember { mutableStateOf(false) }
+
+    val addTaskTitle = stringResource(ToolsR.string.tools_tasks_add_title)
+    val moreOptionsTitle = stringResource(R.string.tools_write_more_options)
+
+    LaunchedEffect(subView, addTaskTitle, moreOptionsTitle) {
+        when (subView) {
+            TasksSubView.ADD_TASK -> onSubViewHeaderChange(addTaskTitle) { subView = TasksSubView.MAIN }
+            TasksSubView.MORE_OPTIONS -> onSubViewHeaderChange(moreOptionsTitle) { subView = TasksSubView.MAIN }
+            TasksSubView.MAIN -> onSubViewHeaderChange(null, null)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { onSubViewHeaderChange(null, null) }
+    }
 
     BackHandler(enabled = subView != TasksSubView.MAIN) {
         subView = TasksSubView.MAIN
@@ -150,7 +172,6 @@ fun ToolsTasksScreen(controller: ToolsController) {
     when (subView) {
         TasksSubView.ADD_TASK -> {
             TasksAddCategoryView(
-                onBack = { subView = TasksSubView.MAIN },
                 onCategoryClick = { label ->
                     Toast.makeText(context, "$label — próximamente", Toast.LENGTH_SHORT).show()
                 }
@@ -161,10 +182,7 @@ fun ToolsTasksScreen(controller: ToolsController) {
             TasksMoreOptionsView(
                 masterEnabled = masterEnabled,
                 onToggleMaster = { engine.setMasterEnabled(it) },
-                onClearList = {
-                    engine.clearRules()
-                    Toast.makeText(context, "Lista de tareas borrada", Toast.LENGTH_SHORT).show()
-                },
+                onClearList = { showClearTasksDialog = true },
                 onExportProfiles = { exportTasksLauncher.launch("nfc_bridge_tasks.json") },
                 onImportProfiles = { importTasksLauncher.launch(arrayOf("application/json", "*/*")) },
                 onImportFromTag = {
@@ -174,9 +192,18 @@ fun ToolsTasksScreen(controller: ToolsController) {
                 onClearLogs = {
                     engine.clearLogs()
                     Toast.makeText(context, "Registro de ejecuciones limpiado", Toast.LENGTH_SHORT).show()
-                },
-                onBack = { subView = TasksSubView.MAIN }
+                }
             )
+            if (showClearTasksDialog) {
+                ClearTasksConfirmDialog(
+                    onDismiss = { showClearTasksDialog = false },
+                    onConfirm = {
+                        engine.clearRules()
+                        showClearTasksDialog = false
+                        Toast.makeText(context, "Lista de tareas borrada", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
             return
         }
         TasksSubView.MAIN -> Unit
@@ -229,13 +256,32 @@ fun ToolsTasksScreen(controller: ToolsController) {
             }
 
             item {
-                Text(
-                    text = stringResource(ToolsR.string.tools_tasks_seq_header, rules.size),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = NfcTheme.colors.textPrimary,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(ToolsR.string.tools_tasks_seq_header, rules.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                    if (rules.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.tools_read_clear_history),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NfcTheme.colors.accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showClearTasksDialog = true }
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
             }
 
             if (rules.isEmpty()) {
@@ -422,11 +468,41 @@ fun ToolsTasksScreen(controller: ToolsController) {
             )
         }
     }
+
+    if (showClearTasksDialog) {
+        ClearTasksConfirmDialog(
+            onDismiss = { showClearTasksDialog = false },
+            onConfirm = {
+                engine.clearRules()
+                showClearTasksDialog = false
+                Toast.makeText(context, "Lista de tareas borrada", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+}
+
+@Composable
+private fun ClearTasksConfirmDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("¿Limpiar secuencia de tareas?") },
+        text = { Text("Se eliminarán todas las tareas configuradas de la lista actual.") },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Limpiar", color = NfcTheme.colors.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        }
+    )
 }
 
 @Composable
 private fun TasksAddCategoryView(
-    onBack: () -> Unit,
     onCategoryClick: (String) -> Unit
 ) {
     LazyColumn(
@@ -434,13 +510,6 @@ private fun TasksAddCategoryView(
         contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            TasksSubHeader(
-                title = stringResource(ToolsR.string.tools_tasks_add_title),
-                onBack = onBack
-            )
-        }
-
         // 1. Conectividad y Puente
         item {
             TasksSectionLabel("Conectividad y Redes")
@@ -516,21 +585,13 @@ private fun TasksMoreOptionsView(
     onImportProfiles: () -> Unit,
     onImportFromTag: () -> Unit,
     logsCount: Int,
-    onClearLogs: () -> Unit,
-    onBack: () -> Unit
+    onClearLogs: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            TasksSubHeader(
-                title = stringResource(R.string.tools_write_more_options),
-                onBack = onBack
-            )
-        }
-
         item {
             TasksSectionLabel("Lista y ejecución")
         }

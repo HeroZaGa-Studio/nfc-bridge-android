@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import androidx.core.content.ContextCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
@@ -73,8 +74,7 @@ object BridgeShortcutManager {
                 id = "lite_pair_pc",
                 shortLabel = localizedContext.getString(R.string.pair_computer_button),
                 longLabel = localizedContext.getString(R.string.pair_computer_button),
-                iconRes = R.drawable.ic_symbols_sync,
-                accentBg = true,
+                icon = renderBareShortcutIcon(activity, R.drawable.ic_symbols_sync),
                 intent = shortcutIntent(activity) {
                     putExtra(EXTRA_SHORTCUT_ACTION, ACTION_PAIR)
                 }
@@ -85,19 +85,13 @@ object BridgeShortcutManager {
             .filter { it.transportType != TransportType.USB }
             .take(3)
             .forEachIndexed { idx, profile ->
-                val iconRes = when (profile.osType) {
-                    OsType.LINUX -> R.drawable.ic_symbols_terminal
-                    OsType.MACOS -> R.drawable.ic_brand_apple
-                    OsType.WINDOWS -> R.drawable.ic_brand_windows
-                }
                 items.add(
                     buildShortcut(
                         context = activity,
                         id = "lite_session_${idx}_${profile.id.take(16)}",
                         shortLabel = profile.name,
                         longLabel = "${profile.name} • ${profile.transportType.name}",
-                        iconRes = iconRes,
-                        accentBg = false,
+                        icon = renderRoundedSquareOsIcon(activity, osDrawableFor(profile.osType)),
                         intent = shortcutIntent(activity) {
                             putExtra(EXTRA_SHORTCUT_ACTION, ACTION_RECONNECT)
                             putExtra(EXTRA_SHORTCUT_PROFILE_ID, profile.id)
@@ -119,62 +113,78 @@ object BridgeShortcutManager {
         val maxCount = ShortcutManagerCompat.getMaxShortcutCountPerActivity(activity).coerceAtLeast(4)
         val items = mutableListOf<ShortcutInfoCompat>()
 
-        val tabSpecs = listOf(
-            Triple("tools_tab_read", localizedContext.getString(R.string.nav_tab_read), Pair(TAB_READ, R.drawable.ic_symbols_nfc)),
-            Triple("tools_tab_write", localizedContext.getString(R.string.nav_tab_write), Pair(TAB_WRITE, R.drawable.ic_symbols_palette)),
-            Triple("tools_tab_other", localizedContext.getString(R.string.nav_tab_other), Pair(TAB_OTHER, R.drawable.ic_symbols_settings)),
-            Triple("tools_tab_tasks", localizedContext.getString(R.string.nav_tab_tasks), Pair(TAB_TASKS, R.drawable.ic_symbols_play_arrow))
+        // 1. Leer
+        items.add(
+            buildShortcut(
+                context = activity,
+                id = "tools_tab_read",
+                shortLabel = localizedContext.getString(R.string.nav_tab_read),
+                longLabel = localizedContext.getString(R.string.nav_tab_read),
+                icon = renderBareShortcutIcon(activity, R.drawable.ic_symbols_nfc),
+                intent = shortcutIntent(activity) {
+                    putExtra(EXTRA_SHORTCUT_ACTION, ACTION_OPEN_TAB)
+                    putExtra(EXTRA_SHORTCUT_TAB, TAB_READ)
+                }
+            )
         )
 
-        tabSpecs.forEach { (id, label, tabPair) ->
-            items.add(
-                buildShortcut(
-                    context = activity,
-                    id = id,
-                    shortLabel = label,
-                    longLabel = label,
-                    iconRes = tabPair.second,
-                    accentBg = false,
-                    intent = shortcutIntent(activity) {
-                        putExtra(EXTRA_SHORTCUT_ACTION, ACTION_OPEN_TAB)
-                        putExtra(EXTRA_SHORTCUT_TAB, tabPair.first)
-                    }
-                )
+        // 2. Escribir (lápiz igual que en la barra de navegación)
+        items.add(
+            buildShortcut(
+                context = activity,
+                id = "tools_tab_write",
+                shortLabel = localizedContext.getString(R.string.nav_tab_write),
+                longLabel = localizedContext.getString(R.string.nav_tab_write),
+                icon = renderBareShortcutIcon(activity, R.drawable.ic_symbols_edit),
+                intent = shortcutIntent(activity) {
+                    putExtra(EXTRA_SHORTCUT_ACTION, ACTION_OPEN_TAB)
+                    putExtra(EXTRA_SHORTCUT_TAB, TAB_WRITE)
+                }
             )
-        }
+        )
 
+        // 3. Vincular computadora (icono Sync)
         items.add(
             buildShortcut(
                 context = activity,
                 id = "tools_pair_pc",
                 shortLabel = localizedContext.getString(R.string.pair_computer_button),
                 longLabel = localizedContext.getString(R.string.pair_computer_button),
-                iconRes = R.drawable.ic_symbols_sync,
-                accentBg = true,
+                icon = renderBareShortcutIcon(activity, R.drawable.ic_symbols_sync),
                 intent = shortcutIntent(activity) {
                     putExtra(EXTRA_SHORTCUT_ACTION, ACTION_PAIR)
                 }
             )
         )
 
+        // 4. Última sesión guardada (muestra el nombre real + icono OS en cuadrado redondeado)
         val latest = profiles.firstOrNull { it.transportType != TransportType.USB }
         if (latest != null) {
-            val osIcon = when (latest.osType) {
-                OsType.LINUX -> R.drawable.ic_symbols_terminal
-                OsType.MACOS -> R.drawable.ic_brand_apple
-                OsType.WINDOWS -> R.drawable.ic_brand_windows
-            }
             items.add(
                 buildShortcut(
                     context = activity,
                     id = "tools_last_session_${latest.id.take(16)}",
                     shortLabel = latest.name,
                     longLabel = "${latest.name} • ${latest.transportType.name}",
-                    iconRes = osIcon,
-                    accentBg = false,
+                    icon = renderRoundedSquareOsIcon(activity, osDrawableFor(latest.osType)),
                     intent = shortcutIntent(activity) {
                         putExtra(EXTRA_SHORTCUT_ACTION, ACTION_RECONNECT)
                         putExtra(EXTRA_SHORTCUT_PROFILE_ID, latest.id)
+                    }
+                )
+            )
+        } else {
+            // Si aún no hay ninguna PC emparejada, completa el 4.º espacio con Otros
+            items.add(
+                buildShortcut(
+                    context = activity,
+                    id = "tools_tab_other",
+                    shortLabel = localizedContext.getString(R.string.nav_tab_other),
+                    longLabel = localizedContext.getString(R.string.nav_tab_other),
+                    icon = renderBareShortcutIcon(activity, R.drawable.ic_symbols_settings),
+                    intent = shortcutIntent(activity) {
+                        putExtra(EXTRA_SHORTCUT_ACTION, ACTION_OPEN_TAB)
+                        putExtra(EXTRA_SHORTCUT_TAB, TAB_OTHER)
                     }
                 )
             )
@@ -183,6 +193,12 @@ object BridgeShortcutManager {
         try {
             ShortcutManagerCompat.setDynamicShortcuts(activity, items.take(maxCount))
         } catch (_: Exception) {}
+    }
+
+    private fun osDrawableFor(osType: OsType): Int = when (osType) {
+        OsType.LINUX -> R.drawable.ic_symbols_terminal
+        OsType.MACOS -> R.drawable.ic_brand_apple
+        OsType.WINDOWS -> R.drawable.ic_brand_windows
     }
 
     private fun shortcutIntent(
@@ -200,8 +216,7 @@ object BridgeShortcutManager {
         id: String,
         shortLabel: String,
         longLabel: String,
-        iconRes: Int,
-        accentBg: Boolean,
+        icon: IconCompat,
         intent: Intent
     ): ShortcutInfoCompat {
         val safeShort = shortLabel.ifBlank { "NFC Bridge" }.take(24)
@@ -209,31 +224,55 @@ object BridgeShortcutManager {
         return ShortcutInfoCompat.Builder(context, id)
             .setShortLabel(safeShort)
             .setLongLabel(safeLong)
-            .setIcon(renderShortcutIcon(context, iconRes, accentBg))
+            .setIcon(icon)
             .setIntent(intent)
             .build()
     }
 
-    private fun renderShortcutIcon(
+    private fun renderBareShortcutIcon(
         context: Context,
-        drawableRes: Int,
-        accentBg: Boolean
+        drawableRes: Int
     ): IconCompat {
         val sizePx = 108
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (accentBg) Color.parseColor("#E53935") else Color.parseColor("#1D212B")
+        val raw = ContextCompat.getDrawable(context, drawableRes)?.mutate()
+        if (raw != null) {
+            val wrapped = DrawableCompat.wrap(raw)
+            DrawableCompat.setTint(wrapped, Color.WHITE)
+            val pad = (sizePx * 0.14f).toInt()
+            wrapped.setBounds(pad, pad, sizePx - pad, sizePx - pad)
+            wrapped.draw(canvas)
         }
-        val radius = sizePx / 2f
-        canvas.drawCircle(radius, radius, radius - 4f, paint)
+        return IconCompat.createWithBitmap(bmp)
+    }
+
+    private fun renderRoundedSquareOsIcon(
+        context: Context,
+        drawableRes: Int
+    ): IconCompat {
+        val sizePx = 108
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val boxPad = 12f
+        val rect = RectF(boxPad, boxPad, sizePx - boxPad, sizePx - boxPad)
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#272B35")
+        }
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#3D4352")
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        canvas.drawRoundRect(rect, 20f, 20f, bgPaint)
+        canvas.drawRoundRect(rect, 20f, 20f, strokePaint)
 
         val raw = ContextCompat.getDrawable(context, drawableRes)?.mutate()
         if (raw != null) {
             val wrapped = DrawableCompat.wrap(raw)
             DrawableCompat.setTint(wrapped, Color.WHITE)
-            val pad = (sizePx * 0.27f).toInt()
-            wrapped.setBounds(pad, pad, sizePx - pad, sizePx - pad)
+            val iconPad = (sizePx * 0.28f).toInt()
+            wrapped.setBounds(iconPad, iconPad, sizePx - iconPad, sizePx - iconPad)
             wrapped.draw(canvas)
         }
         return IconCompat.createWithBitmap(bmp)
