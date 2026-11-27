@@ -5,6 +5,7 @@ import android.nfc.NdefRecord
 import android.nfc.Tag
 import android.nfc.tech.IsoDep
 import android.nfc.tech.MifareClassic
+import android.nfc.tech.MifareUltralight
 import android.nfc.tech.Ndef
 import android.nfc.tech.NdefFormatable
 import android.nfc.tech.NfcA
@@ -18,6 +19,20 @@ import com.nfcbridge.tools.model.TagMemoryPage
 import com.nfcbridge.tools.model.WriteOperationResult
 import com.nfcbridge.tools.ndef.NdefCodec
 import java.io.ByteArrayOutputStream
+
+/**
+ * Clase I/O de bajo nivel seleccionable para comandos hexadecimales crudos.
+ */
+enum class NfcIoClass(val label: String) {
+    NFC_A("NfcA (ISO 14443-3A)"),
+    NFC_B("NfcB (ISO 14443-3B)"),
+    NFC_F("NfcF (FeliCa)"),
+    NFC_V("NfcV (ISO 15693)"),
+    ISO_DEP("IsoDep (ISO 14443-4 APDU)"),
+    MIFARE_CLASSIC("MifareClassic"),
+    MIFARE_ULTRALIGHT("MifareUltralight"),
+    AUTO("Auto")
+}
 
 /**
  * Motor de operaciones físicas de lectura/escritura NFC de bajo nivel:
@@ -501,64 +516,88 @@ object TagLowLevelEngine {
         }
     }
 
-    fun sendRawCommand(tag: Tag, commandBytes: ByteArray, timeoutMs: Int = 1500): Result<ByteArray> {
+    fun sendRawCommand(
+        tag: Tag,
+        commandBytes: ByteArray,
+        ioClass: NfcIoClass = NfcIoClass.AUTO,
+        timeoutMs: Int = 1500
+    ): Result<ByteArray> {
         if (commandBytes.isEmpty()) return Result.failure(IllegalArgumentException("Comando vacío"))
 
-        IsoDep.get(tag)?.let { iso ->
-            return try {
-                iso.connect()
-                iso.timeout = timeoutMs
-                Result.success(iso.transceive(commandBytes))
-            } catch (e: Exception) {
-                Result.failure(e)
-            } finally {
-                try { iso.close() } catch (_: Exception) {}
+        return when (ioClass) {
+            NfcIoClass.NFC_A -> transceiveNfcA(tag, commandBytes, timeoutMs)
+            NfcIoClass.NFC_B -> transceiveNfcB(tag, commandBytes)
+            NfcIoClass.NFC_F -> transceiveNfcF(tag, commandBytes, timeoutMs)
+            NfcIoClass.NFC_V -> transceiveNfcV(tag, commandBytes)
+            NfcIoClass.ISO_DEP -> transceiveIsoDep(tag, commandBytes, timeoutMs)
+            NfcIoClass.MIFARE_CLASSIC -> transceiveMifareClassic(tag, commandBytes, timeoutMs)
+            NfcIoClass.MIFARE_ULTRALIGHT -> transceiveMifareUltralight(tag, commandBytes, timeoutMs)
+            NfcIoClass.AUTO -> when {
+                IsoDep.get(tag) != null -> transceiveIsoDep(tag, commandBytes, timeoutMs)
+                NfcA.get(tag) != null -> transceiveNfcA(tag, commandBytes, timeoutMs)
+                NfcB.get(tag) != null -> transceiveNfcB(tag, commandBytes)
+                NfcF.get(tag) != null -> transceiveNfcF(tag, commandBytes, timeoutMs)
+                NfcV.get(tag) != null -> transceiveNfcV(tag, commandBytes)
+                else -> Result.failure(IllegalStateException("Sin tecnología NFC compatible"))
             }
         }
-        NfcA.get(tag)?.let { nfcA ->
-            return try {
-                nfcA.connect()
-                nfcA.timeout = timeoutMs
-                Result.success(nfcA.transceive(commandBytes))
-            } catch (e: Exception) {
-                Result.failure(e)
-            } finally {
-                try { nfcA.close() } catch (_: Exception) {}
-            }
-        }
-        NfcB.get(tag)?.let { nfcB ->
-            return try {
-                nfcB.connect()
-                Result.success(nfcB.transceive(commandBytes))
-            } catch (e: Exception) {
-                Result.failure(e)
-            } finally {
-                try { nfcB.close() } catch (_: Exception) {}
-            }
-        }
-        NfcF.get(tag)?.let { nfcF ->
-            return try {
-                nfcF.connect()
-                nfcF.timeout = timeoutMs
-                Result.success(nfcF.transceive(commandBytes))
-            } catch (e: Exception) {
-                Result.failure(e)
-            } finally {
-                try { nfcF.close() } catch (_: Exception) {}
-            }
-        }
-        NfcV.get(tag)?.let { nfcV ->
-            return try {
-                nfcV.connect()
-                Result.success(nfcV.transceive(commandBytes))
-            } catch (e: Exception) {
-                Result.failure(e)
-            } finally {
-                try { nfcV.close() } catch (_: Exception) {}
-            }
-        }
-        return Result.failure(IllegalStateException("Sin tecnología NFC compatible"))
     }
+
+    private inline fun <T : android.nfc.tech.TagTechnology> runTechTransceive(
+        tech: T?,
+        missingMsg: String,
+        action: (T) -> ByteArray
+    ): Result<ByteArray> {
+        if (tech == null) return Result.failure(IllegalStateException(missingMsg))
+        return try {
+            tech.connect()
+            Result.success(action(tech))
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            try { tech.close() } catch (_: Exception) {}
+        }
+    }
+
+    private fun transceiveIsoDep(tag: Tag, cmd: ByteArray, timeoutMs: Int): Result<ByteArray> =
+        runTechTransceive(IsoDep.get(tag), "La etiqueta no soporta IsoDep") {
+            it.timeout = timeoutMs
+            it.transceive(cmd)
+        }
+
+    private fun transceiveNfcA(tag: Tag, cmd: ByteArray, timeoutMs: Int): Result<ByteArray> =
+        runTechTransceive(NfcA.get(tag), "La etiqueta no soporta NfcA") {
+            it.timeout = timeoutMs
+            it.transceive(cmd)
+        }
+
+    private fun transceiveNfcB(tag: Tag, cmd: ByteArray): Result<ByteArray> =
+        runTechTransceive(NfcB.get(tag), "La etiqueta no soporta NfcB") {
+            it.transceive(cmd)
+        }
+
+    private fun transceiveNfcF(tag: Tag, cmd: ByteArray, timeoutMs: Int): Result<ByteArray> =
+        runTechTransceive(NfcF.get(tag), "La etiqueta no soporta NfcF") {
+            it.timeout = timeoutMs
+            it.transceive(cmd)
+        }
+
+    private fun transceiveNfcV(tag: Tag, cmd: ByteArray): Result<ByteArray> =
+        runTechTransceive(NfcV.get(tag), "La etiqueta no soporta NfcV") {
+            it.transceive(cmd)
+        }
+
+    private fun transceiveMifareClassic(tag: Tag, cmd: ByteArray, timeoutMs: Int): Result<ByteArray> =
+        runTechTransceive(MifareClassic.get(tag), "La etiqueta no soporta MifareClassic") {
+            it.timeout = timeoutMs
+            it.transceive(cmd)
+        }
+
+    private fun transceiveMifareUltralight(tag: Tag, cmd: ByteArray, timeoutMs: Int): Result<ByteArray> =
+        runTechTransceive(MifareUltralight.get(tag), "La etiqueta no soporta MifareUltralight") {
+            it.timeout = timeoutMs
+            it.transceive(cmd)
+        }
 
     private fun authenticateNtagIfPossible(tag: Tag, pwd4Bytes: ByteArray) {
         val nfcA = NfcA.get(tag) ?: return

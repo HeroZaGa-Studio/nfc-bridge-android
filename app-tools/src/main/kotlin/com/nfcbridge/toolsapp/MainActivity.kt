@@ -99,6 +99,7 @@ import com.nfcbridge.bridge.ui.BridgeTopHeader
 import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ui.ToolsOtherScreen
+import com.nfcbridge.tools.ui.ToolsNfcTapDialog
 import com.nfcbridge.tools.ui.ToolsProSettingsView
 import com.nfcbridge.tools.ui.ToolsReadScreen
 import com.nfcbridge.tools.ui.ToolsTasksScreen
@@ -248,6 +249,7 @@ class MainActivity : ComponentActivity() {
             var selectedTabIndex by rememberSaveable { mutableIntStateOf(ToolsTab.READ.ordinal) }
             var showSettings by rememberSaveable { mutableStateOf(false) }
             var tasksSubHeader by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+            var otherSubHeader by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
             val settingsState by settingsRepository.settingsState.collectAsState()
             val updateUiState by AppUpdateManager.state.collectAsState()
@@ -431,7 +433,11 @@ class MainActivity : ComponentActivity() {
                                         .padding(top = 16.dp)
                                 ) {
                                     val currentTab = ToolsTab.entries[selectedTabIndex]
-                                    val activeTasksHeader = if (currentTab == ToolsTab.TASKS) tasksSubHeader else null
+                                    val activeTasksHeader = when (currentTab) {
+                                        ToolsTab.TASKS -> tasksSubHeader
+                                        ToolsTab.OTHER -> otherSubHeader
+                                        else -> null
+                                    }
 
                                     AnimatedContent(
                                         targetState = activeTasksHeader,
@@ -535,7 +541,12 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             )
                                             ToolsTab.WRITE -> ToolsWriteScreen(controller = toolsController)
-                                            ToolsTab.OTHER -> ToolsOtherScreen(controller = toolsController)
+                                            ToolsTab.OTHER -> ToolsOtherScreen(
+                                                controller = toolsController,
+                                                onSubViewHeaderChange = { title, onBack ->
+                                                    otherSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                }
+                                            )
                                             ToolsTab.TASKS -> ToolsTasksScreen(
                                                 controller = toolsController,
                                                 onSubViewHeaderChange = { title, onBack ->
@@ -599,6 +610,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     )
+                    ToolsNfcTapDialog(controller = toolsController)
                 }
             }
         }

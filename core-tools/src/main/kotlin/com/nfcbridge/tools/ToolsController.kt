@@ -16,6 +16,7 @@ import com.nfcbridge.tools.model.TagScanResult
 import com.nfcbridge.tools.model.WriteOperationResult
 import com.nfcbridge.tools.ndef.NdefCodec
 import com.nfcbridge.tools.nfc.ChipInspector
+import com.nfcbridge.tools.nfc.NfcIoClass
 import com.nfcbridge.tools.nfc.TagLowLevelEngine
 import com.nfcbridge.tools.storage.NfcPasswordVault
 import com.nfcbridge.tools.storage.TagHistoryRepository
@@ -57,7 +58,8 @@ data class RawConsoleEntry(
     val timestampMs: Long,
     val commandHex: String,
     val responseHex: String,
-    val isError: Boolean
+    val isError: Boolean,
+    val ioClassLabel: String = ""
 )
 
 /**
@@ -141,6 +143,9 @@ class ToolsController(
 
     private val _pendingRawCommandHex = MutableStateFlow("")
     val pendingRawCommandHex: StateFlow<String> = _pendingRawCommandHex.asStateFlow()
+
+    private val _pendingRawIoClass = MutableStateFlow(NfcIoClass.NFC_A)
+    val pendingRawIoClass: StateFlow<NfcIoClass> = _pendingRawIoClass.asStateFlow()
 
     private val _rawConsoleHistory = MutableStateFlow<List<RawConsoleEntry>>(emptyList())
     val rawConsoleHistory: StateFlow<List<RawConsoleEntry>> = _rawConsoleHistory.asStateFlow()
@@ -227,9 +232,15 @@ class ToolsController(
         _pendingPassword.value = params
     }
 
-    fun prepareRawCommandHex(hex: String) {
+    fun prepareRawCommandHex(hex: String, ioClass: NfcIoClass = NfcIoClass.NFC_A) {
         _pendingRawCommandHex.value = hex
+        _pendingRawIoClass.value = ioClass
+        _lastOperationResult.value = null
         _activeOperation.value = ToolsOperationMode.RAW_COMMAND
+    }
+
+    fun clearRawConsoleHistory() {
+        _rawConsoleHistory.value = emptyList()
     }
 
     fun resetCloneTemplate() {
@@ -484,15 +495,17 @@ class ToolsController(
                 }
                 ToolsOperationMode.RAW_COMMAND -> {
                     val hex = _pendingRawCommandHex.value
+                    val ioClass = _pendingRawIoClass.value
                     val cmd = NdefCodec.hexToBytes(hex)
-                    val result = TagLowLevelEngine.sendRawCommand(tag, cmd)
+                    val result = TagLowLevelEngine.sendRawCommand(tag, cmd, ioClass = ioClass)
                     val entry = result.fold(
                         onSuccess = { resp ->
                             RawConsoleEntry(
                                 timestampMs = System.currentTimeMillis(),
                                 commandHex = NdefCodec.bytesToHex(cmd),
                                 responseHex = NdefCodec.bytesToHex(resp),
-                                isError = false
+                                isError = false,
+                                ioClassLabel = ioClass.label
                             )
                         },
                         onFailure = { err ->
@@ -500,7 +513,8 @@ class ToolsController(
                                 timestampMs = System.currentTimeMillis(),
                                 commandHex = hex.trim(),
                                 responseHex = err.message ?: "Error",
-                                isError = true
+                                isError = true,
+                                ioClassLabel = ioClass.label
                             )
                         }
                     )
@@ -509,6 +523,7 @@ class ToolsController(
                         success = !entry.isError,
                         message = if (entry.isError) entry.responseHex else "RX: ${entry.responseHex}"
                     )
+                    _activeOperation.value = ToolsOperationMode.INSPECT
                 }
             }
         } finally {

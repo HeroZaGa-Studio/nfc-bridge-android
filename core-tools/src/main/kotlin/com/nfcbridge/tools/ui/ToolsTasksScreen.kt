@@ -123,8 +123,6 @@ fun ToolsTasksScreen(
     val masterEnabled by engine.tasksMasterEnabled.collectAsState()
     val rules by engine.rules.collectAsState()
     val logs by engine.logs.collectAsState()
-    val activeMode by controller.activeOperation.collectAsState()
-    val opResult by controller.lastOperationResult.collectAsState()
 
     var subView by remember { mutableStateOf(TasksSubView.MAIN) }
     var showClearTasksDialog by remember { mutableStateOf(false) }
@@ -216,19 +214,7 @@ fun ToolsTasksScreen(
                 )
             }
             TasksSubView.MAIN -> {
-                val armedMsg = if (activeMode == ToolsOperationMode.WRITE_TASKS_TAG) {
-                    "Acerca una etiqueta NFC para grabar el disparador de tareas"
-                } else null
-
                 Column(modifier = Modifier.fillMaxSize()) {
-                    AnimatedToolsOperationBanner(
-                        activeMode = activeMode,
-                        result = opResult,
-                        armedMessage = armedMsg,
-                        onCancelMode = { controller.setOperationMode(ToolsOperationMode.INSPECT) },
-                        onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
-                    )
-
                     LazyColumn(
                         modifier = Modifier
                             .weight(1f)

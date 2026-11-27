@@ -55,7 +55,8 @@ fun NfcRadarSignal(
     modifier: Modifier = Modifier,
     isNfcEnabled: Boolean = true,
     isTagPresent: Boolean = false,
-    baseSize: Dp = 140.dp
+    baseSize: Dp = 140.dp,
+    showLabels: Boolean = true
 ) {
     val tagDetectedColor = Color(0xFF10B981) // Verde esmeralda vibrante para tarjeta detectada
 
@@ -169,31 +170,33 @@ fun NfcRadarSignal(
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        if (showLabels) {
+            Spacer(modifier = Modifier.height(24.dp))
 
-        // Título del estado (Stitch Imagen 7)
-        Text(
-            text = statusText,
-            style = MaterialTheme.typography.headlineSmall,
-            color = NfcTheme.colors.textPrimary,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 22.sp,
-            textAlign = TextAlign.Center
-        )
+            // Título del estado (Stitch Imagen 7)
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.headlineSmall,
+                color = NfcTheme.colors.textPrimary,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 22.sp,
+                textAlign = TextAlign.Center
+            )
 
-        Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-        // Descripción con espaciado equilibrado y centrado (Stitch Imagen 7)
-        Text(
-            text = subtitleText,
-            style = MaterialTheme.typography.bodyMedium,
-            color = NfcTheme.colors.textMuted,
-            textAlign = TextAlign.Center,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .heightIn(min = 42.dp)
-        )
+            // Descripción con espaciado equilibrado y centrado (Stitch Imagen 7)
+            Text(
+                text = subtitleText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = NfcTheme.colors.textMuted,
+                textAlign = TextAlign.Center,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .heightIn(min = 42.dp)
+            )
+        }
     }
 }

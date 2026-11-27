@@ -104,13 +104,9 @@ import java.util.UUID
 fun ToolsWriteScreen(controller: ToolsController) {
     val context = LocalContext.current
     val records by controller.writeRecords.collectAsState()
-    val activeMode by controller.activeOperation.collectAsState()
-    val opResult by controller.lastOperationResult.collectAsState()
     val lastScan by controller.lastScan.collectAsState()
     val verifyAfterWrite by controller.verifyAfterWrite.collectAsState()
     val profiles by controller.profilesRepository.profiles.collectAsState()
-    val csvQueue by controller.csvQueue.collectAsState()
-    val csvCursor by controller.csvCursorIndex.collectAsState()
     val hceEnabled by NfcBridgeHceRepository.isEnabled.collectAsState()
     val hceServed by NfcBridgeHceRepository.serveCount.collectAsState()
     val hceBytes by NfcBridgeHceRepository.ndefBytes.collectAsState()
@@ -177,29 +173,12 @@ fun ToolsWriteScreen(controller: ToolsController) {
         }
     }
 
-    val armedMsg = when (activeMode) {
-        ToolsOperationMode.WRITE_NDEF -> stringResource(R.string.tools_write_waiting)
-        ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(
-            R.string.tools_write_csv_progress,
-            (csvCursor + 1).coerceAtMost(csvQueue.size),
-            csvQueue.size
-        )
-        else -> null
-    }
     val listState = rememberLazyListState()
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var draggingOffsetY by remember { mutableFloatStateOf(0f) }
     val latestRecords by rememberUpdatedState(records)
 
     Column(modifier = Modifier.fillMaxSize()) {
-        AnimatedToolsOperationBanner(
-            activeMode = activeMode,
-            result = opResult,
-            armedMessage = armedMsg,
-            onCancelMode = { controller.setOperationMode(ToolsOperationMode.INSPECT) },
-            onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
-        )
-
         AnimatedVisibility(
             visible = hceEnabled,
             enter = fadeIn(tween(220)) + expandVertically(tween(240)),

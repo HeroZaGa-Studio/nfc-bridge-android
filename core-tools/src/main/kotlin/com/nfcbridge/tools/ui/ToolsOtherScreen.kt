@@ -1,9 +1,20 @@
 package com.nfcbridge.tools.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +39,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -36,15 +49,20 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.KeyOff
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -54,10 +72,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,13 +88,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.bridge.transport.ConnectionState
 import com.nfcbridge.tools.PendingPasswordParams
 import com.nfcbridge.tools.R as ToolsR
+import com.nfcbridge.tools.RawConsoleEntry
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ToolsOperationMode
 import com.nfcbridge.tools.ndef.NdefCodec
+import com.nfcbridge.tools.nfc.NfcIoClass
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
@@ -82,23 +106,38 @@ import com.nfcbridge.ui.theme.RedDisconnect
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ToolsOtherScreen(controller: ToolsController) {
+fun ToolsOtherScreen(
+    controller: ToolsController,
+    onSubViewHeaderChange: (title: String?, onBack: (() -> Unit)?) -> Unit = { _, _ -> }
+) {
     val context = LocalContext.current
-    val activeMode by controller.activeOperation.collectAsState()
-    val opResult by controller.lastOperationResult.collectAsState()
     val lastDump by controller.lastDump.collectAsState()
-    val cloneTemplate by controller.cloneTemplateRecords.collectAsState()
-    val cloneCount by controller.cloneCount.collectAsState()
     val rawHistory by controller.rawConsoleHistory.collectAsState()
     val profiles by controller.profilesRepository.profiles.collectAsState()
     val bridgeConnState by controller.bridgeConnectionState.collectAsState()
 
+    var showAdvancedCommands by rememberSaveable { mutableStateOf(false) }
     var lockStep by remember { mutableStateOf(0) } // 1 = primer aviso, 2 = confirmación final
     var passwordDialogMode by remember { mutableStateOf<ToolsOperationMode?>(null) }
     var pwdInput by remember { mutableStateOf("") }
     var pwdStartPage by remember { mutableStateOf("4") }
-    var rawCmdInput by remember { mutableStateOf("30 00") }
     var showPcSyncDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showAdvancedCommands) {
+        showAdvancedCommands = false
+    }
+
+    LaunchedEffect(showAdvancedCommands) {
+        if (showAdvancedCommands) {
+            onSubViewHeaderChange("Comandos NFC avanzados") { showAdvancedCommands = false }
+        } else {
+            onSubViewHeaderChange(null, null)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { onSubViewHeaderChange(null, null) }
+    }
 
     val exportSyncProfilesLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -162,44 +201,31 @@ fun ToolsOtherScreen(controller: ToolsController) {
         }
     }
 
-    val armedMessage = when (activeMode) {
-        ToolsOperationMode.CLONE_ONCE ->
-            if (cloneTemplate.isEmpty()) "Paso 1/2: acerca la etiqueta ORIGEN para copiar"
-            else "Paso 2/2: acerca la etiqueta DESTINO para clonar"
-        ToolsOperationMode.CLONE_LOOP ->
-            if (cloneTemplate.isEmpty()) "Clonado continuo: acerca primero la etiqueta ORIGEN"
-            else "Clonado continuo ($cloneCount grabados): acerca siguiente etiqueta DESTINO"
-        ToolsOperationMode.WIPE -> "Acerca la etiqueta para BORRAR su contenido NDEF"
-        ToolsOperationMode.FORMAT -> "Acerca la etiqueta para FORMATEAR a NDEF limpio"
-        ToolsOperationMode.LOCK -> "ADVERTENCIA: acerca la etiqueta para BLOQUEARLA permanentemente"
-        ToolsOperationMode.SET_PASSWORD -> "Acerca la etiqueta NTAG21x para establecer contraseña"
-        ToolsOperationMode.REMOVE_PASSWORD -> "Acerca la etiqueta protegida para quitar contraseña"
-        ToolsOperationMode.DUMP_READ -> "Acerca la etiqueta para leer toda su memoria (.bin)"
-        ToolsOperationMode.DUMP_WRITE -> "Acerca la etiqueta destino para grabar el dump .bin"
-        ToolsOperationMode.RAW_COMMAND -> "Acerca la etiqueta para enviar: ${rawCmdInput.trim()}"
-        else -> null
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        AnimatedToolsOperationBanner(
-            activeMode = activeMode,
-            result = opResult,
-            armedMessage = armedMessage,
-            onCancelMode = {
-                controller.resetCloneTemplate()
-                controller.setOperationMode(ToolsOperationMode.INSPECT)
-            },
-            onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
-        )
-
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // 1. Acciones de etiqueta
+    AnimatedContent(
+        targetState = showAdvancedCommands,
+        transitionSpec = {
+            if (targetState) {
+                (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 5 }) togetherWith
+                    (fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { -it / 5 })
+            } else {
+                (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { -it / 5 }) togetherWith
+                    (fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { it / 5 })
+            }
+        },
+        label = "OtherSubViewTransition"
+    ) { inAdvanced ->
+        if (inAdvanced) {
+            ToolsAdvancedCommandsView(
+                controller = controller,
+                rawHistory = rawHistory
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 1. Acciones de etiqueta
         item {
             Text(
                 text = stringResource(R.string.tools_other_section_tag),
@@ -353,7 +379,7 @@ fun ToolsOtherScreen(controller: ToolsController) {
             }
         }
 
-        // 4. Consola NFC avanzada
+        // 5. Consola NFC avanzada
         item {
             Text(
                 text = stringResource(R.string.tools_other_section_console),
@@ -364,56 +390,19 @@ fun ToolsOtherScreen(controller: ToolsController) {
         }
         item {
             ToolsCard {
-                OutlinedTextField(
-                    value = rawCmdInput,
-                    onValueChange = { rawCmdInput = it },
-                    label = { Text("Comando hexadecimal (ej. 60 ó 30 00)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Button(
-                    onClick = {
-                        if (NdefCodec.hexToBytes(rawCmdInput).isEmpty()) {
-                            Toast.makeText(context, "Ingresa bytes hexadecimales pares", Toast.LENGTH_SHORT).show()
-                        } else {
-                            controller.prepareRawCommandHex(rawCmdInput)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    )
+                OtherActionRow(
+                    icon = Icons.Default.Terminal,
+                    title = "Comandos NFC avanzados",
+                    subtitle = "Envía comandos hex en NfcA, IsoDep, NfcF, NfcV y más",
+                    showChevron = true
                 ) {
-                    Icon(Icons.Default.Terminal, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Armar envío al apoyar etiqueta")
-                }
-            }
-        }
-
-        if (rawHistory.isNotEmpty()) {
-            items(rawHistory.take(15), key = { it.timestampMs }) { entry ->
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = NfcTheme.colors.surfaceCard,
-                    border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text(text = "TX > ${entry.commandHex}", style = MonoSmall, color = NfcTheme.colors.textMuted)
-                        Text(
-                            text = "RX < ${entry.responseHex}",
-                            style = MonoSmall,
-                            color = if (entry.isError) RedDisconnect else LedGreen
-                        )
-                    }
+                    showAdvancedCommands = true
                 }
             }
         }
 
         item { Spacer(modifier = Modifier.height(12.dp)) }
+            }
         }
     }
 
@@ -673,12 +662,373 @@ fun ToolsOtherScreen(controller: ToolsController) {
     }
 }
 
+private data class AdvancedCommandPreset(
+    val title: String,
+    val subtitle: String,
+    val hex: String,
+    val ioClass: NfcIoClass
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ToolsAdvancedCommandsView(
+    controller: ToolsController,
+    rawHistory: List<RawConsoleEntry>
+) {
+    val context = LocalContext.current
+    var selectedIoClass by rememberSaveable { mutableStateOf(NfcIoClass.NFC_A) }
+    var showIoClassMenu by remember { mutableStateOf(false) }
+    var rawCmdInput by rememberSaveable { mutableStateOf("") }
+    var showPresetsSheet by remember { mutableStateOf(false) }
+
+    val presets = remember {
+        listOf(
+            AdvancedCommandPreset("GET_VERSION", "Versión de chip NTAG / EV1", "60", NfcIoClass.NFC_A),
+            AdvancedCommandPreset("READ Page 0 (4 págs)", "Lee bloques 0x00..0x03 (16 bytes)", "30 00", NfcIoClass.NFC_A),
+            AdvancedCommandPreset("READ Page 4 (NDEF)", "Lee bloques desde página 0x04", "30 04", NfcIoClass.NFC_A),
+            AdvancedCommandPreset("READ_SIG", "Firma ECC de originalidad NXP (32 B)", "3C 00", NfcIoClass.NFC_A),
+            AdvancedCommandPreset("READ_CNT", "Contador NFC de 24 bits (NTAG21x)", "39 02", NfcIoClass.NFC_A),
+            AdvancedCommandPreset("SELECT PPSE", "EMV / Pago sin contacto (2PAY.SYS.DDF01)", "00 A4 04 00 0E 32 50 41 59 2E 53 59 53 2E 44 44 46 30 31 00", NfcIoClass.ISO_DEP),
+            AdvancedCommandPreset("SELECT NDEF AID", "Aplicación NFC Forum Tipo 4", "00 A4 04 00 07 D2 76 00 00 85 01 01 00", NfcIoClass.ISO_DEP),
+            AdvancedCommandPreset("GET CHALLENGE", "Solicita reto aleatorio ISO-DEP (8 B)", "00 84 00 00 08", NfcIoClass.ISO_DEP),
+            AdvancedCommandPreset("GET SYSTEM INFO", "Información ISO 15693 (NfcV)", "02 2B", NfcIoClass.NFC_V),
+            AdvancedCommandPreset("POLLING FeliCa", "Sondeo wildcard FeliCa (System 0xFFFF)", "06 00 FF FF 00 00", NfcIoClass.NFC_F)
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ToolsCard {
+            // Selector de I/O Class
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "I/O Class:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NfcTheme.colors.textMuted
+                )
+                Box(modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = NfcTheme.colors.surfaceElevated,
+                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showIoClassMenu = true }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = selectedIoClass.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = NfcTheme.colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = null,
+                                tint = NfcTheme.colors.textMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = showIoClassMenu,
+                        onDismissRequest = { showIoClassMenu = false }
+                    ) {
+                        NfcIoClass.entries.forEach { ioClass ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = ioClass.label,
+                                        color = if (ioClass == selectedIoClass) NfcTheme.colors.accent else NfcTheme.colors.textPrimary,
+                                        fontWeight = if (ioClass == selectedIoClass) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
+                                onClick = {
+                                    selectedIoClass = ioClass
+                                    showIoClassMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Campo Data + Botón lupa para presets
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = rawCmdInput,
+                    onValueChange = { rawCmdInput = it },
+                    placeholder = { Text("30:1A...", style = MonoSmall) },
+                    label = { Text("Data (Hex)") },
+                    textStyle = MonoSmall,
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = NfcTheme.colors.surfaceElevated,
+                    border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { showPresetsSheet = true }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Comandos frecuentes",
+                            tint = NfcTheme.colors.accent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            Button(
+                onClick = {
+                    val bytes = NdefCodec.hexToBytes(rawCmdInput)
+                    if (bytes.isEmpty()) {
+                        Toast.makeText(context, "Ingresa bytes hexadecimales válidos (ej. 60 o 30 00)", Toast.LENGTH_SHORT).show()
+                    } else {
+                        controller.prepareRawCommandHex(rawCmdInput, selectedIoClass)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NfcTheme.colors.accent,
+                    contentColor = NfcTheme.colors.onAccent
+                )
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Enviar comando", fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        // Encabezado Logs + Limpiar / Copiar
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Logs",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = NfcTheme.colors.textPrimary
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { controller.clearRawConsoleHistory() },
+                    enabled = rawHistory.isNotEmpty(),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Text("Limpiar", style = MaterialTheme.typography.labelMedium)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val formatted = rawHistory.joinToString("\n\n") { entry ->
+                            buildString {
+                                if (entry.ioClassLabel.isNotBlank()) appendLine("[${entry.ioClassLabel}]")
+                                appendLine("TX > ${entry.commandHex}")
+                                append("RX < ${entry.responseHex}")
+                            }
+                        }
+                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        cb?.setPrimaryClip(ClipData.newPlainText("NFC Logs", formatted))
+                        Toast.makeText(context, "Logs copiados", Toast.LENGTH_SHORT).show()
+                    },
+                    enabled = rawHistory.isNotEmpty(),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Text("Copiar al portapapeles", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = NfcTheme.colors.surfaceCard,
+            border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            if (rawHistory.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = "> Esperando comando...",
+                        style = MonoSmall,
+                        color = NfcTheme.colors.textMuted
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(rawHistory, key = { "${it.timestampMs}_${it.commandHex}" }) { entry ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (entry.ioClassLabel.isNotBlank()) {
+                                Text(
+                                    text = "> [${entry.ioClassLabel}]",
+                                    style = MonoSmall,
+                                    color = NfcTheme.colors.accent
+                                )
+                            }
+                            Text(
+                                text = "TX > ${entry.commandHex}",
+                                style = MonoSmall,
+                                color = NfcTheme.colors.textMuted
+                            )
+                            Text(
+                                text = "RX < ${entry.responseHex}",
+                                style = MonoSmall,
+                                color = if (entry.isError) RedDisconnect else LedGreen
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showPresetsSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showPresetsSheet = false },
+            sheetState = sheetState,
+            containerColor = NfcTheme.colors.surfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Terminal,
+                            contentDescription = null,
+                            tint = NfcTheme.colors.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = "Comandos frecuentes",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                presets.forEach { preset ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = NfcTheme.colors.surfaceElevated,
+                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                rawCmdInput = preset.hex
+                                selectedIoClass = preset.ioClass
+                                showPresetsSheet = false
+                            }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = preset.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NfcTheme.colors.textPrimary
+                                )
+                                Text(
+                                    text = preset.ioClass.label.substringBefore(" "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = NfcTheme.colors.accent
+                                )
+                            }
+                            Text(
+                                text = preset.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NfcTheme.colors.textMuted
+                            )
+                            Text(
+                                text = preset.hex,
+                                style = MonoSmall,
+                                color = NfcTheme.colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
 @Composable
 private fun OtherActionRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
     tint: Color = NfcTheme.colors.accent,
+    showChevron: Boolean = false,
     onClick: () -> Unit
 ) {
     Row(
@@ -702,6 +1052,14 @@ private fun OtherActionRow(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = NfcTheme.colors.textMuted
+            )
+        }
+        if (showChevron) {
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = NfcTheme.colors.textMuted,
+                modifier = Modifier.size(20.dp)
             )
         }
     }

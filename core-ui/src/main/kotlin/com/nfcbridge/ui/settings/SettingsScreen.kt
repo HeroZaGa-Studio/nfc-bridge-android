@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -602,8 +603,13 @@ fun SettingsScreen(
                                 LinearProgressIndicator(
                                     progress = { (secondsLeft / 10f).coerceIn(0f, 1f) },
                                     color = NfcTheme.colors.accent,
-                                    trackColor = NfcTheme.colors.outlineGhost,
-                                    modifier = Modifier.fillMaxWidth()
+                                    trackColor = NfcTheme.colors.surfaceElevated,
+                                    gapSize = 0.dp,
+                                    drawStopIndicator = {},
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(4.dp))
                                 )
                                 Text(
                                     text = stringResource(R.string.antenna_wizard_countdown, secondsLeft),

@@ -50,12 +50,15 @@ import androidx.compose.material.icons.filled.Streetview
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,18 +69,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ToolsOperationMode
 import com.nfcbridge.tools.model.NdefRecordCategory
 import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.NdefRecordType
 import com.nfcbridge.tools.model.WriteOperationResult
+import com.nfcbridge.ui.components.NfcRadarSignal
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
+import kotlinx.coroutines.delay
 
 data class RecordFieldDef(
     val key: String,
@@ -212,6 +219,176 @@ fun ToolsKvRow(
             overflow = TextOverflow.Ellipsis
         )
     }
+}
+
+/**
+ * Ventana modal centrada con radar NFC animado para operaciones de lectura, escritura,
+ * clonación en 2 pasos o comandos avanzados crudos.
+ */
+@Composable
+fun ToolsNfcTapDialog(
+    controller: ToolsController
+) {
+    val activeMode by controller.activeOperation.collectAsState()
+    val opResult by controller.lastOperationResult.collectAsState()
+    val isBusy by controller.isBusy.collectAsState()
+    val cloneTemplate by controller.cloneTemplateRecords.collectAsState()
+    val cloneCount by controller.cloneCount.collectAsState()
+    val csvQueue by controller.csvQueue.collectAsState()
+    val csvCursor by controller.csvCursorIndex.collectAsState()
+    val isSyncEnabled by controller.isSyncModeEnabled.collectAsState()
+    val isBridgePaused by controller.isBridgePaused.collectAsState()
+    val pendingIoClass by controller.pendingRawIoClass.collectAsState()
+
+    var wasWaiting by remember { mutableStateOf(false) }
+    var lastArmedMode by remember { mutableStateOf(ToolsOperationMode.INSPECT) }
+    var completionResult by remember { mutableStateOf<WriteOperationResult?>(null) }
+
+    LaunchedEffect(activeMode) {
+        if (activeMode != ToolsOperationMode.INSPECT) {
+            lastArmedMode = activeMode
+            wasWaiting = true
+            completionResult = null
+        } else if (wasWaiting) {
+            wasWaiting = false
+            if (lastArmedMode != ToolsOperationMode.RAW_COMMAND && opResult != null) {
+                completionResult = opResult
+            }
+        }
+    }
+
+    LaunchedEffect(completionResult) {
+        if (completionResult != null) {
+            delay(1_150L)
+            completionResult = null
+        }
+    }
+
+    val isVisible = activeMode != ToolsOperationMode.INSPECT || completionResult != null
+    if (!isVisible) return
+
+    val dismissAction: () -> Unit = {
+        completionResult = null
+        controller.resetCloneTemplate()
+        controller.setOperationMode(ToolsOperationMode.INSPECT)
+    }
+
+    val syncBlocksLocal = isSyncEnabled && !isBridgePaused
+    val displayDone = completionResult
+
+    val modalTitle = when {
+        displayDone != null -> if (displayDone.success) "Operación completada" else "Operación con aviso"
+        activeMode == ToolsOperationMode.WRITE_NDEF -> "Acerca la etiqueta NFC"
+        activeMode == ToolsOperationMode.WRITE_TASKS_TAG -> "Grabar tareas"
+        activeMode == ToolsOperationMode.WRITE_CSV_BATCH -> "Lote CSV (${(csvCursor + 1).coerceAtMost(csvQueue.size)}/${csvQueue.size})"
+        activeMode == ToolsOperationMode.CLONE_ONCE -> if (cloneTemplate.isEmpty()) "Copiar etiqueta (Paso 1/2)" else "Copiar etiqueta (Paso 2/2)"
+        activeMode == ToolsOperationMode.CLONE_LOOP -> if (cloneTemplate.isEmpty()) "Copiar en bucle (Paso 1/2)" else "Copiando etiquetas ($cloneCount)"
+        activeMode == ToolsOperationMode.WIPE -> "Borrar etiqueta"
+        activeMode == ToolsOperationMode.FORMAT -> "Formatear memoria"
+        activeMode == ToolsOperationMode.LOCK -> "Bloquear etiqueta"
+        activeMode == ToolsOperationMode.SET_PASSWORD -> "Establecer contraseña"
+        activeMode == ToolsOperationMode.REMOVE_PASSWORD -> "Eliminar contraseña"
+        activeMode == ToolsOperationMode.DUMP_READ -> "Leer memoria"
+        activeMode == ToolsOperationMode.DUMP_WRITE -> "Escribir Dump (.bin)"
+        activeMode == ToolsOperationMode.RAW_COMMAND -> "Enviar comando NFC"
+        else -> "Acerca la etiqueta NFC"
+    }
+
+    val modalSubtitle = when {
+        displayDone != null -> displayDone.message
+        syncBlocksLocal -> "Apaga o pausa Sync arriba para liberar la antena NFC."
+        isBusy -> "Procesando etiqueta NFC..."
+        activeMode == ToolsOperationMode.WRITE_NDEF -> "Mantén la etiqueta pegada a la antena hasta completar la grabación."
+        activeMode == ToolsOperationMode.WRITE_TASKS_TAG -> "Acerca la etiqueta NFC para grabar el disparador de tareas."
+        activeMode == ToolsOperationMode.WRITE_CSV_BATCH -> "Acerca la siguiente etiqueta para grabar el registro del lote."
+        activeMode == ToolsOperationMode.CLONE_ONCE && cloneTemplate.isEmpty() -> "Acerca primero la etiqueta ORIGEN para leer su contenido."
+        activeMode == ToolsOperationMode.CLONE_ONCE -> "Origen leído (${cloneTemplate.size} reg.). Ahora acerca la etiqueta DESTINO."
+        activeMode == ToolsOperationMode.CLONE_LOOP && cloneTemplate.isEmpty() -> "Acerca primero la etiqueta ORIGEN que quieres replicar."
+        activeMode == ToolsOperationMode.CLONE_LOOP -> "Acerca cada etiqueta destino en secuencia (copiadas: $cloneCount)."
+        activeMode == ToolsOperationMode.WIPE -> "Acerca la etiqueta para borrar su contenido NDEF."
+        activeMode == ToolsOperationMode.FORMAT -> "Acerca la etiqueta para restablecer su formato NDEF de fábrica."
+        activeMode == ToolsOperationMode.LOCK -> "Acerca la etiqueta para bloquearla permanentemente (solo lectura)."
+        activeMode == ToolsOperationMode.SET_PASSWORD -> "Acerca la etiqueta NTAG21x para aplicar la protección por contraseña."
+        activeMode == ToolsOperationMode.REMOVE_PASSWORD -> "Acerca la etiqueta protegida para quitar la contraseña."
+        activeMode == ToolsOperationMode.DUMP_READ -> "Acerca la etiqueta para leer su mapa de memoria página a página."
+        activeMode == ToolsOperationMode.DUMP_WRITE -> "Acerca la etiqueta destino compatible para escribir el binario."
+        activeMode == ToolsOperationMode.RAW_COMMAND -> "Acerca una etiqueta ${pendingIoClass.label} para transmitir el comando."
+        else -> "Acerca la etiqueta NFC al teléfono."
+    }
+
+    AlertDialog(
+        onDismissRequest = dismissAction,
+        containerColor = NfcTheme.colors.surfaceCard,
+        title = {
+            Text(
+                text = modalTitle,
+                color = NfcTheme.colors.textPrimary,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                when {
+                    displayDone != null -> {
+                        Icon(
+                            imageVector = if (displayDone.success) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
+                            contentDescription = null,
+                            tint = if (displayDone.success) LedGreen else RedDisconnect,
+                            modifier = Modifier.size(56.dp)
+                        )
+                    }
+                    else -> {
+                        NfcRadarSignal(
+                            isActive = !syncBlocksLocal,
+                            isPaused = false,
+                            statusText = "",
+                            subtitleText = "",
+                            isNfcEnabled = !syncBlocksLocal,
+                            isTagPresent = isBusy,
+                            baseSize = 84.dp,
+                            showLabels = false
+                        )
+                    }
+                }
+
+                Text(
+                    text = modalSubtitle,
+                    color = when {
+                        displayDone != null -> if (displayDone.success) LedGreen else RedDisconnect
+                        syncBlocksLocal -> AmberPause
+                        else -> NfcTheme.colors.textMuted
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
+                )
+
+                val stepNotice = opResult
+                if (displayDone == null && stepNotice != null && !syncBlocksLocal) {
+                    Text(
+                        text = stepNotice.message,
+                        color = if (stepNotice.success) LedGreen else RedDisconnect,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = dismissAction) {
+                Text(
+                    text = if (displayDone != null || (activeMode == ToolsOperationMode.CLONE_LOOP && cloneCount > 0)) "Cerrar" else "Cancelar",
+                    color = NfcTheme.colors.accent
+                )
+            }
+        }
+    )
 }
 
 @Composable

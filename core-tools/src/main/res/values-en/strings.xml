@@ -20,5 +20,5 @@
     <string name="tools_tasks_add_subtitle">Networks, sound, apps, webhooks &amp; PC Bridge</string>
     <string name="tools_tasks_more_subtitle">Enable runner, history &amp; profiles</string>
     <string name="tools_tasks_seq_header">Task sequence (%1$d)</string>
-    <string name="tools_tasks_write_tag">Write tasks to tag</string>
+    <string name="tools_tasks_write_tag">Write tasks</string>
 </resources>

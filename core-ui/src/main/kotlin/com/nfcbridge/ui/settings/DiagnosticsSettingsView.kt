@@ -313,7 +313,9 @@ fun DiagnosticsSettingsView(
                             progress = { status.progress.coerceIn(0.05f, 1f) },
                             modifier = Modifier.fillMaxWidth(),
                             color = NfcTheme.colors.accent,
-                            trackColor = NfcTheme.colors.surfaceElevated
+                            trackColor = NfcTheme.colors.surfaceElevated,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {}
                         )
                     }
 
