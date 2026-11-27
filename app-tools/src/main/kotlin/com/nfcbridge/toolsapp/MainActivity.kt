@@ -83,6 +83,9 @@ import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.ui.BridgeScreenContent
 import com.nfcbridge.bridge.ui.BridgeTopHeader
 import com.nfcbridge.tools.ToolsController
+import com.nfcbridge.tools.ui.ToolsOtherScreen
+import com.nfcbridge.tools.ui.ToolsReadScreen
+import com.nfcbridge.tools.ui.ToolsWriteScreen
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.settings.AppThemeMode
 import com.nfcbridge.ui.settings.SettingsScreen
@@ -210,7 +213,6 @@ class MainActivity : ComponentActivity() {
             val ledStatus by bridgeEngine.ledStatus.collectAsState()
             val isPaused by bridgeEngine.isPaused.collectAsState()
             val isSyncEnabled by toolsController.isSyncModeEnabled.collectAsState()
-            val lastScan by toolsController.lastScan.collectAsState()
 
             LaunchedEffect(pendingOpenSleepMode) {
                 if (pendingOpenSleepMode) {
@@ -386,12 +388,15 @@ class MainActivity : ComponentActivity() {
                                         .fillMaxWidth()
                                 ) {
                                     when (currentTab) {
-                                        ToolsTab.READ -> PlaceholderScreen(
-                                            title = stringResource(R.string.nav_tab_read),
-                                            subtitle = lastScan?.let { "${it.chipDisplayName} • ${it.uidColonHex} (${it.ndefRecords.size} reg.)" }
+                                        ToolsTab.READ -> ToolsReadScreen(
+                                            controller = toolsController,
+                                            onEditRecordsInWriteTab = { specs ->
+                                                toolsController.updateWriteRecords(specs)
+                                                selectedTabIndex = ToolsTab.WRITE.ordinal
+                                            }
                                         )
-                                        ToolsTab.WRITE -> PlaceholderScreen(title = stringResource(R.string.nav_tab_write))
-                                        ToolsTab.OTHER -> PlaceholderScreen(title = stringResource(R.string.nav_tab_other))
+                                        ToolsTab.WRITE -> ToolsWriteScreen(controller = toolsController)
+                                        ToolsTab.OTHER -> ToolsOtherScreen(controller = toolsController)
                                         ToolsTab.TASKS -> PlaceholderScreen(title = stringResource(R.string.nav_tab_tasks))
                                         ToolsTab.SYNC -> {
                                             Column(modifier = Modifier.fillMaxSize()) {

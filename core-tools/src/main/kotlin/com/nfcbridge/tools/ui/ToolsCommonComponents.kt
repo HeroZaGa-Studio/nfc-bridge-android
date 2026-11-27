@@ -1,0 +1,493 @@
+package com.nfcbridge.tools.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AlternateEmail
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MedicalServices
+import androidx.compose.material.icons.filled.Nfc
+import androidx.compose.material.icons.filled.Payment
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.PlayCircleOutline
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.filled.Streetview
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.nfcbridge.tools.ToolsOperationMode
+import com.nfcbridge.tools.model.NdefRecordCategory
+import com.nfcbridge.tools.model.NdefRecordSpec
+import com.nfcbridge.tools.model.NdefRecordType
+import com.nfcbridge.tools.model.WriteOperationResult
+import com.nfcbridge.ui.theme.AmberPause
+import com.nfcbridge.ui.theme.LedGreen
+import com.nfcbridge.ui.theme.MonoSmall
+import com.nfcbridge.ui.theme.NfcTheme
+import com.nfcbridge.ui.theme.RedDisconnect
+
+data class RecordFieldDef(
+    val key: String,
+    val label: String,
+    val placeholder: String = "",
+    val singleLine: Boolean = true,
+    val defaultValue: String = ""
+)
+
+data class RecordTypeMeta(
+    val type: NdefRecordType,
+    val category: NdefRecordCategory,
+    val title: String,
+    val icon: ImageVector,
+    val fields: List<RecordFieldDef>
+)
+
+@Composable
+fun ToolsCard(
+    modifier: Modifier = Modifier,
+    borderColor: Color = NfcTheme.colors.outlineGhost,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = NfcTheme.colors.surfaceCard,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content
+        )
+    }
+}
+
+@Composable
+fun ToolsKvRow(
+    label: String,
+    value: String,
+    mono: Boolean = false
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = NfcTheme.colors.textMuted
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = value,
+            style = if (mono) MonoSmall else MaterialTheme.typography.bodyMedium,
+            color = NfcTheme.colors.textPrimary,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+fun ToolsOperationBanner(
+    activeMode: ToolsOperationMode,
+    result: WriteOperationResult?,
+    armedMessage: String?,
+    onCancelMode: () -> Unit,
+    onDismissResult: () -> Unit
+) {
+    if (armedMessage != null && activeMode != ToolsOperationMode.INSPECT) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = NfcTheme.colors.accentSoft,
+            border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.45f))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(AmberPause, CircleShape)
+                    )
+                    Text(
+                        text = armedMessage,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                }
+                TextButton(onClick = onCancelMode) {
+                    Text(text = "Cancelar", color = NfcTheme.colors.accent)
+                }
+            }
+        }
+    } else if (result != null) {
+        val ok = result.success
+        val col = if (ok) LedGreen else RedDisconnect
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = col.copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, col.copy(alpha = 0.45f))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = if (ok) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
+                        contentDescription = null,
+                        tint = col,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = result.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                }
+                TextButton(onClick = onDismissResult) {
+                    Text(text = "OK", color = col)
+                }
+            }
+        }
+    }
+}
+
+fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
+    // Básicos y Web
+    RecordTypeMeta(
+        type = NdefRecordType.TEXT,
+        category = NdefRecordCategory.BASICS_WEB,
+        title = "Texto",
+        icon = Icons.Default.TextFields,
+        fields = listOf(
+            RecordFieldDef("lang", "Idioma (ISO)", "es", defaultValue = "es"),
+            RecordFieldDef("text", "Contenido de texto", "Hola mundo", singleLine = false)
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.URI,
+        category = NdefRecordCategory.BASICS_WEB,
+        title = "URL / URI",
+        icon = Icons.Default.Link,
+        fields = listOf(RecordFieldDef("url", "URL o URI", "https://ejemplo.com"))
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.CUSTOM_URI,
+        category = NdefRecordCategory.BASICS_WEB,
+        title = "URL personalizada",
+        icon = Icons.Default.Public,
+        fields = listOf(RecordFieldDef("url", "Esquema o enlace", "myapp://open/item"))
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.MULTI_LINK,
+        category = NdefRecordCategory.BASICS_WEB,
+        title = "Enlace múltiple",
+        icon = Icons.Default.Share,
+        fields = listOf(RecordFieldDef("url", "Enlace hub (Unit.Link / Linktree)", "https://linktr.ee/usuario"))
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.SEARCH,
+        category = NdefRecordCategory.BASICS_WEB,
+        title = "Búsqueda",
+        icon = Icons.Default.Search,
+        fields = listOf(
+            RecordFieldDef("engine", "Buscador (google/duckduckgo/youtube)", "google", defaultValue = "google"),
+            RecordFieldDef("query", "Término de búsqueda", "NFC Bridge")
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.PAYMENT_LINK,
+        category = NdefRecordCategory.BASICS_WEB,
+        title = "Enlace de pago",
+        icon = Icons.Default.Payment,
+        fields = listOf(RecordFieldDef("url", "URL de pago (PayPal / Stripe / etc.)", "https://paypal.me/usuario"))
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.SOCIAL,
+        category = NdefRecordCategory.BASICS_WEB,
+        title = "Redes sociales",
+        icon = Icons.Default.Share,
+        fields = listOf(
+            RecordFieldDef("network", "Red (instagram/x/youtube/tiktok/github)", "instagram", defaultValue = "instagram"),
+            RecordFieldDef("handle", "Usuario o URL", "@usuario")
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.VIDEO,
+        category = NdefRecordCategory.BASICS_WEB,
+        title = "Video",
+        icon = Icons.Default.PlayCircleOutline,
+        fields = listOf(RecordFieldDef("url", "Enlace del video", "https://youtu.be/..."))
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.FILE_LINK,
+        category = NdefRecordCategory.BASICS_WEB,
+        title = "Archivo",
+        icon = Icons.Default.FolderOpen,
+        fields = listOf(RecordFieldDef("url", "Ruta / URI del archivo", "https://.../documento.pdf"))
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.APPLICATION,
+        category = NdefRecordCategory.BASICS_WEB,
+        title = "Aplicación (AAR)",
+        icon = Icons.Default.Apps,
+        fields = listOf(RecordFieldDef("package", "Package ID Android", "com.nfcbridge.lite"))
+    ),
+
+    // Comunicación
+    RecordTypeMeta(
+        type = NdefRecordType.EMAIL,
+        category = NdefRecordCategory.COMMUNICATION,
+        title = "E-mail",
+        icon = Icons.Default.AlternateEmail,
+        fields = listOf(
+            RecordFieldDef("to", "Destinatario", "correo@dominio.com"),
+            RecordFieldDef("subject", "Asunto", "Contacto NFC"),
+            RecordFieldDef("body", "Mensaje", "", singleLine = false)
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.VCARD,
+        category = NdefRecordCategory.COMMUNICATION,
+        title = "Contacto (vCard)",
+        icon = Icons.Default.Contacts,
+        fields = listOf(
+            RecordFieldDef("name", "Nombre completo", "Ana Pérez"),
+            RecordFieldDef("org", "Empresa / Organización", ""),
+            RecordFieldDef("phone", "Teléfono", "+51 999 000 111"),
+            RecordFieldDef("email", "Correo", "ana@ejemplo.com"),
+            RecordFieldDef("address", "Dirección", ""),
+            RecordFieldDef("website", "Web", "")
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.PHONE,
+        category = NdefRecordCategory.COMMUNICATION,
+        title = "Número de teléfono",
+        icon = Icons.Default.Phone,
+        fields = listOf(RecordFieldDef("phone", "Teléfono", "+51999000111"))
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.SMS,
+        category = NdefRecordCategory.COMMUNICATION,
+        title = "SMS",
+        icon = Icons.Default.Sms,
+        fields = listOf(
+            RecordFieldDef("phone", "Teléfono", "+51999000111"),
+            RecordFieldDef("message", "Mensaje", "Hola desde NFC", singleLine = false)
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.EMERGENCY,
+        category = NdefRecordCategory.COMMUNICATION,
+        title = "Información de emergencia",
+        icon = Icons.Default.MedicalServices,
+        fields = listOf(
+            RecordFieldDef("name", "Nombre", ""),
+            RecordFieldDef("bloodType", "Grupo sanguíneo", "O+"),
+            RecordFieldDef("allergies", "Alergias", "Ninguna"),
+            RecordFieldDef("contact", "Contacto ICE", "+51...")
+        )
+    ),
+
+    // Geolocalización
+    RecordTypeMeta(
+        type = NdefRecordType.LOCATION,
+        category = NdefRecordCategory.GEOLOCATION,
+        title = "Ubicación",
+        icon = Icons.Default.LocationOn,
+        fields = listOf(
+            RecordFieldDef("lat", "Latitud", "-12.0464"),
+            RecordFieldDef("lon", "Longitud", "-77.0428"),
+            RecordFieldDef("label", "Etiqueta opcional", "Oficina")
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.CUSTOM_LOCATION,
+        category = NdefRecordCategory.GEOLOCATION,
+        title = "Localización personalizada",
+        icon = Icons.Default.Explore,
+        fields = listOf(
+            RecordFieldDef("lat", "Latitud", "-12.0464"),
+            RecordFieldDef("lon", "Longitud", "-77.0428"),
+            RecordFieldDef("label", "Nombre del punto", "")
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.ADDRESS,
+        category = NdefRecordCategory.GEOLOCATION,
+        title = "Dirección",
+        icon = Icons.Default.LocationOn,
+        fields = listOf(RecordFieldDef("address", "Dirección postal", "Av. Principal 123, Lima"))
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.DESTINATION_ADDRESS,
+        category = NdefRecordCategory.GEOLOCATION,
+        title = "Dirección de destino (Maps)",
+        icon = Icons.Default.Directions,
+        fields = listOf(RecordFieldDef("address", "Destino o coordenadas", "Aeropuerto Jorge Chávez"))
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.PROXIMITY_SEARCH,
+        category = NdefRecordCategory.GEOLOCATION,
+        title = "Búsqueda por proximidad",
+        icon = Icons.Default.Search,
+        fields = listOf(
+            RecordFieldDef("query", "Qué buscar", "Cafetería"),
+            RecordFieldDef("lat", "Latitud (opcional)", ""),
+            RecordFieldDef("lon", "Longitud (opcional)", "")
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.STREET_VIEW,
+        category = NdefRecordCategory.GEOLOCATION,
+        title = "Street View",
+        icon = Icons.Default.Streetview,
+        fields = listOf(
+            RecordFieldDef("lat", "Latitud", "-12.0464"),
+            RecordFieldDef("lon", "Longitud", "-77.0428")
+        )
+    ),
+
+    // Conectividad y Técnicos
+    RecordTypeMeta(
+        type = NdefRecordType.BLUETOOTH_OOB,
+        category = NdefRecordCategory.CONNECTIVITY_TECH,
+        title = "Bluetooth (OOB)",
+        icon = Icons.Default.Bluetooth,
+        fields = listOf(
+            RecordFieldDef("mac", "Dirección MAC", "AA:BB:CC:DD:EE:FF"),
+            RecordFieldDef("name", "Nombre del dispositivo", "Altavoz NFC")
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.WIFI_WSC,
+        category = NdefRecordCategory.CONNECTIVITY_TECH,
+        title = "Red Wi-Fi (WSC)",
+        icon = Icons.Default.Wifi,
+        fields = listOf(
+            RecordFieldDef("ssid", "Nombre de red (SSID)", "MiWiFi"),
+            RecordFieldDef("auth", "Seguridad (WPA2 / WPA_PSK / OPEN)", "WPA2", defaultValue = "WPA2"),
+            RecordFieldDef("password", "Contraseña", "")
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.PRINT_3D_FILAMENT,
+        category = NdefRecordCategory.CONNECTIVITY_TECH,
+        title = "Impresión 3D (Filamento)",
+        icon = Icons.Default.ViewInAr,
+        fields = listOf(
+            RecordFieldDef("brand", "Marca", "Generic"),
+            RecordFieldDef("material", "Material", "PLA+"),
+            RecordFieldDef("colorHex", "Color Hex", "#3B82F6"),
+            RecordFieldDef("nozzleTemp", "Boquilla (°C)", "210"),
+            RecordFieldDef("bedTemp", "Cama (°C)", "60")
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.MIME_CUSTOM,
+        category = NdefRecordCategory.CONNECTIVITY_TECH,
+        title = "Datos MIME personalizados",
+        icon = Icons.Default.Description,
+        fields = listOf(
+            RecordFieldDef("mime", "Tipo MIME", "application/json", defaultValue = "text/plain"),
+            RecordFieldDef("data", "Contenido", "", singleLine = false)
+        )
+    ),
+    RecordTypeMeta(
+        type = NdefRecordType.EXTERNAL_TYPE,
+        category = NdefRecordCategory.CONNECTIVITY_TECH,
+        title = "Tipo externo (TNF 4)",
+        icon = Icons.Default.Code,
+        fields = listOf(
+            RecordFieldDef("domainType", "Dominio:tipo", "nfcbridge.com:tag", defaultValue = "nfcbridge.com:tag"),
+            RecordFieldDef("data", "Payload", "", singleLine = false)
+        )
+    )
+)
+
+fun metaForRecordType(type: NdefRecordType): RecordTypeMeta =
+    editableRecordCatalog().firstOrNull { it.type == type } ?: editableRecordCatalog().first()
+
+fun summarizeSpec(spec: NdefRecordSpec): String {
+    val f = spec.fields
+    return when (spec.type) {
+        NdefRecordType.TEXT -> f["text"].orEmpty()
+        NdefRecordType.URI, NdefRecordType.CUSTOM_URI, NdefRecordType.MULTI_LINK,
+        NdefRecordType.PAYMENT_LINK, NdefRecordType.VIDEO, NdefRecordType.FILE_LINK -> f["url"].orEmpty()
+        NdefRecordType.SEARCH -> "${f["engine"].orEmpty()}: ${f["query"].orEmpty()}"
+        NdefRecordType.SOCIAL -> "${f["network"].orEmpty()}: ${f["handle"].orEmpty()}"
+        NdefRecordType.APPLICATION -> f["package"].orEmpty()
+        NdefRecordType.EMAIL -> f["to"].orEmpty()
+        NdefRecordType.VCARD -> f["name"].orEmpty().ifBlank { f["phone"].orEmpty() }
+        NdefRecordType.PHONE, NdefRecordType.SMS -> f["phone"].orEmpty()
+        NdefRecordType.EMERGENCY -> "${f["name"].orEmpty()} (${f["bloodType"].orEmpty()})"
+        NdefRecordType.LOCATION, NdefRecordType.CUSTOM_LOCATION, NdefRecordType.STREET_VIEW ->
+            "${f["lat"].orEmpty()}, ${f["lon"].orEmpty()}"
+        NdefRecordType.ADDRESS, NdefRecordType.DESTINATION_ADDRESS -> f["address"].orEmpty()
+        NdefRecordType.PROXIMITY_SEARCH -> f["query"].orEmpty()
+        NdefRecordType.BLUETOOTH_OOB -> "${f["name"].orEmpty()} (${f["mac"].orEmpty()})"
+        NdefRecordType.WIFI_WSC -> "SSID: ${f["ssid"].orEmpty()} (${f["auth"].orEmpty()})"
+        NdefRecordType.PRINT_3D_FILAMENT -> "${f["material"].orEmpty()} • ${f["brand"].orEmpty()}"
+        NdefRecordType.MIME_CUSTOM -> "${f["mime"].orEmpty()}: ${f["data"].orEmpty().take(40)}"
+        NdefRecordType.EXTERNAL_TYPE -> "${f["domainType"].orEmpty()}: ${f["data"].orEmpty().take(40)}"
+        else -> spec.rawPayloadHex.take(32)
+    }.ifBlank { metaForRecordType(spec.type).title }
+}

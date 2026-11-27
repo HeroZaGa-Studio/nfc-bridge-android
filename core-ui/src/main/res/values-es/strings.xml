@@ -493,4 +493,37 @@
     <string name="tools_sync_off_banner_title">Modo Sync apagado</string>
     <string name="tools_sync_off_banner_desc">La antena NFC está libre para Leer, Escribir, Otro y Tareas.</string>
     <string name="tools_sync_off_banner_enable">Activar Sync</string>
+
+    <!-- Suite Tools: Leer / Escribir / Otro / HCE -->
+    <string name="tools_hce_service_desc">Emulador de etiqueta NFC Tipo 4 (Beta)</string>
+    <string name="tools_read_wait_title">Acerca una etiqueta NFC al teléfono</string>
+    <string name="tools_read_wait_desc">Compatible con NTAG213/215/216, MIFARE Ultralight/Classic/DESFire, ISO-DEP, FeliCa e ISO 15693.</string>
+    <string name="tools_read_sync_warning">Apaga Sync arriba para leer etiquetas directamente en Tools.</string>
+    <string name="tools_read_history_title">Historial de lecturas recientes</string>
+    <string name="tools_read_history_empty">Aún no hay lecturas registradas.</string>
+    <string name="tools_read_clear_history">Limpiar</string>
+    <string name="tools_read_copy_records_to_write">Editar en Escribir</string>
+    <string name="tools_chip_label">Tipo de chip</string>
+    <string name="tools_uid_label">UID / Serie</string>
+    <string name="tools_tech_label">Tecnologías</string>
+    <string name="tools_atqa_sak_label">ATQA / SAK</string>
+    <string name="tools_capacity_label">Capacidad</string>
+    <string name="tools_protection_label">Protección</string>
+    <string name="tools_ndef_records_title">Registros NDEF (%1$d)</string>
+    <string name="tools_ndef_empty">Sin registros NDEF en esta etiqueta.</string>
+
+    <string name="tools_write_btn">Escribir / %1$d bytes</string>
+    <string name="tools_write_add_record">Añadir un registro</string>
+    <string name="tools_write_more_options">Más opciones</string>
+    <string name="tools_write_verify_badge">Verificar tras escribir</string>
+    <string name="tools_write_waiting">Listo — acerca la etiqueta para grabar (%1$d bytes)</string>
+    <string name="tools_write_empty_hint">Añade uno o varios registros NDEF para armar el contenido de la etiqueta.</string>
+    <string name="tools_write_hce_active">Emulación HCE activa (%1$d B) — leída %2$d× (sin root Android no emula UID fijo/NTAG215)</string>
+    <string name="tools_write_hce_stop">Detener HCE</string>
+    <string name="tools_write_csv_progress">Lote CSV: %1$d / %2$d — acerca siguiente tag</string>
+
+    <string name="tools_other_section_tag">Acciones de etiqueta</string>
+    <string name="tools_other_section_memory">Memoria y Dumps (.bin)</string>
+    <string name="tools_other_section_security">Seguridad y Contraseñas</string>
+    <string name="tools_other_section_console">Consola NFC avanzada</string>
 </resources>

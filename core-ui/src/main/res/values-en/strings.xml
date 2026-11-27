@@ -488,4 +488,37 @@
     <string name="tools_sync_off_banner_title">Sync mode is OFF</string>
     <string name="tools_sync_off_banner_desc">The NFC antenna is free for Read, Write, Other and Tasks.</string>
     <string name="tools_sync_off_banner_enable">Enable Sync</string>
+
+    <!-- Tools Suite: Read / Write / Other / HCE -->
+    <string name="tools_hce_service_desc">NFC Bridge Type-4 NDEF Tag Emulator (Beta)</string>
+    <string name="tools_read_wait_title">Hold an NFC tag near your phone</string>
+    <string name="tools_read_wait_desc">Compatible with NTAG213/215/216, MIFARE Ultralight/Classic/DESFire, ISO-DEP, FeliCa and ISO 15693.</string>
+    <string name="tools_read_sync_warning">Turn Sync OFF at the top to read tags directly in Tools.</string>
+    <string name="tools_read_history_title">Recent scan history</string>
+    <string name="tools_read_history_empty">No scans recorded yet.</string>
+    <string name="tools_read_clear_history">Clear</string>
+    <string name="tools_read_copy_records_to_write">Copy to Write</string>
+    <string name="tools_chip_label">Chip type</string>
+    <string name="tools_uid_label">UID / Serial</string>
+    <string name="tools_tech_label">Technologies</string>
+    <string name="tools_atqa_sak_label">ATQA / SAK</string>
+    <string name="tools_capacity_label">Capacity</string>
+    <string name="tools_protection_label">Write protection</string>
+    <string name="tools_ndef_records_title">Decoded NDEF records (%1$d)</string>
+    <string name="tools_ndef_empty">No NDEF records on this tag.</string>
+
+    <string name="tools_write_btn">Write / %1$d bytes</string>
+    <string name="tools_write_add_record">Add a record</string>
+    <string name="tools_write_more_options">More options</string>
+    <string name="tools_write_verify_badge">Verify-after-Write ON</string>
+    <string name="tools_write_waiting">Ready — tap an NFC tag to write (%1$d bytes)</string>
+    <string name="tools_write_empty_hint">Add one or more NDEF records to build your tag payload.</string>
+    <string name="tools_write_hce_active">HCE Emulation active (%1$d B) — served %2$d× (fixed UID/NTAG215 not emulated without root)</string>
+    <string name="tools_write_hce_stop">Stop HCE</string>
+    <string name="tools_write_csv_progress">CSV Batch: %1$d / %2$d — tap next tag</string>
+
+    <string name="tools_other_section_tag">Tag actions</string>
+    <string name="tools_other_section_memory">Memory &amp; Dumps (.bin)</string>
+    <string name="tools_other_section_security">Security &amp; Passwords</string>
+    <string name="tools_other_section_console">Advanced NFC Console</string>
 </resources>

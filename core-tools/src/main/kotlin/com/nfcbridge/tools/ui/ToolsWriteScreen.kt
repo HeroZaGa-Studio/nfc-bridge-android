@@ -1,0 +1,650 @@
+package com.nfcbridge.tools.ui
+
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Contactless
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Nfc
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.nfcbridge.tools.ToolsController
+import com.nfcbridge.tools.ToolsOperationMode
+import com.nfcbridge.tools.hce.NfcBridgeHceRepository
+import com.nfcbridge.tools.model.NdefRecordCategory
+import com.nfcbridge.tools.model.NdefRecordSpec
+import com.nfcbridge.tools.model.TagProfile
+import com.nfcbridge.tools.ndef.NdefCodec
+import com.nfcbridge.tools.storage.WriteProfilesRepository
+import com.nfcbridge.ui.R
+import com.nfcbridge.ui.theme.AmberPause
+import com.nfcbridge.ui.theme.MonoSmall
+import com.nfcbridge.ui.theme.NfcTheme
+import java.util.UUID
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ToolsWriteScreen(controller: ToolsController) {
+    val context = LocalContext.current
+    val records by controller.writeRecords.collectAsState()
+    val activeMode by controller.activeOperation.collectAsState()
+    val opResult by controller.lastOperationResult.collectAsState()
+    val lastScan by controller.lastScan.collectAsState()
+    val verifyAfterWrite by controller.verifyAfterWrite.collectAsState()
+    val profiles by controller.profilesRepository.profiles.collectAsState()
+    val csvQueue by controller.csvQueue.collectAsState()
+    val csvCursor by controller.csvCursorIndex.collectAsState()
+    val hceEnabled by NfcBridgeHceRepository.isEnabled.collectAsState()
+    val hceServed by NfcBridgeHceRepository.serveCount.collectAsState()
+    val hceBytes by NfcBridgeHceRepository.ndefBytes.collectAsState()
+
+    var showAddSheet by remember { mutableStateOf(false) }
+    var showMoreSheet by remember { mutableStateOf(false) }
+    var editingMeta by remember { mutableStateOf<RecordTypeMeta?>(null) }
+    var editingIndex by remember { mutableStateOf<Int?>(null) }
+    var editingInitialFields by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    var showSaveProfileDialog by remember { mutableStateOf(false) }
+    var showProfilesDialog by remember { mutableStateOf(false) }
+
+    val totalBytes = remember(records) { NdefCodec.calculateMessageByteSize(records) }
+    val knownMaxBytes = lastScan?.let { if (it.maxNdefBytes > 0) it.maxNdefBytes else it.totalUserBytes } ?: 0
+    val overCapacity = knownMaxBytes > 0 && totalBytes > knownMaxBytes
+
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(controller.profilesRepository.exportProfilesJson().toByteArray())
+                }
+                Toast.makeText(context, "Perfiles exportados correctamente", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Error exportando: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                val imported = controller.profilesRepository.importProfilesJson(raw)
+                Toast.makeText(context, "$imported perfil(es) importado(s)", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "JSON inválido: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val importCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                val batches = WriteProfilesRepository.parseCsvToBatches(raw)
+                if (batches.isEmpty()) {
+                    Toast.makeText(context, "El CSV no contiene filas válidas", Toast.LENGTH_SHORT).show()
+                } else {
+                    controller.loadCsvBatches(batches)
+                    Toast.makeText(context, "${batches.size} etiquetas cargadas en lote CSV", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Error leyendo CSV: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            val armedMsg = when (activeMode) {
+                ToolsOperationMode.WRITE_NDEF -> stringResource(R.string.tools_write_waiting, totalBytes)
+                ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(
+                    R.string.tools_write_csv_progress,
+                    (csvCursor + 1).coerceAtMost(csvQueue.size),
+                    csvQueue.size
+                )
+                else -> null
+            }
+            ToolsOperationBanner(
+                activeMode = activeMode,
+                result = opResult,
+                armedMessage = armedMsg,
+                onCancelMode = { controller.setOperationMode(ToolsOperationMode.INSPECT) },
+                onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
+            )
+        }
+
+        if (hceEnabled) {
+            item {
+                ToolsCard(borderColor = NfcTheme.colors.accent.copy(alpha = 0.5f)) {
+                    Text(
+                        text = stringResource(R.string.tools_write_hce_active, hceBytes.size, hceServed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                    OutlinedButton(
+                        onClick = { NfcBridgeHceRepository.stopEmulation() },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(text = stringResource(R.string.tools_write_hce_stop))
+                    }
+                }
+            }
+        }
+
+        // Botón principal Escribir / X bytes + acciones Añadir / Más opciones
+        item {
+            ToolsCard {
+                Button(
+                    onClick = {
+                        if (records.isEmpty()) {
+                            Toast.makeText(context, "Añade al menos un registro primero", Toast.LENGTH_SHORT).show()
+                        } else {
+                            controller.setOperationMode(ToolsOperationMode.WRITE_NDEF)
+                        }
+                    },
+                    enabled = records.isNotEmpty(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
+                        contentColor = NfcTheme.colors.onAccent
+                    )
+                ) {
+                    Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.tools_write_btn, totalBytes),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (knownMaxBytes > 0) "Capacidad último tag: $totalBytes / $knownMaxBytes B"
+                        else "Tamaño NDEF: $totalBytes bytes",
+                        style = MonoSmall,
+                        color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.textMuted
+                    )
+                    if (verifyAfterWrite) {
+                        Text(
+                            text = stringResource(R.string.tools_write_verify_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NfcTheme.colors.accent
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { showAddSheet = true },
+                        modifier = Modifier.weight(1.2f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = stringResource(R.string.tools_write_add_record), maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = { showMoreSheet = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.MoreVert, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(text = stringResource(R.string.tools_write_more_options), maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        if (records.isEmpty()) {
+            item {
+                ToolsCard {
+                    Text(
+                        text = stringResource(R.string.tools_write_empty_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NfcTheme.colors.textMuted
+                    )
+                }
+            }
+        } else {
+            itemsIndexed(records, key = { idx, item -> "${idx}_${item.id}_${item.type}" }) { idx, spec ->
+                val meta = metaForRecordType(spec.type)
+                val bytes = remember(spec) { NdefCodec.specToRawRecord(spec).serializedLength() }
+                ToolsCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                editingMeta = meta
+                                editingIndex = idx
+                                editingInitialFields = spec.fields
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = meta.icon,
+                                contentDescription = null,
+                                tint = NfcTheme.colors.accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "${meta.title} • $bytes B",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = NfcTheme.colors.textPrimary
+                                )
+                                Text(
+                                    text = summarizeSpec(spec),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = NfcTheme.colors.textMuted,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Row {
+                            if (idx > 0) {
+                                IconButton(onClick = {
+                                    val mutable = records.toMutableList()
+                                    val moved = mutable.removeAt(idx)
+                                    mutable.add(idx - 1, moved)
+                                    controller.updateWriteRecords(mutable)
+                                }) {
+                                    Icon(Icons.Default.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            if (idx < records.lastIndex) {
+                                IconButton(onClick = {
+                                    val mutable = records.toMutableList()
+                                    val moved = mutable.removeAt(idx)
+                                    mutable.add(idx + 1, moved)
+                                    controller.updateWriteRecords(mutable)
+                                }) {
+                                    Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            IconButton(onClick = {
+                                controller.updateWriteRecords(records.filterIndexed { i, _ -> i != idx })
+                            }) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item { Spacer(modifier = Modifier.height(12.dp)) }
+    }
+
+    if (showAddSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showAddSheet = false },
+            containerColor = NfcTheme.colors.surfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.tools_write_add_record),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = NfcTheme.colors.textPrimary
+                )
+                val categories = listOf(
+                    NdefRecordCategory.BASICS_WEB to "Básicos y Web",
+                    NdefRecordCategory.COMMUNICATION to "Comunicación",
+                    NdefRecordCategory.GEOLOCATION to "Geolocalización",
+                    NdefRecordCategory.CONNECTIVITY_TECH to "Conectividad y Técnicos"
+                )
+                val all = editableRecordCatalog()
+                categories.forEach { (cat, title) ->
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = NfcTheme.colors.accent,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                    all.filter { it.category == cat }.forEach { meta ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    showAddSheet = false
+                                    editingMeta = meta
+                                    editingIndex = null
+                                    editingInitialFields = meta.fields.associate { it.key to it.defaultValue }
+                                }
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(meta.icon, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(20.dp))
+                            Text(text = meta.title, style = MaterialTheme.typography.bodyLarge, color = NfcTheme.colors.textPrimary)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+            }
+        }
+    }
+
+    if (showMoreSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showMoreSheet = false },
+            containerColor = NfcTheme.colors.surfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.tools_write_more_options),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = NfcTheme.colors.textPrimary,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                MoreOptionRow(Icons.Default.DeleteSweep, "Borrar lista de registros") {
+                    controller.updateWriteRecords(emptyList())
+                    showMoreSheet = false
+                }
+                MoreOptionRow(Icons.Default.BookmarkAdd, "Guardar como perfil") {
+                    showMoreSheet = false
+                    if (records.isEmpty()) {
+                        Toast.makeText(context, "La lista está vacía", Toast.LENGTH_SHORT).show()
+                    } else {
+                        showSaveProfileDialog = true
+                    }
+                }
+                MoreOptionRow(Icons.Default.FolderOpen, "Cargar / Gestionar perfiles (${profiles.size})") {
+                    showMoreSheet = false
+                    showProfilesDialog = true
+                }
+                MoreOptionRow(Icons.Default.Download, "Exportar perfiles (JSON)") {
+                    showMoreSheet = false
+                    exportJsonLauncher.launch("nfc-bridge-profiles.json")
+                }
+                MoreOptionRow(Icons.Default.UploadFile, "Importar perfiles (JSON)") {
+                    showMoreSheet = false
+                    importJsonLauncher.launch(arrayOf("application/json", "*/*"))
+                }
+                MoreOptionRow(Icons.Default.Nfc, "Importar desde el último tag leído") {
+                    showMoreSheet = false
+                    val specs = lastScan?.ndefRecords?.mapNotNull { it.editableSpec }.orEmpty()
+                    if (specs.isEmpty()) {
+                        Toast.makeText(context, "No hay registros NDEF importables en el último tag", Toast.LENGTH_SHORT).show()
+                    } else {
+                        controller.updateWriteRecords(specs)
+                    }
+                }
+                MoreOptionRow(Icons.Default.TableChart, "Importar lote desde CSV (grabación en serie)") {
+                    showMoreSheet = false
+                    importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*"))
+                }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost, modifier = Modifier.padding(vertical = 4.dp))
+                MoreOptionRow(Icons.Default.Contactless, "Emular etiqueta NFC (Beta — HCE)") {
+                    showMoreSheet = false
+                    if (records.isEmpty()) {
+                        Toast.makeText(context, "Añade registros NDEF antes de emular", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val bytes = NdefCodec.encodeMessageBytes(records)
+                        val summary = records.joinToString(", ") { summarizeSpec(it) }
+                        NfcBridgeHceRepository.startEmulation(bytes, summary)
+                    }
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+            }
+        }
+    }
+
+    editingMeta?.let { meta ->
+        RecordFormDialog(
+            meta = meta,
+            initialFields = editingInitialFields,
+            onDismiss = { editingMeta = null },
+            onSave = { fieldMap ->
+                val updated = NdefRecordSpec(
+                    id = UUID.randomUUID().toString(),
+                    type = meta.type,
+                    fields = fieldMap
+                )
+                val list = records.toMutableList()
+                val idx = editingIndex
+                if (idx != null && idx in list.indices) {
+                    list[idx] = updated
+                } else {
+                    list.add(updated)
+                }
+                controller.updateWriteRecords(list)
+                editingMeta = null
+            }
+        )
+    }
+
+    if (showSaveProfileDialog) {
+        var profileName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showSaveProfileDialog = false },
+            title = { Text("Guardar perfil") },
+            text = {
+                OutlinedTextField(
+                    value = profileName,
+                    onValueChange = { profileName = it },
+                    label = { Text("Nombre del perfil") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    controller.profilesRepository.saveProfile(profileName, records)
+                    showSaveProfileDialog = false
+                    Toast.makeText(context, "Perfil guardado", Toast.LENGTH_SHORT).show()
+                }) { Text("Guardar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveProfileDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    if (showProfilesDialog) {
+        AlertDialog(
+            onDismissRequest = { showProfilesDialog = false },
+            title = { Text("Perfiles guardados") },
+            text = {
+                if (profiles.isEmpty()) {
+                    Text("No tienes perfiles guardados todavía.")
+                } else {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        profiles.forEach { prof: TagProfile ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        controller.updateWriteRecords(prof.records)
+                                        showProfilesDialog = false
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(prof.name, fontWeight = FontWeight.SemiBold)
+                                        Text("${prof.records.size} registro(s)", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    IconButton(onClick = { controller.profilesRepository.deleteProfile(prof.id) }) {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = null)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showProfilesDialog = false }) { Text("Cerrar") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun MoreOptionRow(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(20.dp))
+        Text(text = label, style = MaterialTheme.typography.bodyLarge, color = NfcTheme.colors.textPrimary)
+    }
+}
+
+@Composable
+private fun RecordFormDialog(
+    meta: RecordTypeMeta,
+    initialFields: Map<String, String>,
+    onDismiss: () -> Unit,
+    onSave: (Map<String, String>) -> Unit
+) {
+    val fieldState = remember(meta, initialFields) {
+        mutableStateMapOf<String, String>().apply {
+            meta.fields.forEach { def ->
+                put(def.key, initialFields[def.key] ?: def.defaultValue)
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(meta.title) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                meta.fields.forEach { def ->
+                    OutlinedTextField(
+                        value = fieldState[def.key].orEmpty(),
+                        onValueChange = { fieldState[def.key] = it },
+                        label = { Text(def.label) },
+                        placeholder = { if (def.placeholder.isNotEmpty()) Text(def.placeholder) },
+                        singleLine = def.singleLine,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(fieldState.toMap()) }) { Text("Aceptar") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        }
+    )
+}
