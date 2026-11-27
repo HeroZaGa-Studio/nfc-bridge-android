@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.BridgeActivitySupport
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.BridgeSessionHolder
+import com.nfcbridge.bridge.BridgeShortcutManager
 import com.nfcbridge.bridge.LedStatus
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.settings.SettingsRepository
@@ -122,6 +123,27 @@ class MainActivity : ComponentActivity() {
     private var isForeground by mutableStateOf(false)
     private var isActivityResumed by mutableStateOf(false)
     private var pendingOpenSleepMode by mutableStateOf(false)
+    private var pendingOpenPairing by mutableStateOf(false)
+    private var pendingReconnectProfileId by mutableStateOf<String?>(null)
+    private var pendingTargetTab by mutableStateOf<ToolsTab?>(null)
+
+    private fun handleShortcutIntent(intent: Intent?) {
+        when (val action = BridgeShortcutManager.consumeShortcutAction(intent)) {
+            BridgeShortcutManager.ShortcutLaunchAction.Pair -> pendingOpenPairing = true
+            is BridgeShortcutManager.ShortcutLaunchAction.Reconnect -> pendingReconnectProfileId = action.profileId
+            is BridgeShortcutManager.ShortcutLaunchAction.OpenTab -> {
+                pendingTargetTab = when (action.tabKey) {
+                    BridgeShortcutManager.TAB_READ -> ToolsTab.READ
+                    BridgeShortcutManager.TAB_WRITE -> ToolsTab.WRITE
+                    BridgeShortcutManager.TAB_OTHER -> ToolsTab.OTHER
+                    BridgeShortcutManager.TAB_TASKS -> ToolsTab.TASKS
+                    BridgeShortcutManager.TAB_SYNC -> ToolsTab.SYNC
+                    else -> null
+                }
+            }
+            null -> Unit
+        }
+    }
 
     private fun syncNfcReaderMode() {
         val syncEnabled = if (::toolsController.isInitialized) {
@@ -198,6 +220,7 @@ class MainActivity : ComponentActivity() {
         if (BridgeActivitySupport.consumeOpenSleepModeExtra(intent)) {
             pendingOpenSleepMode = true
         }
+        handleShortcutIntent(intent)
         BridgeActivitySupport.handleUsbAccessoryIntent(
             this,
             intent,
@@ -212,6 +235,7 @@ class MainActivity : ComponentActivity() {
 
             val settingsState by settingsRepository.settingsState.collectAsState()
             val updateUiState by AppUpdateManager.state.collectAsState()
+            val savedProfiles by bridgeEngine.profileRepository.savedProfiles.collectAsState()
             val activeProfile by bridgeEngine.profileRepository.activeProfile.collectAsState()
             val ledStatus by bridgeEngine.ledStatus.collectAsState()
             val isPaused by bridgeEngine.isPaused.collectAsState()
@@ -222,6 +246,34 @@ class MainActivity : ComponentActivity() {
                     showSettings = false
                     toolsController.setSyncModeEnabled(true)
                     selectedTabIndex = ToolsTab.SYNC.ordinal
+                }
+            }
+
+            LaunchedEffect(pendingTargetTab) {
+                val tab = pendingTargetTab ?: return@LaunchedEffect
+                pendingTargetTab = null
+                showSettings = false
+                selectedTabIndex = tab.ordinal
+            }
+
+            LaunchedEffect(pendingOpenPairing) {
+                if (pendingOpenPairing) {
+                    showSettings = false
+                    toolsController.setSyncModeEnabled(true)
+                    selectedTabIndex = ToolsTab.SYNC.ordinal
+                }
+            }
+
+            LaunchedEffect(pendingReconnectProfileId) {
+                val targetId = pendingReconnectProfileId ?: return@LaunchedEffect
+                pendingReconnectProfileId = null
+                showSettings = false
+                bridgeEngine.profileRepository.selectProfile(targetId)
+                toolsController.setSyncModeEnabled(true)
+                selectedTabIndex = ToolsTab.SYNC.ordinal
+                val target = bridgeEngine.profileRepository.savedProfiles.value.firstOrNull { it.id == targetId }
+                if (target != null && target.transportType != TransportType.USB) {
+                    bridgeEngine.connectToProfile(target)
                 }
             }
 
@@ -279,6 +331,14 @@ class MainActivity : ComponentActivity() {
 
             val localizedContext = remember(currentLocale, settingsState.language) {
                 createConfigurationContext(localizedConfiguration)
+            }
+
+            LaunchedEffect(savedProfiles, settingsState.language) {
+                BridgeShortcutManager.updateToolsShortcuts(
+                    activity = this@MainActivity,
+                    localizedContext = localizedContext,
+                    profiles = savedProfiles
+                )
             }
 
             val isDarkTheme = when (settingsState.themeMode) {
@@ -424,7 +484,9 @@ class MainActivity : ComponentActivity() {
                                                     externalShowSettings = showSettings,
                                                     onExternalShowSettingsChange = { showSettings = it },
                                                     externalOpenSleepMode = pendingOpenSleepMode,
-                                                    onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false }
+                                                    onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false },
+                                                    externalOpenPairing = pendingOpenPairing,
+                                                    onExternalOpenPairingConsumed = { pendingOpenPairing = false }
                                                 )
                                                 if (!isSyncEnabled) {
                                                     ToolsSyncOffCard(
@@ -474,6 +536,7 @@ class MainActivity : ComponentActivity() {
         if (BridgeActivitySupport.consumeOpenSleepModeExtra(intent)) {
             pendingOpenSleepMode = true
         }
+        handleShortcutIntent(intent)
         BridgeActivitySupport.handleUsbAccessoryIntent(
             this,
             intent,
@@ -585,7 +648,7 @@ private fun ToolsSyncActiveBanner(
         else -> stringResource(R.string.tools_sync_banner_standby)
     }
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         color = NfcTheme.colors.surfaceCard,
         border = BorderStroke(
             width = 1.dp,
@@ -596,7 +659,7 @@ private fun ToolsSyncActiveBanner(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -642,9 +705,13 @@ private fun ToolsSyncActiveBanner(
                         )
                     }
                 }
-                TextButton(
-                    onClick = onTurnOffClick,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onTurnOffClick)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.PowerSettingsNew,
@@ -652,7 +719,6 @@ private fun ToolsSyncActiveBanner(
                         tint = NfcTheme.colors.accent,
                         modifier = Modifier.size(15.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = stringResource(R.string.tools_sync_banner_off),
                         fontSize = 12.sp,

@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import com.nfcbridge.bridge.BridgeActivitySupport
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.BridgeSessionHolder
+import com.nfcbridge.bridge.BridgeShortcutManager
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.settings.SettingsRepository
 import com.nfcbridge.bridge.transport.TransportType
@@ -48,6 +49,16 @@ class MainActivity : ComponentActivity() {
     private var isForeground by mutableStateOf(false)
     private var isActivityResumed by mutableStateOf(false)
     private var pendingOpenSleepMode by mutableStateOf(false)
+    private var pendingOpenPairing by mutableStateOf(false)
+    private var pendingReconnectProfileId by mutableStateOf<String?>(null)
+
+    private fun handleShortcutIntent(intent: Intent?) {
+        when (val action = BridgeShortcutManager.consumeShortcutAction(intent)) {
+            BridgeShortcutManager.ShortcutLaunchAction.Pair -> pendingOpenPairing = true
+            is BridgeShortcutManager.ShortcutLaunchAction.Reconnect -> pendingReconnectProfileId = action.profileId
+            else -> Unit
+        }
+    }
 
     private fun syncNfcReaderMode() {
         BridgeSessionHolder.syncNfcSession(
@@ -117,6 +128,7 @@ class MainActivity : ComponentActivity() {
         if (BridgeActivitySupport.consumeOpenSleepModeExtra(intent)) {
             pendingOpenSleepMode = true
         }
+        handleShortcutIntent(intent)
         BridgeActivitySupport.handleUsbAccessoryIntent(
             this,
             intent,
@@ -127,9 +139,20 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settingsState by settingsRepository.settingsState.collectAsState()
+            val savedProfiles by bridgeEngine.profileRepository.savedProfiles.collectAsState()
             val activeProfile by bridgeEngine.profileRepository.activeProfile.collectAsState()
             val ledStatus by bridgeEngine.ledStatus.collectAsState()
             val isPaused by bridgeEngine.isPaused.collectAsState()
+
+            LaunchedEffect(pendingReconnectProfileId) {
+                val targetId = pendingReconnectProfileId ?: return@LaunchedEffect
+                pendingReconnectProfileId = null
+                bridgeEngine.profileRepository.selectProfile(targetId)
+                val target = bridgeEngine.profileRepository.savedProfiles.value.firstOrNull { it.id == targetId }
+                if (target != null && target.transportType != TransportType.USB) {
+                    bridgeEngine.connectToProfile(target)
+                }
+            }
 
             LaunchedEffect(
                 activeProfile,
@@ -186,6 +209,14 @@ class MainActivity : ComponentActivity() {
                 createConfigurationContext(localizedConfiguration)
             }
 
+            LaunchedEffect(savedProfiles, settingsState.language) {
+                BridgeShortcutManager.updateLiteShortcuts(
+                    activity = this@MainActivity,
+                    localizedContext = localizedContext,
+                    profiles = savedProfiles
+                )
+            }
+
             val isDarkTheme = when (settingsState.themeMode) {
                 AppThemeMode.SYSTEM -> isSystemInDarkTheme()
                 AppThemeMode.LIGHT -> false
@@ -219,7 +250,9 @@ class MainActivity : ComponentActivity() {
                         },
                         appTitle = stringResource(R.string.app_name_lite),
                         externalOpenSleepMode = pendingOpenSleepMode,
-                        onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false }
+                        onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false },
+                        externalOpenPairing = pendingOpenPairing,
+                        onExternalOpenPairingConsumed = { pendingOpenPairing = false }
                     )
                 }
             }
@@ -232,6 +265,7 @@ class MainActivity : ComponentActivity() {
         if (BridgeActivitySupport.consumeOpenSleepModeExtra(intent)) {
             pendingOpenSleepMode = true
         }
+        handleShortcutIntent(intent)
         BridgeActivitySupport.handleUsbAccessoryIntent(
             this,
             intent,

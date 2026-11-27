@@ -510,7 +510,7 @@
     <string name="tools_write_add_record">Add a record</string>
     <string name="tools_write_more_options">More options</string>
     <string name="tools_write_verify_badge">Verify-after-Write ON</string>
-    <string name="tools_write_waiting">Ready — tap an NFC tag to write (%1$d bytes)</string>
+    <string name="tools_write_waiting">Hold a tag near to write</string>
     <string name="tools_write_empty_hint">Add one or more NDEF records to build your tag payload.</string>
     <string name="tools_write_hce_active">HCE Emulation active (%1$d B) — served %2$d× (fixed UID/NTAG215 not emulated without root)</string>
     <string name="tools_write_hce_stop">Stop HCE</string>

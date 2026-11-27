@@ -131,8 +131,12 @@ class PcProfileRepository(context: Context? = null) {
 
     fun selectProfile(id: String) {
         synchronized(repoLock) {
-            val found = _savedProfiles.value.find { it.id == id }
-            if (found != null) {
+            val current = _savedProfiles.value.toMutableList()
+            val idx = current.indexOfFirst { it.id == id }
+            if (idx != -1) {
+                val found = current.removeAt(idx)
+                current.add(0, found)
+                _savedProfiles.value = current
                 _activeProfile.value = found
                 persistProfiles()
             }
@@ -146,12 +150,8 @@ class PcProfileRepository(context: Context? = null) {
                 return
             }
             val current = _savedProfiles.value.toMutableList()
-            val index = current.indexOfFirst { it.id == profile.id }
-            if (index != -1) {
-                current[index] = profile
-            } else {
-                current.add(profile)
-            }
+            current.removeAll { it.id == profile.id }
+            current.add(0, profile)
             _savedProfiles.value = current
             if (_activeProfile.value?.id == profile.id || _activeProfile.value == null) {
                 _activeProfile.value = profile

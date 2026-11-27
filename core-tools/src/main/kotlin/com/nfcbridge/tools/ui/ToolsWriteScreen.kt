@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,18 +17,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Contactless
@@ -57,19 +58,24 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ToolsOperationMode
@@ -163,7 +169,7 @@ fun ToolsWriteScreen(controller: ToolsController) {
     }
 
     val armedMsg = when (activeMode) {
-        ToolsOperationMode.WRITE_NDEF -> stringResource(R.string.tools_write_waiting, totalBytes)
+        ToolsOperationMode.WRITE_NDEF -> stringResource(R.string.tools_write_waiting)
         ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(
             R.string.tools_write_csv_progress,
             (csvCursor + 1).coerceAtMost(csvQueue.size),
@@ -172,9 +178,14 @@ fun ToolsWriteScreen(controller: ToolsController) {
         else -> null
     }
     val hasBanner = armedMsg != null || opResult != null
+    val listState = rememberLazyListState()
+    var draggingKey by remember { mutableStateOf<String?>(null) }
+    var draggingOffsetY by remember { mutableFloatStateOf(0f) }
+    val latestRecords by rememberUpdatedState(records)
 
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
@@ -253,21 +264,34 @@ fun ToolsWriteScreen(controller: ToolsController) {
                     }
                 }
             } else {
-                itemsIndexed(records, key = { idx, item -> "${idx}_${item.id}_${item.type}" }) { idx, spec ->
+                itemsIndexed(records, key = { idx, item -> item.id.ifBlank { "${idx}_${item.type}" } }) { idx, spec ->
                     val meta = metaForRecordType(spec.type)
                     val bytes = remember(spec) { NdefCodec.specToRawRecord(spec).serializedLength() }
+                    val itemKey = remember(spec.id, idx, spec.type) { spec.id.ifBlank { "${idx}_${spec.type}" } }
+                    val currentIdx by rememberUpdatedState(idx)
+                    val isDragging = draggingKey == itemKey
+
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .zIndex(if (isDragging) 1f else 0f)
+                            .graphicsLayer {
+                                translationY = if (isDragging) draggingOffsetY else 0f
+                                scaleX = if (isDragging) 1.02f else 1f
+                                scaleY = if (isDragging) 1.02f else 1f
+                            }
                             .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 editingMeta = meta
-                                editingIndex = idx
+                                editingIndex = currentIdx
                                 editingInitialFields = spec.fields
                             },
                         shape = RoundedCornerShape(14.dp),
                         color = NfcTheme.colors.surfaceCard,
-                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost)
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDragging) NfcTheme.colors.accent.copy(alpha = 0.7f) else NfcTheme.colors.outlineGhost
+                        )
                     ) {
                         Row(
                             modifier = Modifier
@@ -276,12 +300,73 @@ fun ToolsWriteScreen(controller: ToolsController) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.DragIndicator,
-                                contentDescription = null,
-                                tint = NfcTheme.colors.textMuted,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 28.dp, height = 38.dp)
+                                    .pointerInput(itemKey) {
+                                        detectDragGestures(
+                                            onDragStart = {
+                                                draggingKey = itemKey
+                                                draggingOffsetY = 0f
+                                            },
+                                            onDragEnd = {
+                                                draggingKey = null
+                                                draggingOffsetY = 0f
+                                            },
+                                            onDragCancel = {
+                                                draggingKey = null
+                                                draggingOffsetY = 0f
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                draggingOffsetY += dragAmount.y
+                                                val list = latestRecords
+                                                val cur = list.indexOfFirst {
+                                                    it.id.ifBlank { "${list.indexOf(it)}_${it.type}" } == itemKey
+                                                }
+                                                if (cur < 0) return@detectDragGestures
+                                                val visible = listState.layoutInfo.visibleItemsInfo
+                                                val curInfo = visible.firstOrNull { it.key == itemKey } ?: return@detectDragGestures
+                                                val curCenterY = curInfo.offset + curInfo.size / 2f + draggingOffsetY
+
+                                                if (cur > 0) {
+                                                    val prevSpec = list[cur - 1]
+                                                    val prevKey = prevSpec.id.ifBlank { "${cur - 1}_${prevSpec.type}" }
+                                                    val prevInfo = visible.firstOrNull { it.key == prevKey }
+                                                    if (prevInfo != null && curCenterY < prevInfo.offset + prevInfo.size / 2f) {
+                                                        val mutable = list.toMutableList()
+                                                        val moved = mutable.removeAt(cur)
+                                                        mutable.add(cur - 1, moved)
+                                                        controller.updateWriteRecords(mutable)
+                                                        draggingOffsetY += (curInfo.offset - prevInfo.offset)
+                                                        return@detectDragGestures
+                                                    }
+                                                }
+
+                                                if (cur < list.lastIndex) {
+                                                    val nextSpec = list[cur + 1]
+                                                    val nextKey = nextSpec.id.ifBlank { "${cur + 1}_${nextSpec.type}" }
+                                                    val nextInfo = visible.firstOrNull { it.key == nextKey }
+                                                    if (nextInfo != null && curCenterY > nextInfo.offset + nextInfo.size / 2f) {
+                                                        val mutable = list.toMutableList()
+                                                        val moved = mutable.removeAt(cur)
+                                                        mutable.add(cur + 1, moved)
+                                                        controller.updateWriteRecords(mutable)
+                                                        draggingOffsetY -= (nextInfo.offset - curInfo.offset)
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DragIndicator,
+                                    contentDescription = null,
+                                    tint = if (isDragging) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                             Box(
                                 modifier = Modifier
                                     .size(38.dp)
@@ -315,56 +400,18 @@ fun ToolsWriteScreen(controller: ToolsController) {
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (records.size > 1 && idx > 0) {
-                                    IconButton(
-                                        onClick = {
-                                            val mutable = records.toMutableList()
-                                            val moved = mutable.removeAt(idx)
-                                            mutable.add(idx - 1, moved)
-                                            controller.updateWriteRecords(mutable)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.ArrowUpward,
-                                            contentDescription = null,
-                                            tint = NfcTheme.colors.textMuted,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                                if (records.size > 1 && idx < records.lastIndex) {
-                                    IconButton(
-                                        onClick = {
-                                            val mutable = records.toMutableList()
-                                            val moved = mutable.removeAt(idx)
-                                            mutable.add(idx + 1, moved)
-                                            controller.updateWriteRecords(mutable)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.ArrowDownward,
-                                            contentDescription = null,
-                                            tint = NfcTheme.colors.textMuted,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    onClick = {
-                                        controller.updateWriteRecords(records.filterIndexed { i, _ -> i != idx })
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.DeleteOutline,
-                                        contentDescription = null,
-                                        tint = NfcTheme.colors.textMuted,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
+                            IconButton(
+                                onClick = {
+                                    controller.updateWriteRecords(records.filterIndexed { i, _ -> i != currentIdx })
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = NfcTheme.colors.textMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
@@ -698,6 +745,7 @@ private fun MoreOptionRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RecordFormDialog(
     meta: RecordTypeMeta,
@@ -712,31 +760,84 @@ private fun RecordFormDialog(
             }
         }
     }
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(meta.title) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        containerColor = NfcTheme.colors.surfaceCard
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                meta.fields.forEach { def ->
-                    OutlinedTextField(
-                        value = fieldState[def.key].orEmpty(),
-                        onValueChange = { fieldState[def.key] = it },
-                        label = { Text(def.label) },
-                        placeholder = { if (def.placeholder.isNotEmpty()) Text(def.placeholder) },
-                        singleLine = def.singleLine,
-                        modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = meta.icon,
+                        contentDescription = null,
+                        tint = NfcTheme.colors.accent,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
+                Text(
+                    text = meta.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = NfcTheme.colors.textPrimary
+                )
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(fieldState.toMap()) }) { Text("Aceptar") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+
+            meta.fields.forEach { def ->
+                OutlinedTextField(
+                    value = fieldState[def.key].orEmpty(),
+                    onValueChange = { fieldState[def.key] = it },
+                    label = { Text(def.label) },
+                    placeholder = { if (def.placeholder.isNotEmpty()) Text(def.placeholder) },
+                    singleLine = def.singleLine,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Cancelar")
+                }
+                Button(
+                    onClick = { onSave(fieldState.toMap()) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NfcTheme.colors.accent,
+                        contentColor = NfcTheme.colors.onAccent
+                    )
+                ) {
+                    Text("Aceptar", fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
         }
-    )
+    }
 }

@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 enum class ToolsOperationMode {
     INSPECT,
@@ -193,7 +194,15 @@ class ToolsController(
     }
 
     fun updateWriteRecords(records: List<NdefRecordSpec>) {
-        _writeRecords.value = records
+        val seen = HashSet<String>()
+        _writeRecords.value = records.map { spec ->
+            val uniqueId = if (spec.id.isNotBlank() && seen.add(spec.id)) {
+                spec.id
+            } else {
+                UUID.randomUUID().toString().also { seen.add(it) }
+            }
+            if (uniqueId == spec.id) spec else spec.copy(id = uniqueId)
+        }
     }
 
     fun loadCsvBatches(batches: List<List<NdefRecordSpec>>) {

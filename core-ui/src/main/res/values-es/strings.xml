@@ -515,7 +515,7 @@
     <string name="tools_write_add_record">Añadir un registro</string>
     <string name="tools_write_more_options">Más opciones</string>
     <string name="tools_write_verify_badge">Verificar tras escribir</string>
-    <string name="tools_write_waiting">Listo — acerca la etiqueta para grabar (%1$d bytes)</string>
+    <string name="tools_write_waiting">Acerca la etiqueta para grabar</string>
     <string name="tools_write_empty_hint">Añade uno o varios registros NDEF para armar el contenido de la etiqueta.</string>
     <string name="tools_write_hce_active">Emulación HCE activa (%1$d B) — leída %2$d× (sin root Android no emula UID fijo/NTAG215)</string>
     <string name="tools_write_hce_stop">Detener HCE</string>

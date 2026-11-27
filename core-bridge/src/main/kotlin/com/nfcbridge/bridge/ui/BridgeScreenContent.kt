@@ -177,7 +177,9 @@ fun BridgeScreenContent(
     externalShowSettings: Boolean? = null,
     onExternalShowSettingsChange: ((Boolean) -> Unit)? = null,
     externalOpenSleepMode: Boolean = false,
-    onExternalOpenSleepModeConsumed: () -> Unit = {}
+    onExternalOpenSleepModeConsumed: () -> Unit = {},
+    externalOpenPairing: Boolean = false,
+    onExternalOpenPairingConsumed: () -> Unit = {}
 ) {
     val connectionState by engine.connectionState.collectAsState()
     val ledStatus by engine.ledStatus.collectAsState()
@@ -289,6 +291,15 @@ fun BridgeScreenContent(
                     showSleepMode = true
                 }
                 onExternalOpenSleepModeConsumed()
+            }
+        }
+
+        androidx.compose.runtime.LaunchedEffect(externalOpenPairing) {
+            if (externalOpenPairing) {
+                setShowSettings(false)
+                showSleepMode = false
+                showPairingSheet = true
+                onExternalOpenPairingConsumed()
             }
         }
 

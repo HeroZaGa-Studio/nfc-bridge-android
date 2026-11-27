@@ -214,12 +214,12 @@ fun ToolsOperationBanner(
     if (armedMessage != null && activeMode != ToolsOperationMode.INSPECT) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             color = NfcTheme.colors.accentSoft,
             border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.45f))
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -235,13 +235,20 @@ fun ToolsOperationBanner(
                     )
                     Text(
                         text = armedMessage,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.bodySmall,
                         color = NfcTheme.colors.textPrimary
                     )
                 }
-                TextButton(onClick = onCancelMode) {
-                    Text(text = "Cancelar", color = NfcTheme.colors.accent)
-                }
+                Text(
+                    text = "Cancelar",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = NfcTheme.colors.accent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onCancelMode)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                )
             }
         }
     } else if (result != null) {
@@ -249,12 +256,12 @@ fun ToolsOperationBanner(
         val col = if (ok) LedGreen else RedDisconnect
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             color = col.copy(alpha = 0.12f),
             border = BorderStroke(1.dp, col.copy(alpha = 0.45f))
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -275,9 +282,16 @@ fun ToolsOperationBanner(
                         color = NfcTheme.colors.textPrimary
                     )
                 }
-                TextButton(onClick = onDismissResult) {
-                    Text(text = "OK", color = col)
-                }
+                Text(
+                    text = "OK",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = col,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onDismissResult)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                )
             }
         }
     }
