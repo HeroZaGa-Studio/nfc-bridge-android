@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class PcProfileRepository(context: Context? = null) {
 
     private val prefs: SharedPreferences? = context?.getSharedPreferences("nfc_bridge_profiles_prefs", Context.MODE_PRIVATE)
+    private val repoLock = Any()
 
     private val _savedProfiles = MutableStateFlow<List<PcProfile>>(emptyList())
     val savedProfiles: StateFlow<List<PcProfile>> = _savedProfiles.asStateFlow()
@@ -62,29 +63,35 @@ class PcProfileRepository(context: Context? = null) {
     fun queuePendingRevocation(pcName: String, deviceId: String) {
         val key = "${pcName.trim().lowercase()}|${deviceId.trim()}"
         if (pcName.isBlank() || deviceId.isBlank()) return
-        if (pendingRevocations.add(key)) {
-            prefs?.edit()?.putStringSet("pending_revoked_entries", pendingRevocations.toSet())?.apply()
+        synchronized(repoLock) {
+            if (pendingRevocations.add(key)) {
+                prefs?.edit()?.putStringSet("pending_revoked_entries", pendingRevocations.toSet())?.apply()
+            }
         }
     }
 
     fun getPendingRevocations(pcName: String): List<String> {
         val prefix = "${pcName.trim().lowercase()}|"
-        return pendingRevocations
-            .filter { it.startsWith(prefix) }
-            .map { it.removePrefix(prefix) }
-            .filter { it.isNotBlank() }
+        return synchronized(repoLock) {
+            pendingRevocations
+                .filter { it.startsWith(prefix) }
+                .map { it.removePrefix(prefix) }
+                .filter { it.isNotBlank() }
+        }
     }
 
     fun clearPendingRevocations(pcName: String, sentIds: Collection<String>) {
         val prefix = "${pcName.trim().lowercase()}|"
-        var changed = false
-        for (id in sentIds) {
-            if (pendingRevocations.remove("$prefix$id")) {
-                changed = true
+        synchronized(repoLock) {
+            var changed = false
+            for (id in sentIds) {
+                if (pendingRevocations.remove("$prefix$id")) {
+                    changed = true
+                }
             }
-        }
-        if (changed) {
-            prefs?.edit()?.putStringSet("pending_revoked_entries", pendingRevocations.toSet())?.apply()
+            if (changed) {
+                prefs?.edit()?.putStringSet("pending_revoked_entries", pendingRevocations.toSet())?.apply()
+            }
         }
     }
 
@@ -123,39 +130,45 @@ class PcProfileRepository(context: Context? = null) {
     }
 
     fun selectProfile(id: String) {
-        val found = _savedProfiles.value.find { it.id == id }
-        if (found != null) {
-            _activeProfile.value = found
-            persistProfiles()
+        synchronized(repoLock) {
+            val found = _savedProfiles.value.find { it.id == id }
+            if (found != null) {
+                _activeProfile.value = found
+                persistProfiles()
+            }
         }
     }
 
     fun addOrUpdateProfile(profile: PcProfile) {
-        if (profile.transportType == TransportType.USB) {
-            _activeProfile.value = profile
-            return
+        synchronized(repoLock) {
+            if (profile.transportType == TransportType.USB) {
+                _activeProfile.value = profile
+                return
+            }
+            val current = _savedProfiles.value.toMutableList()
+            val index = current.indexOfFirst { it.id == profile.id }
+            if (index != -1) {
+                current[index] = profile
+            } else {
+                current.add(profile)
+            }
+            _savedProfiles.value = current
+            if (_activeProfile.value?.id == profile.id || _activeProfile.value == null) {
+                _activeProfile.value = profile
+            }
+            persistProfiles()
         }
-        val current = _savedProfiles.value.toMutableList()
-        val index = current.indexOfFirst { it.id == profile.id }
-        if (index != -1) {
-            current[index] = profile
-        } else {
-            current.add(profile)
-        }
-        _savedProfiles.value = current
-        if (_activeProfile.value?.id == profile.id || _activeProfile.value == null) {
-            _activeProfile.value = profile
-        }
-        persistProfiles()
     }
 
     fun removeProfile(id: String) {
-        val current = _savedProfiles.value.filterNot { it.id == id }
-        _savedProfiles.value = current
-        if (_activeProfile.value?.id == id) {
-            _activeProfile.value = current.firstOrNull()
+        synchronized(repoLock) {
+            val current = _savedProfiles.value.filterNot { it.id == id }
+            _savedProfiles.value = current
+            if (_activeProfile.value?.id == id) {
+                _activeProfile.value = current.firstOrNull()
+            }
+            persistProfiles()
         }
-        persistProfiles()
     }
 
     fun renameProfile(id: String, newName: String) {
@@ -202,38 +215,13 @@ class PcProfileRepository(context: Context? = null) {
     }
 
     fun selectTransportType(type: TransportType) {
-        val current = _activeProfile.value ?: _savedProfiles.value.firstOrNull() ?: return
-        val updated = current.copy(
-            transportType = type,
-            isUsbPrioritized = (type == TransportType.USB)
-        )
-        _activeProfile.value = updated
-        val list = _savedProfiles.value.toMutableList()
-        val index = list.indexOfFirst { it.id == updated.id }
-        if (index != -1) {
-            list[index] = updated
-            _savedProfiles.value = list
-            persistProfiles()
-        }
-    }
-
-    fun updateActiveStatus(status: LedState) {
-        val current = _activeProfile.value ?: return
-        val updated = current.copy(status = status)
-        _activeProfile.value = updated
-        val list = _savedProfiles.value.toMutableList()
-        val index = list.indexOfFirst { it.id == updated.id }
-        if (index != -1) {
-            list[index] = updated
-            _savedProfiles.value = list
-        }
-    }
-
-    fun updateActiveToken(tokenPin: String) {
-        val current = _activeProfile.value ?: return
-        val updated = current.copy(tokenPin = tokenPin)
-        _activeProfile.value = updated
-        if (updated.transportType != TransportType.USB) {
+        synchronized(repoLock) {
+            val current = _activeProfile.value ?: _savedProfiles.value.firstOrNull() ?: return
+            val updated = current.copy(
+                transportType = type,
+                isUsbPrioritized = (type == TransportType.USB)
+            )
+            _activeProfile.value = updated
             val list = _savedProfiles.value.toMutableList()
             val index = list.indexOfFirst { it.id == updated.id }
             if (index != -1) {
@@ -244,32 +232,65 @@ class PcProfileRepository(context: Context? = null) {
         }
     }
 
-    fun updateActiveName(name: String) {
-        if (name.isBlank()) return
-        val current = _activeProfile.value
-        if (current != null && current.isCustomName) return
-        val updated = if (current != null) {
-            current.copy(name = name)
-        } else {
-            PcProfile(
-                id = java.util.UUID.randomUUID().toString().take(8).uppercase(),
-                name = name,
-                osType = OsType.WINDOWS,
-                transportType = TransportType.TCP,
-                status = LedState.CONNECTED
-            )
-        }
-        _activeProfile.value = updated
-        if (updated.transportType != TransportType.USB) {
+    fun updateActiveStatus(status: LedState) {
+        synchronized(repoLock) {
+            val current = _activeProfile.value ?: return
+            val updated = current.copy(status = status)
+            _activeProfile.value = updated
             val list = _savedProfiles.value.toMutableList()
             val index = list.indexOfFirst { it.id == updated.id }
             if (index != -1) {
                 list[index] = updated
-            } else {
-                list.add(updated)
+                _savedProfiles.value = list
             }
-            _savedProfiles.value = list
-            persistProfiles()
+        }
+    }
+
+    fun updateActiveToken(tokenPin: String) {
+        synchronized(repoLock) {
+            val current = _activeProfile.value ?: return
+            val updated = current.copy(tokenPin = tokenPin)
+            _activeProfile.value = updated
+            if (updated.transportType != TransportType.USB) {
+                val list = _savedProfiles.value.toMutableList()
+                val index = list.indexOfFirst { it.id == updated.id }
+                if (index != -1) {
+                    list[index] = updated
+                    _savedProfiles.value = list
+                    persistProfiles()
+                }
+            }
+        }
+    }
+
+    fun updateActiveName(name: String) {
+        if (name.isBlank()) return
+        synchronized(repoLock) {
+            val current = _activeProfile.value
+            if (current != null && current.isCustomName) return
+            val updated = if (current != null) {
+                current.copy(name = name)
+            } else {
+                PcProfile(
+                    id = java.util.UUID.randomUUID().toString().take(8).uppercase(),
+                    name = name,
+                    osType = OsType.WINDOWS,
+                    transportType = TransportType.TCP,
+                    status = LedState.CONNECTED
+                )
+            }
+            _activeProfile.value = updated
+            if (updated.transportType != TransportType.USB) {
+                val list = _savedProfiles.value.toMutableList()
+                val index = list.indexOfFirst { it.id == updated.id }
+                if (index != -1) {
+                    list[index] = updated
+                } else {
+                    list.add(updated)
+                }
+                _savedProfiles.value = list
+                persistProfiles()
+            }
         }
     }
 

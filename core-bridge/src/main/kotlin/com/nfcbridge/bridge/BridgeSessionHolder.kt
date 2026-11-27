@@ -13,6 +13,7 @@ import com.nfcbridge.bridge.service.BridgeForegroundService
 import com.nfcbridge.bridge.service.BridgeTileService
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.ui.settings.NfcBridgeLog
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,7 +28,11 @@ import kotlinx.coroutines.launch
  */
 object BridgeSessionHolder {
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scopeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        NfcBridgeLog.log("Scope", "Excepción no capturada en corrutina: ${throwable.javaClass.simpleName}: ${throwable.message}")
+    }
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + scopeExceptionHandler)
 
     @Volatile
     private var engineInstance: BridgeEngine? = null

@@ -20,14 +20,17 @@ import com.nfcbridge.protocol.model.MessageType
 import com.nfcbridge.protocol.model.NfcBridgeFrame
 import com.nfcbridge.protocol.model.TransceiveStatus
 import com.nfcbridge.ui.components.LedState
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Estados del indicador visual semafórico LED según el diseño de Google Stitch.
@@ -61,10 +64,15 @@ class BridgeEngine(
     var transport: BridgeTransport,
     val profileRepository: PcProfileRepository = PcProfileRepository(),
     val context: android.content.Context? = null,
-    val scope: CoroutineScope = CoroutineScope(Dispatchers.IO),
+    val scope: CoroutineScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, t ->
+            com.nfcbridge.ui.settings.NfcBridgeLog.log("BridgeEngine", "Uncaught coroutine error: ${t.message}")
+        }
+    ),
     val discoveryService: LanDiscoveryService = LanDiscoveryService(context, scope)
 ) {
     private val sequenceGenerator = AtomicInteger(1)
+    private val connectionEpoch = AtomicLong(0L)
 
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
@@ -132,18 +140,24 @@ class BridgeEngine(
         val transportType: TransportType? = null
     )
 
+    private val invalidPairingLock = Any()
     private val invalidPairingQueue = ArrayDeque<InvalidPairingNotice>()
     private val _invalidPairingNotice = MutableStateFlow<InvalidPairingNotice?>(null)
     val invalidPairingNotice: StateFlow<InvalidPairingNotice?> = _invalidPairingNotice.asStateFlow()
 
+    private val _verifyProfileRequest = kotlinx.coroutines.flow.MutableSharedFlow<PcProfile>(extraBufferCapacity = 4)
+    val verifyProfileRequest: kotlinx.coroutines.flow.SharedFlow<PcProfile> = _verifyProfileRequest
+
     private fun enqueueInvalidNotice(notice: InvalidPairingNotice) {
-        val current = _invalidPairingNotice.value
-        if (current == null) {
-            _invalidPairingNotice.value = notice
-            return
-        }
-        if (current.profileId != notice.profileId && invalidPairingQueue.none { it.profileId == notice.profileId }) {
-            invalidPairingQueue.addLast(notice)
+        synchronized(invalidPairingLock) {
+            val current = _invalidPairingNotice.value
+            if (current == null) {
+                _invalidPairingNotice.value = notice
+                return
+            }
+            if (current.profileId != notice.profileId && invalidPairingQueue.none { it.profileId == notice.profileId }) {
+                invalidPairingQueue.addLast(notice)
+            }
         }
     }
 
@@ -221,108 +235,117 @@ class BridgeEngine(
     }
 
     fun connectToProfile(profile: PcProfile) {
+        val epoch = connectionEpoch.incrementAndGet()
         scope.launch {
-            if (!internalSwitchRevertInProgress) {
-                val curActive = profileRepository.activeProfile.value
-                if (curActive != null && curActive.id != profile.id && previousProfileBeforeSwitch == null) {
-                    previousProfileBeforeSwitch = curActive
-                    wasConnectedBeforeSwitch = (_connectionState.value is ConnectionState.Connected ||
-                        _ledStatus.value == LedStatus.GREEN ||
-                        _ledStatus.value == LedStatus.AMBER)
-                }
-            }
-            internalSwitchRevertInProgress = false
-            when (profile.transportType) {
-                TransportType.BLUETOOTH -> {
-                    val existing = profileRepository.savedProfiles.value.find {
-                        it.transportType == TransportType.BLUETOOTH &&
-                            it.lastUsedEndpoint.equals(profile.lastUsedEndpoint, ignoreCase = true)
-                    }
-                    val targetProfile = if (existing != null) {
-                        existing.copy(
-                            name = if (existing.isCustomName) existing.name else profile.name,
-                            tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, profile.tokenPin)
-                        )
-                    } else {
-                        profile
-                    }
-                    switchTransport(bluetoothTransport)
-                    profileRepository.addOrUpdateProfile(targetProfile)
-                    profileRepository.selectProfile(targetProfile.id)
-                    bluetoothTransport.connect(targetProfile.lastUsedEndpoint, 0)
-                }
-                TransportType.TCP -> {
-                    val existing = profileRepository.savedProfiles.value.find {
-                        it.transportType == TransportType.TCP &&
-                            it.lastUsedEndpoint.equals(profile.lastUsedEndpoint, ignoreCase = true) &&
-                            it.lastPort == profile.lastPort
-                    }
-                    val targetProfile = if (existing != null) {
-                        existing.copy(
-                            name = if (existing.isCustomName) existing.name else profile.name,
-                            tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, profile.tokenPin)
-                        )
-                    } else {
-                        profile
-                    }
-                    switchTransport(tcpTransport)
-                    profileRepository.addOrUpdateProfile(targetProfile)
-                    profileRepository.selectProfile(targetProfile.id)
-                    val expectedCert = PairingTokenCodec.extractCertSha256(targetProfile.tokenPin)
-                    tcpTransport.connectPinned(targetProfile.lastUsedEndpoint, targetProfile.lastPort, expectedCert) { fp ->
-                        val cur = profileRepository.activeProfile.value?.tokenPin
-                        profileRepository.updateActiveToken(PairingTokenCodec.withCertSha256(cur, fp))
+            try {
+                if (connectionEpoch.get() != epoch) return@launch
+                if (!internalSwitchRevertInProgress) {
+                    val curActive = profileRepository.activeProfile.value
+                    if (curActive != null && curActive.id != profile.id && previousProfileBeforeSwitch == null) {
+                        previousProfileBeforeSwitch = curActive
+                        wasConnectedBeforeSwitch = (_connectionState.value is ConnectionState.Connected ||
+                            _ledStatus.value == LedStatus.GREEN ||
+                            _ledStatus.value == LedStatus.AMBER)
                     }
                 }
-                TransportType.USB -> {
-                    context?.let { connectUsbAoa(it) }
+                internalSwitchRevertInProgress = false
+                when (profile.transportType) {
+                    TransportType.BLUETOOTH -> {
+                        val existing = profileRepository.savedProfiles.value.find {
+                            it.transportType == TransportType.BLUETOOTH &&
+                                it.lastUsedEndpoint.equals(profile.lastUsedEndpoint, ignoreCase = true)
+                        }
+                        val targetProfile = if (existing != null) {
+                            existing.copy(
+                                name = if (existing.isCustomName) existing.name else profile.name,
+                                tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, profile.tokenPin)
+                            )
+                        } else {
+                            profile
+                        }
+                        switchTransport(bluetoothTransport)
+                        profileRepository.addOrUpdateProfile(targetProfile)
+                        profileRepository.selectProfile(targetProfile.id)
+                        bluetoothTransport.connect(targetProfile.lastUsedEndpoint, 0)
+                    }
+                    TransportType.TCP -> {
+                        val existing = profileRepository.savedProfiles.value.find {
+                            it.transportType == TransportType.TCP &&
+                                it.lastUsedEndpoint.equals(profile.lastUsedEndpoint, ignoreCase = true) &&
+                                it.lastPort == profile.lastPort
+                        }
+                        val targetProfile = if (existing != null) {
+                            existing.copy(
+                                name = if (existing.isCustomName) existing.name else profile.name,
+                                tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, profile.tokenPin)
+                            )
+                        } else {
+                            profile
+                        }
+                        switchTransport(tcpTransport)
+                        profileRepository.addOrUpdateProfile(targetProfile)
+                        profileRepository.selectProfile(targetProfile.id)
+                        val expectedCert = PairingTokenCodec.extractCertSha256(targetProfile.tokenPin)
+                        tcpTransport.connectPinned(targetProfile.lastUsedEndpoint, targetProfile.lastPort, expectedCert) { fp ->
+                            val cur = profileRepository.activeProfile.value?.tokenPin
+                            profileRepository.updateActiveToken(PairingTokenCodec.withCertSha256(cur, fp))
+                        }
+                    }
+                    TransportType.USB -> {
+                        context?.let { connectUsbAoa(it) }
+                    }
+                    TransportType.WIFI_DIRECT -> {
+                        val existing = profileRepository.savedProfiles.value.find {
+                            it.transportType == TransportType.WIFI_DIRECT &&
+                                ((it.tokenPin.isNotBlank() && it.tokenPin == profile.tokenPin) ||
+                                    it.lastUsedEndpoint.equals(profile.lastUsedEndpoint, ignoreCase = true))
+                        }
+                        val targetProfile = if (existing != null) {
+                            existing.copy(
+                                name = if (existing.isCustomName) existing.name else profile.name,
+                                lastUsedEndpoint = profile.lastUsedEndpoint,
+                                lastPort = profile.lastPort,
+                                tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, profile.tokenPin)
+                            )
+                        } else {
+                            profile
+                        }
+                        switchTransport(wifiDirectTransport)
+                        profileRepository.addOrUpdateProfile(targetProfile)
+                        profileRepository.selectProfile(targetProfile.id)
+                        wifiDirectTransport.connectProfile(targetProfile) { fp ->
+                            val cur = profileRepository.activeProfile.value?.tokenPin
+                            profileRepository.updateActiveToken(PairingTokenCodec.withCertSha256(cur, fp))
+                        }
+                    }
+                    TransportType.RELAY -> {
+                        val incomingChannel = PairingTokenCodec.parse(profile.tokenPin)["channel"]
+                        val existing = profileRepository.savedProfiles.value.find { saved ->
+                            saved.transportType == TransportType.RELAY &&
+                                (saved.id == profile.id ||
+                                    (!incomingChannel.isNullOrBlank() &&
+                                        PairingTokenCodec.parse(saved.tokenPin)["channel"] == incomingChannel))
+                        }
+                        val targetProfile = if (existing != null) {
+                            existing.copy(
+                                name = if (existing.isCustomName) existing.name else profile.name,
+                                lastUsedEndpoint = profile.lastUsedEndpoint,
+                                tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, profile.tokenPin)
+                            )
+                        } else {
+                            profile
+                        }
+                        switchTransport(relayTransport)
+                        profileRepository.addOrUpdateProfile(targetProfile)
+                        profileRepository.selectProfile(targetProfile.id)
+                        relayTransport.connectProfile(targetProfile)
+                    }
                 }
-                TransportType.WIFI_DIRECT -> {
-                    val existing = profileRepository.savedProfiles.value.find {
-                        it.transportType == TransportType.WIFI_DIRECT &&
-                            ((it.tokenPin.isNotBlank() && it.tokenPin == profile.tokenPin) ||
-                                it.lastUsedEndpoint.equals(profile.lastUsedEndpoint, ignoreCase = true))
-                    }
-                    val targetProfile = if (existing != null) {
-                        existing.copy(
-                            name = if (existing.isCustomName) existing.name else profile.name,
-                            lastUsedEndpoint = profile.lastUsedEndpoint,
-                            lastPort = profile.lastPort,
-                            tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, profile.tokenPin)
-                        )
-                    } else {
-                        profile
-                    }
-                    switchTransport(wifiDirectTransport)
-                    profileRepository.addOrUpdateProfile(targetProfile)
-                    profileRepository.selectProfile(targetProfile.id)
-                    wifiDirectTransport.connectProfile(targetProfile) { fp ->
-                        val cur = profileRepository.activeProfile.value?.tokenPin
-                        profileRepository.updateActiveToken(PairingTokenCodec.withCertSha256(cur, fp))
-                    }
-                }
-                TransportType.RELAY -> {
-                    val incomingChannel = PairingTokenCodec.parse(profile.tokenPin)["channel"]
-                    val existing = profileRepository.savedProfiles.value.find { saved ->
-                        saved.transportType == TransportType.RELAY &&
-                            (saved.id == profile.id ||
-                                (!incomingChannel.isNullOrBlank() &&
-                                    PairingTokenCodec.parse(saved.tokenPin)["channel"] == incomingChannel))
-                    }
-                    val targetProfile = if (existing != null) {
-                        existing.copy(
-                            name = if (existing.isCustomName) existing.name else profile.name,
-                            lastUsedEndpoint = profile.lastUsedEndpoint,
-                            tokenPin = PairingTokenCodec.mergeUpdating(existing.tokenPin, profile.tokenPin)
-                        )
-                    } else {
-                        profile
-                    }
-                    switchTransport(relayTransport)
-                    profileRepository.addOrUpdateProfile(targetProfile)
-                    profileRepository.selectProfile(targetProfile.id)
-                    relayTransport.connectProfile(targetProfile)
-                }
+            } catch (t: Throwable) {
+                com.nfcbridge.ui.settings.NfcBridgeLog.log("BridgeEngine", "connectToProfile failed: ${t.message}")
+                _connectionState.value = ConnectionState.Error(t.message ?: "Error al conectar perfil")
+                _ledStatus.value = LedStatus.RED
+                profileRepository.updateActiveStatus(LedState.DISCONNECTED)
             }
         }
     }
@@ -346,6 +369,7 @@ class BridgeEngine(
     }
 
     private fun finalizeCleanDisconnect(sendDisconnectFrame: Boolean) {
+        val epoch = connectionEpoch.incrementAndGet()
         cleanDisconnectRequested = true
         resetPauseStateLocked()
         _isTagPresent.value = false
@@ -355,19 +379,23 @@ class BridgeEngine(
         }
         stopLatencyProbe()
         scope.launch {
-            if (sendDisconnectFrame && transport.connectionState.value is ConnectionState.Connected) {
-                transport.sendFrame(
-                    NfcBridgeFrame(
-                        type = MessageType.DISCONNECT,
-                        sequenceId = nextSeq(),
-                        payload = """{"reason":"manual_disconnect"}""".toByteArray(Charsets.UTF_8)
+            try {
+                if (sendDisconnectFrame && transport.connectionState.value is ConnectionState.Connected) {
+                    transport.sendFrame(
+                        NfcBridgeFrame(
+                            type = MessageType.DISCONNECT,
+                            sequenceId = nextSeq(),
+                            payload = """{"reason":"manual_disconnect"}""".toByteArray(Charsets.UTF_8)
+                        )
                     )
-                )
-            }
-            transport.disconnect()
-            _connectionState.value = ConnectionState.Disconnected
-            profileRepository.updateActiveStatus(LedState.DISCONNECTED)
-            _ledStatus.value = LedStatus.RED
+                }
+                if (connectionEpoch.get() == epoch) {
+                    transport.disconnect()
+                    _connectionState.value = ConnectionState.Disconnected
+                    profileRepository.updateActiveStatus(LedState.DISCONNECTED)
+                    _ledStatus.value = LedStatus.RED
+                }
+            } catch (_: Throwable) {}
         }
     }
 
@@ -872,12 +900,23 @@ class BridgeEngine(
     }
 
     fun dismissInvalidPairingNotice(deleteProfile: Boolean) {
-        val notice = _invalidPairingNotice.value
-        if (deleteProfile && notice != null) {
-            profileRepository.removeProfile(notice.profileId)
+        var dismissedNotice: InvalidPairingNotice? = null
+        var nextNotice: InvalidPairingNotice? = null
+        synchronized(invalidPairingLock) {
+            dismissedNotice = _invalidPairingNotice.value
+            if (deleteProfile && dismissedNotice != null) {
+                profileRepository.removeProfile(dismissedNotice!!.profileId)
+            }
+            val savedIds = profileRepository.savedProfiles.value.map { it.id }.toHashSet()
+            while (invalidPairingQueue.isNotEmpty()) {
+                val cand = invalidPairingQueue.removeFirst()
+                if (cand.profileId in savedIds || profileRepository.activeProfile.value?.id == cand.profileId) {
+                    nextNotice = cand
+                    break
+                }
+            }
+            _invalidPairingNotice.value = nextNotice
         }
-        val nextNotice = if (invalidPairingQueue.isEmpty()) null else invalidPairingQueue.removeFirst()
-        _invalidPairingNotice.value = nextNotice
         if (nextNotice == null &&
             deleteProfile &&
             _connectionState.value !is ConnectionState.Connected &&
@@ -886,9 +925,9 @@ class BridgeEngine(
             val candidate = profileRepository.activeProfile.value
             if (candidate != null &&
                 candidate.transportType != TransportType.USB &&
-                candidate.id != notice?.profileId
+                candidate.id != dismissedNotice?.profileId
             ) {
-                connectToProfile(candidate)
+                _verifyProfileRequest.tryEmit(candidate)
             }
         }
     }

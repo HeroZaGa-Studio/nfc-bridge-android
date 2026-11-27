@@ -407,6 +407,19 @@ fun BridgeScreenContent(
             }
         }
 
+        androidx.compose.runtime.LaunchedEffect(engine) {
+            engine.verifyProfileRequest.collect { candidate ->
+                kotlinx.coroutines.delay(250L)
+                val stillValid = engine.invalidPairingNotice.value == null &&
+                    engine.profileRepository.activeProfile.value?.id == candidate.id &&
+                    engine.connectionState.value !is ConnectionState.Connected &&
+                    engine.connectionState.value !is ConnectionState.Connecting
+                if (stillValid) {
+                    connectWithPermissionGate(candidate)
+                }
+            }
+        }
+
         // Permiso POST_NOTIFICATIONS en tiempo de ejecución (Android 13+) para mostrar la notificación de sesión activa
         var hasNotificationPermission by remember {
             mutableStateOf(

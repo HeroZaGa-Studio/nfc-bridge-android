@@ -242,10 +242,17 @@ class WifiDirectBridgeTransport(
 
         _connectionState.value = ConnectionState.Connecting(ssid)
 
-        val specifier = WifiNetworkSpecifier.Builder()
-            .setSsid(ssid)
-            .setWpa2Passphrase(passphrase)
-            .build()
+        val specifier = try {
+            WifiNetworkSpecifier.Builder()
+                .setSsid(ssid)
+                .setWpa2Passphrase(passphrase)
+                .build()
+        } catch (_: Exception) {
+            _connectionState.value = ConnectionState.Error(
+                "Credenciales Wi-Fi Direct SoftAP ($ssid) inválidas"
+            )
+            return false
+        }
 
         val request = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -360,12 +367,16 @@ class WifiDirectBridgeTransport(
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(ctx: Context?, intent: Intent?) {
                         if (intent?.action == WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION) {
-                            manager.requestConnectionInfo(channel) { info ->
-                                val goIp = info?.groupOwnerAddress?.takeIf { it is Inet4Address }?.hostAddress
-                                    ?: info?.groupOwnerAddress?.hostAddress
-                                if (info?.groupFormed == true && !goIp.isNullOrBlank() && cont.isActive) {
-                                    cont.resume(goIp)
+                            try {
+                                manager.requestConnectionInfo(channel) { info ->
+                                    val goIp = info?.groupOwnerAddress?.takeIf { it is Inet4Address }?.hostAddress
+                                        ?: info?.groupOwnerAddress?.hostAddress
+                                    if (info?.groupFormed == true && !goIp.isNullOrBlank() && cont.isActive) {
+                                        cont.resume(goIp)
+                                    }
                                 }
+                            } catch (_: Exception) {
+                                if (cont.isActive) cont.resume(null)
                             }
                         }
                     }
@@ -375,7 +386,7 @@ class WifiDirectBridgeTransport(
                     appCtx,
                     receiver,
                     IntentFilter(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION),
-                    ContextCompat.RECEIVER_NOT_EXPORTED
+                    ContextCompat.RECEIVER_EXPORTED
                 )
 
                 fun cleanupReceiver() {
@@ -396,24 +407,34 @@ class WifiDirectBridgeTransport(
                     wps.setup = WpsInfo.PBC
                 }
 
-                manager.connect(channel, config, object : WifiP2pManager.ActionListener {
-                    override fun onSuccess() {
-                        // Revisar también si el grupo ya estaba formado de inmediato
-                        manager.requestConnectionInfo(channel) { info ->
-                            val goIp = info?.groupOwnerAddress?.takeIf { it is Inet4Address }?.hostAddress
-                                ?: info?.groupOwnerAddress?.hostAddress
-                            if (info?.groupFormed == true && !goIp.isNullOrBlank() && cont.isActive) {
+                try {
+                    manager.connect(channel, config, object : WifiP2pManager.ActionListener {
+                        override fun onSuccess() {
+                            // Revisar también si el grupo ya estaba formado de inmediato
+                            try {
+                                manager.requestConnectionInfo(channel) { info ->
+                                    val goIp = info?.groupOwnerAddress?.takeIf { it is Inet4Address }?.hostAddress
+                                        ?: info?.groupOwnerAddress?.hostAddress
+                                    if (info?.groupFormed == true && !goIp.isNullOrBlank() && cont.isActive) {
+                                        cleanupReceiver()
+                                        cont.resume(goIp)
+                                    }
+                                }
+                            } catch (_: Exception) {
                                 cleanupReceiver()
-                                cont.resume(goIp)
+                                if (cont.isActive) cont.resume(null)
                             }
                         }
-                    }
 
-                    override fun onFailure(reason: Int) {
-                        cleanupReceiver()
-                        if (cont.isActive) cont.resume(null)
-                    }
-                })
+                        override fun onFailure(reason: Int) {
+                            cleanupReceiver()
+                            if (cont.isActive) cont.resume(null)
+                        }
+                    })
+                } catch (_: Exception) {
+                    cleanupReceiver()
+                    if (cont.isActive) cont.resume(null)
+                }
             }
         }
 
