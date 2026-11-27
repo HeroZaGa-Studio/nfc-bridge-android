@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,7 +35,6 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiTethering
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,11 +42,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -399,17 +400,45 @@ fun ComputersBottomSheet(
 
     val targetForRename = editingProfile
     if (targetForRename != null) {
-        AlertDialog(
+        val renameSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = { editingProfile = null },
-            containerColor = NfcTheme.colors.surfaceCard,
-            title = {
-                Text(
-                    text = stringResource(R.string.computers_rename_title),
-                    color = NfcTheme.colors.textPrimary,
-                    fontWeight = FontWeight.SemiBold
-                )
-            },
-            text = {
+            sheetState = renameSheetState,
+            containerColor = NfcTheme.colors.surfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            tint = NfcTheme.colors.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.computers_rename_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                }
+
                 OutlinedTextField(
                     value = editNameDraft,
                     onValueChange = { editNameDraft = it },
@@ -425,33 +454,48 @@ fun ComputersBottomSheet(
                         unfocusedTextColor = NfcTheme.colors.textPrimary
                     )
                 )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val trimmed = editNameDraft.trim()
-                        if (trimmed.isNotEmpty()) {
-                            onRenameProfile(targetForRename.id, trimmed)
-                        }
-                        editingProfile = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(stringResource(R.string.action_save))
+                    OutlinedButton(
+                        onClick = { editingProfile = null },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(text = stringResource(R.string.action_cancel))
+                    }
+                    Button(
+                        onClick = {
+                            val trimmed = editNameDraft.trim()
+                            if (trimmed.isNotEmpty()) {
+                                onRenameProfile(targetForRename.id, trimmed)
+                            }
+                            editingProfile = null
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NfcTheme.colors.accent,
+                            contentColor = NfcTheme.colors.onAccent
+                        )
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_save),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingProfile = null }) {
-                    Text(
-                        text = stringResource(R.string.action_cancel),
-                        color = NfcTheme.colors.textMuted
-                    )
-                }
+                Spacer(modifier = Modifier.height(16.dp))
             }
-        )
+        }
     }
 }
 

@@ -816,12 +816,13 @@ private fun ToolsSyncOffCard(
         border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 76.dp)
+            .height(78.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .height(78.dp)
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -835,12 +836,16 @@ private fun ToolsSyncOffCard(
                     text = stringResource(R.string.tools_sync_off_banner_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = NfcTheme.colors.textPrimary,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = stringResource(R.string.tools_sync_off_banner_desc),
                     style = MaterialTheme.typography.bodySmall,
-                    color = NfcTheme.colors.textMuted
+                    color = NfcTheme.colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Button(

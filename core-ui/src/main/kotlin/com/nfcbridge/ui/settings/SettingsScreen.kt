@@ -6,14 +6,11 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -62,10 +59,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -86,12 +87,11 @@ import com.nfcbridge.ui.update.AppUpdateManager
 import com.nfcbridge.ui.update.AppUpdateUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
 /**
  * Contenedor de transición parallax de doble velocidad para Configuración:
- * al abrir empuja la vista principal hacia la izquierda; al volver atrás,
- * Configuración regresa hacia la derecha por encima a una velocidad propia
- * mientras la vista principal recupera su posición debajo.
+ * animaciones 100 % en capa GPU (zero-recomposition) para máxima fluidez.
  */
 @Composable
 fun ParallaxSettingsHost(
@@ -99,14 +99,50 @@ fun ParallaxSettingsHost(
     mainContent: @Composable () -> Unit,
     settingsContent: @Composable () -> Unit
 ) {
-    val underPushFraction by animateFloatAsState(
-        targetValue = if (showSettings) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = if (showSettings) 300 else 380,
-            easing = FastOutSlowInEasing
-        ),
-        label = "SettingsUnderlyingPush"
-    )
+    val underPushAnim = remember { Animatable(if (showSettings) 1f else 0f) }
+    val panelAnim = remember { Animatable(if (showSettings) 1f else 0f) }
+    var mountSettings by remember { mutableStateOf(showSettings) }
+
+    LaunchedEffect(showSettings) {
+        if (showSettings) {
+            mountSettings = true
+            // Permite completar la composición inicial antes de arrancar el deslizamiento en GPU
+            withFrameNanos { }
+            val underJob = launch {
+                underPushAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+                )
+            }
+            val panelJob = launch {
+                panelAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+                )
+            }
+            underJob.join()
+            panelJob.join()
+        } else if (mountSettings) {
+            val panelJob = launch {
+                panelAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+                )
+            }
+            val underJob = launch {
+                underPushAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing)
+                )
+            }
+            panelJob.join()
+            underJob.join()
+            mountSettings = false
+        } else {
+            underPushAnim.snapTo(0f)
+            panelAnim.snapTo(0f)
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -114,35 +150,46 @@ fun ParallaxSettingsHost(
                 .fillMaxSize()
                 .zIndex(0f)
                 .graphicsLayer {
-                    translationX = -size.width * 0.28f * underPushFraction
+                    translationX = -size.width * 0.25f * underPushAnim.value
                 }
         ) {
             mainContent()
-            if (underPushFraction > 0.002f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.35f * underPushFraction))
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visible = showSettings,
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(1f),
-            enter = slideInHorizontally(
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
-            ) { fullWidth -> fullWidth },
-            exit = slideOutHorizontally(
-                animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)
-            ) { fullWidth -> fullWidth }
-        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .shadow(16.dp)
+                    .drawBehind {
+                        val p = underPushAnim.value
+                        if (p > 0.001f) {
+                            drawRect(color = Color.Black, alpha = 0.35f * p)
+                        }
+                    }
+            )
+        }
+
+        if (mountSettings) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(1f)
+                    .graphicsLayer {
+                        translationX = size.width * (1f - panelAnim.value)
+                        clip = false
+                    }
+                    .drawBehind {
+                        val p = panelAnim.value
+                        if (p > 0.001f) {
+                            val shadowW = 14.dp.toPx()
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f * p)),
+                                    startX = -shadowW,
+                                    endX = 0f
+                                ),
+                                topLeft = Offset(-shadowW, 0f),
+                                size = Size(shadowW, size.height)
+                            )
+                        }
+                    }
             ) {
                 settingsContent()
             }

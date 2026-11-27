@@ -219,9 +219,16 @@ fun ToolsTasksScreen(
                 val armedMsg = if (activeMode == ToolsOperationMode.WRITE_TASKS_TAG) {
                     "Acerca una etiqueta NFC para grabar el disparador de tareas"
                 } else null
-                val hasBanner = armedMsg != null || opResult != null
 
                 Column(modifier = Modifier.fillMaxSize()) {
+                    AnimatedToolsOperationBanner(
+                        activeMode = activeMode,
+                        result = opResult,
+                        armedMessage = armedMsg,
+                        onCancelMode = { controller.setOperationMode(ToolsOperationMode.INSPECT) },
+                        onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
+                    )
+
                     LazyColumn(
                         modifier = Modifier
                             .weight(1f)
@@ -229,17 +236,6 @@ fun ToolsTasksScreen(
                         contentPadding = PaddingValues(top = 0.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (hasBanner) {
-                            item {
-                                ToolsOperationBanner(
-                                    activeMode = activeMode,
-                                    result = opResult,
-                                    armedMessage = armedMsg,
-                                    onCancelMode = { controller.setOperationMode(ToolsOperationMode.INSPECT) },
-                                    onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
-                                )
-                            }
-                        }
 
                         // Tarjetas superiores estilo Stitch
                         item {

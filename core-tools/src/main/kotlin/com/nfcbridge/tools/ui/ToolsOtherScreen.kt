@@ -5,8 +5,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,12 +16,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.CleaningServices
@@ -36,14 +42,17 @@ import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -71,6 +80,7 @@ import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsOtherScreen(controller: ToolsController) {
     val context = LocalContext.current
@@ -170,27 +180,26 @@ fun ToolsOtherScreen(controller: ToolsController) {
         else -> null
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (armedMessage != null || opResult != null) {
-            item {
-                ToolsOperationBanner(
-                    activeMode = activeMode,
-                    result = opResult,
-                    armedMessage = armedMessage,
-                    onCancelMode = {
-                        controller.resetCloneTemplate()
-                        controller.setOperationMode(ToolsOperationMode.INSPECT)
-                    },
-                    onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
-                )
-            }
-        }
+    Column(modifier = Modifier.fillMaxSize()) {
+        AnimatedToolsOperationBanner(
+            activeMode = activeMode,
+            result = opResult,
+            armedMessage = armedMessage,
+            onCancelMode = {
+                controller.resetCloneTemplate()
+                controller.setOperationMode(ToolsOperationMode.INSPECT)
+            },
+            onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
+        )
 
-        // 1. Acciones de etiqueta
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // 1. Acciones de etiqueta
         item {
             Text(
                 text = stringResource(R.string.tools_other_section_tag),
@@ -405,6 +414,7 @@ fun ToolsOtherScreen(controller: ToolsController) {
         }
 
         item { Spacer(modifier = Modifier.height(12.dp)) }
+        }
     }
 
     // Doble confirmación para bloqueo permanente
@@ -442,129 +452,224 @@ fun ToolsOtherScreen(controller: ToolsController) {
     }
 
     passwordDialogMode?.let { mode ->
-        AlertDialog(
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = { passwordDialogMode = null },
-            title = {
-                Text(if (mode == ToolsOperationMode.SET_PASSWORD) "Establecer contraseña" else "Eliminar contraseña")
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            sheetState = sheetState,
+            containerColor = NfcTheme.colors.surfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (mode == ToolsOperationMode.SET_PASSWORD) Icons.Default.Key else Icons.Default.KeyOff,
+                            contentDescription = null,
+                            tint = NfcTheme.colors.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = if (mode == ToolsOperationMode.SET_PASSWORD) "Establecer contraseña" else "Eliminar contraseña",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                }
+
+                OutlinedTextField(
+                    value = pwdInput,
+                    onValueChange = { pwdInput = it },
+                    label = { Text("Contraseña (4 caracteres ó 8 hex, ej. 1234)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (mode == ToolsOperationMode.SET_PASSWORD) {
                     OutlinedTextField(
-                        value = pwdInput,
-                        onValueChange = { pwdInput = it },
-                        label = { Text("Contraseña (4 caracteres ó 8 hex, ej. 1234)") },
+                        value = pwdStartPage,
+                        onValueChange = { pwdStartPage = it.filter { c -> c.isDigit() } },
+                        label = { Text("Proteger desde página (ej. 4)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (mode == ToolsOperationMode.SET_PASSWORD) {
-                        OutlinedTextField(
-                            value = pwdStartPage,
-                            onValueChange = { pwdStartPage = it.filter { c -> c.isDigit() } },
-                            label = { Text("Proteger desde página (ej. 4)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (controller.parsePassword4Bytes(pwdInput) == null) {
-                        Toast.makeText(context, "Ingresa exactamente 4 caracteres u 8 dígitos hex", Toast.LENGTH_SHORT).show()
-                    } else {
-                        controller.preparePasswordParams(
-                            PendingPasswordParams(
-                                pwdHexOrAscii = pwdInput,
-                                protectFromPage = pwdStartPage.toIntOrNull() ?: 4
-                            )
-                        )
-                        controller.setOperationMode(mode)
-                        passwordDialogMode = null
-                    }
-                }) { Text("Armar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { passwordDialogMode = null }) { Text("Cancelar") }
-            }
-        )
-    }
 
-    if (showPcSyncDialog) {
-        val isPcConnected = bridgeConnState is ConnectionState.Connected
-        AlertDialog(
-            onDismissRequest = { showPcSyncDialog = false },
-            title = { Text(stringResource(ToolsR.string.tools_other_pc_sync_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = if (isPcConnected) {
-                            "Enlace PC conectado. Puedes enviar perfiles NDEF o dumps .bin directo a NFC Bridge Tools en Windows."
-                        } else {
-                            "Sync con PC no está conectado ahora mismo. Activa Sync en el encabezado superior para transferir en vivo, o intercambia por archivo JSON."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NfcTheme.colors.textMuted
-                    )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { passwordDialogMode = null },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Cancelar")
+                    }
                     Button(
                         onClick = {
-                            if (controller.syncProfilesToPc()) {
-                                Toast.makeText(context, "${profiles.size} perfil(es) enviados a PC", Toast.LENGTH_SHORT).show()
-                                showPcSyncDialog = false
+                            if (controller.parsePassword4Bytes(pwdInput) == null) {
+                                Toast.makeText(context, "Ingresa exactamente 4 caracteres u 8 dígitos hex", Toast.LENGTH_SHORT).show()
                             } else {
-                                Toast.makeText(context, "Conecta Sync con tu PC primero", Toast.LENGTH_SHORT).show()
+                                controller.preparePasswordParams(
+                                    PendingPasswordParams(
+                                        pwdHexOrAscii = pwdInput,
+                                        protectFromPage = pwdStartPage.toIntOrNull() ?: 4
+                                    )
+                                )
+                                controller.setOperationMode(mode)
+                                passwordDialogMode = null
                             }
                         },
-                        enabled = isPcConnected && profiles.isNotEmpty(),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = NfcTheme.colors.accent,
                             contentColor = NfcTheme.colors.onAccent
                         )
                     ) {
-                        Text("Enviar perfiles a PC (${profiles.size})")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            if (controller.syncLastDumpToPc()) {
-                                Toast.makeText(context, "Dump .bin enviado a PC", Toast.LENGTH_SHORT).show()
-                                showPcSyncDialog = false
-                            } else {
-                                Toast.makeText(context, "Conecta Sync con PC y lee un dump .bin primero", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        enabled = isPcConnected && lastDump?.success == true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("Enviar último dump (.bin) a PC")
-                    }
-                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { exportSyncProfilesLauncher.launch("nfc_bridge_profiles.json") },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Exportar JSON", maxLines = 1)
-                        }
-                        OutlinedButton(
-                            onClick = { importSyncProfilesLauncher.launch(arrayOf("application/json", "*/*")) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Importar JSON", maxLines = 1)
-                        }
+                        Text("Armar", fontWeight = FontWeight.SemiBold)
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showPcSyncDialog = false }) { Text("Cerrar") }
+                Spacer(modifier = Modifier.height(16.dp))
             }
-        )
+        }
+    }
+
+    if (showPcSyncDialog) {
+        val isPcConnected = bridgeConnState is ConnectionState.Connected
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showPcSyncDialog = false },
+            sheetState = sheetState,
+            containerColor = NfcTheme.colors.surfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Sync,
+                            contentDescription = null,
+                            tint = NfcTheme.colors.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = stringResource(ToolsR.string.tools_other_pc_sync_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                }
+
+                Text(
+                    text = if (isPcConnected) {
+                        "Enlace PC conectado. Puedes enviar perfiles NDEF o dumps .bin directo a NFC Bridge Tools en Windows."
+                    } else {
+                        "Sync con PC no está conectado ahora mismo. Activa Sync en el encabezado superior para transferir en vivo, o intercambia por archivo JSON."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NfcTheme.colors.textMuted
+                )
+                Button(
+                    onClick = {
+                        if (controller.syncProfilesToPc()) {
+                            Toast.makeText(context, "${profiles.size} perfil(es) enviados a PC", Toast.LENGTH_SHORT).show()
+                            showPcSyncDialog = false
+                        } else {
+                            Toast.makeText(context, "Conecta Sync con tu PC primero", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    enabled = isPcConnected && profiles.isNotEmpty(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NfcTheme.colors.accent,
+                        contentColor = NfcTheme.colors.onAccent
+                    )
+                ) {
+                    Text("Enviar perfiles a PC (${profiles.size})", fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    onClick = {
+                        if (controller.syncLastDumpToPc()) {
+                            Toast.makeText(context, "Dump .bin enviado a PC", Toast.LENGTH_SHORT).show()
+                            showPcSyncDialog = false
+                        } else {
+                            Toast.makeText(context, "Conecta Sync con PC y lee un dump .bin primero", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    enabled = isPcConnected && lastDump?.success == true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Enviar último dump (.bin) a PC")
+                }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { exportSyncProfilesLauncher.launch("nfc_bridge_profiles.json") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Exportar JSON", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = { importSyncProfilesLauncher.launch(arrayOf("application/json", "*/*")) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Importar JSON", maxLines = 1)
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
     }
 }
 

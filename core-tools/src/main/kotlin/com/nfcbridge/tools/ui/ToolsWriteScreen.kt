@@ -4,6 +4,12 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,6 +62,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -178,13 +186,43 @@ fun ToolsWriteScreen(controller: ToolsController) {
         )
         else -> null
     }
-    val hasBanner = armedMsg != null || opResult != null
     val listState = rememberLazyListState()
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var draggingOffsetY by remember { mutableFloatStateOf(0f) }
     val latestRecords by rememberUpdatedState(records)
 
     Column(modifier = Modifier.fillMaxSize()) {
+        AnimatedToolsOperationBanner(
+            activeMode = activeMode,
+            result = opResult,
+            armedMessage = armedMsg,
+            onCancelMode = { controller.setOperationMode(ToolsOperationMode.INSPECT) },
+            onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
+        )
+
+        AnimatedVisibility(
+            visible = hceEnabled,
+            enter = fadeIn(tween(220)) + expandVertically(tween(240)),
+            exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                ToolsCard(borderColor = NfcTheme.colors.accent.copy(alpha = 0.5f)) {
+                    Text(
+                        text = stringResource(R.string.tools_write_hce_active, hceBytes.size, hceServed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                    OutlinedButton(
+                        onClick = { NfcBridgeHceRepository.stopEmulation() },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(text = stringResource(R.string.tools_write_hce_stop))
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -193,36 +231,6 @@ fun ToolsWriteScreen(controller: ToolsController) {
             contentPadding = PaddingValues(top = 0.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (hasBanner) {
-                item {
-                    ToolsOperationBanner(
-                        activeMode = activeMode,
-                        result = opResult,
-                        armedMessage = armedMsg,
-                        onCancelMode = { controller.setOperationMode(ToolsOperationMode.INSPECT) },
-                        onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
-                    )
-                }
-            }
-
-            if (hceEnabled) {
-                item {
-                    ToolsCard(borderColor = NfcTheme.colors.accent.copy(alpha = 0.5f)) {
-                        Text(
-                            text = stringResource(R.string.tools_write_hce_active, hceBytes.size, hceServed),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NfcTheme.colors.textPrimary
-                        )
-                        OutlinedButton(
-                            onClick = { NfcBridgeHceRepository.stopEmulation() },
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(text = stringResource(R.string.tools_write_hce_stop))
-                        }
-                    }
-                }
-            }
-
             // Tarjetas superiores estilo Stitch (máximo 2 líneas por opción)
             item {
                 ToolsStitchActionCard(
@@ -361,24 +369,24 @@ fun ToolsWriteScreen(controller: ToolsController) {
                                                 val lastInfo = lastKey?.let { lk -> visible.firstOrNull { it.key == lk } }
                                                 val maxY = when {
                                                     cur == list.lastIndex -> 0f
-                                                    lastInfo != null -> (lastInfo.offset - curInfo.offset).toFloat().coerceAtLeast(0f)
+                                                    lastInfo != null -> ((lastInfo.offset + lastInfo.size) - (curInfo.offset + curInfo.size)).toFloat().coerceAtLeast(0f)
                                                     else -> Float.POSITIVE_INFINITY
                                                 }
 
                                                 draggingOffsetY = (draggingOffsetY + dragAmount.y).coerceIn(minY, maxY)
-                                                val curCenterY = curInfo.offset + curInfo.size / 2f + draggingOffsetY
+                                                val curTopY = curInfo.offset + draggingOffsetY
+                                                val curBottomY = curInfo.offset + curInfo.size + draggingOffsetY
 
                                                 if (cur > 0) {
                                                     val prevSpec = list[cur - 1]
                                                     val prevKey = prevSpec.id.ifBlank { "${cur - 1}_${prevSpec.type}" }
                                                     val prevInfo = visible.firstOrNull { it.key == prevKey }
-                                                    if (prevInfo != null && curCenterY < prevInfo.offset + prevInfo.size / 2f) {
+                                                    if (prevInfo != null && prevInfo.offset < curInfo.offset && curTopY <= prevInfo.offset + prevInfo.size * 0.55f) {
                                                         val mutable = list.toMutableList()
                                                         val moved = mutable.removeAt(cur)
                                                         mutable.add(cur - 1, moved)
                                                         controller.updateWriteRecords(mutable)
-                                                        draggingOffsetY = (draggingOffsetY + (curInfo.offset - prevInfo.offset))
-                                                            .coerceAtLeast(if (cur - 1 == 0) 0f else Float.NEGATIVE_INFINITY)
+                                                        draggingOffsetY += (curInfo.offset - prevInfo.offset)
                                                         return@detectDragGestures
                                                     }
                                                 }
@@ -387,13 +395,12 @@ fun ToolsWriteScreen(controller: ToolsController) {
                                                     val nextSpec = list[cur + 1]
                                                     val nextKey = nextSpec.id.ifBlank { "${cur + 1}_${nextSpec.type}" }
                                                     val nextInfo = visible.firstOrNull { it.key == nextKey }
-                                                    if (nextInfo != null && curCenterY > nextInfo.offset + nextInfo.size / 2f) {
+                                                    if (nextInfo != null && nextInfo.offset > curInfo.offset && curBottomY >= nextInfo.offset + nextInfo.size * 0.45f) {
                                                         val mutable = list.toMutableList()
                                                         val moved = mutable.removeAt(cur)
                                                         mutable.add(cur + 1, moved)
                                                         controller.updateWriteRecords(mutable)
-                                                        draggingOffsetY = (draggingOffsetY - (nextInfo.offset - curInfo.offset))
-                                                            .coerceAtMost(if (cur + 1 == list.lastIndex) 0f else Float.POSITIVE_INFINITY)
+                                                        draggingOffsetY -= ((nextInfo.offset + nextInfo.size) - (curInfo.offset + curInfo.size))
                                                     }
                                                 }
                                             }
@@ -711,11 +718,46 @@ fun ToolsWriteScreen(controller: ToolsController) {
     }
 
     if (showSaveProfileDialog) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         var profileName by remember { mutableStateOf("") }
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { showSaveProfileDialog = false },
-            title = { Text("Guardar perfil") },
-            text = {
+            sheetState = sheetState,
+            containerColor = NfcTheme.colors.surfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BookmarkAdd,
+                            contentDescription = null,
+                            tint = NfcTheme.colors.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = "Guardar perfil",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                }
+
                 OutlinedTextField(
                     value = profileName,
                     onValueChange = { profileName = it },
@@ -723,65 +765,125 @@ fun ToolsWriteScreen(controller: ToolsController) {
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    controller.profilesRepository.saveProfile(profileName, records)
-                    showSaveProfileDialog = false
-                    Toast.makeText(context, "Perfil guardado", Toast.LENGTH_SHORT).show()
-                }) { Text("Guardar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSaveProfileDialog = false }) { Text("Cancelar") }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { showSaveProfileDialog = false },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Cancelar")
+                    }
+                    Button(
+                        onClick = {
+                            controller.profilesRepository.saveProfile(profileName, records)
+                            showSaveProfileDialog = false
+                            Toast.makeText(context, "Perfil guardado", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NfcTheme.colors.accent,
+                            contentColor = NfcTheme.colors.onAccent
+                        )
+                    ) {
+                        Text("Guardar", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
             }
-        )
+        }
     }
 
     if (showProfilesDialog) {
-        AlertDialog(
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = { showProfilesDialog = false },
-            title = { Text("Perfiles guardados") },
-            text = {
-                if (profiles.isEmpty()) {
-                    Text("No tienes perfiles guardados todavía.")
-                } else {
-                    Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+            sheetState = sheetState,
+            containerColor = NfcTheme.colors.surfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        profiles.forEach { prof: TagProfile ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        controller.updateWriteRecords(prof.records)
-                                        showProfilesDialog = false
-                                    }
+                        Icon(
+                            imageVector = Icons.Default.FolderOpen,
+                            contentDescription = null,
+                            tint = NfcTheme.colors.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = "Perfiles guardados",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                }
+
+                if (profiles.isEmpty()) {
+                    Text(
+                        text = "No tienes perfiles guardados todavía.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NfcTheme.colors.textMuted,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    profiles.forEach { prof: TagProfile ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = NfcTheme.colors.surfaceElevated,
+                            border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    controller.updateWriteRecords(prof.records)
+                                    showProfilesDialog = false
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(prof.name, fontWeight = FontWeight.SemiBold)
-                                        Text("${prof.records.size} registro(s)", style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    IconButton(onClick = { controller.profilesRepository.deleteProfile(prof.id) }) {
-                                        Icon(Icons.Default.DeleteOutline, contentDescription = null)
-                                    }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(prof.name, fontWeight = FontWeight.SemiBold, color = NfcTheme.colors.textPrimary)
+                                    Text("${prof.records.size} registro(s)", style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                                }
+                                IconButton(onClick = { controller.profilesRepository.deleteProfile(prof.id) }) {
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted)
                                 }
                             }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showProfilesDialog = false }) { Text("Cerrar") }
+                Spacer(modifier = Modifier.height(16.dp))
             }
-        )
+        }
     }
 }
 

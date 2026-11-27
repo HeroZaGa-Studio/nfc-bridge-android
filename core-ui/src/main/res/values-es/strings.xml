@@ -492,7 +492,7 @@
     <string name="tools_sync_banner_sleep">Reposo</string>
     <string name="tools_sync_banner_off">Apagar</string>
     <string name="tools_sync_off_banner_title">Modo Sync apagado</string>
-    <string name="tools_sync_off_banner_desc">La antena NFC está libre para Leer, Escribir, Otros y Tareas.</string>
+    <string name="tools_sync_off_banner_desc">Antena NFC libre para Tools</string>
     <string name="tools_sync_off_banner_enable">Activar Sync</string>
 
     <!-- Suite Tools: Leer / Escribir / Otro / HCE -->
