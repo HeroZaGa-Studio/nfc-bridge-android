@@ -180,11 +180,14 @@ class SettingsRepository(private val context: Context) {
             AppThemeMode.SYSTEM
         }
 
-        val accentHex = prefs.getString("accent_hex", "#3B82F6") ?: "#3B82F6"
+        val isToolsApp = context.applicationContext.packageName.contains("tools", ignoreCase = true)
+        val defaultAccentHex = if (isToolsApp) "#EF4444" else "#3B82F6"
+        val defaultAccentColor = if (isToolsApp) Color(0xFFEF4444) else Color(0xFF3B82F6)
+        val accentHex = prefs.getString("accent_hex", defaultAccentHex) ?: defaultAccentHex
         val accentColor = try {
             Color(android.graphics.Color.parseColor(accentHex))
         } catch (_: Exception) {
-            Color(0xFF3B82F6)
+            defaultAccentColor
         }
 
         val detectedModel = detectDeviceModel()
@@ -206,7 +209,7 @@ class SettingsRepository(private val context: Context) {
         val deviceModel = detectedModel
 
         val recentRaw = prefs.getString("recent_colors", null)
-        val defaultRecent = listOf("#06B6D4", "#10B981", "#8B5CF6", "#EC4899", "#F59E0B")
+        val defaultRecent = listOf("#EF4444", "#10B981", "#8B5CF6", "#EC4899", "#F59E0B")
         val recentColors = if (!recentRaw.isNullOrBlank()) {
             recentRaw.split(",").filter { it.isNotBlank() }
         } else {

@@ -55,12 +55,11 @@ import com.nfcbridge.ui.theme.NfcTheme
 
 private val presetColors = listOf(
     Color(0xFF3B82F6) to "#3B82F6", // Azul eléctrico
-    Color(0xFF06B6D4) to "#06B6D4", // Cian
+    Color(0xFFEF4444) to "#EF4444", // Rojo coral
     Color(0xFF10B981) to "#10B981", // Esmeralda
     Color(0xFF8B5CF6) to "#8B5CF6", // Violeta
     Color(0xFFEC4899) to "#EC4899", // Rosa
-    Color(0xFFF59E0B) to "#F59E0B", // Ámbar
-    Color(0xFFEF4444) to "#EF4444"  // Coral
+    Color(0xFFF59E0B) to "#F59E0B"  // Ámbar
 )
 
 @Composable
@@ -341,6 +340,7 @@ fun AppearanceSettingsView(
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
+                                Spacer(modifier = Modifier.size(44.dp))
                             }
                         }
                     }
