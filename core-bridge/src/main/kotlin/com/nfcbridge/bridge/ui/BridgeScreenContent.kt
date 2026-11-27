@@ -553,6 +553,17 @@ fun BridgeScreenContent(
                     // Estado con PC vinculada (Conectada, Pausada o Desconectada)
                     Spacer(modifier = Modifier.height(16.dp))
 
+                    val pauseReasonText = if (ledState == LedState.PAUSED) {
+                        when (pauseReason) {
+                            PauseReason.MINIMIZED -> stringResource(R.string.notification_state_paused_minimized)
+                            PauseReason.SCREEN_LOCKED -> stringResource(R.string.notification_state_paused_locked)
+                            PauseReason.NFC_DISABLED -> stringResource(R.string.notification_state_paused_nfc)
+                            PauseReason.MANUAL, PauseReason.NONE -> stringResource(R.string.notification_state_paused)
+                        }
+                    } else {
+                        null
+                    }
+
                     BridgePcCard(
                         pcName = activeProfile?.name,
                         pcId = activeProfile?.id,
@@ -566,6 +577,7 @@ fun BridgeScreenContent(
                         },
                         latencyMs = liveLatencyMs,
                         ledState = ledState,
+                        pauseReasonText = pauseReasonText,
                         isUsbPrioritized = isUsbPrioritized,
                         onPairClick = { showPairingSheet = true },
                         onOpenComputersSheet = { showComputersSheet = true }

@@ -8,8 +8,6 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
-import android.nfc.NfcAdapter
-import android.nfc.Tag
 import android.os.Build
 import android.view.Window
 import com.nfcbridge.bridge.service.BridgeForegroundService
@@ -136,32 +134,6 @@ object BridgeActivitySupport {
                             engine.connectUsbAoa(context, accessory)
                         }
                     }
-                }
-            }
-        }
-    }
-
-    fun handleNfcIntent(intent: Intent?, engine: BridgeEngine) {
-        if (intent == null) return
-        val hasProfile = engine.profileRepository.activeProfile.value != null
-        val isConnected = engine.ledStatus.value == LedStatus.GREEN
-        val isPaused = engine.isPaused.value
-        if (!hasProfile || !isConnected || isPaused) return
-
-        val action = intent.action
-        if (action == NfcAdapter.ACTION_TECH_DISCOVERED ||
-            action == NfcAdapter.ACTION_TAG_DISCOVERED ||
-            action == NfcAdapter.ACTION_NDEF_DISCOVERED
-        ) {
-            val tag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(NfcAdapter.EXTRA_TAG, Tag::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(NfcAdapter.EXTRA_TAG)
-            }
-            if (tag != null) {
-                engine.scope.launch {
-                    engine.nfcManager.onTagDiscovered(tag)
                 }
             }
         }

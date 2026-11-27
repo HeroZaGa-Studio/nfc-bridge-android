@@ -117,7 +117,6 @@ class MainActivity : ComponentActivity() {
         if (BridgeActivitySupport.consumeOpenSleepModeExtra(intent)) {
             pendingOpenSleepMode = true
         }
-        BridgeActivitySupport.handleNfcIntent(intent, bridgeEngine)
         BridgeActivitySupport.handleUsbAccessoryIntent(
             this,
             intent,
@@ -233,7 +232,6 @@ class MainActivity : ComponentActivity() {
         if (BridgeActivitySupport.consumeOpenSleepModeExtra(intent)) {
             pendingOpenSleepMode = true
         }
-        BridgeActivitySupport.handleNfcIntent(intent, bridgeEngine)
         BridgeActivitySupport.handleUsbAccessoryIntent(
             this,
             intent,
@@ -267,7 +265,6 @@ class MainActivity : ComponentActivity() {
             addAction(Intent.ACTION_POWER_DISCONNECTED)
         }
         registerReceiver(usbReceiver, usbFilter)
-        BridgeActivitySupport.handleNfcIntent(intent, bridgeEngine)
     }
 
     override fun onPause() {

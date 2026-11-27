@@ -40,6 +40,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
@@ -113,6 +114,7 @@ fun BridgePcCard(
     transportDesc: String? = null,
     latencyMs: Long? = null,
     ledState: LedState = LedState.CONNECTED,
+    pauseReasonText: String? = null,
     isUsbPrioritized: Boolean = false,
     onPairClick: () -> Unit,
     onOpenComputersSheet: (() -> Unit)? = null,
@@ -182,47 +184,58 @@ fun BridgePcCard(
                             )
                         }
 
-                        // Línea 2: ID + Píldora del método de vinculación / transporte
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (!pcId.isNullOrBlank()) {
-                                Text(
-                                    text = "ID: $pcId",
-                                    style = MonoSmall,
-                                    color = NfcTheme.colors.textMuted
-                                )
-                            }
-
-                            if (isUsbPrioritized) {
-                                Surface(
-                                    color = NfcTheme.colors.accent,
-                                    shape = RoundedCornerShape(9999.dp)
-                                ) {
+                        // Línea 2: Motivo de pausa (en ámbar) o ID + Píldora del método de vinculación
+                        if (ledState == LedState.PAUSED && !pauseReasonText.isNullOrBlank()) {
+                            Text(
+                                text = pauseReasonText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AmberPause,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (!pcId.isNullOrBlank()) {
                                     Text(
-                                        text = stringResource(R.string.transport_badge_usb),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = NfcTheme.colors.onAccent,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp
+                                        text = "ID: $pcId",
+                                        style = MonoSmall,
+                                        color = NfcTheme.colors.textMuted
                                     )
                                 }
-                            } else if (!transportDesc.isNullOrBlank()) {
-                                Surface(
-                                    color = NfcTheme.colors.accent.copy(alpha = 0.12f),
-                                    shape = RoundedCornerShape(9999.dp),
-                                    border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.35f))
-                                ) {
-                                    Text(
-                                        text = transportDesc,
-                                        style = MaterialTheme.typography.labelSmall,
+
+                                if (isUsbPrioritized) {
+                                    Surface(
                                         color = NfcTheme.colors.accent,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 11.sp
-                                    )
+                                        shape = RoundedCornerShape(9999.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.transport_badge_usb),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = NfcTheme.colors.onAccent,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                } else if (!transportDesc.isNullOrBlank()) {
+                                    Surface(
+                                        color = NfcTheme.colors.accent.copy(alpha = 0.12f),
+                                        shape = RoundedCornerShape(9999.dp),
+                                        border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.35f))
+                                    ) {
+                                        Text(
+                                            text = transportDesc,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = NfcTheme.colors.accent,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 11.sp
+                                        )
+                                    }
                                 }
                             }
                         }
