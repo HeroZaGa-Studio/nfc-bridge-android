@@ -18,6 +18,8 @@ import com.nfcbridge.bridge.transport.WifiDirectBridgeTransport
 import com.nfcbridge.protocol.codec.FrameCodec
 import com.nfcbridge.protocol.model.MessageType
 import com.nfcbridge.protocol.model.NfcBridgeFrame
+import com.nfcbridge.protocol.model.SyncDataCodec
+import com.nfcbridge.protocol.model.SyncDataPacket
 import com.nfcbridge.protocol.model.TransceiveStatus
 import com.nfcbridge.ui.components.LedState
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -584,6 +586,24 @@ class BridgeEngine(
                 )
             )
         }
+    }
+
+    /**
+     * Envía un paquete [SyncDataPacket] (`MessageType.SYNC_DATA`, 0x50) hacia
+     * `NFC Bridge Tools` Desktop cuando Sync está conectado a una PC.
+     */
+    fun sendSyncDataPacket(packet: SyncDataPacket): Boolean {
+        if (transport.connectionState.value !is ConnectionState.Connected) return false
+        scope.launch {
+            transport.sendFrame(
+                NfcBridgeFrame(
+                    type = MessageType.SYNC_DATA,
+                    sequenceId = nextSeq(),
+                    payload = SyncDataCodec.encode(packet)
+                )
+            )
+        }
+        return true
     }
 
     /**

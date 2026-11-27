@@ -220,7 +220,7 @@
     <string name="nav_tab_sync">Sync</string>
     <string name="nav_tab_read">Leer</string>
     <string name="nav_tab_write">Escribir</string>
-    <string name="nav_tab_other">Otro</string>
+    <string name="nav_tab_other">Otros</string>
     <string name="nav_tab_tasks">Tareas</string>
 
     <!-- Pestaña Leer -->
@@ -500,7 +500,6 @@
     <string name="tools_read_wait_desc">Compatible con NTAG213/215/216, MIFARE Ultralight/Classic/DESFire, ISO-DEP, FeliCa e ISO 15693.</string>
     <string name="tools_read_sync_warning">Apaga Sync arriba para leer etiquetas directamente en Tools.</string>
     <string name="tools_read_history_title">Historial de lecturas recientes</string>
-    <string name="tools_read_history_empty">Aún no hay lecturas registradas.</string>
     <string name="tools_read_clear_history">Limpiar</string>
     <string name="tools_read_copy_records_to_write">Editar en Escribir</string>
     <string name="tools_chip_label">Tipo de chip</string>

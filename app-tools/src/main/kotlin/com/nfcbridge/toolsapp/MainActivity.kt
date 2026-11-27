@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
         BridgeActivitySupport.handleDeepLinkIntent(intent, bridgeEngine)
 
         setContent {
-            var selectedTabIndex by rememberSaveable { mutableIntStateOf(ToolsTab.SYNC.ordinal) }
+            var selectedTabIndex by rememberSaveable { mutableIntStateOf(ToolsTab.READ.ordinal) }
             var showSettings by rememberSaveable { mutableStateOf(false) }
 
             val settingsState by settingsRepository.settingsState.collectAsState()

@@ -219,7 +219,7 @@
     <string name="nav_tab_sync">Sync</string>
     <string name="nav_tab_read">Read</string>
     <string name="nav_tab_write">Write</string>
-    <string name="nav_tab_other">Other</string>
+    <string name="nav_tab_other">Others</string>
     <string name="nav_tab_tasks">Tasks</string>
 
     <string name="read_waiting_title">Ready to Read</string>
@@ -495,7 +495,6 @@
     <string name="tools_read_wait_desc">Compatible with NTAG213/215/216, MIFARE Ultralight/Classic/DESFire, ISO-DEP, FeliCa and ISO 15693.</string>
     <string name="tools_read_sync_warning">Turn Sync OFF at the top to read tags directly in Tools.</string>
     <string name="tools_read_history_title">Recent scan history</string>
-    <string name="tools_read_history_empty">No scans recorded yet.</string>
     <string name="tools_read_clear_history">Clear</string>
     <string name="tools_read_copy_records_to_write">Copy to Write</string>
     <string name="tools_chip_label">Chip type</string>

@@ -8,4 +8,17 @@
     <string name="tools_tasks_run_now">Probar</string>
     <string name="tools_pro_settings_title">Herramientas Pro y Bóveda</string>
     <string name="tools_pro_settings_subtitle">Historial, verificación post-escritura, bóveda cifrada y respaldos</string>
+    <string name="tools_read_tag_type_label">Tipo de etiqueta</string>
+    <string name="tools_write_add_subtitle">Texto, URL, Wi-Fi, Bluetooth y más</string>
+    <string name="tools_write_more_subtitle">Perfiles, CSV, importar tag y HCE</string>
+    <string name="tools_write_records_header">Registros a escribir (%1$d)</string>
+    <string name="tools_write_est_capacity">Capacidad estimada</string>
+    <string name="tools_other_pc_sync_section">Sincronización con PC</string>
+    <string name="tools_other_pc_sync_title">Sincronizar con NFC Bridge Tools (PC)</string>
+    <string name="tools_other_pc_sync_desc">Intercambia perfiles, bóveda y respaldos con Windows</string>
+    <string name="tools_tasks_add_title">Agregar una tarea</string>
+    <string name="tools_tasks_add_subtitle">Redes, sonido, apps, webhooks y Puente PC</string>
+    <string name="tools_tasks_more_subtitle">Activar ejecución, historial y perfiles</string>
+    <string name="tools_tasks_seq_header">Secuencia de tareas (%1$d)</string>
+    <string name="tools_tasks_write_tag">Grabar tareas en etiqueta</string>
 </resources>

@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,11 +30,13 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.KeyOff
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -56,7 +59,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nfcbridge.bridge.transport.ConnectionState
 import com.nfcbridge.tools.PendingPasswordParams
+import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ToolsOperationMode
 import com.nfcbridge.tools.ndef.NdefCodec
@@ -75,12 +80,44 @@ fun ToolsOtherScreen(controller: ToolsController) {
     val cloneTemplate by controller.cloneTemplateRecords.collectAsState()
     val cloneCount by controller.cloneCount.collectAsState()
     val rawHistory by controller.rawConsoleHistory.collectAsState()
+    val profiles by controller.profilesRepository.profiles.collectAsState()
+    val bridgeConnState by controller.bridgeConnectionState.collectAsState()
 
     var lockStep by remember { mutableStateOf(0) } // 1 = primer aviso, 2 = confirmación final
     var passwordDialogMode by remember { mutableStateOf<ToolsOperationMode?>(null) }
     var pwdInput by remember { mutableStateOf("") }
     var pwdStartPage by remember { mutableStateOf("4") }
     var rawCmdInput by remember { mutableStateOf("30 00") }
+    var showPcSyncDialog by remember { mutableStateOf(false) }
+
+    val exportSyncProfilesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(controller.profilesRepository.exportProfilesJson().toByteArray())
+                }
+                Toast.makeText(context, "Perfiles exportados para PC", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Error exportando: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val importSyncProfilesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                val count = controller.profilesRepository.importProfilesJson(raw)
+                Toast.makeText(context, "$count perfil(es) importado(s)", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Error importando: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     val saveBinLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -135,19 +172,22 @@ fun ToolsOtherScreen(controller: ToolsController) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 14.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            ToolsOperationBanner(
-                activeMode = activeMode,
-                result = opResult,
-                armedMessage = armedMessage,
-                onCancelMode = {
-                    controller.resetCloneTemplate()
-                    controller.setOperationMode(ToolsOperationMode.INSPECT)
-                },
-                onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
-            )
+        if (armedMessage != null || opResult != null) {
+            item {
+                ToolsOperationBanner(
+                    activeMode = activeMode,
+                    result = opResult,
+                    armedMessage = armedMessage,
+                    onCancelMode = {
+                        controller.resetCloneTemplate()
+                        controller.setOperationMode(ToolsOperationMode.INSPECT)
+                    },
+                    onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
+                )
+            }
         }
 
         // 1. Acciones de etiqueta
@@ -165,16 +205,20 @@ fun ToolsOtherScreen(controller: ToolsController) {
                     controller.resetCloneTemplate()
                     controller.setOperationMode(ToolsOperationMode.CLONE_ONCE)
                 }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 OtherActionRow(Icons.Default.AllInclusive, "Copiar indefinidamente", "Clona el mismo contenido en múltiples tags seguidos") {
                     controller.resetCloneTemplate()
                     controller.setOperationMode(ToolsOperationMode.CLONE_LOOP)
                 }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 OtherActionRow(Icons.Default.DeleteSweep, "Borrar etiqueta", "Escribe un registro NDEF vacío verificando tras grabar") {
                     controller.setOperationMode(ToolsOperationMode.WIPE)
                 }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 OtherActionRow(Icons.Default.CleaningServices, "Formatear memoria", "Reinicia formato NDEF / TLV de fábrica") {
                     controller.setOperationMode(ToolsOperationMode.FORMAT)
                 }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 OtherActionRow(
                     icon = Icons.Default.Lock,
                     title = "Bloquear etiqueta (Solo lectura)",
@@ -200,11 +244,13 @@ fun ToolsOtherScreen(controller: ToolsController) {
                 OtherActionRow(Icons.Default.Memory, "Leer la memoria (Hex + ASCII)", "Inspecciona página por página y prepara dump .bin") {
                     controller.setOperationMode(ToolsOperationMode.DUMP_READ)
                 }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 OtherActionRow(Icons.Default.UploadFile, "Escribir Dump (.bin)", "Selecciona un archivo .bin y grábalo con verificación") {
                     loadBinLauncher.launch(arrayOf("application/octet-stream", "*/*"))
                 }
                 val dump = lastDump
                 if (dump != null && dump.success && dump.rawDump.isNotEmpty()) {
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     OutlinedButton(
                         onClick = {
                             val fname = "${dump.chipFamily.name.lowercase()}_${dump.uidHex}.bin"
@@ -269,9 +315,31 @@ fun ToolsOtherScreen(controller: ToolsController) {
                     pwdStartPage = "4"
                     passwordDialogMode = ToolsOperationMode.SET_PASSWORD
                 }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 OtherActionRow(Icons.Default.KeyOff, "Eliminar contraseña (NTAG21x)", "Autentica con PWD_AUTH y libera páginas") {
                     pwdInput = ""
                     passwordDialogMode = ToolsOperationMode.REMOVE_PASSWORD
+                }
+            }
+        }
+
+        // 4. Sincronización con PC (Puente Desktop)
+        item {
+            Text(
+                text = stringResource(ToolsR.string.tools_other_pc_sync_section),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = NfcTheme.colors.textPrimary
+            )
+        }
+        item {
+            ToolsCard {
+                OtherActionRow(
+                    icon = Icons.Default.Sync,
+                    title = stringResource(ToolsR.string.tools_other_pc_sync_title),
+                    subtitle = stringResource(ToolsR.string.tools_other_pc_sync_desc)
+                ) {
+                    showPcSyncDialog = true
                 }
             }
         }
@@ -417,6 +485,84 @@ fun ToolsOtherScreen(controller: ToolsController) {
             },
             dismissButton = {
                 TextButton(onClick = { passwordDialogMode = null }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    if (showPcSyncDialog) {
+        val isPcConnected = bridgeConnState is ConnectionState.Connected
+        AlertDialog(
+            onDismissRequest = { showPcSyncDialog = false },
+            title = { Text(stringResource(ToolsR.string.tools_other_pc_sync_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (isPcConnected) {
+                            "Enlace PC conectado. Puedes enviar perfiles NDEF o dumps .bin directo a NFC Bridge Tools en Windows."
+                        } else {
+                            "Sync con PC no está conectado ahora mismo. Activa Sync en el encabezado superior para transferir en vivo, o intercambia por archivo JSON."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NfcTheme.colors.textMuted
+                    )
+                    Button(
+                        onClick = {
+                            if (controller.syncProfilesToPc()) {
+                                Toast.makeText(context, "${profiles.size} perfil(es) enviados a PC", Toast.LENGTH_SHORT).show()
+                                showPcSyncDialog = false
+                            } else {
+                                Toast.makeText(context, "Conecta Sync con tu PC primero", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        enabled = isPcConnected && profiles.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NfcTheme.colors.accent,
+                            contentColor = NfcTheme.colors.onAccent
+                        )
+                    ) {
+                        Text("Enviar perfiles a PC (${profiles.size})")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (controller.syncLastDumpToPc()) {
+                                Toast.makeText(context, "Dump .bin enviado a PC", Toast.LENGTH_SHORT).show()
+                                showPcSyncDialog = false
+                            } else {
+                                Toast.makeText(context, "Conecta Sync con PC y lee un dump .bin primero", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        enabled = isPcConnected && lastDump?.success == true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Enviar último dump (.bin) a PC")
+                    }
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { exportSyncProfilesLauncher.launch("nfc_bridge_profiles.json") },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Exportar JSON", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { importSyncProfilesLauncher.launch(arrayOf("application/json", "*/*")) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Importar JSON", maxLines = 1)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPcSyncDialog = false }) { Text("Cerrar") }
             }
         )
     }

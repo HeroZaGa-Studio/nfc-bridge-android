@@ -195,7 +195,7 @@ fun ToolsProSettingsView(
                 Column {
                     SettingsSwitchRow(
                         title = "Guardar claves automáticamente",
-                        description = "Al proteger un tag NTAG21x en la pestaña Otro, cifra su UID y clave con Android Keystore",
+                        description = "Al proteger un tag NTAG21x en la pestaña Otros, cifra su UID y clave con Android Keystore",
                         checked = autoSaveVault,
                         onCheckedChange = { controller.setAutoSaveToVault(it) }
                     )

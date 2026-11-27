@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,7 +38,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.TagMemoryProtection
@@ -84,6 +85,7 @@ fun ToolsReadScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 14.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (isSyncEnabled) {
@@ -224,57 +226,49 @@ fun ToolsReadScreen(
             }
         }
 
-        // Historial reciente
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        // Historial reciente (oculto si aún está vacío)
+        if (history.isNotEmpty()) {
+            item {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.History,
-                        contentDescription = null,
-                        tint = NfcTheme.colors.textMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.tools_read_history_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = NfcTheme.colors.textPrimary
-                    )
-                }
-                if (history.isNotEmpty()) {
-                    TextButton(onClick = {
-                        selectedScanId = null
-                        controller.historyRepository.clear()
-                    }) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = null,
+                            tint = NfcTheme.colors.textMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Text(
-                            text = stringResource(R.string.tools_read_clear_history),
-                            color = NfcTheme.colors.accent
+                            text = stringResource(R.string.tools_read_history_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NfcTheme.colors.textPrimary
                         )
                     }
-                }
-            }
-        }
-
-        if (history.isEmpty()) {
-            item {
-                ToolsCard {
                     Text(
-                        text = stringResource(R.string.tools_read_history_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NfcTheme.colors.textMuted
+                        text = stringResource(R.string.tools_read_clear_history),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NfcTheme.colors.accent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                selectedScanId = null
+                                controller.historyRepository.clear()
+                            }
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
             }
-        } else {
+
             items(history.take(25), key = { it.id }) { item ->
                 val isSelected = displayedScan?.id == item.id
                 Surface(
@@ -325,7 +319,6 @@ fun ToolsReadScreen(
                 }
             }
         }
-        item { Spacer(modifier = Modifier.height(12.dp)) }
     }
 }
 
@@ -382,6 +375,9 @@ private fun TagTechnicalCard(
             }
         }
 
+        if (scan.tagStandardLabel.isNotBlank()) {
+            ToolsKvRow(stringResource(ToolsR.string.tools_read_tag_type_label), scan.tagStandardLabel)
+        }
         ToolsKvRow(stringResource(R.string.tools_tech_label), scan.technologies.joinToString(", "))
         if (scan.atqaHex.isNotEmpty() || scan.sakHex.isNotEmpty()) {
             ToolsKvRow(
@@ -391,10 +387,14 @@ private fun TagTechnicalCard(
             )
         }
         val capMax = if (scan.maxNdefBytes > 0) scan.maxNdefBytes else scan.totalUserBytes
+        val unitLabel = if (scan.pageSizeBytes == 16) "bloques" else "pág."
         ToolsKvRow(
             stringResource(R.string.tools_capacity_label),
-            "${scan.usedNdefBytes} / $capMax B" + if (scan.totalPages > 0) " (${scan.totalPages} pág.)" else ""
+            "${scan.usedNdefBytes} / $capMax B" + if (scan.totalPages > 0) " (${scan.totalPages} $unitLabel)" else ""
         )
+        if (scan.memorySummary.isNotBlank()) {
+            ToolsKvRow("Memoria", scan.memorySummary)
+        }
         if (capMax > 0) {
             val pct = (scan.usedNdefBytes.toFloat() / capMax.toFloat()).coerceIn(0f, 1f)
             LinearProgressIndicator(

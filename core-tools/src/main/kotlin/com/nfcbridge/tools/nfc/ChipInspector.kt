@@ -84,6 +84,52 @@ object ChipInspector {
         return ChipFamily.UNKNOWN
     }
 
+    fun formatAtqaHex(atqa: ByteArray?): String {
+        if (atqa == null || atqa.isEmpty()) return ""
+        return if (atqa.size >= 2) {
+            "0x%02X%02X".format(atqa[1].toInt() and 0xFF, atqa[0].toInt() and 0xFF)
+        } else {
+            "0x" + NdefCodec.bytesToHex(atqa)
+        }
+    }
+
+    fun formatSakHex(sak: Short): String = "0x%02X".format(sak.toInt() and 0xFF)
+
+    fun resolveTagStandardLabel(techList: List<String>): String {
+        val hasNfcA = techList.any { it.endsWith("NfcA") }
+        val hasNfcB = techList.any { it.endsWith("NfcB") }
+        val hasIsoDep = techList.any { it.endsWith("IsoDep") }
+        val hasNfcF = techList.any { it.endsWith("NfcF") }
+        val hasNfcV = techList.any { it.endsWith("NfcV") }
+        return when {
+            hasIsoDep && hasNfcB -> "ISO 14443-4 / 3B"
+            hasIsoDep -> "ISO 14443-4 / 3A"
+            hasNfcA -> "ISO 14443-3A"
+            hasNfcB -> "ISO 14443-3B"
+            hasNfcF -> "JIS X 6319-4 (FeliCa)"
+            hasNfcV -> "ISO 15693"
+            else -> ""
+        }
+    }
+
+    fun formatMemorySummary(
+        family: ChipFamily,
+        totalPages: Int,
+        pageSizeBytes: Int,
+        userBytes: Int
+    ): String = when (family) {
+        ChipFamily.MIFARE_CLASSIC_1K -> "1 kB : 16 sectores × 4 bloques (16 B/bloque)"
+        ChipFamily.MIFARE_CLASSIC_4K -> "4 kB : 40 sectores (16 B/bloque)"
+        ChipFamily.NTAG_213,
+        ChipFamily.NTAG_215,
+        ChipFamily.NTAG_216,
+        ChipFamily.NTAG_21X_UNKNOWN,
+        ChipFamily.MIFARE_ULTRALIGHT,
+        ChipFamily.MIFARE_ULTRALIGHT_C ->
+            if (totalPages > 0) "$userBytes B útiles : $totalPages páginas ($pageSizeBytes B/pág.)" else ""
+        else -> if (userBytes > 0) "$userBytes bytes útiles" else ""
+    }
+
     fun inspectTag(tag: Tag, nowMs: Long = System.currentTimeMillis()): TagScanResult {
         val uidBytes = tag.id ?: ByteArray(0)
         val uidHex = NdefCodec.bytesToHex(uidBytes)
@@ -142,8 +188,8 @@ object ChipInspector {
         if (nfcA != null) {
             atqaBytes = nfcA.atqa
             sakVal = nfcA.sak
-            atqaHex = NdefCodec.bytesToHex(atqaBytes)
-            sakHex = "%02X".format(sakVal.toInt() and 0xFF)
+            atqaHex = formatAtqaHex(atqaBytes)
+            sakHex = formatSakHex(sakVal)
             if (rawTechs.any { it.endsWith("MifareUltralight") }) {
                 try {
                     nfcA.connect()
@@ -224,6 +270,19 @@ object ChipInspector {
                 TagMemoryProtection.NONE
             }
         }
+        if (!isNdefFormatted &&
+            (chipFamily == ChipFamily.MIFARE_CLASSIC_1K || chipFamily == ChipFamily.MIFARE_CLASSIC_4K) &&
+            protection != TagMemoryProtection.READ_ONLY_LOCKED
+        ) {
+            isWritable = true
+        }
+        val tagStandardLabel = resolveTagStandardLabel(rawTechs)
+        val memorySummary = formatMemorySummary(
+            family = chipFamily,
+            totalPages = totalPages,
+            pageSizeBytes = pageSizeBytes,
+            userBytes = finalUserBytes
+        )
 
         return TagScanResult(
             id = UUID.randomUUID().toString(),
@@ -233,6 +292,8 @@ object ChipInspector {
             technologies = shortTechs,
             chipFamily = chipFamily,
             chipDisplayName = chipFamily.displayName,
+            tagStandardLabel = tagStandardLabel,
+            memorySummary = memorySummary,
             atqaHex = atqaHex,
             sakHex = sakHex,
             historicalHex = historicalHex,

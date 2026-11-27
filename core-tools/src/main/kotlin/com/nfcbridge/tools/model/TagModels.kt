@@ -103,6 +103,8 @@ data class TagScanResult(
     val technologies: List<String>,
     val chipFamily: ChipFamily,
     val chipDisplayName: String,
+    val tagStandardLabel: String = "",
+    val memorySummary: String = "",
     val atqaHex: String = "",
     val sakHex: String = "",
     val historicalHex: String = "",

@@ -128,6 +128,34 @@ class TasksEngine(
         }
     }
 
+    fun moveRule(id: String, delta: Int) {
+        synchronized(lock) {
+            val list = _rules.value.toMutableList()
+            val idx = list.indexOfFirst { it.id == id }
+            val target = idx + delta
+            if (idx >= 0 && target in list.indices) {
+                val moved = list.removeAt(idx)
+                list.add(target, moved)
+                _rules.value = list
+                saveRules(list)
+            }
+        }
+    }
+
+    fun exportRulesJson(): String = json.encodeToString(_rules.value)
+
+    fun importRulesJson(raw: String): Int {
+        val imported = json.decodeFromString<List<TagTaskRule>>(raw)
+        if (imported.isEmpty()) return 0
+        synchronized(lock) {
+            val existingIds = _rules.value.map { it.id }.toSet()
+            val merged = _rules.value + imported.filter { it.id !in existingIds }
+            _rules.value = merged
+            saveRules(merged)
+        }
+        return imported.size
+    }
+
     fun clearLogs() {
         _logs.value = emptyList()
     }
@@ -291,7 +319,9 @@ class TasksEngine(
             }
             return rules.filter { rule ->
                 if (!rule.enabled) return@filter false
-                when (rule.triggerType) {
+                val encodedTaskTagMatch = ndefJoined.contains("nfcbridge://tasks") &&
+                    ndefJoined.contains(rule.id)
+                encodedTaskTagMatch || when (rule.triggerType) {
                     TaskTriggerType.ANY_TAG -> true
                     TaskTriggerType.BY_UID -> {
                         val expected = rule.triggerFilter.replace(":", "").replace("-", "").trim().uppercase()

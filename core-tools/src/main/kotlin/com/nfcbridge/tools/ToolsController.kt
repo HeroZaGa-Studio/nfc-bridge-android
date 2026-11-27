@@ -7,7 +7,10 @@ import com.nfcbridge.bridge.nfc.NfcTagEvent
 import com.nfcbridge.bridge.sensor.HapticFeedbackHelper
 import com.nfcbridge.bridge.settings.SettingsRepository
 import com.nfcbridge.bridge.transport.TransportType
+import com.nfcbridge.protocol.model.SyncDataKind
+import com.nfcbridge.protocol.model.SyncDataPacket
 import com.nfcbridge.tools.model.NdefRecordSpec
+import com.nfcbridge.tools.model.NdefRecordType
 import com.nfcbridge.tools.model.TagMemoryDumpResult
 import com.nfcbridge.tools.model.TagScanResult
 import com.nfcbridge.tools.model.WriteOperationResult
@@ -31,6 +34,7 @@ enum class ToolsOperationMode {
     INSPECT,
     WRITE_NDEF,
     WRITE_CSV_BATCH,
+    WRITE_TASKS_TAG,
     CLONE_ONCE,
     CLONE_LOOP,
     WIPE,
@@ -88,6 +92,7 @@ class ToolsController(
     val historyRepository = TagHistoryRepository(context) { _historyLimit.value }
     val profilesRepository = WriteProfilesRepository(context)
     val passwordVault = NfcPasswordVault(context)
+    val bridgeConnectionState = bridgeEngine.connectionState
     val tasksEngine = TasksEngine(context) { param ->
         when (param) {
             "ON" -> setSyncModeEnabled(true)
@@ -222,6 +227,50 @@ class ToolsController(
         _cloneCount.value = 0
     }
 
+    fun syncProfilesToPc(): Boolean {
+        val json = profilesRepository.exportProfilesJson()
+        return bridgeEngine.sendSyncDataPacket(
+            SyncDataPacket(
+                kind = SyncDataKind.PROFILES_PUSH,
+                itemName = "profiles_bundle.json",
+                timestampMs = System.currentTimeMillis(),
+                body = json.toByteArray(Charsets.UTF_8)
+            )
+        )
+    }
+
+    fun syncLastDumpToPc(): Boolean {
+        val dump = _lastDump.value ?: return false
+        if (!dump.success || dump.rawDump.isEmpty()) return false
+        val name = "${dump.chipFamily.name.lowercase()}_${dump.uidHex}.bin"
+        return bridgeEngine.sendSyncDataPacket(
+            SyncDataPacket(
+                kind = SyncDataKind.BIN_DUMP,
+                itemName = name,
+                timestampMs = System.currentTimeMillis(),
+                body = dump.rawDump
+            )
+        )
+    }
+
+    fun buildTaskTriggerNdefSpecs(): List<NdefRecordSpec> {
+        val activeIds = tasksEngine.rules.value
+            .filter { it.enabled }
+            .joinToString(",") { it.id }
+        val payload = if (activeIds.isNotEmpty()) "nfcbridge://tasks?ids=$activeIds" else "nfcbridge://tasks"
+        return listOf(
+            NdefRecordSpec(
+                id = "tasks_trigger",
+                type = NdefRecordType.EXTERNAL_TYPE,
+                fields = mapOf(
+                    "domain" to "nfcbridge.com",
+                    "type" to "task",
+                    "data" to payload
+                )
+            )
+        )
+    }
+
     private fun applySyncSuspension(syncEnabled: Boolean, triggerReconnect: Boolean) {
         bridgeEngine.suspendForLocalTools(!syncEnabled)
         if (syncEnabled && triggerReconnect && settingsRepository.settingsState.value.autoReconnect) {
@@ -293,6 +342,18 @@ class ToolsController(
                     } else {
                         _activeOperation.value = ToolsOperationMode.INSPECT
                     }
+                }
+                ToolsOperationMode.WRITE_TASKS_TAG -> {
+                    val scan = ChipInspector.inspectTag(tag)
+                    val vaultPwd = passwordVault.findByUid(scan.uidHex)?.let { NdefCodec.hexToBytes(it.passwordHex) }
+                    val res = TagLowLevelEngine.writeNdefMessage(
+                        tag = tag,
+                        specs = buildTaskTriggerNdefSpecs(),
+                        verifyAfterWrite = verify,
+                        password4Bytes = vaultPwd
+                    )
+                    _lastOperationResult.value = res
+                    if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
                 }
                 ToolsOperationMode.CLONE_ONCE, ToolsOperationMode.CLONE_LOOP -> {
                     val template = _cloneTemplateRecords.value

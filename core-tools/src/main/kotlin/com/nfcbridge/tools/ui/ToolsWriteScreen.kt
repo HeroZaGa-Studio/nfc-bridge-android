@@ -5,9 +5,12 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,12 +29,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Contactless
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.UploadFile
@@ -42,6 +46,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -65,6 +70,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ToolsOperationMode
 import com.nfcbridge.tools.hce.NfcBridgeHceRepository
@@ -156,207 +162,291 @@ fun ToolsWriteScreen(controller: ToolsController) {
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            val armedMsg = when (activeMode) {
-                ToolsOperationMode.WRITE_NDEF -> stringResource(R.string.tools_write_waiting, totalBytes)
-                ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(
-                    R.string.tools_write_csv_progress,
-                    (csvCursor + 1).coerceAtMost(csvQueue.size),
-                    csvQueue.size
-                )
-                else -> null
-            }
-            ToolsOperationBanner(
-                activeMode = activeMode,
-                result = opResult,
-                armedMessage = armedMsg,
-                onCancelMode = { controller.setOperationMode(ToolsOperationMode.INSPECT) },
-                onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
-            )
-        }
+    val armedMsg = when (activeMode) {
+        ToolsOperationMode.WRITE_NDEF -> stringResource(R.string.tools_write_waiting, totalBytes)
+        ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(
+            R.string.tools_write_csv_progress,
+            (csvCursor + 1).coerceAtMost(csvQueue.size),
+            csvQueue.size
+        )
+        else -> null
+    }
+    val hasBanner = armedMsg != null || opResult != null
 
-        if (hceEnabled) {
-            item {
-                ToolsCard(borderColor = NfcTheme.colors.accent.copy(alpha = 0.5f)) {
-                    Text(
-                        text = stringResource(R.string.tools_write_hce_active, hceBytes.size, hceServed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NfcTheme.colors.textPrimary
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(top = 14.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (hasBanner) {
+                item {
+                    ToolsOperationBanner(
+                        activeMode = activeMode,
+                        result = opResult,
+                        armedMessage = armedMsg,
+                        onCancelMode = { controller.setOperationMode(ToolsOperationMode.INSPECT) },
+                        onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
                     )
-                    OutlinedButton(
-                        onClick = { NfcBridgeHceRepository.stopEmulation() },
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(text = stringResource(R.string.tools_write_hce_stop))
+                }
+            }
+
+            if (hceEnabled) {
+                item {
+                    ToolsCard(borderColor = NfcTheme.colors.accent.copy(alpha = 0.5f)) {
+                        Text(
+                            text = stringResource(R.string.tools_write_hce_active, hceBytes.size, hceServed),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NfcTheme.colors.textPrimary
+                        )
+                        OutlinedButton(
+                            onClick = { NfcBridgeHceRepository.stopEmulation() },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(text = stringResource(R.string.tools_write_hce_stop))
+                        }
                     }
                 }
             }
-        }
 
-        // Botón principal Escribir / X bytes + acciones Añadir / Más opciones
-        item {
-            ToolsCard {
-                Button(
-                    onClick = {
-                        if (records.isEmpty()) {
-                            Toast.makeText(context, "Añade al menos un registro primero", Toast.LENGTH_SHORT).show()
-                        } else {
-                            controller.setOperationMode(ToolsOperationMode.WRITE_NDEF)
-                        }
-                    },
-                    enabled = records.isNotEmpty(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    )
-                ) {
-                    Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.tools_write_btn, totalBytes),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+            // Tarjetas superiores estilo Stitch (máximo 2 líneas por opción)
+            item {
+                ToolsStitchActionCard(
+                    icon = Icons.Default.Add,
+                    title = stringResource(R.string.tools_write_add_record),
+                    subtitle = stringResource(ToolsR.string.tools_write_add_subtitle),
+                    accentBadge = true,
+                    onClick = { showAddSheet = true }
+                )
+            }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (knownMaxBytes > 0) "Capacidad último tag: $totalBytes / $knownMaxBytes B"
-                        else "Tamaño NDEF: $totalBytes bytes",
-                        style = MonoSmall,
-                        color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.textMuted
-                    )
-                    if (verifyAfterWrite) {
+            item {
+                ToolsStitchActionCard(
+                    icon = Icons.Default.Build,
+                    title = stringResource(R.string.tools_write_more_options),
+                    subtitle = stringResource(ToolsR.string.tools_write_more_subtitle),
+                    accentBadge = false,
+                    onClick = { showMoreSheet = true }
+                )
+            }
+
+            item {
+                Text(
+                    text = stringResource(ToolsR.string.tools_write_records_header, records.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = NfcTheme.colors.textPrimary,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+
+            if (records.isEmpty()) {
+                item {
+                    ToolsCard {
                         Text(
-                            text = stringResource(R.string.tools_write_verify_badge),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = NfcTheme.colors.accent
+                            text = stringResource(R.string.tools_write_empty_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NfcTheme.colors.textMuted
                         )
                     }
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { showAddSheet = true },
-                        modifier = Modifier.weight(1.2f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = stringResource(R.string.tools_write_add_record), maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = { showMoreSheet = true },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.MoreVert, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = stringResource(R.string.tools_write_more_options), maxLines = 1)
-                    }
-                }
-            }
-        }
-
-        if (records.isEmpty()) {
-            item {
-                ToolsCard {
-                    Text(
-                        text = stringResource(R.string.tools_write_empty_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NfcTheme.colors.textMuted
-                    )
-                }
-            }
-        } else {
-            itemsIndexed(records, key = { idx, item -> "${idx}_${item.id}_${item.type}" }) { idx, spec ->
-                val meta = metaForRecordType(spec.type)
-                val bytes = remember(spec) { NdefCodec.specToRawRecord(spec).serializedLength() }
-                ToolsCard {
-                    Row(
+            } else {
+                itemsIndexed(records, key = { idx, item -> "${idx}_${item.id}_${item.type}" }) { idx, spec ->
+                    val meta = metaForRecordType(spec.type)
+                    val bytes = remember(spec) { NdefCodec.specToRawRecord(spec).serializedLength() }
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 editingMeta = meta
                                 editingIndex = idx
                                 editingInitialFields = spec.fields
                             },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        shape = RoundedCornerShape(14.dp),
+                        color = NfcTheme.colors.surfaceCard,
+                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost)
                     ) {
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
-                                imageVector = meta.icon,
+                                imageVector = Icons.Default.DragIndicator,
                                 contentDescription = null,
-                                tint = NfcTheme.colors.accent,
-                                modifier = Modifier.size(20.dp)
+                                tint = NfcTheme.colors.textMuted,
+                                modifier = Modifier.size(18.dp)
                             )
-                            Column {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .background(NfcTheme.colors.surfaceElevated, RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = meta.icon,
+                                    contentDescription = null,
+                                    tint = NfcTheme.colors.accent,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
                                     text = "${meta.title} • $bytes B",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = NfcTheme.colors.textPrimary
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = NfcTheme.colors.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = summarizeSpec(spec),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = NfcTheme.colors.textMuted,
-                                    maxLines = 2,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = NfcTheme.colors.textPrimary,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        }
-                        Row {
-                            if (idx > 0) {
-                                IconButton(onClick = {
-                                    val mutable = records.toMutableList()
-                                    val moved = mutable.removeAt(idx)
-                                    mutable.add(idx - 1, moved)
-                                    controller.updateWriteRecords(mutable)
-                                }) {
-                                    Icon(Icons.Default.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (records.size > 1 && idx > 0) {
+                                    IconButton(
+                                        onClick = {
+                                            val mutable = records.toMutableList()
+                                            val moved = mutable.removeAt(idx)
+                                            mutable.add(idx - 1, moved)
+                                            controller.updateWriteRecords(mutable)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.ArrowUpward,
+                                            contentDescription = null,
+                                            tint = NfcTheme.colors.textMuted,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
-                            }
-                            if (idx < records.lastIndex) {
-                                IconButton(onClick = {
-                                    val mutable = records.toMutableList()
-                                    val moved = mutable.removeAt(idx)
-                                    mutable.add(idx + 1, moved)
-                                    controller.updateWriteRecords(mutable)
-                                }) {
-                                    Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                if (records.size > 1 && idx < records.lastIndex) {
+                                    IconButton(
+                                        onClick = {
+                                            val mutable = records.toMutableList()
+                                            val moved = mutable.removeAt(idx)
+                                            mutable.add(idx + 1, moved)
+                                            controller.updateWriteRecords(mutable)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.ArrowDownward,
+                                            contentDescription = null,
+                                            tint = NfcTheme.colors.textMuted,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
-                            }
-                            IconButton(onClick = {
-                                controller.updateWriteRecords(records.filterIndexed { i, _ -> i != idx })
-                            }) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                                IconButton(
+                                    onClick = {
+                                        controller.updateWriteRecords(records.filterIndexed { i, _ -> i != idx })
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = NfcTheme.colors.textMuted,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+
+        // Pie anclado inferior: Botón Escribir / X bytes + barra de capacidad estimada
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = {
+                    if (records.isEmpty()) {
+                        Toast.makeText(context, "Añade al menos un registro primero", Toast.LENGTH_SHORT).show()
+                    } else {
+                        controller.setOperationMode(ToolsOperationMode.WRITE_NDEF)
+                    }
+                },
+                enabled = records.isNotEmpty(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
+                    contentColor = NfcTheme.colors.onAccent
+                )
+            ) {
+                Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.tools_write_btn, totalBytes),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            val refCapBytes = if (knownMaxBytes > 0) knownMaxBytes else 504
+            val pct = (totalBytes.toFloat() / refCapBytes.toFloat()).coerceIn(0f, 1f)
+            LinearProgressIndicator(
+                progress = { pct },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
+                trackColor = NfcTheme.colors.surfaceElevated
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = stringResource(ToolsR.string.tools_write_est_capacity),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NfcTheme.colors.textMuted
+                    )
+                    if (verifyAfterWrite) {
+                        Text(
+                            text = "• ${stringResource(R.string.tools_write_verify_badge)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NfcTheme.colors.accent
+                        )
+                    }
+                }
+                Text(
+                    text = "$totalBytes / $refCapBytes bytes",
+                    style = MonoSmall,
+                    color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.textMuted
+                )
+            }
+        }
     }
 
     if (showAddSheet) {

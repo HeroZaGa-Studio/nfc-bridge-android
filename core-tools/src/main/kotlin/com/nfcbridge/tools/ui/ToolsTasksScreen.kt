@@ -1,11 +1,16 @@
 package com.nfcbridge.tools.ui
 
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,22 +28,32 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Http
+import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -53,16 +68,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
+import com.nfcbridge.tools.ToolsOperationMode
 import com.nfcbridge.tools.tasks.TagTaskRule
 import com.nfcbridge.tools.tasks.TaskActionType
 import com.nfcbridge.tools.tasks.TaskTriggerType
+import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -72,32 +91,264 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsTasksScreen(controller: ToolsController) {
+    val context = LocalContext.current
     val engine = controller.tasksEngine
     val masterEnabled by engine.tasksMasterEnabled.collectAsState()
     val rules by engine.rules.collectAsState()
     val logs by engine.logs.collectAsState()
+    val activeMode by controller.activeOperation.collectAsState()
+    val opResult by controller.lastOperationResult.collectAsState()
 
     var editingRule by remember { mutableStateOf<TagTaskRule?>(null) }
     var showRuleDialog by remember { mutableStateOf(false) }
+    var showMoreSheet by remember { mutableStateOf(false) }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            ToolsCard {
+    val exportTasksLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(engine.exportRulesJson().toByteArray())
+                }
+                Toast.makeText(context, "Tareas exportadas", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val importTasksLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                val count = engine.importRulesJson(raw)
+                Toast.makeText(context, "$count tarea(s) importada(s)", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "JSON inválido: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val armedMsg = if (activeMode == ToolsOperationMode.WRITE_TASKS_TAG) {
+        "Acerca una etiqueta NFC para grabar el disparador de tareas"
+    } else null
+    val hasBanner = armedMsg != null || opResult != null
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(top = 14.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (hasBanner) {
+                item {
+                    ToolsOperationBanner(
+                        activeMode = activeMode,
+                        result = opResult,
+                        armedMessage = armedMsg,
+                        onCancelMode = { controller.setOperationMode(ToolsOperationMode.INSPECT) },
+                        onDismissResult = { controller.setOperationMode(ToolsOperationMode.INSPECT) }
+                    )
+                }
+            }
+
+            // Tarjetas superiores estilo Stitch
+            item {
+                ToolsStitchActionCard(
+                    icon = Icons.Default.Add,
+                    title = stringResource(ToolsR.string.tools_tasks_add_title),
+                    subtitle = stringResource(ToolsR.string.tools_tasks_add_subtitle),
+                    accentBadge = true,
+                    onClick = {
+                        editingRule = null
+                        showRuleDialog = true
+                    }
+                )
+            }
+
+            item {
+                ToolsStitchActionCard(
+                    icon = Icons.Default.Build,
+                    title = stringResource(R.string.tools_write_more_options),
+                    subtitle = stringResource(ToolsR.string.tools_tasks_more_subtitle),
+                    accentBadge = false,
+                    onClick = { showMoreSheet = true }
+                )
+            }
+
+            item {
+                Text(
+                    text = stringResource(ToolsR.string.tools_tasks_seq_header, rules.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = NfcTheme.colors.textPrimary,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+
+            if (rules.isEmpty()) {
+                item {
+                    ToolsCard {
+                        Text(
+                            text = stringResource(ToolsR.string.tools_tasks_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NfcTheme.colors.textMuted
+                        )
+                    }
+                }
+            } else {
+                items(rules, key = { it.id }) { rule ->
+                    val idx = rules.indexOfFirst { it.id == rule.id }
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                editingRule = rule
+                                showRuleDialog = true
+                            },
+                        shape = RoundedCornerShape(14.dp),
+                        color = NfcTheme.colors.surfaceCard,
+                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DragIndicator,
+                                contentDescription = null,
+                                tint = NfcTheme.colors.textMuted,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .background(NfcTheme.colors.surfaceElevated, RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = actionIcon(rule.actionType),
+                                    contentDescription = null,
+                                    tint = if (rule.enabled) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = rule.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NfcTheme.colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${triggerLabel(rule)} • ${actionLabel(rule)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = NfcTheme.colors.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (rules.size > 1 && idx > 0) {
+                                    IconButton(
+                                        onClick = { engine.moveRule(rule.id, -1) },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                                if (rules.size > 1 && idx in 0 until rules.lastIndex) {
+                                    IconButton(
+                                        onClick = { engine.moveRule(rule.id, 1) },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                                IconButton(
+                                    onClick = { engine.runRuleManually(rule) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Default.PlayArrow, contentDescription = stringResource(ToolsR.string.tools_tasks_run_now), tint = NfcTheme.colors.accent, modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(
+                                    onClick = { engine.deleteRule(rule.id) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pie anclado inferior: Grabar tareas en etiqueta
+        Button(
+            onClick = {
+                if (rules.none { it.enabled }) {
+                    Toast.makeText(context, "Activa o agrega al menos una tarea primero", Toast.LENGTH_SHORT).show()
+                } else {
+                    controller.setOperationMode(ToolsOperationMode.WRITE_TASKS_TAG)
+                }
+            },
+            enabled = rules.isNotEmpty(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp, bottom = 12.dp)
+                .height(50.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = NfcTheme.colors.accent,
+                contentColor = NfcTheme.colors.onAccent
+            )
+        ) {
+            Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(ToolsR.string.tools_tasks_write_tag),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+
+    if (showMoreSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showMoreSheet = false },
+            containerColor = NfcTheme.colors.surfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 12.dp)
-                    ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             text = stringResource(ToolsR.string.tools_tasks_master_enable),
                             style = MaterialTheme.typography.titleSmall,
@@ -116,153 +367,84 @@ fun ToolsTasksScreen(controller: ToolsController) {
                     )
                 }
 
-                Button(
-                    onClick = {
-                        editingRule = null
-                        showRuleDialog = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    )
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(ToolsR.string.tools_tasks_add))
-                }
-            }
-        }
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
 
-        if (rules.isEmpty()) {
-            item {
-                ToolsCard {
-                    Text(
-                        text = stringResource(ToolsR.string.tools_tasks_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NfcTheme.colors.textMuted
-                    )
-                }
-            }
-        } else {
-            items(rules, key = { it.id }) { rule ->
-                ToolsCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                editingRule = rule
-                                showRuleDialog = true
-                            },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = actionIcon(rule.actionType),
-                                contentDescription = null,
-                                tint = NfcTheme.colors.accent,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = rule.name,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = NfcTheme.colors.textPrimary
-                                )
-                                Text(
-                                    text = "${triggerLabel(rule)} → ${actionLabel(rule)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = NfcTheme.colors.textMuted,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        Switch(
-                            checked = rule.enabled,
-                            onCheckedChange = { engine.toggleRuleEnabled(rule.id, it) }
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        OutlinedButton(
-                            onClick = { engine.runRuleManually(rule) },
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(stringResource(ToolsR.string.tools_tasks_run_now))
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        IconButton(onClick = { engine.deleteRule(rule.id) }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted)
-                        }
-                    }
-                }
-            }
-        }
-
-        if (logs.isNotEmpty()) {
-            item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "Ejecuciones recientes",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = NfcTheme.colors.textPrimary
-                    )
-                    TextButton(onClick = { engine.clearLogs() }) {
-                        Text("Limpiar", color = NfcTheme.colors.accent)
+                    OutlinedButton(
+                        onClick = { exportTasksLauncher.launch("nfc_bridge_tasks.json") },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Exportar", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = { importTasksLauncher.launch(arrayOf("application/json", "*/*")) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Importar", maxLines = 1)
                     }
                 }
-            }
-            items(logs.take(15), key = { "${it.timestampMs}_${it.ruleName}" }) { log ->
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = NfcTheme.colors.surfaceCard,
-                    border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+
+                if (logs.isNotEmpty()) {
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     Row(
-                        modifier = Modifier.padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .background(if (log.success) LedGreen else RedDisconnect, CircleShape)
+                        Text(
+                            text = "Ejecuciones recientes",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NfcTheme.colors.textPrimary
                         )
-                        Column {
-                            Text(
-                                text = "${formatTaskTime(log.timestampMs)} • ${log.ruleName}",
-                                style = MonoSmall,
-                                color = NfcTheme.colors.textPrimary
-                            )
-                            Text(
-                                text = log.detail,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = NfcTheme.colors.textMuted
-                            )
+                        TextButton(onClick = { engine.clearLogs() }) {
+                            Text("Limpiar", color = NfcTheme.colors.accent)
+                        }
+                    }
+                    logs.take(15).forEach { log ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = NfcTheme.colors.surfaceElevated,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .background(if (log.success) LedGreen else RedDisconnect, CircleShape)
+                                )
+                                Column {
+                                    Text(
+                                        text = "${formatTaskTime(log.timestampMs)} • ${log.ruleName}",
+                                        style = MonoSmall,
+                                        color = NfcTheme.colors.textPrimary
+                                    )
+                                    Text(
+                                        text = log.detail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NfcTheme.colors.textMuted
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
-        item { Spacer(modifier = Modifier.height(12.dp)) }
     }
 
     if (showRuleDialog) {
@@ -284,6 +466,7 @@ private fun TaskRuleEditorDialog(
     onSave: (TagTaskRule) -> Unit
 ) {
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
+    var enabled by remember(initial) { mutableStateOf(initial?.enabled ?: true) }
     var triggerType by remember(initial) { mutableStateOf(initial?.triggerType ?: TaskTriggerType.ANY_TAG) }
     var triggerFilter by remember(initial) { mutableStateOf(initial?.triggerFilter ?: "") }
     var actionType by remember(initial) { mutableStateOf(initial?.actionType ?: TaskActionType.OPEN_URL) }
@@ -298,6 +481,21 @@ private fun TaskRuleEditorDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Tarea activa",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = { enabled = it }
+                    )
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -377,7 +575,7 @@ private fun TaskRuleEditorDialog(
                     TagTaskRule(
                         id = initial?.id ?: UUID.randomUUID().toString(),
                         name = name.trim().ifBlank { actionTitle(actionType) },
-                        enabled = initial?.enabled ?: true,
+                        enabled = enabled,
                         triggerType = triggerType,
                         triggerFilter = triggerFilter.trim(),
                         actionType = actionType,

@@ -48,4 +48,20 @@ class ChipInspectorAndCsvTest {
         assertThat(batches[2][0].type).isEqualTo(NdefRecordType.WIFI_WSC)
         assertThat(batches[2][0].fields["ssid"]).isEqualTo("RedTaller")
     }
+
+    @Test
+    fun `atqa sak and tag standard label match nfc tools formatting`() {
+        assertThat(ChipInspector.formatAtqaHex(byteArrayOf(0x04, 0x00))).isEqualTo("0x0004")
+        assertThat(ChipInspector.formatSakHex(0x88.toShort())).isEqualTo("0x88")
+        assertThat(
+            ChipInspector.resolveTagStandardLabel(
+                listOf("android.nfc.tech.MifareClassic", "android.nfc.tech.NfcA")
+            )
+        ).isEqualTo("ISO 14443-3A")
+        assertThat(
+            ChipInspector.resolveTagStandardLabel(
+                listOf("android.nfc.tech.IsoDep", "android.nfc.tech.NfcA")
+            )
+        ).isEqualTo("ISO 14443-4 / 3A")
+    }
 }

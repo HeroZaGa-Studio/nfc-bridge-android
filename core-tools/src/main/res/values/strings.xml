@@ -8,4 +8,17 @@
     <string name="tools_tasks_run_now">Test</string>
     <string name="tools_pro_settings_title">Pro Tools &amp; Vault</string>
     <string name="tools_pro_settings_subtitle">History, Verify-after-Write, encrypted NFC password vault &amp; backups</string>
+    <string name="tools_read_tag_type_label">Tag type</string>
+    <string name="tools_write_add_subtitle">Text, URL, Wi-Fi, Bluetooth, Contact &amp; more</string>
+    <string name="tools_write_more_subtitle">Profiles, CSV, import tag &amp; HCE</string>
+    <string name="tools_write_records_header">Records to write (%1$d)</string>
+    <string name="tools_write_est_capacity">Estimated capacity</string>
+    <string name="tools_other_pc_sync_section">PC Synchronization</string>
+    <string name="tools_other_pc_sync_title">Sync with NFC Bridge Tools (PC)</string>
+    <string name="tools_other_pc_sync_desc">Exchange profiles, vault &amp; backups with Windows</string>
+    <string name="tools_tasks_add_title">Add a task</string>
+    <string name="tools_tasks_add_subtitle">Networks, sound, apps, webhooks &amp; PC Bridge</string>
+    <string name="tools_tasks_more_subtitle">Enable runner, history &amp; profiles</string>
+    <string name="tools_tasks_seq_header">Task sequence (%1$d)</string>
+    <string name="tools_tasks_write_tag">Write tasks to tag</string>
 </resources>
