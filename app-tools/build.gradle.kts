@@ -40,6 +40,7 @@ android {
     }
 
     val hasReleaseSigning = rootProject.extra["nfcHasReleaseSigning"] as Boolean
+    val isCiProduction = System.getenv("CI") == "true" && nfcPreReleaseSuffix.isEmpty()
     if (hasReleaseSigning) {
         signingConfigs {
             create("release") {
@@ -58,6 +59,9 @@ android {
         release {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
+            } else if (!isCiProduction) {
+                // Local/dev release builds sin keystore oficial usan debug.keystore para que Android permita instalarlos
+                signingConfig = signingConfigs.getByName("debug")
             }
             if (nfcPreReleaseSuffix.isNotEmpty()) versionNameSuffix = "-$nfcPreReleaseSuffix"
             isMinifyEnabled = true
