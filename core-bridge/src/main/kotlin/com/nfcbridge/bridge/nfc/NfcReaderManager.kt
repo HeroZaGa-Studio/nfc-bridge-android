@@ -55,6 +55,9 @@ class NfcReaderManager(
     @Volatile
     var isAntennaProbeActive: Boolean = false
 
+    @Volatile
+    var localDirectMode: Boolean = false
+
     private var activeUidHex: String? = null
     private var presenceJob: Job? = null
 
@@ -131,14 +134,17 @@ class NfcReaderManager(
     suspend fun onTagDiscovered(tag: Tag) {
         tagMutex.withLock {
             val newUidHex = tag.id.joinToString("") { "%02X".format(it) }
+            val localOnly = localDirectMode
 
-            val currentStillConnected = try {
-                activeTech?.isConnected == true
-            } catch (_: Exception) {
-                false
-            }
-            if (newUidHex == activeUidHex && activeTag != null && currentStillConnected) {
-                return
+            if (!localOnly) {
+                val currentStillConnected = try {
+                    activeTech?.isConnected == true
+                } catch (_: Exception) {
+                    false
+                }
+                if (newUidHex == activeUidHex && activeTag != null && currentStillConnected) {
+                    return
+                }
             }
 
             resetActiveTagInternal()
@@ -170,6 +176,30 @@ class NfcReaderManager(
                     atqa = bytesToShort(nfcA.atqa)
                     sak = nfcA.sak.toByte()
                 } catch (_: Exception) {}
+            }
+
+            if (localOnly) {
+                // En modo Tools local no retenemos TagTechnology abierto para que
+                // Inspector / Ndef / Mifare puedan abrir y cerrar sin conflicto.
+                IsoDep.get(tag)?.let { iso ->
+                    historicalBytes = iso.historicalBytes ?: iso.hiLayerResponse ?: ByteArray(0)
+                }
+                if (historicalBytes.isEmpty()) {
+                    NfcF.get(tag)?.let { felica ->
+                        val sys = felica.systemCode ?: ByteArray(0)
+                        val pmm = felica.manufacturer ?: ByteArray(0)
+                        historicalBytes = sys + pmm
+                    }
+                }
+                val tagInfo = TagInfo(
+                    uid = tag.id,
+                    technologyMask = techMask,
+                    atqa = atqa,
+                    sak = sak,
+                    historicalBytes = historicalBytes
+                )
+                _events.emit(NfcTagEvent.Attached(tag, tagInfo))
+                return
             }
 
             // Conectar priorizando IsoDep -> NfcA -> NfcB -> NfcF -> NfcV

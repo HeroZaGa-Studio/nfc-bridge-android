@@ -169,6 +169,8 @@ class BridgeEngine(
     var soundConfirmation: Boolean = true
     @Volatile
     var autoAcceptSyncSwitch: Boolean = false
+    @Volatile
+    var isBridgeSuspendedForLocalTools: Boolean = false
 
     private val hapticHelper by lazy {
         context?.let { com.nfcbridge.bridge.sensor.HapticFeedbackHelper(it) }
@@ -449,7 +451,7 @@ class BridgeEngine(
         // 2. Observar eventos físicos del lector NFC
         tagJob = scope.launch {
             nfcManager.events.collect { event ->
-                if (_isPaused.value) return@collect
+                if (_isPaused.value || isBridgeSuspendedForLocalTools) return@collect
 
                 when (event) {
                     is NfcTagEvent.Attached -> {
@@ -500,6 +502,15 @@ class BridgeEngine(
             transport.disconnect()
         }
         context?.let { BridgeSessionHolder.requestTileUpdate(it) }
+    }
+
+    fun suspendForLocalTools(suspended: Boolean) {
+        isBridgeSuspendedForLocalTools = suspended
+        nfcManager.localDirectMode = suspended
+        if (suspended) {
+            _isTagPresent.value = false
+            disconnect()
+        }
     }
 
     fun setPaused(paused: Boolean, notifyRemote: Boolean = true) {

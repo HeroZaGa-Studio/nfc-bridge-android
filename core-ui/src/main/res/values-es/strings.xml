@@ -482,4 +482,15 @@
     <string name="update_perm_dialog_title">Permiso para instalar actualizaciones</string>
     <string name="update_perm_dialog_desc">Para instalar la nueva versión directamente desde NFC Bridge, habilita \"Instalar aplicaciones desconocidas\" para esta app en Ajustes.</string>
     <string name="update_perm_dialog_btn">Conceder permiso</string>
+
+    <!-- Arbitraje Sync en Tools y Banner -->
+    <string name="tools_sync_toggle_cd">Activar o apagar puente Sync con PC</string>
+    <string name="tools_sync_banner_active">Puente PC activo (%1$s)</string>
+    <string name="tools_sync_banner_standby">Puente PC activo (sin PC conectada)</string>
+    <string name="tools_sync_banner_paused">Puente PC en pausa</string>
+    <string name="tools_sync_banner_sleep">Reposo</string>
+    <string name="tools_sync_banner_off">Apagar</string>
+    <string name="tools_sync_off_banner_title">Modo Sync apagado</string>
+    <string name="tools_sync_off_banner_desc">La antena NFC está libre para Leer, Escribir, Otro y Tareas.</string>
+    <string name="tools_sync_off_banner_enable">Activar Sync</string>
 </resources>

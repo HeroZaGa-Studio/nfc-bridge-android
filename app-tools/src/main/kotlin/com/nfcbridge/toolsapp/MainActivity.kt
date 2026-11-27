@@ -11,25 +11,46 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Nfc
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.SyncDisabled
 import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -42,25 +63,34 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.BridgeActivitySupport
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.BridgeSessionHolder
+import com.nfcbridge.bridge.LedStatus
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.settings.SettingsRepository
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.ui.BridgeScreenContent
 import com.nfcbridge.bridge.ui.BridgeTopHeader
+import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.settings.AppThemeMode
 import com.nfcbridge.ui.settings.SettingsScreen
+import com.nfcbridge.ui.theme.AmberPause
+import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.NfcBridgeTheme
 import com.nfcbridge.ui.theme.NfcTheme
+import com.nfcbridge.ui.theme.RedDisconnect
 import com.nfcbridge.ui.update.AppUpdateManager
 import java.util.Locale
 
@@ -82,16 +112,23 @@ class MainActivity : ComponentActivity() {
     private lateinit var nfcManager: NfcReaderManager
     private lateinit var bridgeEngine: BridgeEngine
     private lateinit var settingsRepository: SettingsRepository
+    private lateinit var toolsController: ToolsController
     private var isForeground by mutableStateOf(false)
     private var isActivityResumed by mutableStateOf(false)
     private var pendingOpenSleepMode by mutableStateOf(false)
 
     private fun syncNfcReaderMode() {
+        val syncEnabled = if (::toolsController.isInitialized) {
+            toolsController.isSyncModeEnabled.value
+        } else {
+            true
+        }
         BridgeSessionHolder.syncNfcSession(
             activity = this,
             nfcAdapter = nfcAdapter,
             isForeground = isForeground,
-            isActivityResumed = isActivityResumed
+            isActivityResumed = isActivityResumed,
+            syncModeEnabled = syncEnabled
         )
     }
 
@@ -137,6 +174,7 @@ class MainActivity : ComponentActivity() {
         )
         bridgeEngine = BridgeSessionHolder.getOrCreateEngine(this)
         nfcManager = bridgeEngine.nfcManager
+        toolsController = ToolsController(applicationContext, bridgeEngine, settingsRepository)
 
         val isAvailable = (nfcAdapter != null)
         val isEnabled = (nfcAdapter?.isEnabled == true)
@@ -171,10 +209,13 @@ class MainActivity : ComponentActivity() {
             val activeProfile by bridgeEngine.profileRepository.activeProfile.collectAsState()
             val ledStatus by bridgeEngine.ledStatus.collectAsState()
             val isPaused by bridgeEngine.isPaused.collectAsState()
+            val isSyncEnabled by toolsController.isSyncModeEnabled.collectAsState()
+            val lastScan by toolsController.lastScan.collectAsState()
 
             LaunchedEffect(pendingOpenSleepMode) {
                 if (pendingOpenSleepMode) {
                     showSettings = false
+                    toolsController.setSyncModeEnabled(true)
                     selectedTabIndex = ToolsTab.SYNC.ordinal
                 }
             }
@@ -185,7 +226,8 @@ class MainActivity : ComponentActivity() {
                 isPaused,
                 settingsState.isNfcEnabled,
                 isForeground,
-                isActivityResumed
+                isActivityResumed,
+                isSyncEnabled
             ) {
                 syncNfcReaderMode()
             }
@@ -194,8 +236,8 @@ class MainActivity : ComponentActivity() {
                 BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
             }
 
-            LaunchedEffect(settingsState.autoReconnect) {
-                if (settingsState.autoReconnect) {
+            LaunchedEffect(settingsState.autoReconnect, isSyncEnabled) {
+                if (isSyncEnabled && settingsState.autoReconnect) {
                     val active = bridgeEngine.profileRepository.activeProfile.value
                     if (active != null && active.transportType != TransportType.USB) {
                         bridgeEngine.connectToProfile(active)
@@ -307,33 +349,74 @@ class MainActivity : ComponentActivity() {
                                 BridgeTopHeader(
                                     title = stringResource(R.string.app_name_tools),
                                     hasUpdateAvailable = updateUiState.hasUpdateAvailable,
-                                    onSettingsClick = { showSettings = true }
+                                    onSettingsClick = { showSettings = true },
+                                    extraActions = {
+                                        ToolsSyncHeaderIcon(
+                                            isSyncEnabled = isSyncEnabled,
+                                            hasActiveSession = activeProfile != null && (ledStatus == LedStatus.GREEN || ledStatus == LedStatus.AMBER),
+                                            ledStatus = ledStatus,
+                                            onClick = { toolsController.toggleSyncMode() }
+                                        )
+                                    }
                                 )
+
+                                val currentTab = ToolsTab.entries[selectedTabIndex]
+                                if (isSyncEnabled && currentTab != ToolsTab.SYNC) {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    ToolsSyncActiveBanner(
+                                        pcName = activeProfile?.name,
+                                        ledStatus = ledStatus,
+                                        isPaused = isPaused,
+                                        onSleepClick = {
+                                            pendingOpenSleepMode = true
+                                            selectedTabIndex = ToolsTab.SYNC.ordinal
+                                        },
+                                        onTogglePauseClick = {
+                                            bridgeEngine.setPaused(!isPaused)
+                                        },
+                                        onTurnOffClick = {
+                                            toolsController.setSyncModeEnabled(false)
+                                        }
+                                    )
+                                }
 
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth()
                                 ) {
-                                    when (ToolsTab.entries[selectedTabIndex]) {
-                                        ToolsTab.READ -> PlaceholderScreen(title = stringResource(R.string.nav_tab_read))
+                                    when (currentTab) {
+                                        ToolsTab.READ -> PlaceholderScreen(
+                                            title = stringResource(R.string.nav_tab_read),
+                                            subtitle = lastScan?.let { "${it.chipDisplayName} • ${it.uidColonHex} (${it.ndefRecords.size} reg.)" }
+                                        )
                                         ToolsTab.WRITE -> PlaceholderScreen(title = stringResource(R.string.nav_tab_write))
                                         ToolsTab.OTHER -> PlaceholderScreen(title = stringResource(R.string.nav_tab_other))
                                         ToolsTab.TASKS -> PlaceholderScreen(title = stringResource(R.string.nav_tab_tasks))
                                         ToolsTab.SYNC -> {
-                                            BridgeScreenContent(
-                                                engine = bridgeEngine,
-                                                settingsState = settingsState,
-                                                onSettingsChanged = { updated ->
-                                                    settingsRepository.updateSettings(updated)
-                                                },
-                                                showHeader = false,
-                                                useOuterScaffold = false,
-                                                externalShowSettings = showSettings,
-                                                onExternalShowSettingsChange = { showSettings = it },
-                                                externalOpenSleepMode = pendingOpenSleepMode,
-                                                onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false }
-                                            )
+                                            Column(modifier = Modifier.fillMaxSize()) {
+                                                if (!isSyncEnabled) {
+                                                    Spacer(modifier = Modifier.height(10.dp))
+                                                    ToolsSyncOffCard(
+                                                        onEnableClick = { toolsController.setSyncModeEnabled(true) }
+                                                    )
+                                                }
+                                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                                    BridgeScreenContent(
+                                                        engine = bridgeEngine,
+                                                        settingsState = settingsState,
+                                                        onSettingsChanged = { updated ->
+                                                            settingsRepository.updateSettings(updated)
+                                                        },
+                                                        showHeader = false,
+                                                        useOuterScaffold = false,
+                                                        externalShowSettings = showSettings,
+                                                        onExternalShowSettingsChange = { showSettings = it },
+                                                        externalOpenSleepMode = pendingOpenSleepMode,
+                                                        onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false }
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -433,15 +516,221 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PlaceholderScreen(title: String) {
+private fun ToolsSyncHeaderIcon(
+    isSyncEnabled: Boolean,
+    hasActiveSession: Boolean,
+    ledStatus: LedStatus,
+    onClick: () -> Unit
+) {
+    val dotColor = when {
+        !isSyncEnabled -> Color.Transparent
+        ledStatus == LedStatus.GREEN && hasActiveSession -> LedGreen
+        ledStatus == LedStatus.AMBER && hasActiveSession -> AmberPause
+        else -> NfcTheme.colors.accent
+    }
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (isSyncEnabled) NfcTheme.colors.accentSoft else Color.Transparent,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isSyncEnabled) NfcTheme.colors.accent.copy(alpha = 0.45f) else NfcTheme.colors.outlineGhost
+        ),
+        modifier = Modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = if (isSyncEnabled) Icons.Default.Sync else Icons.Default.SyncDisabled,
+                contentDescription = stringResource(R.string.tools_sync_toggle_cd),
+                tint = if (isSyncEnabled) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
+                modifier = Modifier.size(20.dp)
+            )
+            if (isSyncEnabled) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(5.dp)
+                        .size(7.dp)
+                        .background(dotColor, CircleShape)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolsSyncActiveBanner(
+    pcName: String?,
+    ledStatus: LedStatus,
+    isPaused: Boolean,
+    onSleepClick: () -> Unit,
+    onTogglePauseClick: () -> Unit,
+    onTurnOffClick: () -> Unit
+) {
+    val isConnected = ledStatus == LedStatus.GREEN || ledStatus == LedStatus.AMBER
+    val dotColor = when (ledStatus) {
+        LedStatus.GREEN -> LedGreen
+        LedStatus.AMBER -> AmberPause
+        LedStatus.RED -> RedDisconnect
+    }
+    val label = when {
+        isConnected && isPaused -> stringResource(R.string.tools_sync_banner_paused)
+        isConnected && !pcName.isNullOrBlank() -> stringResource(R.string.tools_sync_banner_active, pcName)
+        else -> stringResource(R.string.tools_sync_banner_standby)
+    }
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = NfcTheme.colors.surfaceCard,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isPaused && isConnected) AmberPause.copy(alpha = 0.5f) else NfcTheme.colors.accent.copy(alpha = 0.45f)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .background(dotColor, CircleShape)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = NfcTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (isConnected) {
+                    IconButton(onClick = onSleepClick, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            imageVector = Icons.Outlined.Bedtime,
+                            contentDescription = stringResource(R.string.tools_sync_banner_sleep),
+                            tint = NfcTheme.colors.textMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(onClick = onTogglePauseClick, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                            contentDescription = stringResource(
+                                if (isPaused) R.string.action_resume else R.string.action_pause
+                            ),
+                            tint = if (isPaused) AmberPause else NfcTheme.colors.textMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                TextButton(
+                    onClick = onTurnOffClick,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PowerSettingsNew,
+                        contentDescription = null,
+                        tint = NfcTheme.colors.accent,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.tools_sync_banner_off),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NfcTheme.colors.accent
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolsSyncOffCard(onEnableClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = NfcTheme.colors.surfaceCard,
+        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.tools_sync_off_banner_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = NfcTheme.colors.textPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = stringResource(R.string.tools_sync_off_banner_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NfcTheme.colors.textMuted
+                )
+            }
+            Button(
+                onClick = onEnableClick,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NfcTheme.colors.accent,
+                    contentColor = NfcTheme.colors.onAccent
+                ),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.tools_sync_off_banner_enable),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceholderScreen(title: String, subtitle: String? = null) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            color = NfcTheme.colors.textMuted
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = NfcTheme.colors.textMuted
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NfcTheme.colors.textMuted
+                )
+            }
+        }
     }
 }

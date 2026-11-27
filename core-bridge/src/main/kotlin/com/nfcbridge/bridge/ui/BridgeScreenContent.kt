@@ -117,7 +117,8 @@ fun BridgeTopHeader(
     title: String,
     hasUpdateAvailable: Boolean,
     onSettingsClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    extraActions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -131,21 +132,29 @@ fun BridgeTopHeader(
             color = NfcTheme.colors.textPrimary,
             fontWeight = FontWeight.SemiBold
         )
-        IconButton(
-            onClick = onSettingsClick,
-            colors = IconButtonDefaults.iconButtonColors(
-                containerColor = Color.Transparent,
-                contentColor = NfcTheme.colors.textMuted
-            )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            SettingsUpdateIcon(
-                hasUpdate = hasUpdateAvailable,
-                contentDescription = stringResource(R.string.action_settings),
-                tint = NfcTheme.colors.textMuted,
-                badgeColor = NfcTheme.colors.accent,
-                cutoutColor = NfcTheme.colors.canvasDark,
-                modifier = Modifier.size(24.dp)
-            )
+            if (extraActions != null) {
+                extraActions()
+            }
+            IconButton(
+                onClick = onSettingsClick,
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = NfcTheme.colors.textMuted
+                )
+            ) {
+                SettingsUpdateIcon(
+                    hasUpdate = hasUpdateAvailable,
+                    contentDescription = stringResource(R.string.action_settings),
+                    tint = NfcTheme.colors.textMuted,
+                    badgeColor = NfcTheme.colors.accent,
+                    cutoutColor = NfcTheme.colors.canvasDark,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
     }
 }

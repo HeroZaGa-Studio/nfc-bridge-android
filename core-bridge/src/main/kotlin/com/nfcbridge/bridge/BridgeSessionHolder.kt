@@ -105,13 +105,33 @@ object BridgeSessionHolder {
         activity: Activity,
         nfcAdapter: NfcAdapter?,
         isForeground: Boolean,
-        isActivityResumed: Boolean
+        isActivityResumed: Boolean,
+        syncModeEnabled: Boolean = true
     ) {
         isAppInForeground = isForeground
         val engine = currentEngineOrNull() ?: return
         val keyguardManager = activity.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val isScreenLocked = keyguardManager?.isKeyguardLocked == true
         val nfcEnabled = (nfcAdapter?.isEnabled == true)
+
+        if (!syncModeEnabled) {
+            engine.isBridgeSuspendedForLocalTools = true
+            engine.nfcManager.localDirectMode = true
+            if (isActivityResumed && nfcEnabled && !isScreenLocked) {
+                engine.nfcManager.enableReaderMode(
+                    activity = activity,
+                    nfcAdapter = nfcAdapter,
+                    passiveIgnore = false
+                )
+            } else {
+                engine.nfcManager.disableReaderMode(activity, nfcAdapter)
+            }
+            requestTileUpdate(activity.applicationContext)
+            return
+        }
+
+        engine.isBridgeSuspendedForLocalTools = false
+        engine.nfcManager.localDirectMode = false
 
         engine.setAutoPauseReason(PauseReason.NFC_DISABLED, !nfcEnabled)
         engine.setAutoPauseReason(PauseReason.SCREEN_LOCKED, isScreenLocked)

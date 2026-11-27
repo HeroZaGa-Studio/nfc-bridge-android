@@ -1,0 +1,402 @@
+package com.nfcbridge.tools
+
+import android.content.Context
+import android.nfc.Tag
+import com.nfcbridge.bridge.BridgeEngine
+import com.nfcbridge.bridge.nfc.NfcTagEvent
+import com.nfcbridge.bridge.sensor.HapticFeedbackHelper
+import com.nfcbridge.bridge.settings.SettingsRepository
+import com.nfcbridge.bridge.transport.TransportType
+import com.nfcbridge.tools.model.NdefRecordSpec
+import com.nfcbridge.tools.model.TagMemoryDumpResult
+import com.nfcbridge.tools.model.TagScanResult
+import com.nfcbridge.tools.model.WriteOperationResult
+import com.nfcbridge.tools.ndef.NdefCodec
+import com.nfcbridge.tools.nfc.ChipInspector
+import com.nfcbridge.tools.nfc.TagLowLevelEngine
+import com.nfcbridge.tools.storage.TagHistoryRepository
+import com.nfcbridge.tools.storage.WriteProfilesRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+enum class ToolsOperationMode {
+    INSPECT,
+    WRITE_NDEF,
+    WRITE_CSV_BATCH,
+    CLONE_ONCE,
+    CLONE_LOOP,
+    WIPE,
+    FORMAT,
+    LOCK,
+    SET_PASSWORD,
+    REMOVE_PASSWORD,
+    DUMP_READ,
+    DUMP_WRITE,
+    RAW_COMMAND
+}
+
+data class PendingPasswordParams(
+    val pwdHexOrAscii: String = "",
+    val protectFromPage: Int = 4
+)
+
+data class RawConsoleEntry(
+    val timestampMs: Long,
+    val commandHex: String,
+    val responseHex: String,
+    val isError: Boolean
+)
+
+/**
+ * Controlador principal de `NFC Bridge Tools` (local).
+ * Coordina el arbitraje exclusivo de la antena NFC frente a `BridgeEngine`
+ * mediante `isSyncModeEnabled`, mantiene el último escaneo y ejecuta las
+ * operaciones locales de `Leer`, `Escribir`, `Otro` y `Tareas`.
+ */
+class ToolsController(
+    private val context: Context,
+    private val bridgeEngine: BridgeEngine,
+    private val settingsRepository: SettingsRepository,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+) {
+    private val prefs = context.getSharedPreferences("nfc_tools_prefs", Context.MODE_PRIVATE)
+    private val haptics = HapticFeedbackHelper(context)
+
+    private val _isSyncModeEnabled = MutableStateFlow(prefs.getBoolean(KEY_SYNC_ENABLED, true))
+    val isSyncModeEnabled: StateFlow<Boolean> = _isSyncModeEnabled.asStateFlow()
+
+    private val _verifyAfterWrite = MutableStateFlow(prefs.getBoolean(KEY_VERIFY_AFTER_WRITE, true))
+    val verifyAfterWrite: StateFlow<Boolean> = _verifyAfterWrite.asStateFlow()
+
+    private val _historyLimit = MutableStateFlow(prefs.getInt(KEY_HISTORY_LIMIT, 200))
+    val historyLimit: StateFlow<Int> = _historyLimit.asStateFlow()
+
+    val historyRepository = TagHistoryRepository(context) { _historyLimit.value }
+    val profilesRepository = WriteProfilesRepository(context)
+
+    private val _activeOperation = MutableStateFlow(ToolsOperationMode.INSPECT)
+    val activeOperation: StateFlow<ToolsOperationMode> = _activeOperation.asStateFlow()
+
+    private val _isBusy = MutableStateFlow(false)
+    val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
+
+    private val _lastScan = MutableStateFlow<TagScanResult?>(null)
+    val lastScan: StateFlow<TagScanResult?> = _lastScan.asStateFlow()
+
+    private val _lastOperationResult = MutableStateFlow<WriteOperationResult?>(null)
+    val lastOperationResult: StateFlow<WriteOperationResult?> = _lastOperationResult.asStateFlow()
+
+    private val _lastDump = MutableStateFlow<TagMemoryDumpResult?>(null)
+    val lastDump: StateFlow<TagMemoryDumpResult?> = _lastDump.asStateFlow()
+
+    private val _writeRecords = MutableStateFlow<List<NdefRecordSpec>>(emptyList())
+    val writeRecords: StateFlow<List<NdefRecordSpec>> = _writeRecords.asStateFlow()
+
+    private val _csvQueue = MutableStateFlow<List<List<NdefRecordSpec>>>(emptyList())
+    val csvQueue: StateFlow<List<List<NdefRecordSpec>>> = _csvQueue.asStateFlow()
+
+    private val _csvCursorIndex = MutableStateFlow(0)
+    val csvCursorIndex: StateFlow<Int> = _csvCursorIndex.asStateFlow()
+
+    private val _cloneTemplateRecords = MutableStateFlow<List<NdefRecordSpec>>(emptyList())
+    val cloneTemplateRecords: StateFlow<List<NdefRecordSpec>> = _cloneTemplateRecords.asStateFlow()
+
+    private val _cloneCount = MutableStateFlow(0)
+    val cloneCount: StateFlow<Int> = _cloneCount.asStateFlow()
+
+    private val _pendingDumpToWrite = MutableStateFlow<ByteArray?>(null)
+    val pendingDumpToWrite: StateFlow<ByteArray?> = _pendingDumpToWrite.asStateFlow()
+
+    private val _pendingPassword = MutableStateFlow(PendingPasswordParams())
+    val pendingPassword: StateFlow<PendingPasswordParams> = _pendingPassword.asStateFlow()
+
+    private val _pendingRawCommandHex = MutableStateFlow("")
+    val pendingRawCommandHex: StateFlow<String> = _pendingRawCommandHex.asStateFlow()
+
+    private val _rawConsoleHistory = MutableStateFlow<List<RawConsoleEntry>>(emptyList())
+    val rawConsoleHistory: StateFlow<List<RawConsoleEntry>> = _rawConsoleHistory.asStateFlow()
+
+    var onLocalTagScannedForTasks: ((TagScanResult) -> Unit)? = null
+
+    private var listenerJob: Job? = null
+
+    init {
+        applySyncSuspension(_isSyncModeEnabled.value, triggerReconnect = false)
+        startListeningNfcEvents()
+    }
+
+    fun setSyncModeEnabled(enabled: Boolean) {
+        if (_isSyncModeEnabled.value == enabled) return
+        _isSyncModeEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_SYNC_ENABLED, enabled).apply()
+        applySyncSuspension(enabled, triggerReconnect = true)
+    }
+
+    fun toggleSyncMode() {
+        setSyncModeEnabled(!_isSyncModeEnabled.value)
+    }
+
+    fun setVerifyAfterWrite(enabled: Boolean) {
+        _verifyAfterWrite.value = enabled
+        prefs.edit().putBoolean(KEY_VERIFY_AFTER_WRITE, enabled).apply()
+    }
+
+    fun setHistoryLimit(limit: Int) {
+        val clamped = limit.coerceIn(10, 1000)
+        _historyLimit.value = clamped
+        prefs.edit().putInt(KEY_HISTORY_LIMIT, clamped).apply()
+    }
+
+    fun setOperationMode(mode: ToolsOperationMode) {
+        _activeOperation.value = mode
+        _lastOperationResult.value = null
+    }
+
+    fun updateWriteRecords(records: List<NdefRecordSpec>) {
+        _writeRecords.value = records
+    }
+
+    fun loadCsvBatches(batches: List<List<NdefRecordSpec>>) {
+        _csvQueue.value = batches
+        _csvCursorIndex.value = 0
+        if (batches.isNotEmpty()) {
+            _activeOperation.value = ToolsOperationMode.WRITE_CSV_BATCH
+            _lastOperationResult.value = null
+        }
+    }
+
+    fun prepareDumpForWrite(bytes: ByteArray?) {
+        _pendingDumpToWrite.value = bytes
+        if (bytes != null) {
+            _activeOperation.value = ToolsOperationMode.DUMP_WRITE
+            _lastOperationResult.value = null
+        }
+    }
+
+    fun preparePasswordParams(params: PendingPasswordParams) {
+        _pendingPassword.value = params
+    }
+
+    fun prepareRawCommandHex(hex: String) {
+        _pendingRawCommandHex.value = hex
+        _activeOperation.value = ToolsOperationMode.RAW_COMMAND
+    }
+
+    fun resetCloneTemplate() {
+        _cloneTemplateRecords.value = emptyList()
+        _cloneCount.value = 0
+    }
+
+    private fun applySyncSuspension(syncEnabled: Boolean, triggerReconnect: Boolean) {
+        bridgeEngine.suspendForLocalTools(!syncEnabled)
+        if (syncEnabled && triggerReconnect && settingsRepository.settingsState.value.autoReconnect) {
+            val active = bridgeEngine.profileRepository.activeProfile.value
+            if (active != null && active.transportType != TransportType.USB) {
+                bridgeEngine.connectToProfile(active)
+            }
+        }
+    }
+
+    private fun startListeningNfcEvents() {
+        listenerJob?.cancel()
+        listenerJob = scope.launch {
+            bridgeEngine.nfcManager.events.collect { event ->
+                if (_isSyncModeEnabled.value) return@collect
+                if (event !is NfcTagEvent.Attached) return@collect
+                handleLocalTag(event.tag)
+            }
+        }
+    }
+
+    private fun handleLocalTag(tag: Tag) {
+        if (_isBusy.value) return
+        _isBusy.value = true
+        try {
+            val s = settingsRepository.settingsState.value
+            if (s.vibrateOnTag) haptics.performTagDetected()
+            if (s.soundConfirmation) haptics.playConfirmationSound()
+
+            val mode = _activeOperation.value
+            val verify = _verifyAfterWrite.value
+
+            when (mode) {
+                ToolsOperationMode.INSPECT -> {
+                    val scan = ChipInspector.inspectTag(tag)
+                    _lastScan.value = scan
+                    historyRepository.addScan(scan)
+                    onLocalTagScannedForTasks?.invoke(scan)
+                }
+                ToolsOperationMode.WRITE_NDEF -> {
+                    val res = TagLowLevelEngine.writeNdefMessage(tag, _writeRecords.value, verifyAfterWrite = verify)
+                    _lastOperationResult.value = res
+                    if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
+                }
+                ToolsOperationMode.WRITE_CSV_BATCH -> {
+                    val queue = _csvQueue.value
+                    val idx = _csvCursorIndex.value
+                    if (idx in queue.indices) {
+                        val res = TagLowLevelEngine.writeNdefMessage(tag, queue[idx], verifyAfterWrite = verify)
+                        _lastOperationResult.value = res
+                        if (res.success) {
+                            val nextIdx = idx + 1
+                            _csvCursorIndex.value = nextIdx
+                            if (nextIdx >= queue.size) {
+                                _activeOperation.value = ToolsOperationMode.INSPECT
+                            }
+                        }
+                    } else {
+                        _activeOperation.value = ToolsOperationMode.INSPECT
+                    }
+                }
+                ToolsOperationMode.CLONE_ONCE, ToolsOperationMode.CLONE_LOOP -> {
+                    val template = _cloneTemplateRecords.value
+                    if (template.isEmpty()) {
+                        val scan = ChipInspector.inspectTag(tag)
+                        _lastScan.value = scan
+                        val specs = scan.ndefRecords.mapNotNull { it.editableSpec }
+                        if (specs.isEmpty()) {
+                            _lastOperationResult.value = WriteOperationResult(
+                                success = false,
+                                message = "La etiqueta origen no contiene registros NDEF clonables"
+                            )
+                        } else {
+                            _cloneTemplateRecords.value = specs
+                            _lastOperationResult.value = WriteOperationResult(
+                                success = true,
+                                message = "Origen capturado (${specs.size} registros). Ahora acerca la etiqueta destino."
+                            )
+                        }
+                    } else {
+                        val res = TagLowLevelEngine.writeNdefMessage(tag, template, verifyAfterWrite = verify)
+                        _lastOperationResult.value = res
+                        if (res.success) {
+                            _cloneCount.value += 1
+                            if (mode == ToolsOperationMode.CLONE_ONCE) {
+                                _cloneTemplateRecords.value = emptyList()
+                                _activeOperation.value = ToolsOperationMode.INSPECT
+                            }
+                        }
+                    }
+                }
+                ToolsOperationMode.WIPE -> {
+                    val res = TagLowLevelEngine.wipeTag(tag, verifyAfterWrite = verify)
+                    _lastOperationResult.value = res
+                    if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
+                }
+                ToolsOperationMode.FORMAT -> {
+                    val res = TagLowLevelEngine.formatTag(tag)
+                    _lastOperationResult.value = res
+                    if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
+                }
+                ToolsOperationMode.LOCK -> {
+                    val res = TagLowLevelEngine.lockTagPermanently(tag)
+                    _lastOperationResult.value = res
+                    if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
+                }
+                ToolsOperationMode.SET_PASSWORD -> {
+                    val scan = ChipInspector.inspectTag(tag)
+                    val pwdBytes = parsePassword4Bytes(_pendingPassword.value.pwdHexOrAscii)
+                    val res = if (pwdBytes == null) {
+                        WriteOperationResult(success = false, message = "Ingresa 4 caracteres o 8 dígitos hex (4 bytes)")
+                    } else {
+                        TagLowLevelEngine.setNtagPassword(
+                            tag = tag,
+                            family = scan.chipFamily,
+                            pwd4Bytes = pwdBytes,
+                            protectFromPage = _pendingPassword.value.protectFromPage
+                        )
+                    }
+                    _lastOperationResult.value = res
+                    if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
+                }
+                ToolsOperationMode.REMOVE_PASSWORD -> {
+                    val scan = ChipInspector.inspectTag(tag)
+                    val pwdBytes = parsePassword4Bytes(_pendingPassword.value.pwdHexOrAscii)
+                    val res = if (pwdBytes == null) {
+                        WriteOperationResult(success = false, message = "Ingresa la contraseña actual de 4 bytes")
+                    } else {
+                        TagLowLevelEngine.removeNtagPassword(tag, scan.chipFamily, pwdBytes)
+                    }
+                    _lastOperationResult.value = res
+                    if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
+                }
+                ToolsOperationMode.DUMP_READ -> {
+                    val dump = TagLowLevelEngine.readMemoryDump(tag)
+                    _lastDump.value = dump
+                    _lastOperationResult.value = WriteOperationResult(
+                        success = dump.success,
+                        bytesWritten = dump.rawDump.size,
+                        message = if (dump.success) {
+                            "Memoria leída: ${dump.pages.size} páginas (${dump.rawDump.size} B)"
+                        } else {
+                            dump.error ?: "Error leyendo memoria"
+                        }
+                    )
+                    _activeOperation.value = ToolsOperationMode.INSPECT
+                }
+                ToolsOperationMode.DUMP_WRITE -> {
+                    val bin = _pendingDumpToWrite.value
+                    val res = if (bin == null) {
+                        WriteOperationResult(success = false, message = "No hay archivo .bin seleccionado")
+                    } else {
+                        TagLowLevelEngine.writeMemoryDump(tag, bin, verifyAfterWrite = verify)
+                    }
+                    _lastOperationResult.value = res
+                    if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
+                }
+                ToolsOperationMode.RAW_COMMAND -> {
+                    val hex = _pendingRawCommandHex.value
+                    val cmd = NdefCodec.hexToBytes(hex)
+                    val result = TagLowLevelEngine.sendRawCommand(tag, cmd)
+                    val entry = result.fold(
+                        onSuccess = { resp ->
+                            RawConsoleEntry(
+                                timestampMs = System.currentTimeMillis(),
+                                commandHex = NdefCodec.bytesToHex(cmd),
+                                responseHex = NdefCodec.bytesToHex(resp),
+                                isError = false
+                            )
+                        },
+                        onFailure = { err ->
+                            RawConsoleEntry(
+                                timestampMs = System.currentTimeMillis(),
+                                commandHex = hex.trim(),
+                                responseHex = err.message ?: "Error",
+                                isError = true
+                            )
+                        }
+                    )
+                    _rawConsoleHistory.value = (listOf(entry) + _rawConsoleHistory.value).take(50)
+                    _lastOperationResult.value = WriteOperationResult(
+                        success = !entry.isError,
+                        message = if (entry.isError) entry.responseHex else "RX: ${entry.responseHex}"
+                    )
+                }
+            }
+        } finally {
+            _isBusy.value = false
+        }
+    }
+
+    fun parsePassword4Bytes(input: String): ByteArray? {
+        val trimmed = input.trim()
+        val hexClean = trimmed.replace(" ", "").replace(":", "")
+        if (hexClean.length == 8 && hexClean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            return NdefCodec.hexToBytes(hexClean)
+        }
+        val ascii = trimmed.toByteArray(Charsets.UTF_8)
+        return if (ascii.size == 4) ascii else null
+    }
+
+    companion object {
+        private const val KEY_SYNC_ENABLED = "tools_sync_mode_enabled"
+        private const val KEY_VERIFY_AFTER_WRITE = "tools_verify_after_write"
+        private const val KEY_HISTORY_LIMIT = "tools_history_limit"
+    }
+}
