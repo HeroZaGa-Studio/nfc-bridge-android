@@ -142,14 +142,16 @@ class NfcPasswordVault(
         label: String,
         chipName: String,
         passwordHex: String,
-        packHex: String = "8080"
+        packHex: String = "8080",
+        existingId: String? = null
     ): VaultPasswordEntry {
         val normUid = normalizeUid(uidHex)
         val normPwd = passwordHex.replace(" ", "").replace(":", "").uppercase()
         synchronized(lock) {
             val now = System.currentTimeMillis()
             val cur = _entries.value.toMutableList()
-            val prev = cur.firstOrNull { normalizeUid(it.uidHex) == normUid }
+            val prev = existingId?.let { targetId -> cur.firstOrNull { it.id == targetId } }
+                ?: cur.firstOrNull { normalizeUid(it.uidHex) == normUid }
             val saved = VaultPasswordEntry(
                 id = prev?.id ?: UUID.randomUUID().toString(),
                 uidHex = normUid,
@@ -160,7 +162,7 @@ class NfcPasswordVault(
                 createdAtMs = prev?.createdAtMs ?: now,
                 updatedAtMs = now
             )
-            cur.removeAll { normalizeUid(it.uidHex) == normUid || it.id == saved.id }
+            cur.removeAll { it.id == saved.id || normalizeUid(it.uidHex) == normUid }
             cur.add(0, saved)
             _entries.value = cur
             persist(cur)

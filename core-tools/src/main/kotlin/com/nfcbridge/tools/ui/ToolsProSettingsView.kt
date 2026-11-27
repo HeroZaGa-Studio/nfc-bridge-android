@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,23 +33,28 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,12 +71,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
+import com.nfcbridge.tools.storage.VaultPasswordEntry
 import com.nfcbridge.ui.settings.SettingsSectionHeader
 import com.nfcbridge.ui.settings.SettingsSwitchRow
 import com.nfcbridge.ui.settings.SettingsTopBar
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsProSettingsView(
     controller: ToolsController,
@@ -83,7 +92,8 @@ fun ToolsProSettingsView(
     val confirmDangerous by controller.confirmDangerousOps.collectAsState()
     val vaultEntries by controller.passwordVault.entries.collectAsState()
 
-    var showAddKeyDialog by remember { mutableStateOf(false) }
+    var showVaultSheet by remember { mutableStateOf(false) }
+    var editingVaultEntry by remember { mutableStateOf<VaultPasswordEntry?>(null) }
     var showHistoryLimitMenu by remember { mutableStateOf(false) }
     var revealedId by remember { mutableStateOf<String?>(null) }
 
@@ -290,7 +300,10 @@ fun ToolsProSettingsView(
                                 style = MaterialTheme.typography.labelLarge,
                                 color = NfcTheme.colors.textPrimary
                             )
-                            TextButton(onClick = { showAddKeyDialog = true }) {
+                            TextButton(onClick = {
+                                editingVaultEntry = null
+                                showVaultSheet = true
+                            }) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("Agregar", color = NfcTheme.colors.accent)
@@ -308,14 +321,20 @@ fun ToolsProSettingsView(
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = NfcTheme.colors.surfaceElevated,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            editingVaultEntry = entry
+                                            showVaultSheet = true
+                                        }
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
                                             Text(entry.label, fontWeight = FontWeight.SemiBold, color = NfcTheme.colors.textPrimary)
                                             Text("UID: ${entry.uidHex}", style = MonoSmall, color = NfcTheme.colors.textMuted)
                                             Text(
@@ -325,22 +344,56 @@ fun ToolsProSettingsView(
                                             )
                                         }
                                         Row {
-                                            IconButton(onClick = { revealedId = if (revealed) null else entry.id }) {
+                                            IconButton(
+                                                onClick = { revealedId = if (revealed) null else entry.id },
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
                                                 Icon(
                                                     if (revealed) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                                     contentDescription = null,
-                                                    tint = NfcTheme.colors.textMuted
+                                                    tint = NfcTheme.colors.textMuted,
+                                                    modifier = Modifier.size(18.dp)
                                                 )
                                             }
-                                            IconButton(onClick = {
-                                                val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                                cb?.setPrimaryClip(ClipData.newPlainText("NFC PWD", entry.passwordHex))
-                                                Toast.makeText(context, "Clave copiada", Toast.LENGTH_SHORT).show()
-                                            }) {
-                                                Icon(Icons.Default.ContentCopy, contentDescription = null, tint = NfcTheme.colors.textMuted)
+                                            IconButton(
+                                                onClick = {
+                                                    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                                    cb?.setPrimaryClip(ClipData.newPlainText("NFC PWD", entry.passwordHex))
+                                                    Toast.makeText(context, "Clave copiada", Toast.LENGTH_SHORT).show()
+                                                },
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.ContentCopy,
+                                                    contentDescription = null,
+                                                    tint = NfcTheme.colors.textMuted,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
                                             }
-                                            IconButton(onClick = { controller.passwordVault.removeEntry(entry.id) }) {
-                                                Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted)
+                                            IconButton(
+                                                onClick = {
+                                                    editingVaultEntry = entry
+                                                    showVaultSheet = true
+                                                },
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Edit,
+                                                    contentDescription = null,
+                                                    tint = NfcTheme.colors.textMuted,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { controller.passwordVault.removeEntry(entry.id) },
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.DeleteOutline,
+                                                    contentDescription = null,
+                                                    tint = NfcTheme.colors.textMuted,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
                                             }
                                         }
                                     }
@@ -399,39 +452,127 @@ fun ToolsProSettingsView(
         }
     }
 
-    if (showAddKeyDialog) {
-        var uid by remember { mutableStateOf("") }
-        var label by remember { mutableStateOf("") }
-        var pwd by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showAddKeyDialog = false },
-            title = { Text("Agregar clave a Bóveda") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = uid, onValueChange = { uid = it }, label = { Text("UID del tag (hex)") }, singleLine = true)
-                    OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Etiqueta (ej. Puerta Casa)") }, singleLine = true)
-                    OutlinedTextField(value = pwd, onValueChange = { pwd = it }, label = { Text("Contraseña (4 chars o 8 hex)") }, singleLine = true)
-                }
+    if (showVaultSheet) {
+        val currentEntry = editingVaultEntry
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        var uid by remember(currentEntry?.id) { mutableStateOf(currentEntry?.uidHex.orEmpty()) }
+        var label by remember(currentEntry?.id) { mutableStateOf(currentEntry?.label.orEmpty()) }
+        var pwd by remember(currentEntry?.id) { mutableStateOf(currentEntry?.passwordHex.orEmpty()) }
+
+        ModalBottomSheet(
+            onDismissRequest = {
+                showVaultSheet = false
+                editingVaultEntry = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    val parsed = controller.parsePassword4Bytes(pwd)
-                    if (uid.trim().isEmpty() || parsed == null) {
-                        Toast.makeText(context, "UID y contraseña válidos requeridos", Toast.LENGTH_SHORT).show()
-                    } else {
-                        controller.passwordVault.savePassword(
-                            uidHex = uid,
-                            label = label,
-                            chipName = "Manual",
-                            passwordHex = parsed.joinToString("") { "%02X".format(it) }
+            sheetState = sheetState,
+            containerColor = NfcTheme.colors.surfaceCard
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Key,
+                            contentDescription = null,
+                            tint = NfcTheme.colors.accent,
+                            modifier = Modifier.size(20.dp)
                         )
-                        showAddKeyDialog = false
                     }
-                }) { Text("Guardar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddKeyDialog = false }) { Text("Cancelar") }
+                    Text(
+                        text = if (currentEntry != null) "Editar clave de Bóveda" else "Agregar clave a Bóveda",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                }
+
+                OutlinedTextField(
+                    value = uid,
+                    onValueChange = { uid = it },
+                    label = { Text("UID del tag (hex)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text("Etiqueta (ej. Puerta Casa)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = pwd,
+                    onValueChange = { pwd = it },
+                    label = { Text("Contraseña (4 chars o 8 hex)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            showVaultSheet = false
+                            editingVaultEntry = null
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Cancelar")
+                    }
+                    Button(
+                        onClick = {
+                            val parsed = controller.parsePassword4Bytes(pwd)
+                            if (uid.trim().isEmpty() || parsed == null) {
+                                Toast.makeText(context, "UID y contraseña válidos requeridos", Toast.LENGTH_SHORT).show()
+                            } else {
+                                controller.passwordVault.savePassword(
+                                    uidHex = uid,
+                                    label = label,
+                                    chipName = currentEntry?.chipName?.ifBlank { "Manual" } ?: "Manual",
+                                    passwordHex = parsed.joinToString("") { "%02X".format(it) },
+                                    packHex = currentEntry?.packHex ?: "8080",
+                                    existingId = currentEntry?.id
+                                )
+                                showVaultSheet = false
+                                editingVaultEntry = null
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NfcTheme.colors.accent,
+                            contentColor = NfcTheme.colors.onAccent
+                        )
+                    ) {
+                        Text("Guardar", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
             }
-        )
+        }
     }
 }

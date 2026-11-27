@@ -280,7 +280,7 @@ private fun DiscoveryContent(
         // Encabezado con título y botón de re-escaneo
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(

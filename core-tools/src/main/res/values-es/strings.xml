@@ -6,7 +6,7 @@
     <string name="tools_tasks_add">Nueva tarea</string>
     <string name="tools_tasks_empty">Aún no hay tareas. Crea reglas para abrir enlaces/apps, lanzar webhooks, cambiar sonido o conmutar Sync.</string>
     <string name="tools_tasks_run_now">Probar</string>
-    <string name="tools_pro_settings_title">Herramientas avanzadas y bóveda</string>
+    <string name="tools_pro_settings_title">Herramientas avanzadas</string>
     <string name="tools_pro_settings_subtitle">Historial, verificación post-escritura, bóveda cifrada y respaldos</string>
     <string name="tools_read_tag_type_label">Tipo de etiqueta</string>
     <string name="tools_write_add_subtitle">Texto, URL, Wi-Fi, Bluetooth y más</string>

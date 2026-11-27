@@ -6,7 +6,7 @@
     <string name="tools_tasks_add">New task</string>
     <string name="tools_tasks_empty">No tasks yet. Create rules to open links, run webhooks, adjust volume, or toggle Sync.</string>
     <string name="tools_tasks_run_now">Test</string>
-    <string name="tools_pro_settings_title">Advanced tools &amp; vault</string>
+    <string name="tools_pro_settings_title">Advanced tools</string>
     <string name="tools_pro_settings_subtitle">History, verify after write, encrypted NFC password vault &amp; backups</string>
     <string name="tools_read_tag_type_label">Tag type</string>
     <string name="tools_write_add_subtitle">Text, URL, Wi-Fi, Bluetooth, Contact &amp; more</string>
