@@ -496,88 +496,111 @@ class MainActivity : ComponentActivity() {
                                     }
 
                                     if (currentTab != ToolsTab.SYNC) {
-                                        Spacer(modifier = Modifier.height(12.dp))
-                                        SmoothCollapseSlot(
-                                            visible = isSyncEnabled,
-                                            collapsedHeight = 16.dp
-                                        ) {
-                                            Column {
-                                                ToolsSyncActiveBanner(
-                                                    pcName = activeProfile?.name,
-                                                    ledStatus = ledStatus,
-                                                    isPaused = isPaused,
-                                                    onSleepClick = {
-                                                        pendingOpenSleepMode = true
-                                                        selectedTabIndex = ToolsTab.SYNC.ordinal
-                                                    },
-                                                    onTogglePauseClick = {
-                                                        bridgeEngine.setPaused(!isPaused)
-                                                    },
-                                                    onTurnOffClick = {
-                                                        toolsController.setSyncModeEnabled(false)
-                                                    }
-                                                )
-                                                Spacer(modifier = Modifier.height(12.dp))
-                                            }
-                                        }
-                                    }
+                                        val lastScan by toolsController.lastScan.collectAsState()
+                                        val scanHistory by toolsController.historyRepository.history.collectAsState()
+                                        val isReadEmpty = currentTab == ToolsTab.READ && lastScan == null && scanHistory.isEmpty()
 
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxWidth()
-                                    ) {
-                                        when (currentTab) {
-                                            ToolsTab.READ -> ToolsReadScreen(
-                                                controller = toolsController,
-                                                onEditRecordsInWriteTab = { specs ->
-                                                    toolsController.updateWriteRecords(specs)
-                                                    selectedTabIndex = ToolsTab.WRITE.ordinal
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxWidth()
+                                        ) {
+                                            if (isReadEmpty) {
+                                                com.nfcbridge.tools.ui.ToolsReadEmptyCard(
+                                                    isNfcEnabled = settingsState.isNfcEnabled,
+                                                    modifier = Modifier
+                                                        .align(Alignment.Center)
+                                                        .fillMaxWidth()
+                                                        .padding(bottom = 16.dp)
+                                                )
+                                            }
+                                            Column(modifier = Modifier.fillMaxSize()) {
+                                                SmoothCollapseSlot(
+                                                    visible = isSyncEnabled,
+                                                    collapsedHeight = if (isReadEmpty) 0.dp else 16.dp
+                                                ) {
+                                                    Column {
+                                                        ToolsSyncActiveBanner(
+                                                            pcName = activeProfile?.name,
+                                                            ledStatus = ledStatus,
+                                                            isPaused = isPaused,
+                                                            onSleepClick = {
+                                                                pendingOpenSleepMode = true
+                                                                selectedTabIndex = ToolsTab.SYNC.ordinal
+                                                            },
+                                                            onTogglePauseClick = {
+                                                                bridgeEngine.setPaused(!isPaused)
+                                                            },
+                                                            onTurnOffClick = {
+                                                                toolsController.setSyncModeEnabled(false)
+                                                            }
+                                                        )
+                                                        Spacer(modifier = Modifier.height(12.dp))
+                                                    }
                                                 }
-                                            )
-                                            ToolsTab.WRITE -> ToolsWriteScreen(controller = toolsController)
-                                            ToolsTab.OTHER -> ToolsOtherScreen(
-                                                controller = toolsController,
-                                                onSubViewHeaderChange = { title, onBack ->
-                                                    otherSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                }
-                                            )
-                                            ToolsTab.TASKS -> ToolsTasksScreen(
-                                                controller = toolsController,
-                                                onSubViewHeaderChange = { title, onBack ->
-                                                    tasksSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                }
-                                            )
-                                            ToolsTab.SYNC -> {
                                                 Box(
                                                     modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .padding(bottom = 16.dp)
+                                                        .weight(1f)
+                                                        .fillMaxWidth()
                                                 ) {
-                                                    BridgeScreenContent(
-                                                        engine = bridgeEngine,
-                                                        settingsState = settingsState,
-                                                        onSettingsChanged = { updated ->
-                                                            settingsRepository.updateSettings(updated)
-                                                        },
-                                                        showHeader = false,
-                                                        useOuterScaffold = false,
-                                                        externalShowSettings = showSettings,
-                                                        onExternalShowSettingsChange = { showSettings = it },
-                                                        externalOpenSleepMode = pendingOpenSleepMode,
-                                                        onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false },
-                                                        externalOpenPairing = pendingOpenPairing,
-                                                        onExternalOpenPairingConsumed = { pendingOpenPairing = false },
-                                                        syncOffBanner = if (!isSyncEnabled) {
-                                                            {
-                                                                ToolsSyncOffCard(
-                                                                    onEnableClick = { toolsController.setSyncModeEnabled(true) }
-                                                                )
+                                                    when (currentTab) {
+                                                        ToolsTab.READ -> ToolsReadScreen(
+                                                            controller = toolsController,
+                                                            onEditRecordsInWriteTab = { specs ->
+                                                                toolsController.updateWriteRecords(specs)
+                                                                selectedTabIndex = ToolsTab.WRITE.ordinal
+                                                            },
+                                                            isNfcEnabled = settingsState.isNfcEnabled,
+                                                            showEmptyCardInline = false
+                                                        )
+                                                        ToolsTab.WRITE -> ToolsWriteScreen(controller = toolsController)
+                                                        ToolsTab.OTHER -> ToolsOtherScreen(
+                                                            controller = toolsController,
+                                                            onSubViewHeaderChange = { title, onBack ->
+                                                                otherSubHeader = if (title != null && onBack != null) title to onBack else null
                                                             }
-                                                        } else null
-                                                    )
+                                                        )
+                                                        ToolsTab.TASKS -> ToolsTasksScreen(
+                                                            controller = toolsController,
+                                                            onSubViewHeaderChange = { title, onBack ->
+                                                                tasksSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                            }
+                                                        )
+                                                        ToolsTab.SYNC -> Unit
+                                                    }
                                                 }
                                             }
+                                        }
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxWidth()
+                                                .padding(bottom = 16.dp)
+                                        ) {
+                                            BridgeScreenContent(
+                                                engine = bridgeEngine,
+                                                settingsState = settingsState,
+                                                onSettingsChanged = { updated ->
+                                                    settingsRepository.updateSettings(updated)
+                                                },
+                                                showHeader = false,
+                                                useOuterScaffold = false,
+                                                externalShowSettings = showSettings,
+                                                onExternalShowSettingsChange = { showSettings = it },
+                                                externalOpenSleepMode = pendingOpenSleepMode,
+                                                onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false },
+                                                externalOpenPairing = pendingOpenPairing,
+                                                onExternalOpenPairingConsumed = { pendingOpenPairing = false },
+                                                syncOffBanner = if (!isSyncEnabled) {
+                                                    {
+                                                        ToolsSyncOffCard(
+                                                            onEnableClick = { toolsController.setSyncModeEnabled(true) }
+                                                        )
+                                                    }
+                                                } else null
+                                            )
                                         }
                                     }
                                 }
@@ -605,7 +628,10 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     )
-                    ToolsNfcTapDialog(controller = toolsController)
+                    ToolsNfcTapDialog(
+                        controller = toolsController,
+                        isNfcEnabled = settingsState.isNfcEnabled
+                    )
                 }
             }
         }

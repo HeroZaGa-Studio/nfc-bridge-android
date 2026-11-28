@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,9 +78,70 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
+fun ToolsReadEmptyCard(
+    isNfcEnabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    ToolsCard(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .background(
+                        if (isNfcEnabled) NfcTheme.colors.accentSoft else RedDisconnect.copy(alpha = 0.14f),
+                        CircleShape
+                    )
+                    .then(
+                        if (!isNfcEnabled) {
+                            Modifier.border(1.5.dp, RedDisconnect.copy(alpha = 0.65f), CircleShape)
+                        } else {
+                            Modifier
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(
+                        if (isNfcEnabled) R.drawable.ic_symbols_nfc else R.drawable.ic_symbols_nfc_off
+                    ),
+                    contentDescription = null,
+                    tint = if (isNfcEnabled) NfcTheme.colors.accent else RedDisconnect,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+            Text(
+                text = stringResource(
+                    if (isNfcEnabled) R.string.tools_read_wait_title else R.string.nfc_disabled_title
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = NfcTheme.colors.textPrimary,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = stringResource(
+                    if (isNfcEnabled) R.string.tools_read_wait_desc else R.string.bridge_nfc_disabled_hint
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isNfcEnabled) NfcTheme.colors.textMuted else RedDisconnect,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
 fun ToolsReadScreen(
     controller: ToolsController,
-    onEditRecordsInWriteTab: (List<NdefRecordSpec>) -> Unit
+    onEditRecordsInWriteTab: (List<NdefRecordSpec>) -> Unit,
+    isNfcEnabled: Boolean = true,
+    showEmptyCardInline: Boolean = true
 ) {
     val context = LocalContext.current
     val isSyncEnabled by controller.isSyncModeEnabled.collectAsState()
@@ -91,113 +154,45 @@ fun ToolsReadScreen(
         selectedScanId?.let { id -> history.firstOrNull { it.id == id } } ?: lastScan ?: history.firstOrNull()
     }
     val showSyncWarning = isSyncEnabled && !isBridgePaused
+    val isEmpty = displayedScan == null && history.isEmpty()
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        SmoothCollapseSlot(visible = showSyncWarning) {
-            Column {
-                ToolsCard(borderColor = AmberPause.copy(alpha = 0.45f)) {
-                    Text(
-                        text = stringResource(R.string.tools_read_sync_warning),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AmberPause
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-            }
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (isEmpty && showEmptyCardInline) {
+            ToolsReadEmptyCard(
+                isNfcEnabled = isNfcEnabled,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp)
+            )
         }
 
-        if (displayedScan == null && history.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                ToolsCard {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .background(NfcTheme.colors.accentSoft, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Nfc,
-                                contentDescription = null,
-                                tint = NfcTheme.colors.accent,
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
+        Column(modifier = Modifier.fillMaxSize()) {
+            SmoothCollapseSlot(visible = showSyncWarning) {
+                Column {
+                    ToolsCard(borderColor = AmberPause.copy(alpha = 0.45f)) {
                         Text(
-                            text = stringResource(R.string.tools_read_wait_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NfcTheme.colors.textPrimary,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            text = stringResource(R.string.tools_read_wait_desc),
+                            text = stringResource(R.string.tools_read_sync_warning),
                             style = MaterialTheme.typography.bodySmall,
-                            color = NfcTheme.colors.textMuted,
-                            textAlign = TextAlign.Center
+                            color = AmberPause
                         )
                     }
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+
+            if (!isEmpty) {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (displayedScan == null) {
-            item {
-                ToolsCard {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .background(NfcTheme.colors.accentSoft, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Nfc,
-                                contentDescription = null,
-                                tint = NfcTheme.colors.accent,
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.tools_read_wait_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NfcTheme.colors.textPrimary,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            text = stringResource(R.string.tools_read_wait_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NfcTheme.colors.textMuted,
-                            textAlign = TextAlign.Center
-                        )
+                    item {
+                        ToolsReadEmptyCard(isNfcEnabled = isNfcEnabled)
                     }
-                }
-            }
         } else {
             item {
                 TagTechnicalCard(
@@ -383,9 +378,10 @@ fun ToolsReadScreen(
                     }
                 }
             }
-        }
             }
         }
+        }
+    }
     }
 }
 

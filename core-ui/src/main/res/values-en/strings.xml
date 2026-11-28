@@ -494,7 +494,7 @@
     <string name="tools_hce_service_desc">NFC Bridge Type-4 NDEF Tag Emulator (Beta)</string>
     <string name="tools_read_wait_title">Hold an NFC tag near your phone</string>
     <string name="tools_read_wait_desc">Compatible with NTAG213/215/216, MIFARE Ultralight/Classic/DESFire, ISO-DEP, FeliCa and ISO 15693.</string>
-    <string name="tools_read_sync_warning">Turn Sync OFF at the top to read tags directly in Tools.</string>
+    <string name="tools_read_sync_warning">Turn OFF or pause Sync above to read tags with Tools.</string>
     <string name="tools_read_history_title">Recent scan history</string>
     <string name="tools_read_clear_history">Clear</string>
     <string name="tools_read_copy_records_to_write">Copy to Write</string>

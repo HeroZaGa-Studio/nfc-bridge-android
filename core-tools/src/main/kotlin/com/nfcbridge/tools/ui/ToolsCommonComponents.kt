@@ -231,7 +231,8 @@ fun ToolsKvRow(
  */
 @Composable
 fun ToolsNfcTapDialog(
-    controller: ToolsController
+    controller: ToolsController,
+    isNfcEnabled: Boolean = true
 ) {
     val activeMode by controller.activeOperation.collectAsState()
     val opResult by controller.lastOperationResult.collectAsState()
@@ -300,6 +301,7 @@ fun ToolsNfcTapDialog(
 
     val modalSubtitle = when {
         displayDone != null -> displayDone.message
+        !isNfcEnabled -> "El sensor NFC está desactivado. Enciende el NFC en tu teléfono para continuar."
         syncBlocksLocal -> "Apaga o pausa Sync arriba para liberar la antena NFC."
         isBusy -> "Procesando etiqueta NFC..."
         activeMode == ToolsOperationMode.WRITE_NDEF -> "Mantén la etiqueta pegada a la antena hasta completar la grabación."
@@ -350,12 +352,12 @@ fun ToolsNfcTapDialog(
                     }
                     else -> {
                         NfcRadarSignal(
-                            isActive = !syncBlocksLocal,
-                            isPaused = false,
+                            isActive = isNfcEnabled && !syncBlocksLocal,
+                            isPaused = isNfcEnabled && syncBlocksLocal,
                             statusText = "",
                             subtitleText = "",
-                            isNfcEnabled = !syncBlocksLocal,
-                            isTagPresent = isBusy,
+                            isNfcEnabled = isNfcEnabled,
+                            isTagPresent = isNfcEnabled && !syncBlocksLocal && isBusy,
                             baseSize = 84.dp,
                             showLabels = false
                         )
@@ -366,6 +368,7 @@ fun ToolsNfcTapDialog(
                     text = modalSubtitle,
                     color = when {
                         displayDone != null -> if (displayDone.success) LedGreen else RedDisconnect
+                        !isNfcEnabled -> RedDisconnect
                         syncBlocksLocal -> AmberPause
                         else -> NfcTheme.colors.textMuted
                     },
@@ -374,7 +377,7 @@ fun ToolsNfcTapDialog(
                 )
 
                 val stepNotice = opResult
-                if (displayDone == null && stepNotice != null && !syncBlocksLocal) {
+                if (displayDone == null && stepNotice != null && isNfcEnabled && !syncBlocksLocal) {
                     Text(
                         text = stepNotice.message,
                         color = if (stepNotice.success) LedGreen else RedDisconnect,

@@ -499,7 +499,7 @@
     <string name="tools_hce_service_desc">Emulador de etiqueta NFC Tipo 4 (Beta)</string>
     <string name="tools_read_wait_title">Acerca una etiqueta NFC al teléfono</string>
     <string name="tools_read_wait_desc">Compatible con NTAG213/215/216, MIFARE Ultralight/Classic/DESFire, ISO-DEP, FeliCa e ISO 15693.</string>
-    <string name="tools_read_sync_warning">Apaga Sync arriba para leer etiquetas directamente en Tools.</string>
+    <string name="tools_read_sync_warning">Apaga o pausa Sync arriba para leer etiquetas con Tools.</string>
     <string name="tools_read_history_title">Historial de lecturas recientes</string>
     <string name="tools_read_clear_history">Limpiar</string>
     <string name="tools_read_copy_records_to_write">Editar en Escribir</string>
