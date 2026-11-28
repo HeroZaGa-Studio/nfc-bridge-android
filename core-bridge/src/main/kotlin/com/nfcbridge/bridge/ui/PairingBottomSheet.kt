@@ -228,7 +228,14 @@ fun PairingBottomSheet(
                     Box(
                         modifier = Modifier
                             .size(8.dp)
-                            .background(if (isNfcReady) LedGreen else RedDisconnect, CircleShape)
+                            .background(
+                                when {
+                                    !isNfcHardwareAvailable -> NfcTheme.colors.textMuted
+                                    isNfcEnabled -> LedGreen
+                                    else -> RedDisconnect
+                                },
+                                CircleShape
+                            )
                     )
                     Text(
                         text = when {

@@ -18,6 +18,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -61,12 +63,17 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
@@ -119,6 +126,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -133,6 +141,7 @@ import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ToolsOperationMode
 import com.nfcbridge.tools.hce.NfcBridgeHceRepository
+import com.nfcbridge.ui.components.CustomColorPickerDialog
 import com.nfcbridge.tools.model.NdefRecordCategory
 import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.NdefRecordType
@@ -1351,7 +1360,13 @@ private fun RecordFormDialog(
             paymentProviderPresets().any { !it.isCustom && (it.name.equals(initProv, ignoreCase = true) || it.id.equals(initProv, ignoreCase = true)) }
         mutableStateOf(matchesPreset)
     }
-    var showEmergencyDatePicker by remember(meta) { mutableStateOf(false) }
+    var activeDatePickerKey by remember(meta) { mutableStateOf<String?>(null) }
+    var activeColorPickerKey by remember(meta) { mutableStateOf<String?>(null) }
+    var showAdvanced3dFields by remember(meta, initialFields) {
+        val hasAdvancedPopulated = meta.type == NdefRecordType.PRINT_3D_FILAMENT &&
+            PRINT_3D_ADVANCED_KEYS.any { !initialFields[it].isNullOrBlank() }
+        mutableStateOf(hasAdvancedPopulated)
+    }
 
     var videoBasePrefix by remember(meta, initialFields) {
         val rawUrl = initialFields["url"].orEmpty().trim()
@@ -1476,22 +1491,51 @@ private fun RecordFormDialog(
                 )
             } else {
                 meta.fields.forEach { def ->
-                    if (meta.type == NdefRecordType.EMERGENCY && def.key == "contactName") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 6.dp, bottom = 2.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                            Text(
-                                text = stringResource(ToolsR.string.rec_field_emg_contact_section),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = NfcTheme.colors.accent
-                            )
+                    if (meta.type == NdefRecordType.PRINT_3D_FILAMENT) {
+                        if (def.key == "color2Hex") {
+                            OutlinedButton(
+                                onClick = { showAdvanced3dFields = !showAdvanced3dFields },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost)
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (showAdvanced3dFields) {
+                                            ToolsR.string.tools_write_hide_advanced
+                                        } else {
+                                            ToolsR.string.tools_write_show_advanced
+                                        }
+                                    ),
+                                    color = NfcTheme.colors.textPrimary,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = if (showAdvanced3dFields) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = NfcTheme.colors.textMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        if (def.key in PRINT_3D_ADVANCED_KEYS && !showAdvanced3dFields) {
+                            return@forEach
+                        }
+                        print3dSectionTitleRes(def.key)?.let { secRes ->
+                            FilamentFormSectionHeader(stringResource(secRes))
                         }
                     }
+
+                    if (meta.type == NdefRecordType.EMERGENCY && def.key == "contactName") {
+                        FilamentFormSectionHeader(stringResource(ToolsR.string.rec_field_emg_contact_section))
+                    }
+
+                    val is3dColorField = meta.type == NdefRecordType.PRINT_3D_FILAMENT &&
+                        def.key in PRINT_3D_COLOR_KEYS
+                    val is3dTagsField = meta.type == NdefRecordType.PRINT_3D_FILAMENT && def.key == "tags"
+                    val is3dCertsField = meta.type == NdefRecordType.PRINT_3D_FILAMENT && def.key == "certifications"
+
                     if (def.options.isNotEmpty()) {
                         var expandedMenu by remember(def.key) { mutableStateOf(false) }
                         var menuWidthPx by remember(def.key) { mutableIntStateOf(0) }
@@ -1556,6 +1600,32 @@ private fun RecordFormDialog(
                                 }
                             }
                         }
+                    } else if (is3dColorField) {
+                        FilamentHexColorFieldRow(
+                            label = def.localizedLabel(),
+                            placeholder = def.localizedPlaceholder(),
+                            value = fieldState[def.key].orEmpty(),
+                            onValueChange = { raw ->
+                                fieldState[def.key] = raw.removePrefix("#").uppercase(Locale.ROOT).take(8)
+                            },
+                            onOpenColorPicker = { activeColorPickerKey = def.key },
+                            colors = standardFieldColors
+                        )
+                    } else if (is3dTagsField || is3dCertsField) {
+                        FilamentPickerActionRow(
+                            label = def.localizedLabel(),
+                            summaryText = fieldState[def.key].orEmpty().ifBlank {
+                                stringResource(ToolsR.string.rec_opt_none)
+                            },
+                            icon = if (is3dTagsField) Icons.Default.Sell else Icons.Default.Verified,
+                            onClick = {
+                                activePicker = if (is3dTagsField) {
+                                    RecordPickerMode.FILAMENT_TAGS
+                                } else {
+                                    RecordPickerMode.FILAMENT_CERTIFICATIONS
+                                }
+                            }
+                        )
                     } else {
                         val isLockedSocialNetwork =
                             meta.type == NdefRecordType.SOCIAL && def.key == "network" && isSocialPresetLocked
@@ -1564,8 +1634,9 @@ private fun RecordFormDialog(
                         val isLockedPaymentProvider =
                             meta.type == NdefRecordType.PAYMENT_LINK && def.key == "provider" && isPaymentPresetLocked
                         val isLockedField = isLockedSocialNetwork || isLockedSearchEngine || isLockedPaymentProvider
-                        val isEmergencyBirthDate =
-                            meta.type == NdefRecordType.EMERGENCY && def.key == "birthDate"
+                        val isDatePickerField =
+                            (meta.type == NdefRecordType.EMERGENCY && def.key == "birthDate") ||
+                                (meta.type == NdefRecordType.PRINT_3D_FILAMENT && (def.key == "manufactureDate" || def.key == "expirationDate"))
                         val phText = def.localizedPlaceholder()
                         OutlinedTextField(
                             value = fieldState[def.key].orEmpty(),
@@ -1584,9 +1655,9 @@ private fun RecordFormDialog(
                                         )
                                     }
                                 }
-                                isEmergencyBirthDate -> {
+                                isDatePickerField -> {
                                     {
-                                        IconButton(onClick = { showEmergencyDatePicker = true }) {
+                                        IconButton(onClick = { activeDatePickerKey = def.key }) {
                                             Icon(
                                                 imageVector = Icons.Default.CalendarMonth,
                                                 contentDescription = stringResource(ToolsR.string.tools_write_pick_date),
@@ -1646,34 +1717,48 @@ private fun RecordFormDialog(
         }
     }
 
-    if (showEmergencyDatePicker) {
+    val dateFieldKey = activeDatePickerKey
+    if (dateFieldKey != null) {
         val datePickerState = rememberDatePickerState()
+        val pattern = if (dateFieldKey == "birthDate") "dd/MM/yyyy" else "yyyy-MM-dd"
         DatePickerDialog(
-            onDismissRequest = { showEmergencyDatePicker = false },
+            onDismissRequest = { activeDatePickerKey = null },
             confirmButton = {
                 TextButton(
                     onClick = {
                         val millis = datePickerState.selectedDateMillis
                         if (millis != null) {
-                            val fmt = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).apply {
+                            val fmt = SimpleDateFormat(pattern, Locale.US).apply {
                                 timeZone = TimeZone.getTimeZone("UTC")
                             }
-                            fieldState["birthDate"] = fmt.format(Date(millis))
+                            fieldState[dateFieldKey] = fmt.format(Date(millis))
                         }
-                        showEmergencyDatePicker = false
+                        activeDatePickerKey = null
                     }
                 ) {
                     Text(stringResource(ToolsR.string.tools_action_accept))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showEmergencyDatePicker = false }) {
+                TextButton(onClick = { activeDatePickerKey = null }) {
                     Text(stringResource(ToolsR.string.tools_action_cancel))
                 }
             }
         ) {
             DatePicker(state = datePickerState)
         }
+    }
+
+    val colorFieldKey = activeColorPickerKey
+    if (colorFieldKey != null) {
+        val initialParsedColor = parseHexColorOrNull(fieldState[colorFieldKey].orEmpty()) ?: NfcTheme.colors.accent
+        CustomColorPickerDialog(
+            initialColor = initialParsedColor,
+            onColorSelected = { pickedColor ->
+                fieldState[colorFieldKey] = String.format(Locale.US, "%06X", pickedColor.toArgb() and 0xFFFFFF)
+            },
+            onDismissRequest = { activeColorPickerKey = null }
+        )
     }
 
     val currentPicker = activePicker
@@ -1723,5 +1808,166 @@ private fun RecordFormDialog(
                 }
             }
         )
+    }
+}
+
+private val PRINT_3D_COLOR_KEYS = setOf("colorHex", "color2Hex", "color3Hex", "color4Hex")
+
+private val PRINT_3D_ADVANCED_KEYS = setOf(
+    "color2Hex", "color3Hex", "color4Hex", "ral",
+    "preheatTemp", "chamberTemp", "chamberTempMin", "chamberTempMax", "dryingTemp", "dryingTime",
+    "minNozzleDiameter", "tdHueForge", "shoreA", "shoreD",
+    "measuredWeight", "emptySpoolWeight", "nominalLength", "measuredLength",
+    "coreDiameter", "spoolWidth", "outerDiameter", "hubDiameter",
+    "tags", "certifications", "abbreviation", "country",
+    "gtin", "unitId", "productId", "materialId", "manufactureDate", "expirationDate"
+)
+
+@StringRes
+private fun print3dSectionTitleRes(fieldKey: String): Int? = when (fieldKey) {
+    "color2Hex" -> ToolsR.string.rec_sec_3d_colors
+    "preheatTemp" -> ToolsR.string.rec_sec_3d_temps
+    "minNozzleDiameter" -> ToolsR.string.rec_sec_3d_print
+    "measuredWeight" -> ToolsR.string.rec_sec_3d_spool
+    "tags" -> ToolsR.string.rec_sec_3d_props
+    "gtin" -> ToolsR.string.rec_sec_3d_trace
+    else -> null
+}
+
+private fun parseHexColorOrNull(raw: String): Color? {
+    val clean = raw.trim().removePrefix("#")
+    if (clean.length != 6 || !clean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+        return null
+    }
+    return try {
+        Color(android.graphics.Color.parseColor("#$clean"))
+    } catch (_: Exception) {
+        null
+    }
+}
+
+@Composable
+private fun FilamentFormSectionHeader(title: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = NfcTheme.colors.accent
+        )
+    }
+}
+
+@Composable
+private fun FilamentHexColorFieldRow(
+    label: String,
+    placeholder: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    onOpenColorPicker: () -> Unit,
+    colors: androidx.compose.material3.TextFieldColors
+) {
+    val parsedColor = remember(value) { parseHexColorOrNull(value) }
+    val iconTint = if (parsedColor != null) {
+        val luminance = 0.299f * parsedColor.red + 0.587f * parsedColor.green + 0.114f * parsedColor.blue
+        if (luminance > 0.55f) Color(0xFF101211) else Color.White
+    } else {
+        NfcTheme.colors.textPrimary
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(label) },
+            placeholder = { if (placeholder.isNotEmpty()) Text(placeholder) },
+            prefix = { Text("#", color = NfcTheme.colors.textMuted) },
+            singleLine = true,
+            shape = NfcTheme.inputShape,
+            colors = colors,
+            modifier = Modifier.weight(1f)
+        )
+        Box(
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(parsedColor ?: NfcTheme.colors.surfaceElevated)
+                .border(
+                    width = if (parsedColor != null) 2.dp else 1.dp,
+                    color = if (parsedColor != null) iconTint else NfcTheme.colors.outlineGhost,
+                    shape = CircleShape
+                )
+                .clickable(onClick = onOpenColorPicker),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Colorize,
+                contentDescription = stringResource(ToolsR.string.tools_write_pick_color),
+                tint = iconTint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FilamentPickerActionRow(
+    label: String,
+    summaryText: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = NfcTheme.inputShape,
+        color = NfcTheme.colors.surfaceElevated,
+        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(NfcTheme.inputShape)
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NfcTheme.colors.textMuted
+                )
+                Text(
+                    text = summaryText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = NfcTheme.colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = NfcTheme.colors.accent,
+                modifier = Modifier.size(22.dp)
+            )
+        }
     }
 }

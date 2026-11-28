@@ -164,10 +164,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun syncNfcReaderMode() {
-        val syncEnabled = if (::toolsController.isInitialized) {
+        val hasNfc = settingsRepository.settingsState.value.isNfcHardwareAvailable
+        val syncEnabled = hasNfc && if (::toolsController.isInitialized) {
             toolsController.isSyncModeEnabled.value
         } else {
-            true
+            false
         }
         BridgeSessionHolder.syncNfcSession(
             activity = this,
@@ -267,7 +268,9 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(pendingOpenSleepMode) {
                 if (pendingOpenSleepMode) {
                     showSettings = false
-                    toolsController.setSyncModeEnabled(true)
+                    if (settingsState.isNfcHardwareAvailable) {
+                        toolsController.setSyncModeEnabled(true)
+                    }
                     selectedTabIndex = ToolsTab.SYNC.ordinal
                 }
             }
@@ -282,7 +285,9 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(pendingOpenPairing) {
                 if (pendingOpenPairing) {
                     showSettings = false
-                    toolsController.setSyncModeEnabled(true)
+                    if (settingsState.isNfcHardwareAvailable) {
+                        toolsController.setSyncModeEnabled(true)
+                    }
                     selectedTabIndex = ToolsTab.SYNC.ordinal
                 }
             }
@@ -292,7 +297,9 @@ class MainActivity : ComponentActivity() {
                 pendingReconnectProfileId = null
                 showSettings = false
                 bridgeEngine.profileRepository.selectProfile(targetId)
-                toolsController.setSyncModeEnabled(true)
+                if (settingsState.isNfcHardwareAvailable) {
+                    toolsController.setSyncModeEnabled(true)
+                }
                 selectedTabIndex = ToolsTab.SYNC.ordinal
                 val target = bridgeEngine.profileRepository.savedProfiles.value.firstOrNull { it.id == targetId }
                 if (target != null && target.transportType != TransportType.USB) {
@@ -498,6 +505,7 @@ class MainActivity : ComponentActivity() {
                                                         isSyncEnabled = isSyncEnabled,
                                                         hasActiveSession = activeProfile != null && (ledStatus == LedStatus.GREEN || ledStatus == LedStatus.AMBER),
                                                         ledStatus = ledStatus,
+                                                        isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable,
                                                         onClick = { toolsController.toggleSyncMode() }
                                                     )
                                                 }
@@ -626,6 +634,7 @@ class MainActivity : ComponentActivity() {
                                                 syncOffBanner = if (!isSyncEnabled) {
                                                     {
                                                         ToolsSyncOffCard(
+                                                            isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable,
                                                             onEnableClick = { toolsController.setSyncModeEnabled(true) }
                                                         )
                                                     }
@@ -747,17 +756,22 @@ private fun ToolsSyncHeaderIcon(
     isSyncEnabled: Boolean,
     hasActiveSession: Boolean,
     ledStatus: LedStatus,
+    isNfcHardwareAvailable: Boolean = true,
     onClick: () -> Unit
 ) {
     val tint = when {
+        !isNfcHardwareAvailable -> NfcTheme.colors.textMuted.copy(alpha = 0.38f)
         !isSyncEnabled -> NfcTheme.colors.textMuted
         ledStatus == LedStatus.GREEN && hasActiveSession -> LedGreen
         ledStatus == LedStatus.AMBER && hasActiveSession -> AmberPause
         else -> NfcTheme.colors.accent
     }
-    IconButton(onClick = onClick) {
+    IconButton(
+        onClick = onClick,
+        enabled = isNfcHardwareAvailable
+    ) {
         Icon(
-            imageVector = if (isSyncEnabled) Icons.Default.Sync else Icons.Default.SyncDisabled,
+            imageVector = if (isNfcHardwareAvailable && isSyncEnabled) Icons.Default.Sync else Icons.Default.SyncDisabled,
             contentDescription = stringResource(R.string.tools_sync_toggle_cd),
             tint = tint,
             modifier = Modifier.size(24.dp)
@@ -872,7 +886,8 @@ private fun ToolsSyncActiveBanner(
 @Composable
 private fun ToolsSyncOffCard(
     onEnableClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isNfcHardwareAvailable: Boolean = true
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -905,7 +920,9 @@ private fun ToolsSyncOffCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = stringResource(R.string.tools_sync_off_banner_desc),
+                    text = stringResource(
+                        if (isNfcHardwareAvailable) R.string.tools_sync_off_banner_desc else R.string.nfc_unsupported_title
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = NfcTheme.colors.textMuted,
                     maxLines = 1,
@@ -914,9 +931,12 @@ private fun ToolsSyncOffCard(
             }
             Button(
                 onClick = onEnableClick,
+                enabled = isNfcHardwareAvailable,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = NfcTheme.colors.accent,
-                    contentColor = NfcTheme.colors.onAccent
+                    contentColor = NfcTheme.colors.onAccent,
+                    disabledContainerColor = NfcTheme.colors.surfaceElevated,
+                    disabledContentColor = NfcTheme.colors.textMuted.copy(alpha = 0.55f)
                 ),
                 shape = RoundedCornerShape(10.dp)
             ) {

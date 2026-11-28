@@ -533,12 +533,63 @@ object NdefCodec {
                 hidden = f["hidden"].equals("true", ignoreCase = true)
             )
             NdefRecordType.PRINT_3D_FILAMENT -> {
-                val material = f["material"].orEmpty().trim()
-                val colorHex = f["colorHex"].orEmpty().trim()
-                val brand = f["brand"].orEmpty().trim()
-                val tempNozzle = f["nozzleTemp"].orEmpty().trim()
-                val tempBed = f["bedTemp"].orEmpty().trim()
-                val json = """{"nfc_filament":1,"brand":"${escapeJson(brand)}","material":"${escapeJson(material)}","color":"${escapeJson(colorHex)}","nozzle":"${escapeJson(tempNozzle)}","bed":"${escapeJson(tempBed)}"}"""
+                val orderedKeys = listOf(
+                    "standard" to "standard",
+                    "materialType" to "type",
+                    "material" to "material",
+                    "brand" to "brand",
+                    "colorHex" to "color",
+                    "nozzleTemp" to "nozzle",
+                    "nozzleTempMax" to "nozzleMax",
+                    "bedTemp" to "bed",
+                    "bedTempMax" to "bedMax",
+                    "diameter" to "diameter",
+                    "density" to "density",
+                    "weight" to "weight",
+                    "color2Hex" to "color2",
+                    "color3Hex" to "color3",
+                    "color4Hex" to "color4",
+                    "ral" to "ral",
+                    "preheatTemp" to "preheat",
+                    "chamberTemp" to "chamber",
+                    "chamberTempMin" to "chamberMin",
+                    "chamberTempMax" to "chamberMax",
+                    "dryingTemp" to "dryingTemp",
+                    "dryingTime" to "dryingTime",
+                    "minNozzleDiameter" to "minNozzle",
+                    "tdHueForge" to "td",
+                    "shoreA" to "shoreA",
+                    "shoreD" to "shoreD",
+                    "measuredWeight" to "measuredWeight",
+                    "emptySpoolWeight" to "emptySpool",
+                    "nominalLength" to "nominalLength",
+                    "measuredLength" to "measuredLength",
+                    "coreDiameter" to "coreDiam",
+                    "spoolWidth" to "spoolWidth",
+                    "outerDiameter" to "outerDiam",
+                    "hubDiameter" to "hubDiam",
+                    "tags" to "tags",
+                    "certifications" to "certs",
+                    "abbreviation" to "abbr",
+                    "country" to "country",
+                    "gtin" to "gtin",
+                    "unitId" to "unitId",
+                    "productId" to "productId",
+                    "materialId" to "materialId",
+                    "manufactureDate" to "mfgDate",
+                    "expirationDate" to "expDate"
+                )
+                val entries = buildList {
+                    add(""""nfc_filament":1""")
+                    orderedKeys.forEach { (fieldKey, jsonKey) ->
+                        val rawVal = f[fieldKey].orEmpty().trim()
+                        val skipDefault = (fieldKey == "materialType" && rawVal.equals("Ninguno", ignoreCase = true))
+                        if (rawVal.isNotEmpty() && !skipDefault) {
+                            add(""""$jsonKey":"${escapeJson(rawVal)}"""")
+                        }
+                    }
+                }
+                val json = entries.joinToString(prefix = "{", postfix = "}", separator = ",")
                 RawRecord(
                     tnf = TNF_MIME_MEDIA,
                     type = "application/vnd.nfcbridge.filament+json".toByteArray(StandardCharsets.US_ASCII),
@@ -806,15 +857,79 @@ object NdefCodec {
                 }
                 "application/vnd.nfcbridge.filament+json" -> {
                     val body = String(rec.payload, StandardCharsets.UTF_8)
+                    val jsonMap = parseFlatJsonStringMap(body)
+                    val jsonToField = mapOf(
+                        "standard" to "standard",
+                        "type" to "materialType",
+                        "material" to "material",
+                        "brand" to "brand",
+                        "color" to "colorHex",
+                        "nozzle" to "nozzleTemp",
+                        "nozzleMax" to "nozzleTempMax",
+                        "bed" to "bedTemp",
+                        "bedMax" to "bedTempMax",
+                        "diameter" to "diameter",
+                        "density" to "density",
+                        "weight" to "weight",
+                        "color2" to "color2Hex",
+                        "color3" to "color3Hex",
+                        "color4" to "color4Hex",
+                        "ral" to "ral",
+                        "preheat" to "preheatTemp",
+                        "chamber" to "chamberTemp",
+                        "chamberMin" to "chamberTempMin",
+                        "chamberMax" to "chamberTempMax",
+                        "dryingTemp" to "dryingTemp",
+                        "dryingTime" to "dryingTime",
+                        "minNozzle" to "minNozzleDiameter",
+                        "td" to "tdHueForge",
+                        "shoreA" to "shoreA",
+                        "shoreD" to "shoreD",
+                        "measuredWeight" to "measuredWeight",
+                        "emptySpool" to "emptySpoolWeight",
+                        "nominalLength" to "nominalLength",
+                        "measuredLength" to "measuredLength",
+                        "coreDiam" to "coreDiameter",
+                        "spoolWidth" to "spoolWidth",
+                        "outerDiam" to "outerDiameter",
+                        "hubDiam" to "hubDiameter",
+                        "tags" to "tags",
+                        "certs" to "certifications",
+                        "abbr" to "abbreviation",
+                        "country" to "country",
+                        "gtin" to "gtin",
+                        "unitId" to "unitId",
+                        "productId" to "productId",
+                        "materialId" to "materialId",
+                        "mfgDate" to "manufactureDate",
+                        "expDate" to "expirationDate"
+                    )
+                    val restoredFields = buildMap {
+                        jsonToField.forEach { (jKey, fKey) ->
+                            jsonMap[jKey]?.takeIf { it.isNotBlank() }?.let { put(fKey, it) }
+                        }
+                    }
+                    val matLabel = restoredFields["material"]?.ifBlank { null }
+                        ?: restoredFields["materialType"]?.takeUnless { it == "Ninguno" }
+                        ?: "Filamento 3D"
+                    val summaryText = listOfNotNull(
+                        matLabel,
+                        restoredFields["brand"]?.takeIf { it.isNotBlank() },
+                        restoredFields["colorHex"]?.takeIf { it.isNotBlank() }?.let { "#${it.removePrefix("#")}" }
+                    ).joinToString(" • ")
                     ParsedNdefRecord(
                         index = index,
                         type = NdefRecordType.PRINT_3D_FILAMENT,
                         tnf = rec.tnf,
-                        typeLabel = "Filamento 3D",
-                        summary = body,
+                        typeLabel = "Impresión 3D",
+                        summary = summaryText.ifBlank { body },
                         detailLines = listOf(body),
                         rawPayloadHex = rawHex,
-                        totalByteSize = totalBytes
+                        totalByteSize = totalBytes,
+                        editableSpec = NdefRecordSpec(
+                            type = NdefRecordType.PRINT_3D_FILAMENT,
+                            fields = restoredFields
+                        )
                     )
                 }
                 else -> {
@@ -1000,6 +1115,20 @@ object NdefCodec {
 
     private fun escapeJson(value: String): String =
         value.replace("\\", "\\\\").replace("\"", "\\\"")
+
+    private fun parseFlatJsonStringMap(json: String): Map<String, String> {
+        val result = linkedMapOf<String, String>()
+        val pairRegex = Regex(""""((?:\\.|[^"\\])*)"\s*:\s*"((?:\\.|[^"\\])*)"""")
+        pairRegex.findAll(json).forEach { match ->
+            val key = unescapeJson(match.groupValues[1])
+            val value = unescapeJson(match.groupValues[2])
+            result[key] = value
+        }
+        return result
+    }
+
+    private fun unescapeJson(value: String): String =
+        value.replace("\\\"", "\"").replace("\\\\", "\\")
 
     fun bytesToHex(bytes: ByteArray): String =
         bytes.joinToString("") { "%02X".format(it) }

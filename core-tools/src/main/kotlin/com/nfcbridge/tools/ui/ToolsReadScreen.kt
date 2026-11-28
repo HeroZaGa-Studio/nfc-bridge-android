@@ -84,6 +84,21 @@ fun ToolsReadEmptyCard(
     isNfcHardwareAvailable: Boolean = true
 ) {
     val isNfcReady = isNfcHardwareAvailable && isNfcEnabled
+    val circleBgColor = when {
+        !isNfcHardwareAvailable -> NfcTheme.colors.textMuted.copy(alpha = 0.14f)
+        !isNfcEnabled -> RedDisconnect.copy(alpha = 0.14f)
+        else -> NfcTheme.colors.accentSoft
+    }
+    val circleBorderColor = when {
+        !isNfcHardwareAvailable -> NfcTheme.colors.textMuted.copy(alpha = 0.45f)
+        !isNfcEnabled -> RedDisconnect.copy(alpha = 0.65f)
+        else -> null
+    }
+    val statusTint = when {
+        !isNfcHardwareAvailable -> NfcTheme.colors.textMuted
+        !isNfcEnabled -> RedDisconnect
+        else -> NfcTheme.colors.accent
+    }
     ToolsCard(modifier = modifier) {
         Column(
             modifier = Modifier
@@ -95,13 +110,10 @@ fun ToolsReadEmptyCard(
             Box(
                 modifier = Modifier
                     .size(64.dp)
-                    .background(
-                        if (isNfcReady) NfcTheme.colors.accentSoft else RedDisconnect.copy(alpha = 0.14f),
-                        CircleShape
-                    )
+                    .background(circleBgColor, CircleShape)
                     .then(
-                        if (!isNfcReady) {
-                            Modifier.border(1.5.dp, RedDisconnect.copy(alpha = 0.65f), CircleShape)
+                        if (circleBorderColor != null) {
+                            Modifier.border(1.5.dp, circleBorderColor, CircleShape)
                         } else {
                             Modifier
                         }
@@ -113,7 +125,7 @@ fun ToolsReadEmptyCard(
                         if (isNfcReady) R.drawable.ic_symbols_nfc else R.drawable.ic_symbols_nfc_off
                     ),
                     contentDescription = null,
-                    tint = if (isNfcReady) NfcTheme.colors.accent else RedDisconnect,
+                    tint = statusTint,
                     modifier = Modifier.size(32.dp)
                 )
             }
@@ -139,7 +151,7 @@ fun ToolsReadEmptyCard(
                     }
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (isNfcReady) NfcTheme.colors.textMuted else RedDisconnect,
+                color = if (!isNfcHardwareAvailable || isNfcReady) NfcTheme.colors.textMuted else RedDisconnect,
                 textAlign = TextAlign.Center
             )
         }

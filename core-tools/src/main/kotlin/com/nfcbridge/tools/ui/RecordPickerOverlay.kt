@@ -39,9 +39,14 @@ import androidx.activity.addCallback
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -90,6 +95,8 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Person
@@ -111,6 +118,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -215,7 +223,9 @@ enum class RecordPickerMode {
     SEARCH_ENGINE,
     SOCIAL_NETWORK,
     VIDEO_PLATFORM,
-    PAYMENT_PROVIDER
+    PAYMENT_PROVIDER,
+    FILAMENT_TAGS,
+    FILAMENT_CERTIFICATIONS
 }
 
 private object PickerDataCache {
@@ -341,6 +351,8 @@ fun RecordPickerOverlayDialog(
         RecordPickerMode.SOCIAL_NETWORK -> stringResource(ToolsR.string.picker_title_social)
         RecordPickerMode.VIDEO_PLATFORM -> stringResource(ToolsR.string.picker_title_video)
         RecordPickerMode.PAYMENT_PROVIDER -> stringResource(ToolsR.string.picker_title_payment)
+        RecordPickerMode.FILAMENT_TAGS -> stringResource(ToolsR.string.picker_title_filament_tags)
+        RecordPickerMode.FILAMENT_CERTIFICATIONS -> stringResource(ToolsR.string.picker_title_filament_certs)
     }
 
     val isLight = MaterialTheme.colorScheme.background.red > 0.5f
@@ -534,6 +546,18 @@ fun RecordPickerOverlayDialog(
                                             )
                                         )
                                     }
+                                }
+                            )
+                            RecordPickerMode.FILAMENT_TAGS -> FilamentTagsPickerContent(
+                                initialSelectedRaw = initialFields["tags"].orEmpty(),
+                                onConfirm = { joined ->
+                                    applyAndClose(mapOf("tags" to joined))
+                                }
+                            )
+                            RecordPickerMode.FILAMENT_CERTIFICATIONS -> FilamentCertificationsPickerContent(
+                                initialSelectedRaw = initialFields["certifications"].orEmpty(),
+                                onConfirm = { joined ->
+                                    applyAndClose(mapOf("certifications" to joined))
                                 }
                             )
                         }
@@ -3375,6 +3399,302 @@ private fun PaymentProviderPickerContent(
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
                 }
             }
+        }
+    }
+}
+
+// =============================================================================
+// 12. Selector de Etiquetas de Filamento 3D (Acordeón + Switches + Búsqueda)
+// =============================================================================
+
+private fun parseCommaSeparatedSelection(raw: String): Set<String> =
+    raw.split(",")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.equals("Ninguno", ignoreCase = true) }
+        .toCollection(LinkedHashSet())
+
+@Composable
+private fun FilamentTagsPickerContent(
+    initialSelectedRaw: String,
+    onConfirm: (String) -> Unit
+) {
+    val selectedLabels = remember(initialSelectedRaw) {
+        mutableStateMapOf<String, Boolean>().apply {
+            parseCommaSeparatedSelection(initialSelectedRaw).forEach { label ->
+                put(label, true)
+            }
+        }
+    }
+    var search by remember { mutableStateOf("") }
+    val expandedCategories = remember {
+        mutableStateMapOf<String, Boolean>().apply {
+            put("biological", true)
+        }
+    }
+
+    val normalizedQuery = normalizeForSearch(search.trim())
+    val filteredCategories = openPrintTagTagCategories.mapNotNull { cat ->
+        val catTitle = stringResource(cat.titleRes)
+        val catMatches = normalizedQuery.isNotEmpty() && normalizedContains(catTitle, normalizedQuery)
+        val visibleTags = if (normalizedQuery.isEmpty() || catMatches) {
+            cat.tags
+        } else {
+            cat.tags.filter { normalizedContains(it.label, normalizedQuery) }
+        }
+        if (visibleTags.isEmpty()) null else cat to visibleTags
+    }
+
+    val selectedCount = selectedLabels.count { it.value }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_tags_filter))
+
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(bottom = 4.dp)
+        ) {
+            filteredCategories.forEach { (cat, tags) ->
+                item(key = "tag_cat_${cat.id}") {
+                    val isSearching = normalizedQuery.isNotEmpty()
+                    val isExpanded = if (isSearching) true else (expandedCategories[cat.id] == true)
+                    val selectedInCat = cat.tags.count { selectedLabels[it.label] == true }
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = NfcTheme.colors.surfaceCard,
+                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (!isSearching) {
+                                            expandedCategories[cat.id] = !(expandedCategories[cat.id] == true)
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = stringResource(cat.titleRes),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NfcTheme.colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (selectedInCat > 0) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = NfcTheme.colors.accentSoft
+                                        ) {
+                                            Text(
+                                                text = "$selectedInCat",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = NfcTheme.colors.accent,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Icon(
+                                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = NfcTheme.colors.textMuted,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+
+                            AnimatedVisibility(
+                                visible = isExpanded,
+                                enter = expandVertically(tween(180)) + fadeIn(tween(150)),
+                                exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    tags.forEach { tag ->
+                                        HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                                        val checked = selectedLabels[tag.label] == true
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { selectedLabels[tag.label] = !checked }
+                                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = tag.label,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = NfcTheme.colors.textPrimary,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .padding(end = 12.dp)
+                                            )
+                                            Switch(
+                                                checked = checked,
+                                                onCheckedChange = { selectedLabels[tag.label] = it },
+                                                colors = NfcTheme.switchColors()
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        FilamentSwitchPickerFooter(
+            selectedCount = selectedCount,
+            onClear = { selectedLabels.clear() },
+            onApply = {
+                val ordered = openPrintTagTagCategories
+                    .flatMap { it.tags }
+                    .map { it.label }
+                    .filter { selectedLabels[it] == true }
+                onConfirm(ordered.joinToString(", "))
+            }
+        )
+    }
+}
+
+// =============================================================================
+// 13. Selector de Certificaciones de Filamento 3D (Solo Switches)
+// =============================================================================
+
+@Composable
+private fun FilamentCertificationsPickerContent(
+    initialSelectedRaw: String,
+    onConfirm: (String) -> Unit
+) {
+    val selectedLabels = remember(initialSelectedRaw) {
+        mutableStateMapOf<String, Boolean>().apply {
+            parseCommaSeparatedSelection(initialSelectedRaw).forEach { label ->
+                put(label, true)
+            }
+        }
+    }
+    val selectedCount = selectedLabels.count { it.value }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 4.dp)
+        ) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = NfcTheme.colors.surfaceCard,
+                    border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        openPrintTagCertifications.forEachIndexed { idx, cert ->
+                            val checked = selectedLabels[cert.label] == true
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { selectedLabels[cert.label] = !checked }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = cert.label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = NfcTheme.colors.textPrimary,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 12.dp)
+                                )
+                                Switch(
+                                    checked = checked,
+                                    onCheckedChange = { selectedLabels[cert.label] = it },
+                                    colors = NfcTheme.switchColors()
+                                )
+                            }
+                            if (idx < openPrintTagCertifications.lastIndex) {
+                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        FilamentSwitchPickerFooter(
+            selectedCount = selectedCount,
+            onClear = { selectedLabels.clear() },
+            onApply = {
+                val ordered = openPrintTagCertifications
+                    .map { it.label }
+                    .filter { selectedLabels[it] == true }
+                onConfirm(ordered.joinToString(", "))
+            }
+        )
+    }
+}
+
+@Composable
+private fun FilamentSwitchPickerFooter(
+    selectedCount: Int,
+    onClear: () -> Unit,
+    onApply: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        OutlinedButton(
+            onClick = onClear,
+            enabled = selectedCount > 0,
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text(stringResource(ToolsR.string.tools_action_clear))
+        }
+        Button(
+            onClick = onApply,
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = NfcTheme.colors.accent,
+                contentColor = NfcTheme.colors.onAccent
+            )
+        ) {
+            val applyText = if (selectedCount > 0) {
+                "${stringResource(ToolsR.string.tools_action_apply)} ($selectedCount)"
+            } else {
+                stringResource(ToolsR.string.tools_action_apply)
+            }
+            Text(applyText, fontWeight = FontWeight.SemiBold)
         }
     }
 }

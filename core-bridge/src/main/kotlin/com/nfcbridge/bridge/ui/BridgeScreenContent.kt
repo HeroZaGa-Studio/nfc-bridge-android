@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
@@ -73,6 +74,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -595,24 +597,86 @@ fun BridgeScreenContent(
                 }
 
                 if (activeProfile == null) {
-                    // Estado Vacío (Stitch 1:1: sync_sin_dispositivos): Tarjeta única centrada verticalmente sin radar
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        BridgePcCard(
-                            pcName = null,
-                            pcId = null,
-                            osName = "WINDOWS",
-                            transportDesc = null,
-                            latencyMs = null,
-                            ledState = LedState.DISCONNECTED,
-                            isUsbPrioritized = false,
-                            onPairClick = { showPairingSheet = true },
-                            onOpenComputersSheet = null
-                        )
+                    if (!settingsState.isNfcHardwareAvailable) {
+                        if (syncOffBanner != null) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            syncOffBanner()
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(20.dp),
+                                color = NfcTheme.colors.surfaceCard,
+                                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                                tonalElevation = 0.dp
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(68.dp)
+                                            .background(NfcTheme.colors.textMuted.copy(alpha = 0.14f), CircleShape)
+                                            .border(1.5.dp, NfcTheme.colors.textMuted.copy(alpha = 0.45f), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_symbols_nfc_off),
+                                            contentDescription = null,
+                                            tint = NfcTheme.colors.textMuted,
+                                            modifier = Modifier.size(34.dp)
+                                        )
+                                    }
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.nfc_unsupported_title),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = NfcTheme.colors.textPrimary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.nfc_unsupported_desc),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = NfcTheme.colors.textMuted,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // Estado Vacío (Stitch 1:1: sync_sin_dispositivos): Tarjeta única centrada verticalmente sin radar
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            BridgePcCard(
+                                pcName = null,
+                                pcId = null,
+                                osName = "WINDOWS",
+                                transportDesc = null,
+                                latencyMs = null,
+                                ledState = LedState.DISCONNECTED,
+                                isUsbPrioritized = false,
+                                onPairClick = { showPairingSheet = true },
+                                onOpenComputersSheet = null
+                            )
+                        }
                     }
                 } else {
                     // Estado con PC vinculada (Conectada, Pausada o Desconectada)
@@ -694,7 +758,8 @@ fun BridgeScreenContent(
                         NfcRadarSignal(
                             isActive = hasActiveSession && isNfcReady,
                             isPaused = isPaused,
-                            isNfcEnabled = isNfcReady,
+                            isNfcEnabled = settingsState.isNfcEnabled,
+                            isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable,
                             isTagPresent = isTagPresent,
                             statusText = statusText,
                             subtitleText = subtitleText

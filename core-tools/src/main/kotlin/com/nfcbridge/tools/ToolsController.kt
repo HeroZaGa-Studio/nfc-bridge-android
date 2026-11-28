@@ -1,6 +1,7 @@
 package com.nfcbridge.tools
 
 import android.content.Context
+import android.nfc.NfcAdapter
 import android.nfc.Tag
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.nfc.NfcTagEvent
@@ -90,7 +91,13 @@ class ToolsController(
     private val prefs = context.getSharedPreferences("nfc_tools_prefs", Context.MODE_PRIVATE)
     private val haptics = HapticFeedbackHelper(context)
 
-    private val _isSyncModeEnabled = MutableStateFlow(prefs.getBoolean(KEY_SYNC_ENABLED, true))
+    private fun hasNfcHardware(): Boolean =
+        settingsRepository.settingsState.value.isNfcHardwareAvailable &&
+            NfcAdapter.getDefaultAdapter(context) != null
+
+    private val _isSyncModeEnabled = MutableStateFlow(
+        if (hasNfcHardware()) prefs.getBoolean(KEY_SYNC_ENABLED, false) else false
+    )
     val isSyncModeEnabled: StateFlow<Boolean> = _isSyncModeEnabled.asStateFlow()
 
     private val _verifyAfterWrite = MutableStateFlow(prefs.getBoolean(KEY_VERIFY_AFTER_WRITE, true))
@@ -179,10 +186,13 @@ class ToolsController(
     }
 
     fun setSyncModeEnabled(enabled: Boolean) {
-        if (_isSyncModeEnabled.value == enabled) return
-        _isSyncModeEnabled.value = enabled
-        prefs.edit().putBoolean(KEY_SYNC_ENABLED, enabled).apply()
-        applySyncSuspension(enabled, triggerReconnect = true)
+        val targetEnabled = enabled && hasNfcHardware()
+        if (_isSyncModeEnabled.value == targetEnabled) return
+        _isSyncModeEnabled.value = targetEnabled
+        if (hasNfcHardware()) {
+            prefs.edit().putBoolean(KEY_SYNC_ENABLED, targetEnabled).apply()
+        }
+        applySyncSuspension(targetEnabled, triggerReconnect = true)
     }
 
     fun toggleSyncMode() {

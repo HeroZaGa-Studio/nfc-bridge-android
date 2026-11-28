@@ -56,12 +56,15 @@ fun NfcRadarSignal(
     isNfcEnabled: Boolean = true,
     isTagPresent: Boolean = false,
     baseSize: Dp = 140.dp,
-    showLabels: Boolean = true
+    showLabels: Boolean = true,
+    isNfcHardwareAvailable: Boolean = true
 ) {
     val tagDetectedColor = Color(0xFF10B981) // Verde esmeralda vibrante para tarjeta detectada
+    val isNfcReady = isNfcHardwareAvailable && isNfcEnabled
 
     val activeColor by animateColorAsState(
         targetValue = when {
+            !isNfcHardwareAvailable -> NfcTheme.colors.textMuted
             !isNfcEnabled -> RedDisconnect
             isPaused -> AmberPause
             !isActive -> RedDisconnect
@@ -153,7 +156,7 @@ fun NfcRadarSignal(
         ) {
             Icon(
                 painter = painterResource(
-                    if (!isNfcEnabled) R.drawable.ic_symbols_nfc_off else R.drawable.ic_symbols_nfc
+                    if (!isNfcReady) R.drawable.ic_symbols_nfc_off else R.drawable.ic_symbols_nfc
                 ),
                 contentDescription = null,
                 tint = activeColor,

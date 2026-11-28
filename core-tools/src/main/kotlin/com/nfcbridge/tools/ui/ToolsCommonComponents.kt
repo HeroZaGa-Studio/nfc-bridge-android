@@ -83,6 +83,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import com.nfcbridge.tools.R as ToolsR
+import com.nfcbridge.ui.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -167,6 +168,7 @@ internal fun emergencyOptionLabelRes(option: String): Int = when (option) {
     "No especificado" -> ToolsR.string.emg_opt_unspecified
     "Sí" -> ToolsR.string.emg_opt_yes
     "No" -> ToolsR.string.emg_opt_no
+    "Ninguno" -> ToolsR.string.rec_opt_none
     else -> 0
 }
 
@@ -366,6 +368,8 @@ fun ToolsNfcTapDialog(
 
     val modalTitle = when {
         displayDone != null -> if (displayDone.success) stringResource(ToolsR.string.tap_title_done) else stringResource(ToolsR.string.tap_title_warning)
+        !isNfcHardwareAvailable -> stringResource(R.string.nfc_unsupported_title)
+        !isNfcEnabled -> stringResource(R.string.nfc_disabled_title)
         activeMode == ToolsOperationMode.WRITE_NDEF -> stringResource(ToolsR.string.tap_title_approach)
         activeMode == ToolsOperationMode.WRITE_TASKS_TAG -> stringResource(ToolsR.string.tools_tasks_write_tag)
         activeMode == ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(
@@ -444,10 +448,11 @@ fun ToolsNfcTapDialog(
                             isPaused = isNfcReady && syncBlocksLocal,
                             statusText = "",
                             subtitleText = "",
-                            isNfcEnabled = isNfcReady,
+                            isNfcEnabled = isNfcEnabled,
                             isTagPresent = isNfcReady && !syncBlocksLocal && isBusy,
                             baseSize = 84.dp,
-                            showLabels = false
+                            showLabels = false,
+                            isNfcHardwareAvailable = isNfcHardwareAvailable
                         )
                     }
                 }
@@ -456,7 +461,8 @@ fun ToolsNfcTapDialog(
                     text = modalSubtitle,
                     color = when {
                         displayDone != null -> if (displayDone.success) LedGreen else RedDisconnect
-                        !isNfcReady -> RedDisconnect
+                        !isNfcHardwareAvailable -> NfcTheme.colors.textMuted
+                        !isNfcEnabled -> RedDisconnect
                         syncBlocksLocal -> AmberPause
                         else -> NfcTheme.colors.textMuted
                     },
@@ -1110,11 +1116,56 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             descriptionRes = ToolsR.string.rec_desc_print3d,
             icon = Icons.Default.ViewInAr,
             fields = listOf(
-                RecordFieldDef("brand", "Marca", "Generic", labelRes = ToolsR.string.rec_field_3d_brand),
-                RecordFieldDef("material", "Material", "PLA+", labelRes = ToolsR.string.rec_field_3d_material),
-                RecordFieldDef("colorHex", "Color Hex", "#3B82F6", labelRes = ToolsR.string.rec_field_3d_color),
-                RecordFieldDef("nozzleTemp", "Boquilla (°C)", "210", labelRes = ToolsR.string.rec_field_3d_nozzle),
-                RecordFieldDef("bedTemp", "Cama (°C)", "60", labelRes = ToolsR.string.rec_field_3d_bed)
+                RecordFieldDef("standard", "Estándar", defaultValue = "OpenPrintTag", options = openPrintTagStandards, labelRes = ToolsR.string.rec_field_3d_standard),
+                RecordFieldDef("materialType", "Tipo", defaultValue = "Ninguno", options = openPrintTagMaterialTypes, labelRes = ToolsR.string.rec_field_3d_type),
+                RecordFieldDef("material", "Nombre del material", "PLA Black", labelRes = ToolsR.string.rec_field_3d_material),
+                RecordFieldDef("brand", "Marca", "Nombre de la marca", labelRes = ToolsR.string.rec_field_3d_brand, placeholderRes = ToolsR.string.rec_ph_3d_brand),
+                RecordFieldDef("colorHex", "Color", "FF8800", labelRes = ToolsR.string.rec_field_3d_color),
+                RecordFieldDef("nozzleTemp", "Boquilla (mín, °C)", "190", labelRes = ToolsR.string.rec_field_3d_nozzle),
+                RecordFieldDef("nozzleTempMax", "Boquilla (máx, °C)", "230", labelRes = ToolsR.string.rec_field_3d_nozzle_max),
+                RecordFieldDef("bedTemp", "Cama (mín, °C)", "55", labelRes = ToolsR.string.rec_field_3d_bed),
+                RecordFieldDef("bedTempMax", "Cama (máx, °C)", "65", labelRes = ToolsR.string.rec_field_3d_bed_max),
+                RecordFieldDef("diameter", "Diámetro (mm)", "1.75", labelRes = ToolsR.string.rec_field_3d_diameter),
+                RecordFieldDef("density", "Densidad (g/cm³)", "1.24", labelRes = ToolsR.string.rec_field_3d_density),
+                RecordFieldDef("weight", "Peso del filamento (g)", "1000", labelRes = ToolsR.string.rec_field_3d_weight),
+                // Campos avanzados - Colores
+                RecordFieldDef("color2Hex", "Color 2", "00AA00", labelRes = ToolsR.string.rec_field_3d_color2),
+                RecordFieldDef("color3Hex", "Color 3", "0000AA", labelRes = ToolsR.string.rec_field_3d_color3),
+                RecordFieldDef("color4Hex", "Color 4", "AA00AA", labelRes = ToolsR.string.rec_field_3d_color4),
+                RecordFieldDef("ral", "RAL", "3020", labelRes = ToolsR.string.rec_field_3d_ral),
+                // Campos avanzados - Temperaturas
+                RecordFieldDef("preheatTemp", "Precalentamiento (°C)", "170", labelRes = ToolsR.string.rec_field_3d_preheat),
+                RecordFieldDef("chamberTemp", "Cámara (objetivo, °C)", "35", labelRes = ToolsR.string.rec_field_3d_chamber),
+                RecordFieldDef("chamberTempMin", "Cámara (mín, °C)", "10", labelRes = ToolsR.string.rec_field_3d_chamber_min),
+                RecordFieldDef("chamberTempMax", "Cámara (máx, °C)", "50", labelRes = ToolsR.string.rec_field_3d_chamber_max),
+                RecordFieldDef("dryingTemp", "Secado (°C)", "45", labelRes = ToolsR.string.rec_field_3d_drying_temp),
+                RecordFieldDef("dryingTime", "Tiempo de secado (min)", "480", labelRes = ToolsR.string.rec_field_3d_drying_time),
+                // Campos avanzados - Impresión y filamento
+                RecordFieldDef("minNozzleDiameter", "Ø mín. de boquilla (mm)", "0.4", labelRes = ToolsR.string.rec_field_3d_min_nozzle),
+                RecordFieldDef("tdHueForge", "TD (HueForge)", "6.6", labelRes = ToolsR.string.rec_field_3d_td),
+                RecordFieldDef("shoreA", "Shore A", "95", labelRes = ToolsR.string.rec_field_3d_shore_a),
+                RecordFieldDef("shoreD", "Shore D", "63", labelRes = ToolsR.string.rec_field_3d_shore_d),
+                // Campos avanzados - Peso y bobina
+                RecordFieldDef("measuredWeight", "Peso medido (g)", "1002", labelRes = ToolsR.string.rec_field_3d_measured_weight),
+                RecordFieldDef("emptySpoolWeight", "Peso de bobina vacía (g)", "100", labelRes = ToolsR.string.rec_field_3d_empty_spool),
+                RecordFieldDef("nominalLength", "Longitud nominal (m)", "330", labelRes = ToolsR.string.rec_field_3d_nominal_len),
+                RecordFieldDef("measuredLength", "Longitud medida (m)", "336", labelRes = ToolsR.string.rec_field_3d_measured_len),
+                RecordFieldDef("coreDiameter", "Ø del núcleo (mm)", "100", labelRes = ToolsR.string.rec_field_3d_core_diam),
+                RecordFieldDef("spoolWidth", "Ancho de bobina (mm)", "75", labelRes = ToolsR.string.rec_field_3d_spool_width),
+                RecordFieldDef("outerDiameter", "Ø exterior de bobina (mm)", "200", labelRes = ToolsR.string.rec_field_3d_outer_diam),
+                RecordFieldDef("hubDiameter", "Ø del agujero central (mm)", "52", labelRes = ToolsR.string.rec_field_3d_hub_diam),
+                // Campos avanzados - Propiedades del material
+                RecordFieldDef("tags", "Etiquetas", "", labelRes = ToolsR.string.rec_field_3d_tags),
+                RecordFieldDef("certifications", "Certificaciones", "", labelRes = ToolsR.string.rec_field_3d_certs),
+                RecordFieldDef("abbreviation", "Abreviatura", "PLA-CF", labelRes = ToolsR.string.rec_field_3d_abbr),
+                RecordFieldDef("country", "País (código ISO)", "FR", labelRes = ToolsR.string.rec_field_3d_country),
+                // Campos avanzados - Trazabilidad
+                RecordFieldDef("gtin", "GTIN", "314159265359", labelRes = ToolsR.string.rec_field_3d_gtin),
+                RecordFieldDef("unitId", "ID de unidad (fabricante)", "ID", labelRes = ToolsR.string.rec_field_3d_unit_id),
+                RecordFieldDef("productId", "ID de producto (fabricante)", "ID", labelRes = ToolsR.string.rec_field_3d_product_id),
+                RecordFieldDef("materialId", "ID de material (fabricante)", "ID", labelRes = ToolsR.string.rec_field_3d_material_id),
+                RecordFieldDef("manufactureDate", "Fecha de fabricación", "AAAA-MM-DD", labelRes = ToolsR.string.rec_field_3d_mfg_date, placeholderRes = ToolsR.string.rec_ph_date_iso),
+                RecordFieldDef("expirationDate", "Fecha de caducidad", "AAAA-MM-DD", labelRes = ToolsR.string.rec_field_3d_exp_date, placeholderRes = ToolsR.string.rec_ph_date_iso)
             )
         ),
         RecordTypeMeta(
@@ -1194,7 +1245,13 @@ fun summarizeSpec(spec: NdefRecordSpec): String {
         NdefRecordType.PROXIMITY_SEARCH -> f["query"].orEmpty()
         NdefRecordType.BLUETOOTH_OOB -> "${f["name"].orEmpty()} (${f["mac"].orEmpty()})"
         NdefRecordType.WIFI_WSC -> "SSID: ${f["ssid"].orEmpty()} (${f["auth"].orEmpty()})"
-        NdefRecordType.PRINT_3D_FILAMENT -> "${f["material"].orEmpty()} • ${f["brand"].orEmpty()}"
+        NdefRecordType.PRINT_3D_FILAMENT -> {
+            val mat = f["material"].orEmpty().trim().ifBlank {
+                f["materialType"].orEmpty().trim().takeUnless { it == "Ninguno" }.orEmpty()
+            }
+            val brand = f["brand"].orEmpty().trim()
+            listOfNotNull(mat.takeIf { it.isNotBlank() }, brand.takeIf { it.isNotBlank() }).joinToString(" • ")
+        }
         NdefRecordType.MIME_CUSTOM -> "${f["mime"].orEmpty()}: ${f["data"].orEmpty().take(40)}"
         NdefRecordType.EXTERNAL_TYPE -> "${f["domainType"].orEmpty()}: ${f["data"].orEmpty().take(40)}"
         else -> spec.rawPayloadHex.take(32)
@@ -1321,3 +1378,174 @@ fun ToolsStyledDropdownItem(
             .background(if (selected) NfcTheme.colors.accentSoft else Color.Transparent)
     )
 }
+
+internal data class FilamentTagDef(
+    val id: String,
+    val label: String
+)
+
+internal data class FilamentTagCategoryDef(
+    val id: String,
+    @StringRes val titleRes: Int,
+    val tags: List<FilamentTagDef>
+)
+
+internal data class FilamentCertDef(
+    val id: String,
+    val label: String
+)
+
+internal val openPrintTagStandards = listOf("OpenPrintTag", "OpenTag3D", "OpenSpool")
+
+internal val openPrintTagMaterialTypes = listOf(
+    "Ninguno",
+    "PLA", "PETG", "TPU", "ABS", "ASA", "PC", "PCTG", "PP",
+    "PA6", "PA11", "PA12", "PA612", "PA66", "CPE", "TPE", "HIPS",
+    "PHA", "PET", "PEI", "PBT", "PVB", "PVA", "PEKK", "PEEK",
+    "BVOH", "TPC", "PPS", "PPSU", "PVC", "PEBA", "PVDF", "PPA",
+    "PCL", "PES", "PMMA", "POM", "PPE", "PS", "PSU", "TPI",
+    "SBS", "OBC", "EVA"
+)
+
+internal val openPrintTagTagCategories = listOf(
+    FilamentTagCategoryDef(
+        id = "biological",
+        titleRes = ToolsR.string.tag_cat_biological,
+        tags = listOf(
+            FilamentTagDef("filtration_recommended", "Filtration recommended"),
+            FilamentTagDef("biocompatible", "Biocompatible"),
+            FilamentTagDef("home_compostable", "Home compostable"),
+            FilamentTagDef("industrially_compostable", "Industrially compostable"),
+            FilamentTagDef("bio_based", "Bio-based"),
+            FilamentTagDef("antibacterial", "Antibacterial"),
+            FilamentTagDef("air_filtering", "Air filtering")
+        )
+    ),
+    FilamentTagCategoryDef(
+        id = "physical",
+        titleRes = ToolsR.string.tag_cat_physical,
+        tags = listOf(
+            FilamentTagDef("abrasive", "Abrasive"),
+            FilamentTagDef("foaming", "Foaming"),
+            FilamentTagDef("castable", "Castable"),
+            FilamentTagDef("self_extinguishing", "Self-extinguishing"),
+            FilamentTagDef("paramagnetic", "Paramagnetic"),
+            FilamentTagDef("radiation_shielding", "Radiation shielding"),
+            FilamentTagDef("high_temperature", "High temperature"),
+            FilamentTagDef("high_speed", "High speed"),
+            FilamentTagDef("uv_resistant", "UV resistant")
+        )
+    ),
+    FilamentTagCategoryDef(
+        id = "electrical",
+        titleRes = ToolsR.string.tag_cat_electrical,
+        tags = listOf(
+            FilamentTagDef("esd_safe", "ESD safe"),
+            FilamentTagDef("conductive", "Conductive"),
+            FilamentTagDef("emi_shielding", "EMI shielding")
+        )
+    ),
+    FilamentTagCategoryDef(
+        id = "chemical",
+        titleRes = ToolsR.string.tag_cat_chemical,
+        tags = listOf(
+            FilamentTagDef("blend", "Blend"),
+            FilamentTagDef("water_soluble", "Water soluble"),
+            FilamentTagDef("ipa_soluble", "IPA soluble"),
+            FilamentTagDef("limonene_soluble", "Limonene soluble"),
+            FilamentTagDef("acetone_soluble", "Acetone soluble"),
+            FilamentTagDef("low_outgassing", "Low outgassing")
+        )
+    ),
+    FilamentTagCategoryDef(
+        id = "visual",
+        titleRes = ToolsR.string.tag_cat_visual,
+        tags = listOf(
+            FilamentTagDef("matte", "Matte"),
+            FilamentTagDef("silk", "Silk"),
+            FilamentTagDef("translucent", "Translucent"),
+            FilamentTagDef("transparent", "Transparent"),
+            FilamentTagDef("without_pigments", "Without pigments"),
+            FilamentTagDef("iridescent", "Iridescent"),
+            FilamentTagDef("pearlescent", "Pearlescent"),
+            FilamentTagDef("glitter", "Glitter"),
+            FilamentTagDef("glow_in_the_dark", "Glow in the dark"),
+            FilamentTagDef("neon", "Neon"),
+            FilamentTagDef("illuminescent_color_change", "Illuminescent color change"),
+            FilamentTagDef("temperature_color_change", "Temperature color change"),
+            FilamentTagDef("gradual_color_change", "Gradual color change"),
+            FilamentTagDef("coextruded", "Coextruded")
+        )
+    ),
+    FilamentTagCategoryDef(
+        id = "additives_organic",
+        titleRes = ToolsR.string.tag_cat_additives_organic,
+        tags = listOf(
+            FilamentTagDef("contains_organic_material", "Contains organic material"),
+            FilamentTagDef("contains_cork", "Contains cork"),
+            FilamentTagDef("contains_wax", "Contains wax"),
+            FilamentTagDef("contains_wood", "Contains wood"),
+            FilamentTagDef("contains_algae", "Contains algae"),
+            FilamentTagDef("contains_bamboo", "Contains bamboo"),
+            FilamentTagDef("contains_pine", "Contains pine")
+        )
+    ),
+    FilamentTagCategoryDef(
+        id = "additives_metal",
+        titleRes = ToolsR.string.tag_cat_additives_metal,
+        tags = listOf(
+            FilamentTagDef("contains_metal", "Contains metal"),
+            FilamentTagDef("contains_bronze", "Contains bronze"),
+            FilamentTagDef("contains_iron", "Contains iron"),
+            FilamentTagDef("contains_steel", "Contains steel"),
+            FilamentTagDef("contains_silver", "Contains silver"),
+            FilamentTagDef("contains_copper", "Contains copper"),
+            FilamentTagDef("contains_aluminium", "Contains aluminium"),
+            FilamentTagDef("contains_brass", "Contains brass"),
+            FilamentTagDef("contains_tungsten", "Contains tungsten")
+        )
+    ),
+    FilamentTagCategoryDef(
+        id = "additives_other",
+        titleRes = ToolsR.string.tag_cat_additives_other,
+        tags = listOf(
+            FilamentTagDef("contains_carbon", "Contains carbon"),
+            FilamentTagDef("contains_carbon_fiber", "Contains carbon fiber"),
+            FilamentTagDef("contains_carbon_nano_tubes", "Contains carbon nano tubes"),
+            FilamentTagDef("contains_graphene", "Contains graphene"),
+            FilamentTagDef("contains_glass", "Contains glass"),
+            FilamentTagDef("contains_glass_fiber", "Contains glass fiber"),
+            FilamentTagDef("contains_kevlar", "Contains Kevlar"),
+            FilamentTagDef("contains_ptfe", "Contains PTFE"),
+            FilamentTagDef("contains_stone", "Contains stone"),
+            FilamentTagDef("contains_magnetite", "Contains magnetite"),
+            FilamentTagDef("contains_ceramic", "Contains ceramic"),
+            FilamentTagDef("contains_boron_carbide", "Contains boron carbide")
+        )
+    ),
+    FilamentTagCategoryDef(
+        id = "imitation",
+        titleRes = ToolsR.string.tag_cat_imitation,
+        tags = listOf(
+            FilamentTagDef("imitates_wood", "Imitates wood"),
+            FilamentTagDef("imitates_metal", "Imitates metal"),
+            FilamentTagDef("imitates_marble", "Imitates marble"),
+            FilamentTagDef("imitates_stone", "Imitates stone")
+        )
+    ),
+    FilamentTagCategoryDef(
+        id = "other",
+        titleRes = ToolsR.string.tag_cat_other,
+        tags = listOf(
+            FilamentTagDef("lithophane", "Lithophane"),
+            FilamentTagDef("recycled", "Recycled"),
+            FilamentTagDef("limited_edition", "Limited edition")
+        )
+    )
+)
+
+internal val openPrintTagCertifications = listOf(
+    FilamentCertDef("ul_2818", "UL 2818"),
+    FilamentCertDef("ul_94_v0", "UL 94 V0"),
+    FilamentCertDef("ul_2904", "UL 2904")
+)
