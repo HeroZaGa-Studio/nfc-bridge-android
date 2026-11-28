@@ -28,6 +28,7 @@ import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,8 +40,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,19 +50,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -101,7 +101,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -113,12 +113,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -130,13 +133,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -165,10 +167,81 @@ enum class RecordPickerMode {
     APP,
     PHONE_CONTACT,
     VCARD_CONTACT,
+    EMERGENCY_CONTACT,
     FILE,
     SEARCH_ENGINE,
     SOCIAL_NETWORK,
     VIDEO_PLATFORM
+}
+
+private object PickerDataCache {
+    @Volatile var apps: List<InstalledAppEntry>? = null
+    @Volatile var phones: List<ContactPhoneEntry>? = null
+    @Volatile var contacts: List<VcardContactSummary>? = null
+}
+
+private fun <T> LazyListScope.groupedPickerItems(
+    items: List<T>,
+    keyPrefix: String,
+    keySelector: (Int, T) -> Any,
+    cardColor: Color,
+    outlineColor: Color,
+    rowContent: @Composable (T) -> Unit
+) {
+    itemsIndexed(
+        items = items,
+        key = { idx, item -> "${keyPrefix}_${keySelector(idx, item)}" },
+        contentType = { _, _ -> keyPrefix }
+    ) { idx, item ->
+        val isFirst = idx == 0
+        val isLast = idx == items.lastIndex
+        val shape = when {
+            isFirst && isLast -> RoundedCornerShape(16.dp)
+            isFirst -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+            isLast -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+            else -> RoundedCornerShape(0.dp)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(cardColor)
+                .drawBehind {
+                    val strokePx = 1.dp.toPx()
+                    val r = 16.dp.toPx()
+                    val c = outlineColor
+                    if (isFirst && isLast) {
+                        drawRoundRect(
+                            color = c,
+                            topLeft = Offset(strokePx / 2f, strokePx / 2f),
+                            size = Size(size.width - strokePx, size.height - strokePx),
+                            cornerRadius = CornerRadius(r, r),
+                            style = Stroke(width = strokePx)
+                        )
+                    } else {
+                        drawLine(c, Offset(strokePx / 2f, if (isFirst) r else 0f), Offset(strokePx / 2f, if (isLast) size.height - r else size.height), strokePx)
+                        drawLine(c, Offset(size.width - strokePx / 2f, if (isFirst) r else 0f), Offset(size.width - strokePx / 2f, if (isLast) size.height - r else size.height), strokePx)
+                        if (isFirst) {
+                            drawLine(c, Offset(r, strokePx / 2f), Offset(size.width - r, strokePx / 2f), strokePx)
+                            drawArc(c, 180f, 90f, false, Offset(strokePx / 2f, strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                            drawArc(c, 270f, 90f, false, Offset(size.width - r * 2f - strokePx / 2f, strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                        }
+                        if (isLast) {
+                            drawLine(c, Offset(r, size.height - strokePx / 2f), Offset(size.width - r, size.height - strokePx / 2f), strokePx)
+                            drawArc(c, 90f, 90f, false, Offset(strokePx / 2f, size.height - r * 2f - strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                            drawArc(c, 0f, 90f, false, Offset(size.width - r * 2f - strokePx / 2f, size.height - r * 2f - strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                        }
+                    }
+                }
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                rowContent(item)
+                if (!isLast) {
+                    HorizontalDivider(color = outlineColor)
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -192,7 +265,7 @@ fun RecordPickerOverlayDialog(
         scope.launch {
             panelAnim.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
             )
             afterClose()
         }
@@ -207,7 +280,7 @@ fun RecordPickerOverlayDialog(
         withFrameNanos { }
         panelAnim.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
         )
     }
 
@@ -218,24 +291,14 @@ fun RecordPickerOverlayDialog(
         RecordPickerMode.APP -> "Aplicaciones instaladas"
         RecordPickerMode.PHONE_CONTACT -> "Seleccionar número"
         RecordPickerMode.VCARD_CONTACT -> "Seleccionar contacto"
+        RecordPickerMode.EMERGENCY_CONTACT -> "Contacto de emergencia"
         RecordPickerMode.FILE -> "Seleccionar archivo"
         RecordPickerMode.SEARCH_ENGINE -> "Motores de búsqueda"
         RecordPickerMode.SOCIAL_NETWORK -> "Redes sociales"
         RecordPickerMode.VIDEO_PLATFORM -> "Plataformas de video"
     }
 
-    val hostContext = LocalContext.current
-    val density = LocalDensity.current
-    val hostInsets = remember(hostContext) {
-        val decor = (hostContext as? Activity)?.window?.decorView
-        decor?.let { ViewCompat.getRootWindowInsets(it)?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()) }
-    }
-    val hostTopDp = with(density) { (hostInsets?.top ?: 0).toDp() }
-    val hostBottomDp = with(density) { (hostInsets?.bottom ?: 0).toDp() }
-    val dialogStatusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val dialogNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val effectiveTopPadding = maxOf(hostTopDp, dialogStatusTop)
-    val effectiveBottomPadding = maxOf(hostBottomDp, dialogNavBottom)
+    val isLight = MaterialTheme.colorScheme.background.red > 0.5f
 
     Dialog(
         onDismissRequest = { animateClose() },
@@ -251,8 +314,25 @@ fun RecordPickerOverlayDialog(
             val window = (view.parent as? DialogWindowProvider)?.window
             if (window != null) {
                 window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val attrs = window.attributes
+                    if (attrs.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
+                        attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                        window.attributes = attrs
+                    }
+                }
+                @Suppress("DEPRECATION")
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
                 WindowCompat.setDecorFitsSystemWindows(window, false)
                 window.setDimAmount(0f)
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = isLight
+                    isAppearanceLightNavigationBars = isLight
+                }
             }
         }
 
@@ -266,7 +346,7 @@ fun RecordPickerOverlayDialog(
                 .drawBehind {
                     val p = panelAnim.value
                     if (p > 0.001f) {
-                        drawRect(color = Color.Black, alpha = 0.35f * p)
+                        drawRect(color = Color.Black, alpha = 0.28f * p)
                     }
                 }
         ) {
@@ -282,16 +362,22 @@ fun RecordPickerOverlayDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = effectiveTopPadding, bottom = effectiveBottomPadding)
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 16.dp)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .height(48.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        IconButton(onClick = { animateClose() }) {
+                        IconButton(
+                            onClick = { animateClose() },
+                            modifier = Modifier.size(40.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(R.string.action_back),
@@ -301,6 +387,7 @@ fun RecordPickerOverlayDialog(
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleLarge,
+                            fontSize = 22.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = NfcTheme.colors.textPrimary,
                             maxLines = 1,
@@ -308,10 +395,11 @@ fun RecordPickerOverlayDialog(
                         )
                     }
 
+                    Spacer(modifier = Modifier.height(12.dp))
+
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 16.dp)
                             .padding(bottom = 12.dp)
                     ) {
                         when (mode) {
@@ -356,14 +444,33 @@ fun RecordPickerOverlayDialog(
                                     applyAndClose(fields)
                                 }
                             )
+                            RecordPickerMode.EMERGENCY_CONTACT -> EmergencyContactPickerContent(
+                                onSelect = { contactName, contactPhone ->
+                                    applyAndClose(
+                                        buildMap {
+                                            if (contactName.isNotBlank()) put("contactName", contactName)
+                                            if (contactPhone.isNotBlank()) put("contactPhone", contactPhone)
+                                        }
+                                    )
+                                }
+                            )
                             RecordPickerMode.FILE -> FilePickerContent(
                                 onSelect = { uriOrPath ->
                                     applyAndClose(mapOf("url" to uriOrPath))
                                 }
                             )
                             RecordPickerMode.SEARCH_ENGINE -> SearchEnginePickerContent(
-                                onSelect = { engineId ->
-                                    applyAndClose(mapOf("engine" to engineId))
+                                onSelect = { preset ->
+                                    if (preset.isCustom) {
+                                        applyAndClose(mapOf("__search_custom" to "true"))
+                                    } else {
+                                        applyAndClose(
+                                            mapOf(
+                                                "__search_custom" to "false",
+                                                "engine" to preset.domain
+                                            )
+                                        )
+                                    }
                                 }
                             )
                             RecordPickerMode.SOCIAL_NETWORK -> SocialNetworkPickerContent(
@@ -459,7 +566,7 @@ private fun LocationPickerContent(
     var pinLon by remember { mutableDoubleStateOf(initialLon ?: -77.0428) }
     var gpsLat by remember { mutableStateOf<Double?>(null) }
     var gpsLon by remember { mutableStateOf<Double?>(null) }
-    var zoom by remember { mutableIntStateOf(15) }
+    var zoomFloat by remember { mutableFloatStateOf(15f) }
     var searchQuery by remember { mutableStateOf("") }
     var hasAutoCentered by remember { mutableStateOf(hasInitialCoords) }
 
@@ -717,31 +824,33 @@ private fun LocationPickerContent(
                     .clipToBounds()
             ) {
                 val density = LocalDensity.current
-                val tilePx = with(density) { 256.dp.toPx() }
+                val baseTilePx = with(density) { 256.dp.toPx() }
+                val baseZoom = floor(zoomFloat).toInt().coerceIn(3, 19)
+                val tilePx = baseTilePx * 2f.pow(zoomFloat - baseZoom)
                 val widthPx = with(density) { maxWidth.toPx() }
                 val heightPx = with(density) { maxHeight.toPx() }
 
-                val centerWorldX = lonToWorldX(centerLon, zoom, tilePx)
-                val centerWorldY = latToWorldY(centerLat, zoom, tilePx)
+                val centerWorldX = lonToWorldX(centerLon, zoomFloat, baseTilePx)
+                val centerWorldY = latToWorldY(centerLat, zoomFloat, baseTilePx)
                 val topLeftWorldX = centerWorldX - widthPx / 2.0
                 val topLeftWorldY = centerWorldY - heightPx / 2.0
 
-                val maxTileIdx = (1 shl zoom) - 1
+                val maxTileIdx = (1 shl baseZoom) - 1
                 val minTx = floor(topLeftWorldX / tilePx).toInt().coerceIn(0, maxTileIdx)
                 val maxTx = floor((topLeftWorldX + widthPx) / tilePx).toInt().coerceIn(0, maxTileIdx)
                 val minTy = floor(topLeftWorldY / tilePx).toInt().coerceIn(0, maxTileIdx)
                 val maxTy = floor((topLeftWorldY + heightPx) / tilePx).toInt().coerceIn(0, maxTileIdx)
 
-                LaunchedEffect(zoom, minTx, maxTx, minTy, maxTy) {
+                LaunchedEffect(baseZoom, minTx, maxTx, minTy, maxTy) {
                     for (tx in minTx..maxTx) {
                         for (ty in minTy..maxTy) {
-                            val key = "$zoom/$tx/$ty"
+                            val key = "$baseZoom/$tx/$ty"
                             if (!tileCache.containsKey(key) && requestedTiles.add(key)) {
                                 launch(Dispatchers.IO) {
-                                    val bmp = fetchOsmTile(zoom, tx, ty)
+                                    val bmp = fetchOsmTile(baseZoom, tx, ty)
                                     if (bmp != null) {
                                         withContext(Dispatchers.Main) {
-                                            if (tileCache.size > 90) {
+                                            if (tileCache.size > 120) {
                                                 tileCache.keys.firstOrNull()?.let { tileCache.remove(it) }
                                             }
                                             tileCache[key] = bmp
@@ -758,35 +867,50 @@ private fun LocationPickerContent(
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(zoom, widthPx, heightPx) {
+                        .pointerInput(widthPx, heightPx) {
                             detectTapGestures { offset ->
-                                val wx = (lonToWorldX(centerLon, zoom, tilePx) - widthPx / 2.0) + offset.x
-                                val wy = (latToWorldY(centerLat, zoom, tilePx) - heightPx / 2.0) + offset.y
-                                pinLon = worldXToLon(wx, zoom, tilePx).coerceIn(-180.0, 180.0)
-                                pinLat = worldYToLat(wy, zoom, tilePx).coerceIn(-85.0, 85.0)
+                                val z = zoomFloat
+                                val wx = (lonToWorldX(centerLon, z, baseTilePx) - widthPx / 2.0) + offset.x
+                                val wy = (latToWorldY(centerLat, z, baseTilePx) - heightPx / 2.0) + offset.y
+                                pinLon = worldXToLon(wx, z, baseTilePx).coerceIn(-180.0, 180.0)
+                                pinLat = worldYToLat(wy, z, baseTilePx).coerceIn(-85.0, 85.0)
                             }
                         }
-                        .pointerInput(zoom, widthPx, heightPx) {
-                            detectDragGestures { change, dragAmount ->
-                                change.consume()
-                                val wx = lonToWorldX(centerLon, zoom, tilePx) - dragAmount.x
-                                val wy = latToWorldY(centerLat, zoom, tilePx) - dragAmount.y
-                                centerLon = worldXToLon(wx, zoom, tilePx).coerceIn(-180.0, 180.0)
-                                centerLat = worldYToLat(wy, zoom, tilePx).coerceIn(-85.0, 85.0)
+                        .pointerInput(widthPx, heightPx) {
+                            detectTransformGestures { centroid, pan, gestureZoom, _ ->
+                                val curZoom = zoomFloat
+                                val deltaZ = if (gestureZoom > 0f && gestureZoom != 1f) {
+                                    (kotlin.math.ln(gestureZoom.toDouble()) / kotlin.math.ln(2.0)).toFloat()
+                                } else 0f
+                                val newZoom = (curZoom + deltaZ).coerceIn(3f, 19f)
+                                val oldWorldSize = 2.0.pow(curZoom.toDouble()) * baseTilePx
+                                val newWorldSize = 2.0.pow(newZoom.toDouble()) * baseTilePx
+                                val topLeftOldX = ((centerLon + 180.0) / 360.0) * oldWorldSize - widthPx / 2.0
+                                val topLeftOldY = latToNormY(centerLat) * oldWorldSize - heightPx / 2.0
+                                val focusNormX = (topLeftOldX + centroid.x - pan.x) / oldWorldSize
+                                val focusNormY = (topLeftOldY + centroid.y - pan.y) / oldWorldSize
+                                val newTopLeftX = focusNormX * newWorldSize - centroid.x
+                                val newTopLeftY = focusNormY * newWorldSize - centroid.y
+                                val newCenterNormX = (newTopLeftX + widthPx / 2.0) / newWorldSize
+                                val newCenterNormY = (newTopLeftY + heightPx / 2.0) / newWorldSize
+                                centerLon = (newCenterNormX * 360.0 - 180.0).coerceIn(-180.0, 180.0)
+                                centerLat = normYToLat(newCenterNormY).coerceIn(-85.0, 85.0)
+                                zoomFloat = newZoom
                             }
                         }
                 ) {
                     val gridColor = Color(0xFF475569).copy(alpha = 0.25f)
+                    val tileSizeInt = tilePx.roundToInt() + 1
                     for (tx in minTx..maxTx) {
                         for (ty in minTy..maxTy) {
                             val drawX = (tx * tilePx - topLeftWorldX).roundToInt()
                             val drawY = (ty * tilePx - topLeftWorldY).roundToInt()
-                            val bmp = tileCache["$zoom/$tx/$ty"]
+                            val bmp = tileCache["$baseZoom/$tx/$ty"]
                             if (bmp != null) {
                                 drawImage(
                                     image = bmp,
                                     dstOffset = IntOffset(drawX, drawY),
-                                    dstSize = IntSize(tilePx.roundToInt() + 1, tilePx.roundToInt() + 1),
+                                    dstSize = IntSize(tileSizeInt, tileSizeInt),
                                     colorFilter = darkTileFilter
                                 )
                             } else {
@@ -800,16 +924,16 @@ private fun LocationPickerContent(
                     val curGpsLat = gpsLat
                     val curGpsLon = gpsLon
                     if (curGpsLat != null && curGpsLon != null) {
-                        val gx = (lonToWorldX(curGpsLon, zoom, tilePx) - topLeftWorldX).toFloat()
-                        val gy = (latToWorldY(curGpsLat, zoom, tilePx) - topLeftWorldY).toFloat()
+                        val gx = (lonToWorldX(curGpsLon, zoomFloat, baseTilePx) - topLeftWorldX).toFloat()
+                        val gy = (latToWorldY(curGpsLat, zoomFloat, baseTilePx) - topLeftWorldY).toFloat()
                         drawCircle(Color(0xFF3B82F6).copy(alpha = 0.25f), radius = 18.dp.toPx(), center = Offset(gx, gy))
                         drawCircle(Color.White, radius = 7.dp.toPx(), center = Offset(gx, gy))
                         drawCircle(Color(0xFF3B82F6), radius = 5.dp.toPx(), center = Offset(gx, gy))
                     }
 
                     // Marcador del punto seleccionado
-                    val px = (lonToWorldX(pinLon, zoom, tilePx) - topLeftWorldX).toFloat()
-                    val py = (latToWorldY(pinLat, zoom, tilePx) - topLeftWorldY).toFloat()
+                    val px = (lonToWorldX(pinLon, zoomFloat, baseTilePx) - topLeftWorldX).toFloat()
+                    val py = (latToWorldY(pinLat, zoomFloat, baseTilePx) - topLeftWorldY).toFloat()
                     drawCircle(Color(0xFFEF4444).copy(alpha = 0.28f), radius = 16.dp.toPx(), center = Offset(px, py))
                     drawCircle(Color(0xFFEF4444), radius = 8.dp.toPx(), center = Offset(px, py))
                     drawCircle(Color.White, radius = 3.dp.toPx(), center = Offset(px, py))
@@ -824,7 +948,7 @@ private fun LocationPickerContent(
                         .padding(10.dp)
                 ) {
                     Text(
-                        text = "Toca el mapa para mover el pin",
+                        text = "Toca para mover pin · Pellizca para zoom",
                         style = MaterialTheme.typography.labelSmall,
                         color = NfcTheme.colors.textMuted,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -876,14 +1000,14 @@ private fun LocationPickerContent(
                     ) {
                         Column {
                             IconButton(
-                                onClick = { zoom = (zoom + 1).coerceAtMost(18) },
+                                onClick = { zoomFloat = (zoomFloat + 1f).roundToInt().toFloat().coerceIn(3f, 19f) },
                                 modifier = Modifier.size(42.dp)
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = "Acercar", tint = NfcTheme.colors.textPrimary)
                             }
                             HorizontalDivider(color = NfcTheme.colors.outlineGhost, modifier = Modifier.width(42.dp))
                             IconButton(
-                                onClick = { zoom = (zoom - 1).coerceAtLeast(3) },
+                                onClick = { zoomFloat = (zoomFloat - 1f).roundToInt().toFloat().coerceIn(3f, 19f) },
                                 modifier = Modifier.size(42.dp)
                             ) {
                                 Icon(Icons.Default.Remove, contentDescription = "Alejar", tint = NfcTheme.colors.textPrimary)
@@ -896,41 +1020,50 @@ private fun LocationPickerContent(
     }
 }
 
-private fun lonToWorldX(lon: Double, zoom: Int, tileSizePx: Float): Double =
-    ((lon + 180.0) / 360.0) * (1 shl zoom) * tileSizePx
-
-private fun latToWorldY(lat: Double, zoom: Int, tileSizePx: Float): Double {
+private fun latToNormY(lat: Double): Double {
     val rad = Math.toRadians(lat.coerceIn(-85.0511, 85.0511))
-    val n = (1.0 - asinh(tan(rad)) / PI) / 2.0
-    return n * (1 shl zoom) * tileSizePx
+    return (1.0 - asinh(tan(rad)) / PI) / 2.0
 }
 
-private fun worldXToLon(worldX: Double, zoom: Int, tileSizePx: Float): Double =
-    (worldX / ((1 shl zoom) * tileSizePx)) * 360.0 - 180.0
-
-private fun worldYToLat(worldY: Double, zoom: Int, tileSizePx: Float): Double {
-    val n = PI - 2.0 * PI * (worldY / ((1 shl zoom) * tileSizePx))
+private fun normYToLat(normY: Double): Double {
+    val n = PI - 2.0 * PI * normY
     return Math.toDegrees(atan(sinh(n)))
 }
+
+private fun lonToWorldX(lon: Double, zoom: Float, tileSizePx: Float): Double =
+    ((lon + 180.0) / 360.0) * 2.0.pow(zoom.toDouble()) * tileSizePx
+
+private fun latToWorldY(lat: Double, zoom: Float, tileSizePx: Float): Double =
+    latToNormY(lat) * 2.0.pow(zoom.toDouble()) * tileSizePx
+
+private fun worldXToLon(worldX: Double, zoom: Float, tileSizePx: Float): Double =
+    (worldX / (2.0.pow(zoom.toDouble()) * tileSizePx)) * 360.0 - 180.0
+
+private fun worldYToLat(worldY: Double, zoom: Float, tileSizePx: Float): Double =
+    normYToLat(worldY / (2.0.pow(zoom.toDouble()) * tileSizePx))
 
 private fun fetchOsmTile(z: Int, x: Int, y: Int): ImageBitmap? {
     val lang = Locale.getDefault().language.ifBlank { "es" }
     val shard = ((x + y) and 3)
     val urls = listOf(
+        "https://mt$shard.google.com/vt/lyrs=m&scale=2&hl=$lang&x=$x&y=$y&z=$z",
         "https://mt$shard.google.com/vt/lyrs=m&hl=$lang&x=$x&y=$y&z=$z",
         "https://tile.openstreetmap.org/$z/$x/$y.png"
     )
     for (urlStr in urls) {
         try {
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Android) NFCBridgeTools/0.15")
-                connectTimeout = 4000
-                readTimeout = 4000
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Android) NFCBridgeTools/0.16")
+                connectTimeout = 4500
+                readTimeout = 4500
             }
             if (conn.responseCode == 200) {
                 val bytes = conn.inputStream.use { it.readBytes() }
                 conn.disconnect()
-                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                val opts = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
                 if (bmp != null) return bmp
             } else {
                 conn.disconnect()
@@ -1140,39 +1273,40 @@ private fun WifiPickerContent(
                 )
             }
         } else {
+            val cardColor = NfcTheme.colors.surfaceCard
+            val outlineColor = NfcTheme.colors.outlineGhost
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                item {
-                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                        filtered.forEachIndexed { idx, net ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSelect(net.ssid, net.authMode, net.encMode) }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(Icons.Default.Wifi, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(net.ssid, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
-                                    Text(
-                                        text = buildString {
-                                            append(net.authMode)
-                                            append(" · ")
-                                            append("${net.levelDbm} dBm")
-                                            if (net.isCurrent) append(" · Conectada")
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = NfcTheme.colors.textMuted
-                                    )
-                                }
-                            }
-                            if (idx < filtered.lastIndex) {
-                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                            }
+                groupedPickerItems(
+                    items = filtered,
+                    keyPrefix = "wifi",
+                    keySelector = { idx, net -> "${idx}_${net.ssid}" },
+                    cardColor = cardColor,
+                    outlineColor = outlineColor
+                ) { net ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(net.ssid, net.authMode, net.encMode) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.Wifi, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(net.ssid, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                            Text(
+                                text = buildString {
+                                    append(net.authMode)
+                                    append(" · ")
+                                    append("${net.levelDbm} dBm")
+                                    if (net.isCurrent) append(" · Conectada")
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NfcTheme.colors.textMuted
+                            )
                         }
                     }
                 }
@@ -1346,39 +1480,40 @@ private fun BluetoothPickerContent(
                 )
             }
         } else {
+            val cardColor = NfcTheme.colors.surfaceCard
+            val outlineColor = NfcTheme.colors.outlineGhost
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                item {
-                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                        list.forEachIndexed { idx, dev ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSelect(dev.address, dev.name) }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(Icons.Default.Bluetooth, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = dev.name.ifBlank { "Dispositivo Bluetooth" },
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium,
-                                        color = NfcTheme.colors.textPrimary
-                                    )
-                                    Text(
-                                        text = "${dev.address} · ${if (dev.bonded) "Emparejado" else "Detectado"}",
-                                        style = MonoSmall,
-                                        color = NfcTheme.colors.textMuted
-                                    )
-                                }
-                            }
-                            if (idx < list.lastIndex) {
-                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                            }
+                groupedPickerItems(
+                    items = list,
+                    keyPrefix = "bt",
+                    keySelector = { idx, dev -> "${idx}_${dev.address}" },
+                    cardColor = cardColor,
+                    outlineColor = outlineColor
+                ) { dev ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(dev.address, dev.name) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.Bluetooth, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = dev.name.ifBlank { "Dispositivo Bluetooth" },
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = NfcTheme.colors.textPrimary
+                            )
+                            Text(
+                                text = "${dev.address} · ${if (dev.bonded) "Emparejado" else "Detectado"}",
+                                style = MonoSmall,
+                                color = NfcTheme.colors.textMuted
+                            )
                         }
                     }
                 }
@@ -1402,27 +1537,31 @@ private fun AppPickerContent(
     onSelect: (packageName: String) -> Unit
 ) {
     val context = LocalContext.current
-    var apps by remember { mutableStateOf<List<InstalledAppEntry>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var apps by remember { mutableStateOf(PickerDataCache.apps ?: emptyList()) }
+    var loading by remember { mutableStateOf(PickerDataCache.apps == null) }
     var search by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
-        val loaded = withContext(Dispatchers.IO) {
-            val pm = context.packageManager
-            val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            val resolved = pm.queryIntentActivities(mainIntent, 0)
-            val seen = LinkedHashMap<String, InstalledAppEntry>()
-            resolved.forEach { ri ->
-                val pkg = ri.activityInfo?.packageName ?: return@forEach
-                if (!seen.containsKey(pkg)) {
-                    val label = ri.loadLabel(pm)?.toString().orEmpty().ifBlank { pkg }
-                    val bmp = drawableToImageBitmap(ri.loadIcon(pm))
-                    seen[pkg] = InstalledAppEntry(label, pkg, bmp)
+        if (PickerDataCache.apps == null) {
+            delay(180)
+            val loaded = withContext(Dispatchers.IO) {
+                val pm = context.packageManager
+                val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val resolved = pm.queryIntentActivities(mainIntent, 0)
+                val seen = LinkedHashMap<String, InstalledAppEntry>(resolved.size)
+                resolved.forEach { ri ->
+                    val pkg = ri.activityInfo?.packageName ?: return@forEach
+                    if (!seen.containsKey(pkg)) {
+                        val label = ri.loadLabel(pm)?.toString().orEmpty().ifBlank { pkg }
+                        val bmp = drawableToImageBitmap(ri.loadIcon(pm))
+                        seen[pkg] = InstalledAppEntry(label, pkg, bmp)
+                    }
                 }
+                seen.values.sortedBy { it.label.lowercase() }
             }
-            seen.values.sortedBy { it.label.lowercase() }
+            PickerDataCache.apps = loaded
+            apps = loaded
         }
-        apps = loaded
         loading = false
     }
 
@@ -1447,40 +1586,41 @@ private fun AppPickerContent(
                 Text("No hay aplicaciones que coincidan.", color = NfcTheme.colors.textMuted)
             }
         } else {
+            val cardColor = NfcTheme.colors.surfaceCard
+            val outlineColor = NfcTheme.colors.outlineGhost
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                item {
-                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                        filtered.forEachIndexed { idx, app ->
-                            Row(
+                groupedPickerItems(
+                    items = filtered,
+                    keyPrefix = "app",
+                    keySelector = { _, app -> app.packageName },
+                    cardColor = cardColor,
+                    outlineColor = outlineColor
+                ) { app ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(app.packageName) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (app.icon != null) {
+                            Image(
+                                bitmap = app.icon,
+                                contentDescription = null,
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSelect(app.packageName) }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                if (app.icon != null) {
-                                    Image(
-                                        bitmap = app.icon,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                    )
-                                } else {
-                                    Icon(Icons.Default.Apps, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(30.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(app.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
-                                    Text(app.packageName, style = MonoSmall, color = NfcTheme.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                            if (idx < filtered.lastIndex) {
-                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                            }
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                            )
+                        } else {
+                            Icon(Icons.Default.Apps, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(30.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(app.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                            Text(app.packageName, style = MonoSmall, color = NfcTheme.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -1514,9 +1654,81 @@ private data class ContactPhoneEntry(
     val label: String
 )
 
+private fun fastPhoneTypeLabel(type: Int, customLabel: String?): String = when (type) {
+    ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE -> "Móvil"
+    ContactsContract.CommonDataKinds.Phone.TYPE_HOME -> "Casa"
+    ContactsContract.CommonDataKinds.Phone.TYPE_WORK -> "Trabajo"
+    ContactsContract.CommonDataKinds.Phone.TYPE_MAIN -> "Principal"
+    ContactsContract.CommonDataKinds.Phone.TYPE_FAX_WORK -> "Fax trabajo"
+    ContactsContract.CommonDataKinds.Phone.TYPE_FAX_HOME -> "Fax casa"
+    ContactsContract.CommonDataKinds.Phone.TYPE_CUSTOM -> customLabel?.takeIf { it.isNotBlank() } ?: "Personalizado"
+    else -> "Otro"
+}
+
+private suspend fun loadCachedPhoneEntries(context: Context): List<ContactPhoneEntry> {
+    PickerDataCache.phones?.let { return it }
+    delay(180)
+    return withContext(Dispatchers.IO) {
+        val res = ArrayList<ContactPhoneEntry>(256)
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone._ID,
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY,
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ContactsContract.CommonDataKinds.Phone.TYPE,
+            ContactsContract.CommonDataKinds.Phone.LABEL
+        )
+        context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            projection,
+            null,
+            null,
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY} ASC"
+        )?.use { c ->
+            val idIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone._ID)
+            val nameIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY)
+            val numIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            val typeIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.TYPE)
+            val lblIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.LABEL)
+            while (c.moveToNext()) {
+                val number = if (numIdx >= 0) c.getString(numIdx).orEmpty().trim() else ""
+                if (number.isEmpty()) continue
+                val id = if (idIdx >= 0) c.getString(idIdx).orEmpty() else "${res.size}"
+                val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty().ifBlank { number } else number
+                val typeInt = if (typeIdx >= 0) c.getInt(typeIdx) else ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
+                val customLbl = if (lblIdx >= 0) c.getString(lblIdx) else null
+                val typeLabel = fastPhoneTypeLabel(typeInt, customLbl)
+                res += ContactPhoneEntry(id = "${id}_$number", name = name, number = number, label = typeLabel)
+            }
+        }
+        PickerDataCache.phones = res
+        res
+    }
+}
+
 @Composable
 private fun PhoneContactPickerContent(
     onSelect: (phone: String) -> Unit
+) {
+    PhoneOrEmergencyContactPickerContent(
+        permissionMessage = "Permite el acceso a tus contactos para elegir un número directamente desde aquí.",
+        onSelectEntry = { entry -> onSelect(entry.number) }
+    )
+}
+
+@Composable
+private fun EmergencyContactPickerContent(
+    onSelect: (name: String, phone: String) -> Unit
+) {
+    PhoneOrEmergencyContactPickerContent(
+        permissionMessage = "Permite el acceso a tus contactos para elegir el contacto de emergencia.",
+        onSelectEntry = { entry -> onSelect(entry.name, entry.number) }
+    )
+}
+
+@Composable
+private fun PhoneOrEmergencyContactPickerContent(
+    permissionMessage: String,
+    onSelectEntry: (ContactPhoneEntry) -> Unit
 ) {
     val context = LocalContext.current
     var hasPerm by remember {
@@ -1528,8 +1740,8 @@ private fun PhoneContactPickerContent(
         ActivityResultContracts.RequestPermission()
     ) { granted -> hasPerm = granted }
 
-    var itemsList by remember { mutableStateOf<List<ContactPhoneEntry>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
+    var itemsList by remember { mutableStateOf(PickerDataCache.phones ?: emptyList()) }
+    var loading by remember { mutableStateOf(hasPerm && PickerDataCache.phones == null) }
     var search by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
@@ -1538,40 +1750,11 @@ private fun PhoneContactPickerContent(
 
     LaunchedEffect(hasPerm) {
         if (!hasPerm) return@LaunchedEffect
-        loading = true
-        itemsList = withContext(Dispatchers.IO) {
-            val res = mutableListOf<ContactPhoneEntry>()
-            val projection = arrayOf(
-                ContactsContract.CommonDataKinds.Phone._ID,
-                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY,
-                ContactsContract.CommonDataKinds.Phone.NUMBER,
-                ContactsContract.CommonDataKinds.Phone.TYPE,
-                ContactsContract.CommonDataKinds.Phone.LABEL
-            )
-            context.contentResolver.query(
-                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                projection,
-                null,
-                null,
-                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY} ASC"
-            )?.use { c ->
-                val idIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone._ID)
-                val nameIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY)
-                val numIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                val typeIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.TYPE)
-                val lblIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.LABEL)
-                while (c.moveToNext()) {
-                    val number = if (numIdx >= 0) c.getString(numIdx).orEmpty().trim() else ""
-                    if (number.isEmpty()) continue
-                    val id = if (idIdx >= 0) c.getString(idIdx).orEmpty() else "${res.size}"
-                    val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty().ifBlank { number } else number
-                    val typeInt = if (typeIdx >= 0) c.getInt(typeIdx) else ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
-                    val customLbl = if (lblIdx >= 0) c.getString(lblIdx) else null
-                    val typeLabel = ContactsContract.CommonDataKinds.Phone.getTypeLabel(context.resources, typeInt, customLbl).toString()
-                    res += ContactPhoneEntry(id = "${id}_$number", name = name, number = number, label = typeLabel)
-                }
-            }
-            res
+        if (PickerDataCache.phones == null) {
+            loading = true
+            itemsList = loadCachedPhoneEntries(context)
+        } else {
+            itemsList = PickerDataCache.phones.orEmpty()
         }
         loading = false
     }
@@ -1588,7 +1771,7 @@ private fun PhoneContactPickerContent(
     ) {
         if (!hasPerm) {
             PickerPermissionCard(
-                message = "Permite el acceso a tus contactos para elegir un número directamente desde aquí.",
+                message = permissionMessage,
                 buttonLabel = "Permitir contactos",
                 onRequest = { permLauncher.launch(Manifest.permission.READ_CONTACTS) }
             )
@@ -1606,37 +1789,38 @@ private fun PhoneContactPickerContent(
                 Text("No se encontraron números de teléfono.", color = NfcTheme.colors.textMuted)
             }
         } else {
+            val cardColor = NfcTheme.colors.surfaceCard
+            val outlineColor = NfcTheme.colors.outlineGhost
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                item {
-                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                        filtered.forEachIndexed { idx, entry ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSelect(entry.number) }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .background(NfcTheme.colors.accentSoft, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Phone, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(18.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(entry.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
-                                    Text("${entry.number} · ${entry.label}", style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
-                                }
-                            }
-                            if (idx < filtered.lastIndex) {
-                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                            }
+                groupedPickerItems(
+                    items = filtered,
+                    keyPrefix = "phone",
+                    keySelector = { idx, entry -> "${idx}_${entry.id}" },
+                    cardColor = cardColor,
+                    outlineColor = outlineColor
+                ) { entry ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectEntry(entry) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .background(NfcTheme.colors.accentSoft, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Phone, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(18.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(entry.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                            Text("${entry.number} · ${entry.label}", style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
                         }
                     }
                 }
@@ -1670,8 +1854,8 @@ private fun VcardContactPickerContent(
         ActivityResultContracts.RequestPermission()
     ) { granted -> hasPerm = granted }
 
-    var contacts by remember { mutableStateOf<List<VcardContactSummary>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
+    var contacts by remember { mutableStateOf(PickerDataCache.contacts ?: emptyList()) }
+    var loading by remember { mutableStateOf(hasPerm && PickerDataCache.contacts == null) }
     var search by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
@@ -1680,65 +1864,53 @@ private fun VcardContactPickerContent(
 
     LaunchedEffect(hasPerm) {
         if (!hasPerm) return@LaunchedEffect
-        loading = true
-        contacts = withContext(Dispatchers.IO) {
-            val phoneMap = HashMap<Long, String>()
-            context.contentResolver.query(
-                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                arrayOf(ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.NUMBER),
-                null,
-                null,
-                null
-            )?.use { c ->
-                val cidIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
-                val numIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                while (c.moveToNext()) {
-                    if (cidIdx >= 0 && numIdx >= 0) {
-                        val cid = c.getLong(cidIdx)
-                        val num = c.getString(numIdx).orEmpty().trim()
-                        if (num.isNotEmpty() && !phoneMap.containsKey(cid)) phoneMap[cid] = num
+        if (PickerDataCache.contacts == null) {
+            loading = true
+            delay(180)
+            val loaded = withContext(Dispatchers.IO) {
+                val phoneMap = HashMap<Long, String>(256)
+                context.contentResolver.query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    arrayOf(ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                    null,
+                    null,
+                    null
+                )?.use { c ->
+                    val cidIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
+                    val numIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                    while (c.moveToNext()) {
+                        if (cidIdx >= 0 && numIdx >= 0) {
+                            val cid = c.getLong(cidIdx)
+                            val num = c.getString(numIdx).orEmpty().trim()
+                            if (num.isNotEmpty() && !phoneMap.containsKey(cid)) phoneMap[cid] = num
+                        }
                     }
                 }
-            }
 
-            val emailMap = HashMap<Long, String>()
-            context.contentResolver.query(
-                ContactsContract.CommonDataKinds.Email.CONTENT_URI,
-                arrayOf(ContactsContract.CommonDataKinds.Email.CONTACT_ID, ContactsContract.CommonDataKinds.Email.ADDRESS),
-                null,
-                null,
-                null
-            )?.use { c ->
-                val cidIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Email.CONTACT_ID)
-                val addrIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Email.ADDRESS)
-                while (c.moveToNext()) {
-                    if (cidIdx >= 0 && addrIdx >= 0) {
-                        val cid = c.getLong(cidIdx)
-                        val mail = c.getString(addrIdx).orEmpty().trim()
-                        if (mail.isNotEmpty() && !emailMap.containsKey(cid)) emailMap[cid] = mail
+                val list = ArrayList<VcardContactSummary>(256)
+                context.contentResolver.query(
+                    ContactsContract.Contacts.CONTENT_URI,
+                    arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
+                    null,
+                    null,
+                    "${ContactsContract.Contacts.DISPLAY_NAME_PRIMARY} ASC"
+                )?.use { c ->
+                    val idIdx = c.getColumnIndex(ContactsContract.Contacts._ID)
+                    val nameIdx = c.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)
+                    while (c.moveToNext()) {
+                        val id = if (idIdx >= 0) c.getLong(idIdx) else continue
+                        val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty().trim() else ""
+                        if (name.isEmpty()) continue
+                        val sub = phoneMap[id] ?: "Toca para importar datos"
+                        list += VcardContactSummary(id, name, sub)
                     }
                 }
+                list
             }
-
-            val list = mutableListOf<VcardContactSummary>()
-            context.contentResolver.query(
-                ContactsContract.Contacts.CONTENT_URI,
-                arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
-                null,
-                null,
-                "${ContactsContract.Contacts.DISPLAY_NAME_PRIMARY} ASC"
-            )?.use { c ->
-                val idIdx = c.getColumnIndex(ContactsContract.Contacts._ID)
-                val nameIdx = c.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)
-                while (c.moveToNext()) {
-                    val id = if (idIdx >= 0) c.getLong(idIdx) else continue
-                    val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty().trim() else ""
-                    if (name.isEmpty()) continue
-                    val sub = listOfNotNull(phoneMap[id], emailMap[id]).joinToString(" · ").ifBlank { "Sin datos adicionales" }
-                    list += VcardContactSummary(id, name, sub)
-                }
-            }
-            list
+            PickerDataCache.contacts = loaded
+            contacts = loaded
+        } else {
+            contacts = PickerDataCache.contacts.orEmpty()
         }
         loading = false
     }
@@ -1773,42 +1945,43 @@ private fun VcardContactPickerContent(
                 Text("No se encontraron contactos.", color = NfcTheme.colors.textMuted)
             }
         } else {
+            val cardColor = NfcTheme.colors.surfaceCard
+            val outlineColor = NfcTheme.colors.outlineGhost
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                item {
-                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                        filtered.forEachIndexed { idx, person ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        scope.launch {
-                                            val fields = loadVcardFieldsForContact(context, person.contactId, person.displayName)
-                                            onSelect(fields)
-                                        }
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .background(NfcTheme.colors.accentSoft, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Person, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(18.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(person.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
-                                    Text(person.subtitle, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                groupedPickerItems(
+                    items = filtered,
+                    keyPrefix = "vcard",
+                    keySelector = { _, person -> person.contactId },
+                    cardColor = cardColor,
+                    outlineColor = outlineColor
+                ) { person ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                scope.launch {
+                                    val fields = loadVcardFieldsForContact(context, person.contactId, person.displayName)
+                                    onSelect(fields)
                                 }
                             }
-                            if (idx < filtered.lastIndex) {
-                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .background(NfcTheme.colors.accentSoft, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Person, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(18.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(person.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                            Text(person.subtitle, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -2006,8 +2179,10 @@ private fun FilePickerContent(
                         while (c.moveToNext() && out.size < 100) {
                             val id = if (idIdx >= 0) c.getLong(idIdx) else continue
                             val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty() else continue
+                            if (name.isBlank() || name.startsWith(".") || name.startsWith(".trashed", ignoreCase = true)) continue
                             val size = if (sizeIdx >= 0) c.getLong(sizeIdx) else 0L
                             val rawPath = if (dataIdx >= 0) c.getString(dataIdx) else null
+                            if (rawPath != null && (rawPath.contains("/.trashed", ignoreCase = true) || rawPath.contains("/."))) continue
                             val uriStr = if (!rawPath.isNullOrBlank()) "file://$rawPath"
                             else ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id).toString()
                             out.putIfAbsent(uriStr, LocalFileEntry(name, uriStr, formatFileSize(size)))
@@ -2023,7 +2198,8 @@ private fun FilePickerContent(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
             ).forEach { dir ->
                 try {
-                    dir?.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() }?.take(40)?.forEach { f ->
+                    dir?.listFiles()?.filter { it.isFile && !it.name.startsWith(".") && !it.name.startsWith(".trashed", ignoreCase = true) }
+                        ?.sortedByDescending { it.lastModified() }?.take(40)?.forEach { f ->
                         val path = "file://${f.absolutePath}"
                         out.putIfAbsent(path, LocalFileEntry(f.name, path, formatFileSize(f.length())))
                     }
@@ -2114,30 +2290,31 @@ private fun FilePickerContent(
                 )
             }
         } else {
+            val cardColor = NfcTheme.colors.surfaceCard
+            val outlineColor = NfcTheme.colors.outlineGhost
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                item {
-                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                        filtered.forEachIndexed { idx, file ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSelect(file.pathOrUri) }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(Icons.Default.Description, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(file.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(file.detail, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
-                                }
-                            }
-                            if (idx < filtered.lastIndex) {
-                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                            }
+                groupedPickerItems(
+                    items = filtered,
+                    keyPrefix = "file",
+                    keySelector = { idx, file -> "${idx}_${file.pathOrUri}" },
+                    cardColor = cardColor,
+                    outlineColor = outlineColor
+                ) { file ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(file.pathOrUri) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.Description, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(file.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(file.detail, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
                         }
                     }
                 }
@@ -2182,15 +2359,17 @@ private fun formatFileSize(bytes: Long): String = when {
 
 @Composable
 private fun SearchEnginePickerContent(
-    onSelect: (engineId: String) -> Unit
+    onSelect: (SearchEnginePreset) -> Unit
 ) {
     val engines = remember { searchEnginePresets() }
     var search by remember { mutableStateOf("") }
     val filtered = remember(engines, search) {
         val q = search.trim()
         if (q.isEmpty()) engines
-        else engines.filter { it.name.contains(q, ignoreCase = true) || it.domain.contains(q, ignoreCase = true) }
+        else engines.filter { it.isCustom || it.name.contains(q, ignoreCase = true) || it.domain.contains(q, ignoreCase = true) }
     }
+    val cardColor = NfcTheme.colors.surfaceCard
+    val outlineColor = NfcTheme.colors.outlineGhost
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -2201,28 +2380,40 @@ private fun SearchEnginePickerContent(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 16.dp)
         ) {
-            item {
-                ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                    filtered.forEachIndexed { idx, item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelect(item.id) }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(Icons.Default.Public, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
-                                Text(item.domain, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
-                            }
-                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
-                        }
-                        if (idx < filtered.lastIndex) {
-                            HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+            groupedPickerItems(
+                items = filtered,
+                keyPrefix = "search",
+                keySelector = { _, item -> item.id },
+                cardColor = cardColor,
+                outlineColor = outlineColor
+            ) { item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(item) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFF3F4F6),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = null,
+                                tint = Color(0xFF1E1E1E),
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
                     }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(item.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                        Text(item.domain, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -2244,6 +2435,8 @@ private fun SocialNetworkPickerContent(
         if (q.isEmpty()) all
         else all.filter { it.isCustom || it.name.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true) }
     }
+    val cardColor = NfcTheme.colors.surfaceCard
+    val outlineColor = NfcTheme.colors.outlineGhost
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -2254,41 +2447,40 @@ private fun SocialNetworkPickerContent(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 16.dp)
         ) {
-            item {
-                ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                    filtered.forEachIndexed { idx, net ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelect(net) }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (net.isCustom) NfcTheme.colors.accentSoft else Color(0xFFF3F4F6),
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = net.icon,
-                                        contentDescription = null,
-                                        tint = if (net.isCustom) NfcTheme.colors.accent else Color(0xFF1E1E1E),
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(net.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
-                                Text(net.subtitle, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
-                            }
-                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
-                        }
-                        if (idx < filtered.lastIndex) {
-                            HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+            groupedPickerItems(
+                items = filtered,
+                keyPrefix = "social",
+                keySelector = { _, net -> net.id },
+                cardColor = cardColor,
+                outlineColor = outlineColor
+            ) { net ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(net) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFF3F4F6),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = net.icon,
+                                contentDescription = null,
+                                tint = Color(0xFF1E1E1E),
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
                     }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(net.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                        Text(net.subtitle, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -2310,6 +2502,8 @@ private fun VideoPlatformPickerContent(
         if (q.isEmpty()) platforms
         else platforms.filter { it.isCustom || it.name.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true) }
     }
+    val cardColor = NfcTheme.colors.surfaceCard
+    val outlineColor = NfcTheme.colors.outlineGhost
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -2320,41 +2514,40 @@ private fun VideoPlatformPickerContent(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 16.dp)
         ) {
-            item {
-                ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                    filtered.forEachIndexed { idx, item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelect(item) }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (item.isCustom) NfcTheme.colors.accentSoft else Color(0xFFF3F4F6),
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = null,
-                                        tint = if (item.isCustom) NfcTheme.colors.accent else Color(0xFF1E1E1E),
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
-                                Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
-                            }
-                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
-                        }
-                        if (idx < filtered.lastIndex) {
-                            HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+            groupedPickerItems(
+                items = filtered,
+                keyPrefix = "video",
+                keySelector = { _, item -> item.id },
+                cardColor = cardColor,
+                outlineColor = outlineColor
+            ) { item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(item) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFF3F4F6),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = null,
+                                tint = Color(0xFF1E1E1E),
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
                     }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(item.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                        Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
                 }
             }
         }

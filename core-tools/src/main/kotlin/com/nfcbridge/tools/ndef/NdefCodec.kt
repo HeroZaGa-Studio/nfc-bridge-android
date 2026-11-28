@@ -239,28 +239,106 @@ object NdefCodec {
             NdefRecordType.URI,
             NdefRecordType.CUSTOM_URI,
             NdefRecordType.MULTI_LINK,
-            NdefRecordType.PAYMENT_LINK,
             NdefRecordType.FILE_LINK -> {
                 val url = f["url"].orEmpty().trim()
                 buildUriRawRecord(url)
             }
+            NdefRecordType.PAYMENT_LINK -> {
+                val legacyUrl = f["url"].orEmpty().trim()
+                val provider = f["provider"].orEmpty().trim()
+                val recipient = f["recipient"].orEmpty().trim()
+                val amount = f["amount"].orEmpty().trim()
+                val currency = f["currency"].orEmpty().trim()
+                val target = if (recipient.isNotEmpty()) recipient else legacyUrl
+                val url = when {
+                    target.isEmpty() -> ""
+                    target.contains("://") || target.startsWith("bitcoin:", true) || target.startsWith("ethereum:", true) -> target
+                    provider.equals("PayPal", ignoreCase = true) -> {
+                        val base = "https://www.paypal.com/paypalme/${target.trimStart('@', '/')}"
+                        if (amount.isNotEmpty()) "$base/${amount}${currency.uppercase()}" else base
+                    }
+                    provider.equals("Cash App", ignoreCase = true) -> {
+                        val handle = target.trimStart('$', '@', '/')
+                        if (amount.isNotEmpty()) "https://cash.app/\$$handle/$amount" else "https://cash.app/\$$handle"
+                    }
+                    provider.equals("Venmo", ignoreCase = true) -> {
+                        val handle = target.trimStart('@', '/')
+                        if (amount.isNotEmpty()) "https://venmo.com/$handle?txn=pay&amount=${urlEncodeSpaceSafe(amount)}" else "https://venmo.com/$handle"
+                    }
+                    provider.equals("Ko-fi", ignoreCase = true) -> "https://ko-fi.com/${target.trimStart('@', '/')}"
+                    provider.equals("Buy Me a Coffee", ignoreCase = true) -> "https://www.buymeacoffee.com/${target.trimStart('@', '/')}"
+                    provider.equals("Revolut", ignoreCase = true) -> "https://revolut.me/${target.trimStart('@', '/')}"
+                    provider.equals("Wise", ignoreCase = true) -> "https://wise.com/pay/me/${target.trimStart('@', '/')}"
+                    provider.equals("Bitcoin", ignoreCase = true) -> {
+                        if (amount.isNotEmpty()) "bitcoin:$target?amount=${urlEncodeSpaceSafe(amount)}" else "bitcoin:$target"
+                    }
+                    provider.equals("Ethereum", ignoreCase = true) -> {
+                        if (amount.isNotEmpty()) "ethereum:$target?value=${urlEncodeSpaceSafe(amount)}" else "ethereum:$target"
+                    }
+                    else -> "https://$target"
+                }
+                buildUriRawRecord(url)
+            }
             NdefRecordType.SEARCH -> {
                 val query = f["query"].orEmpty().trim()
-                val engine = f["engine"].orEmpty().ifBlank { "google" }.lowercase().trim()
-                val url = if (query.startsWith("http://") || query.startsWith("https://")) {
+                val rawEngine = f["engine"].orEmpty().ifBlank { "google" }.trim()
+                val engine = rawEngine.lowercase()
+                val url = if (query.startsWith("http://", true) || query.startsWith("https://", true)) {
                     query
                 } else {
                     val encoded = URLEncoder.encode(query, "UTF-8")
+                    val pathEncoded = urlEncodeSpaceSafe(query)
                     when {
-                        engine.contains("duckduckgo") -> "https://duckduckgo.com/?q=$encoded"
-                        engine.contains("bing") -> "https://www.bing.com/search?q=$encoded"
-                        engine.contains("yahoo") -> "https://search.yahoo.com/search?p=$encoded"
-                        engine.contains("youtube") -> "https://www.youtube.com/results?search_query=$encoded"
-                        engine.contains("amazon") -> "https://www.amazon.com/s?k=$encoded"
-                        engine.contains("wikipedia") -> "https://es.wikipedia.org/wiki/Special:Search?search=$encoded"
+                        engine.contains("://") -> {
+                            val base = rawEngine.trim()
+                            when {
+                                base.contains("{q}") -> base.replace("{q}", encoded)
+                                base.endsWith("=") || base.endsWith("/") || base.endsWith("?") -> "$base$encoded"
+                                base.contains("?") -> "$base&q=$encoded"
+                                else -> "$base?q=$encoded"
+                            }
+                        }
+                        engine == "amazon" || engine == "amazon.com" -> "https://www.amazon.com/s?k=$encoded"
+                        engine == "aol" || engine == "search.aol.com" -> "https://search.aol.com/aol/search?q=$encoded"
+                        engine == "archive" || engine == "archive.org" -> "https://archive.org/search?query=$encoded"
+                        engine == "ask" || engine == "ask.com" -> "https://www.ask.com/web?q=$encoded"
+                        engine == "baidu" || engine == "baidu.com" -> "https://www.baidu.com/s?wd=$encoded"
+                        engine == "bing" || engine == "bing.com" -> "https://www.bing.com/search?q=$encoded"
+                        engine == "boardreader" || engine == "boardreader.com" -> "https://boardreader.com/s/$pathEncoded.html"
+                        engine == "dogpile" || engine == "dogpile.com" -> "https://www.dogpile.com/serp?q=$encoded"
+                        engine == "duckduckgo" || engine == "duckduckgo.com" -> "https://duckduckgo.com/?q=$encoded"
+                        engine == "ebay" || engine == "ebay.com" -> "https://www.ebay.com/sch/i.html?_nkw=$encoded"
+                        engine == "ecosia" || engine == "ecosia.org" -> "https://www.ecosia.org/search?q=$encoded"
+                        engine == "ekoru" || engine == "ekoru.org" -> "https://ekoru.org/?q=$encoded"
+                        engine == "excite" || engine == "excite.com" -> "https://results.excite.com/serp?q=$encoded"
+                        engine == "github" || engine == "github.com" -> "https://github.com/search?q=$encoded"
+                        engine == "gmx" || engine == "suche.gmx.net" -> "https://suche.gmx.net/web?q=$encoded"
+                        engine == "google_images" || engine == "google images" || engine == "images.google.com" ->
+                            "https://www.google.com/search?tbm=isch&q=$encoded"
+                        engine == "google_news" || engine == "google news" || engine == "news.google.com" ->
+                            "https://news.google.com/search?q=$encoded"
+                        engine == "google_videos" || engine == "google videos" || engine == "video.google.com" ->
+                            "https://www.google.com/search?tbm=vid&q=$encoded"
+                        engine == "imdb" || engine == "imdb.com" -> "https://www.imdb.com/find/?q=$encoded"
+                        engine == "lycos" || engine == "search.lycos.com" -> "https://search.lycos.com/web/?q=$encoded"
+                        engine == "naver" || engine == "search.naver.com" -> "https://search.naver.com/search.naver?query=$encoded"
+                        engine == "qwant" || engine == "qwant.com" -> "https://www.qwant.com/?q=$encoded"
+                        engine == "reddit" || engine == "reddit.com" -> "https://www.reddit.com/search/?q=$encoded"
+                        engine == "seznam" || engine == "search.seznam.cz" -> "https://search.seznam.cz/?q=$encoded"
+                        engine == "slideshare" || engine == "slideshare.net" -> "https://www.slideshare.net/search/slideshow?q=$encoded"
+                        engine == "so" || engine == "so.com" -> "https://www.so.com/s?q=$encoded"
+                        engine == "sogou" || engine == "sogou.com" -> "https://www.sogou.com/web?query=$encoded"
+                        engine == "steam" || engine == "store.steampowered.com" -> "https://store.steampowered.com/search/?term=$encoded"
+                        engine == "swisscows" || engine == "swisscows.com" -> "https://swisscows.com/en/web?query=$encoded"
+                        engine == "wikipedia" || engine == "wikipedia.org" -> "https://es.wikipedia.org/wiki/Special:Search?search=$encoded"
+                        engine == "wolframalpha" || engine == "wolframalpha.com" -> "https://www.wolframalpha.com/input?i=$encoded"
+                        engine == "x" || engine == "x.com" -> "https://x.com/search?q=$encoded"
+                        engine == "yahoo" || engine == "search.yahoo.com" -> "https://search.yahoo.com/search?p=$encoded"
+                        engine == "yandex" || engine == "yandex.com" -> "https://yandex.com/search/?text=$encoded"
+                        engine == "youtube" || engine == "youtube.com" -> "https://www.youtube.com/results?search_query=$encoded"
                         engine.contains("brave") -> "https://search.brave.com/search?q=$encoded"
-                        engine.contains("ecosia") -> "https://www.ecosia.org/search?q=$encoded"
                         engine.contains("startpage") -> "https://www.startpage.com/sp/search?query=$encoded"
+                        engine.contains(".") && !engine.contains("google.com") -> "https://${rawEngine.trimEnd('/')}/?q=$encoded"
                         else -> "https://www.google.com/search?q=$encoded"
                     }
                 }
@@ -352,18 +430,53 @@ object NdefCodec {
                 buildUriRawRecord(uri)
             }
             NdefRecordType.EMERGENCY -> {
-                val name = f["name"].orEmpty().trim()
-                val blood = f["bloodType"].orEmpty().trim()
-                val allergies = f["allergies"].orEmpty().trim()
-                val contact = f["contact"].orEmpty().trim()
-                val text = buildString {
-                    append("ICE")
-                    if (name.isNotEmpty()) append(" | $name")
-                    if (blood.isNotEmpty()) append(" | Sangre: $blood")
-                    if (allergies.isNotEmpty()) append(" | Alergias: $allergies")
-                    if (contact.isNotEmpty()) append(" | Tel: $contact")
+                val langSelection = f["lang"].orEmpty().trim()
+                val isoLang = when {
+                    langSelection.startsWith("Esp", ignoreCase = true) || langSelection.equals("es", true) -> "es"
+                    langSelection.startsWith("Fra", ignoreCase = true) || langSelection.equals("fr", true) -> "fr"
+                    langSelection.startsWith("Ale", ignoreCase = true) || langSelection.equals("de", true) -> "de"
+                    else -> "en"
                 }
-                buildTextRawRecord(text, "es")
+                val labels = when (isoLang) {
+                    "es" -> arrayOf("Nombre", "Nacimiento", "Dirección", "Alergias/Condiciones", "Grupo sanguíneo", "Donante de órganos", "Notas", "Contacto ICE")
+                    "fr" -> arrayOf("Nom", "Naissance", "Adresse", "Allergies", "Groupe sanguin", "Donneur d'organes", "Infos", "Contact d'urgence")
+                    "de" -> arrayOf("Name", "Geburtsdatum", "Adresse", "Allergien", "Blutgruppe", "Organspender", "Hinweise", "Notfallkontakt")
+                    else -> arrayOf("Name", "Birth date", "Address", "Allergies/Conditions", "Blood type", "Organ donor", "Notes", "Emergency contact")
+                }
+                val lblName = labels[0]
+                val lblBirth = labels[1]
+                val lblAddr = labels[2]
+                val lblAllergies = labels[3]
+                val lblBlood = labels[4]
+                val lblDonor = labels[5]
+                val lblNotes = labels[6]
+                val lblIce = labels[7]
+                val name = f["name"].orEmpty().trim()
+                val birthDate = f["birthDate"].orEmpty().trim()
+                val address = f["address"].orEmpty().trim()
+                val allergies = f["allergies"].orEmpty().trim()
+                val blood = f["bloodType"].orEmpty().trim()
+                val donor = f["organDonor"].orEmpty().trim()
+                val notes = f["notes"].orEmpty().trim()
+                val contactName = f["contactName"].orEmpty().trim()
+                val contactPhone = f["contactPhone"].orEmpty().trim().ifBlank { f["contact"].orEmpty().trim() }
+
+                val text = buildString {
+                    appendLine("ICE")
+                    if (name.isNotEmpty()) appendLine("$lblName: $name")
+                    if (birthDate.isNotEmpty()) appendLine("$lblBirth: $birthDate")
+                    if (address.isNotEmpty()) appendLine("$lblAddr: $address")
+                    if (allergies.isNotEmpty()) appendLine("$lblAllergies: $allergies")
+                    if (blood.isNotEmpty() && !blood.equals("Desconocido", true)) appendLine("$lblBlood: $blood")
+                    if (donor.isNotEmpty() && !donor.equals("No especificado", true)) appendLine("$lblDonor: $donor")
+                    if (notes.isNotEmpty()) appendLine("$lblNotes: $notes")
+                    val iceValue = listOfNotNull(
+                        contactName.takeIf { it.isNotEmpty() },
+                        contactPhone.takeIf { it.isNotEmpty() }
+                    ).joinToString(" - ")
+                    if (iceValue.isNotEmpty()) appendLine("$lblIce: $iceValue")
+                }.trimEnd()
+                buildTextRawRecord(text, isoLang)
             }
             NdefRecordType.LOCATION,
             NdefRecordType.CUSTOM_LOCATION -> {
@@ -600,7 +713,7 @@ object NdefCodec {
                         val charset = if (isUtf16) StandardCharsets.UTF_16 else StandardCharsets.UTF_8
                         String(rec.payload, textOffset, rec.payload.size - textOffset, charset)
                     } else ""
-                    val isEmergency = text.startsWith("ICE |")
+                    val isEmergency = text.startsWith("ICE |") || text.startsWith("ICE\n") || text.startsWith("ICE\r\n")
                     ParsedNdefRecord(
                         index = index,
                         type = if (isEmergency) NdefRecordType.EMERGENCY else NdefRecordType.TEXT,

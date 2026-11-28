@@ -698,7 +698,7 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         title = "Búsqueda",
         icon = Icons.Default.Search,
         fields = listOf(
-            RecordFieldDef("engine", "Buscador", "google", defaultValue = "google"),
+            RecordFieldDef("engine", "Buscador", "https://... o selecciona con el icono", defaultValue = ""),
             RecordFieldDef("query", "Término de búsqueda", "NFC Bridge")
         )
     ),
@@ -707,7 +707,17 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         category = NdefRecordCategory.BASICS_WEB,
         title = "Enlace de pago",
         icon = Icons.Default.Payment,
-        fields = listOf(RecordFieldDef("url", "URL de pago (PayPal / Stripe / etc.)", "https://paypal.me/usuario"))
+        fields = listOf(
+            RecordFieldDef(
+                key = "provider",
+                label = "Proveedor",
+                defaultValue = "PayPal",
+                options = paymentProviderOptions
+            ),
+            RecordFieldDef("recipient", "Destinatario", "usuario / correo / dirección"),
+            RecordFieldDef("amount", "Monto", "0.00"),
+            RecordFieldDef("currency", "Moneda", "USD")
+        )
     ),
     RecordTypeMeta(
         type = NdefRecordType.SOCIAL,
@@ -790,10 +800,31 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         title = "Información de emergencia",
         icon = Icons.Default.MedicalServices,
         fields = listOf(
-            RecordFieldDef("name", "Nombre", ""),
-            RecordFieldDef("bloodType", "Grupo sanguíneo", "O+"),
-            RecordFieldDef("allergies", "Alergias", "Ninguna"),
-            RecordFieldDef("contact", "Contacto ICE", "+51...")
+            RecordFieldDef(
+                key = "lang",
+                label = "Idioma",
+                defaultValue = "Inglés (recomendado)",
+                options = emergencyLanguageOptions
+            ),
+            RecordFieldDef("name", "Nombre completo", ""),
+            RecordFieldDef("birthDate", "Fecha de nacimiento", "dd/mm/aaaa"),
+            RecordFieldDef("address", "Dirección", ""),
+            RecordFieldDef("allergies", "Alergias, medicamentos o condiciones especiales", "", singleLine = false),
+            RecordFieldDef(
+                key = "bloodType",
+                label = "Grupo sanguíneo",
+                defaultValue = "Desconocido",
+                options = emergencyBloodTypeOptions
+            ),
+            RecordFieldDef(
+                key = "organDonor",
+                label = "Donante de órganos",
+                defaultValue = "No especificado",
+                options = emergencyOrganDonorOptions
+            ),
+            RecordFieldDef("notes", "Informaciones adicionales", "", singleLine = false),
+            RecordFieldDef("contactName", "Nombre", ""),
+            RecordFieldDef("contactPhone", "Tel", "")
         )
     ),
 
@@ -939,14 +970,34 @@ fun summarizeSpec(spec: NdefRecordSpec): String {
     return when (spec.type) {
         NdefRecordType.TEXT -> f["text"].orEmpty()
         NdefRecordType.URI, NdefRecordType.CUSTOM_URI, NdefRecordType.MULTI_LINK,
-        NdefRecordType.PAYMENT_LINK, NdefRecordType.VIDEO, NdefRecordType.FILE_LINK -> f["url"].orEmpty()
+        NdefRecordType.VIDEO, NdefRecordType.FILE_LINK -> f["url"].orEmpty()
+        NdefRecordType.PAYMENT_LINK -> {
+            val rec = f["recipient"].orEmpty().ifBlank { f["url"].orEmpty() }
+            val prov = f["provider"].orEmpty()
+            val amt = f["amount"].orEmpty()
+            val cur = f["currency"].orEmpty()
+            buildString {
+                if (prov.isNotBlank()) append("$prov: ")
+                append(rec)
+                if (amt.isNotBlank()) append(" ($amt $cur)".trimEnd())
+            }
+        }
         NdefRecordType.SEARCH -> "${f["engine"].orEmpty()}: ${f["query"].orEmpty()}"
         NdefRecordType.SOCIAL -> "${f["network"].orEmpty()}: ${f["handle"].orEmpty()}"
         NdefRecordType.APPLICATION -> f["package"].orEmpty()
         NdefRecordType.EMAIL -> f["to"].orEmpty()
         NdefRecordType.VCARD -> f["name"].orEmpty().ifBlank { f["phone"].orEmpty() }
         NdefRecordType.PHONE, NdefRecordType.SMS -> f["phone"].orEmpty()
-        NdefRecordType.EMERGENCY -> "${f["name"].orEmpty()} (${f["bloodType"].orEmpty()})"
+        NdefRecordType.EMERGENCY -> {
+            val name = f["name"].orEmpty()
+            val blood = f["bloodType"].orEmpty()
+            val phone = f["contactPhone"].orEmpty().ifBlank { f["contact"].orEmpty() }
+            listOfNotNull(
+                name.takeIf { it.isNotBlank() },
+                blood.takeIf { it.isNotBlank() && it != "Desconocido" },
+                phone.takeIf { it.isNotBlank() }
+            ).joinToString(" • ")
+        }
         NdefRecordType.LOCATION, NdefRecordType.CUSTOM_LOCATION, NdefRecordType.STREET_VIEW ->
             "${f["lat"].orEmpty()}, ${f["lon"].orEmpty()}"
         NdefRecordType.ADDRESS, NdefRecordType.DESTINATION_ADDRESS -> f["address"].orEmpty()

@@ -50,6 +50,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contactless
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -67,6 +69,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -82,6 +86,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -93,6 +98,15 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -899,29 +913,131 @@ private fun WriteAddRecordView(
         )
     }
     val all = remember { editableRecordCatalog() }
+    var searchQuery by remember { mutableStateOf("") }
+    val normalizedQuery = searchQuery.trim()
+    val filteredByCat = remember(normalizedQuery, all) {
+        categories.mapNotNull { (cat, title) ->
+            val itemsInCat = all.filter { meta ->
+                meta.category == cat && (
+                    normalizedQuery.isEmpty() ||
+                        meta.title.contains(normalizedQuery, ignoreCase = true) ||
+                        meta.fields.any { it.label.contains(normalizedQuery, ignoreCase = true) }
+                    )
+            }
+            if (itemsInCat.isEmpty()) null else Triple(cat, title, itemsInCat)
+        }
+    }
+    val searchFieldColors = NfcTheme.outlinedTextFieldColors()
+    val cardColor = NfcTheme.colors.surfaceCard
+    val outlineColor = NfcTheme.colors.outlineGhost
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        categories.forEach { (cat, title) ->
-            val itemsInCat = all.filter { it.category == cat }
-            if (itemsInCat.isNotEmpty()) {
-                item(key = "hdr_${cat.name}") {
-                    WriteSectionLabel(title)
+    Column(modifier = Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text("Buscar tipo de registro...") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(Icons.Default.Close, contentDescription = "Limpiar")
+                    }
                 }
-                item(key = "card_${cat.name}") {
-                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                        itemsInCat.forEachIndexed { idx, meta ->
-                            WriteGroupedRow(
-                                icon = meta.icon,
-                                title = meta.title,
-                                subtitle = meta.fields.joinToString(" · ") { it.label },
-                                onClick = { onPickMeta(meta) }
+            },
+            singleLine = true,
+            shape = NfcTheme.inputShape,
+            colors = searchFieldColors,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp)
+        )
+
+        if (filteredByCat.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No se encontraron tipos de registro.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NfcTheme.colors.textMuted
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
+                filteredByCat.forEachIndexed { catIndex, (cat, title, itemsInCat) ->
+                    item(key = "hdr_${cat.name}", contentType = "header") {
+                        Box(
+                            modifier = Modifier.padding(
+                                top = if (catIndex == 0) 2.dp else 14.dp,
+                                bottom = 8.dp
                             )
-                            if (idx < itemsInCat.lastIndex) {
-                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                        ) {
+                            WriteSectionLabel(title)
+                        }
+                    }
+                    itemsIndexed(
+                        items = itemsInCat,
+                        key = { _, meta -> meta.type.name },
+                        contentType = { _, _ -> "record_row" }
+                    ) { idx, meta ->
+                        val isFirst = idx == 0
+                        val isLast = idx == itemsInCat.lastIndex
+                        val rowShape = when {
+                            isFirst && isLast -> RoundedCornerShape(16.dp)
+                            isFirst -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                            isLast -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+                            else -> RoundedCornerShape(0.dp)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(rowShape)
+                                .background(cardColor)
+                                .drawBehind {
+                                    val strokePx = 1.dp.toPx()
+                                    val r = 16.dp.toPx()
+                                    val c = outlineColor
+                                    if (isFirst && isLast) {
+                                        drawRoundRect(
+                                            color = c,
+                                            topLeft = Offset(strokePx / 2f, strokePx / 2f),
+                                            size = Size(size.width - strokePx, size.height - strokePx),
+                                            cornerRadius = CornerRadius(r, r),
+                                            style = Stroke(width = strokePx)
+                                        )
+                                    } else {
+                                        drawLine(c, Offset(strokePx / 2f, if (isFirst) r else 0f), Offset(strokePx / 2f, if (isLast) size.height - r else size.height), strokePx)
+                                        drawLine(c, Offset(size.width - strokePx / 2f, if (isFirst) r else 0f), Offset(size.width - strokePx / 2f, if (isLast) size.height - r else size.height), strokePx)
+                                        if (isFirst) {
+                                            drawLine(c, Offset(r, strokePx / 2f), Offset(size.width - r, strokePx / 2f), strokePx)
+                                            drawArc(c, 180f, 90f, false, Offset(strokePx / 2f, strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                                            drawArc(c, 270f, 90f, false, Offset(size.width - r * 2f - strokePx / 2f, strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                                        }
+                                        if (isLast) {
+                                            drawLine(c, Offset(r, size.height - strokePx / 2f), Offset(size.width - r, size.height - strokePx / 2f), strokePx)
+                                            drawArc(c, 90f, 90f, false, Offset(strokePx / 2f, size.height - r * 2f - strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                                            drawArc(c, 0f, 90f, false, Offset(size.width - r * 2f - strokePx / 2f, size.height - r * 2f - strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                                        }
+                                    }
+                                }
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                WriteGroupedRow(
+                                    icon = meta.icon,
+                                    title = meta.title,
+                                    subtitle = meta.fields.joinToString(" · ") { it.label },
+                                    onClick = { onPickMeta(meta) }
+                                )
+                                if (!isLast) {
+                                    HorizontalDivider(color = outlineColor)
+                                }
                             }
                         }
                     }
@@ -1111,6 +1227,11 @@ private fun pickerSpecForRecordType(type: NdefRecordType): RecordFormPickerSpec?
         icon = Icons.Default.PersonSearch,
         contentDescription = "Importar contacto"
     )
+    NdefRecordType.EMERGENCY -> RecordFormPickerSpec(
+        mode = RecordPickerMode.EMERGENCY_CONTACT,
+        icon = Icons.Default.PersonSearch,
+        contentDescription = "Seleccionar contacto de emergencia"
+    )
     NdefRecordType.FILE_LINK -> RecordFormPickerSpec(
         mode = RecordPickerMode.FILE,
         icon = NfcRecordSymbolIcons.DocumentSearch,
@@ -1163,6 +1284,19 @@ private fun RecordFormDialog(
             socialNetworkPresets().any { !it.isCustom && it.prefixUrl.equals(initNet, ignoreCase = true) }
         mutableStateOf(matchesPreset)
     }
+    var isSearchPresetLocked by remember(meta, initialFields) {
+        val initEngine = initialFields["engine"].orEmpty().trim()
+        val matchesPreset = meta.type == NdefRecordType.SEARCH &&
+            searchEnginePresets().any {
+                !it.isCustom && (
+                    it.domain.equals(initEngine, ignoreCase = true) ||
+                        it.id.equals(initEngine, ignoreCase = true) ||
+                        it.name.equals(initEngine, ignoreCase = true)
+                    )
+            }
+        mutableStateOf(matchesPreset)
+    }
+    var showEmergencyDatePicker by remember(meta) { mutableStateOf(false) }
 
     var videoBasePrefix by remember(meta, initialFields) {
         val rawUrl = initialFields["url"].orEmpty().trim()
@@ -1193,6 +1327,8 @@ private fun RecordFormDialog(
     var activePicker by remember(meta) { mutableStateOf<RecordPickerMode?>(null) }
     val pickerSpec = remember(meta.type) { pickerSpecForRecordType(meta.type) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val standardFieldColors = NfcTheme.outlinedTextFieldColors()
+    val lockedFieldColors = lockedRecordTextFieldColors()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1269,7 +1405,7 @@ private fun RecordFormDialog(
                     },
                     singleLine = true,
                     shape = NfcTheme.inputShape,
-                    colors = lockedRecordTextFieldColors(),
+                    colors = lockedFieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -1279,11 +1415,27 @@ private fun RecordFormDialog(
                     placeholder = { Text("ID del video") },
                     singleLine = true,
                     shape = NfcTheme.inputShape,
-                    colors = NfcTheme.outlinedTextFieldColors(),
+                    colors = standardFieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
             } else {
                 meta.fields.forEach { def ->
+                    if (meta.type == NdefRecordType.EMERGENCY && def.key == "contactName") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                            Text(
+                                text = "Persona de contacto en caso de emergencia",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = NfcTheme.colors.accent
+                            )
+                        }
+                    }
                     if (def.options.isNotEmpty()) {
                         var expandedMenu by remember(def.key) { mutableStateOf(false) }
                         val currentOpt = fieldState[def.key].orEmpty().ifBlank { def.defaultValue }
@@ -1350,25 +1502,45 @@ private fun RecordFormDialog(
                     } else {
                         val isLockedSocialNetwork =
                             meta.type == NdefRecordType.SOCIAL && def.key == "network" && isSocialPresetLocked
+                        val isLockedSearchEngine =
+                            meta.type == NdefRecordType.SEARCH && def.key == "engine" && isSearchPresetLocked
+                        val isLockedField = isLockedSocialNetwork || isLockedSearchEngine
+                        val isEmergencyBirthDate =
+                            meta.type == NdefRecordType.EMERGENCY && def.key == "birthDate"
                         OutlinedTextField(
                             value = fieldState[def.key].orEmpty(),
-                            onValueChange = { if (!isLockedSocialNetwork) fieldState[def.key] = it },
-                            enabled = !isLockedSocialNetwork,
+                            onValueChange = { if (!isLockedField) fieldState[def.key] = it },
+                            enabled = !isLockedField,
                             label = { Text(def.label) },
                             placeholder = { if (def.placeholder.isNotEmpty()) Text(def.placeholder) },
-                            trailingIcon = if (isLockedSocialNetwork) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Default.Lock,
-                                        contentDescription = null,
-                                        tint = NfcTheme.colors.textMuted,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                            trailingIcon = when {
+                                isLockedField -> {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = null,
+                                            tint = NfcTheme.colors.textMuted,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
-                            } else null,
+                                isEmergencyBirthDate -> {
+                                    {
+                                        IconButton(onClick = { showEmergencyDatePicker = true }) {
+                                            Icon(
+                                                imageVector = Icons.Default.CalendarMonth,
+                                                contentDescription = "Elegir fecha",
+                                                tint = NfcTheme.colors.textMuted,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                else -> null
+                            },
                             singleLine = def.singleLine,
                             shape = NfcTheme.inputShape,
-                            colors = if (isLockedSocialNetwork) lockedRecordTextFieldColors() else NfcTheme.outlinedTextFieldColors(),
+                            colors = if (isLockedField) lockedFieldColors else standardFieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -1414,6 +1586,36 @@ private fun RecordFormDialog(
         }
     }
 
+    if (showEmergencyDatePicker) {
+        val datePickerState = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showEmergencyDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val millis = datePickerState.selectedDateMillis
+                        if (millis != null) {
+                            val fmt = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).apply {
+                                timeZone = TimeZone.getTimeZone("UTC")
+                            }
+                            fieldState["birthDate"] = fmt.format(Date(millis))
+                        }
+                        showEmergencyDatePicker = false
+                    }
+                ) {
+                    Text("Aceptar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEmergencyDatePicker = false }) {
+                    Text("Cancelar")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
     val currentPicker = activePicker
     if (currentPicker != null) {
         RecordPickerOverlayDialog(
@@ -1426,6 +1628,15 @@ private fun RecordFormDialog(
                     isSocialPresetLocked = !custom
                     if (!custom) {
                         fieldState["network"] = updates["network"].orEmpty()
+                    }
+                } else if (updates.containsKey("__search_custom")) {
+                    val wasLocked = isSearchPresetLocked
+                    val custom = updates["__search_custom"] == "true"
+                    isSearchPresetLocked = !custom
+                    if (!custom) {
+                        fieldState["engine"] = updates["engine"].orEmpty()
+                    } else if (wasLocked) {
+                        fieldState["engine"] = ""
                     }
                 } else if (updates.containsKey("__video_base")) {
                     val newBase = updates["__video_base"].orEmpty()

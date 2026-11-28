@@ -129,4 +129,42 @@ class NdefCodecTest {
         assertThat(decoded[1].summary).isEqualTo("https://vimeo.com/123456")
         assertThat(decoded[2].summary).contains("bing.com/search?q=nfc+tools")
     }
+
+    @Test
+    fun `extended search, payment, and emergency records encode accurately`() {
+        val specs = listOf(
+            NdefRecordSpec(
+                type = NdefRecordType.SEARCH,
+                fields = mapOf("engine" to "wolframalpha.com", "query" to "integral x^2")
+            ),
+            NdefRecordSpec(
+                type = NdefRecordType.SEARCH,
+                fields = mapOf("engine" to "store.steampowered.com", "query" to "portal")
+            ),
+            NdefRecordSpec(
+                type = NdefRecordType.PAYMENT_LINK,
+                fields = mapOf("provider" to "PayPal", "recipient" to "hector", "amount" to "25", "currency" to "USD")
+            ),
+            NdefRecordSpec(
+                type = NdefRecordType.EMERGENCY,
+                fields = mapOf(
+                    "lang" to "Español",
+                    "name" to "Ana Pérez",
+                    "birthDate" to "15/03/1995",
+                    "bloodType" to "O+",
+                    "organDonor" to "Sí",
+                    "contactName" to "Carlos",
+                    "contactPhone" to "+51999111222"
+                )
+            )
+        )
+        val decoded = NdefCodec.decodeMessageBytes(NdefCodec.encodeMessageBytes(specs))
+        assertThat(decoded).hasSize(4)
+        assertThat(decoded[0].summary).isEqualTo("https://www.wolframalpha.com/input?i=integral+x%5E2")
+        assertThat(decoded[1].summary).isEqualTo("https://store.steampowered.com/search/?term=portal")
+        assertThat(decoded[2].summary).isEqualTo("https://www.paypal.com/paypalme/hector/25USD")
+        assertThat(decoded[3].type).isEqualTo(NdefRecordType.EMERGENCY)
+        assertThat(decoded[3].summary).contains("Ana Pérez")
+        assertThat(decoded[3].summary).contains("+51999111222")
+    }
 }

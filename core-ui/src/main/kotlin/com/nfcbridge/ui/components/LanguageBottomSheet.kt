@@ -74,31 +74,56 @@ fun LanguageBottomSheet(
         tonalElevation = 0.dp,
         modifier = modifier
     ) {
-        val currentConfig = LocalConfiguration.current
-        val currentContext = LocalContext.current
+        val baseContext = LocalContext.current
+        val baseConfig = LocalConfiguration.current
+        val sheetLocalizedContext = androidx.compose.runtime.remember(currentLanguageCode, baseContext, baseConfig) {
+            val targetLocale = when (currentLanguageCode) {
+                "es" -> java.util.Locale("es")
+                "en" -> java.util.Locale("en")
+                else -> {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                        android.content.res.Resources.getSystem().configuration.locales[0]
+                    } else {
+                        @Suppress("DEPRECATION")
+                        android.content.res.Resources.getSystem().configuration.locale
+                    }
+                }
+            }
+            val cfg = android.content.res.Configuration(baseConfig).apply {
+                setLocale(targetLocale)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                    setLocales(android.os.LocaleList(targetLocale))
+                }
+            }
+            baseContext.createConfigurationContext(cfg)
+        }
+        val sheetLocalizedConfig = androidx.compose.runtime.remember(sheetLocalizedContext) {
+            sheetLocalizedContext.resources.configuration
+        }
 
         CompositionLocalProvider(
-            LocalConfiguration provides currentConfig,
-            LocalContext provides currentContext
+            LocalConfiguration provides sheetLocalizedConfig,
+            LocalContext provides sheetLocalizedContext
         ) {
             androidx.compose.runtime.key(currentLanguageCode) {
+                val res = sheetLocalizedContext.resources
                 val availableLanguages = listOf(
                     LanguageOption(
                         code = "system",
-                        title = stringResource(R.string.language_system),
-                        subtitle = stringResource(R.string.language_system_desc),
+                        title = res.getString(R.string.language_system),
+                        subtitle = res.getString(R.string.language_system_desc),
                         iconVector = Icons.Outlined.Settings
                     ),
                     LanguageOption(
                         code = "en",
-                        title = stringResource(R.string.language_english),
-                        subtitle = stringResource(R.string.language_english_desc),
+                        title = res.getString(R.string.language_english),
+                        subtitle = res.getString(R.string.language_english_desc),
                         textBadge = "EN"
                     ),
                     LanguageOption(
                         code = "es",
-                        title = stringResource(R.string.language_spanish),
-                        subtitle = stringResource(R.string.language_spanish_desc),
+                        title = res.getString(R.string.language_spanish),
+                        subtitle = res.getString(R.string.language_spanish_desc),
                         textBadge = "ES"
                     )
                 )
@@ -113,14 +138,14 @@ fun LanguageBottomSheet(
                     // Encabezado
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = stringResource(R.string.language_sheet_title),
+                            text = res.getString(R.string.language_sheet_title),
                             style = MaterialTheme.typography.titleLarge,
                             color = NfcTheme.colors.textPrimary,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 20.sp
                         )
                         Text(
-                            text = stringResource(R.string.language_sheet_desc),
+                            text = res.getString(R.string.language_sheet_desc),
                             style = MaterialTheme.typography.bodyMedium,
                             color = NfcTheme.colors.textMuted,
                             fontSize = 14.sp

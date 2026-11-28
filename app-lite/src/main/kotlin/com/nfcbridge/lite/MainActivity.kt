@@ -194,6 +194,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val currentLocale = remember(settingsState.language) {
+                BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
                 BridgeActivitySupport.resolveLocale(settingsState.language).also {
                     Locale.setDefault(it)
                 }
@@ -202,6 +203,9 @@ class MainActivity : ComponentActivity() {
             val localizedConfiguration = remember(currentLocale, settingsState.language) {
                 Configuration(resources.configuration).apply {
                     setLocale(currentLocale)
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                        setLocales(android.os.LocaleList(currentLocale))
+                    }
                 }
             }
 

@@ -309,10 +309,6 @@ class MainActivity : ComponentActivity() {
                 syncNfcReaderMode()
             }
 
-            LaunchedEffect(settingsState.language) {
-                BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
-            }
-
             LaunchedEffect(settingsState.autoReconnect, isSyncEnabled) {
                 if (isSyncEnabled && settingsState.autoReconnect) {
                     val active = bridgeEngine.profileRepository.activeProfile.value
@@ -338,6 +334,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val currentLocale = remember(settingsState.language) {
+                BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
                 BridgeActivitySupport.resolveLocale(settingsState.language).also {
                     Locale.setDefault(it)
                 }
@@ -346,6 +343,9 @@ class MainActivity : ComponentActivity() {
             val localizedConfiguration = remember(currentLocale, settingsState.language) {
                 Configuration(resources.configuration).apply {
                     setLocale(currentLocale)
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                        setLocales(android.os.LocaleList(currentLocale))
+                    }
                 }
             }
 
