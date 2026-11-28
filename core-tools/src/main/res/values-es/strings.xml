@@ -337,7 +337,7 @@
     <string name="tools_write_section_io">Importar y exportar</string>
     <string name="tools_write_section_emulation">Emulación</string>
     <string name="tools_write_opt_clear">Borrar lista de registros</string>
-    <string name="tools_write_opt_clear_sub">Quita todos los registros pendientes de escribir</string>
+    <string name="tools_write_opt_clear_sub">Quita todos los registros de la lista actual</string>
     <string name="tools_write_opt_save_profile">Guardar como perfil</string>
     <string name="tools_write_opt_save_profile_sub">Guarda la lista actual para reutilizarla</string>
     <string name="tools_write_opt_manage_profiles">Cargar / Gestionar perfiles</string>
@@ -479,8 +479,8 @@
     <string name="tools_tasks_cat_cond_sub">IF / Horario / UID del tag</string>
     <string name="tools_tasks_more_sec_list">Lista y ejecución</string>
     <string name="tools_tasks_more_sec_profiles">Perfiles y etiquetas</string>
-    <string name="tools_tasks_more_clear_list">Borrar lista</string>
-    <string name="tools_tasks_more_clear_list_sub">Borra la lista actual de tareas</string>
+    <string name="tools_tasks_more_clear_list">Borrar lista de tareas</string>
+    <string name="tools_tasks_more_clear_list_sub">Quita todas las tareas de la lista actual</string>
     <string name="tools_tasks_more_clear_hist">Limpiar historial de ejecuciones</string>
     <string name="tools_tasks_more_clear_hist_recent">%1$d evento(s) reciente(s)</string>
     <string name="tools_tasks_more_clear_hist_empty">Sin registros recientes</string>

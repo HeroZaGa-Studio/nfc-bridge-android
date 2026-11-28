@@ -22,12 +22,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
@@ -55,6 +57,8 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -70,16 +74,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
-import com.nfcbridge.tools.R as ToolsR
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import com.nfcbridge.tools.R as ToolsR
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ToolsOperationMode
@@ -1191,4 +1199,125 @@ fun summarizeSpec(spec: NdefRecordSpec): String {
         NdefRecordType.EXTERNAL_TYPE -> "${f["domainType"].orEmpty()}: ${f["data"].orEmpty().take(40)}"
         else -> spec.rawPayloadHex.take(32)
     }.ifBlank { metaForRecordType(spec.type).title }
+}
+
+/**
+ * Fila de acción agrupada dentro de un [ToolsCard], compatible con [ImageVector] o [Painter].
+ */
+@Composable
+fun ToolsGroupedActionRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector? = null,
+    painter: Painter? = null,
+    tint: Color = NfcTheme.colors.accent,
+    showChevron: Boolean = false,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        when {
+            icon != null -> Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+            painter != null -> Icon(painter, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = NfcTheme.colors.textPrimary
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = NfcTheme.colors.textMuted
+            )
+        }
+        if (showChevron) {
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = NfcTheme.colors.textMuted,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Menú desplegable estilizado acorde al tema de NFC Bridge y alineado al ancho del disparador.
+ */
+@Composable
+fun ToolsStyledDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    matchWidthPx: Int = 0,
+    minWidth: Dp = 0.dp,
+    shape: Shape = NfcTheme.inputShape,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val density = LocalDensity.current
+    val widthModifier = when {
+        matchWidthPx > 0 && minWidth > 0.dp -> Modifier.widthIn(min = maxOf(with(density) { matchWidthPx.toDp() }, minWidth))
+        matchWidthPx > 0 -> Modifier.width(with(density) { matchWidthPx.toDp() })
+        minWidth > 0.dp -> Modifier.widthIn(min = minWidth)
+        else -> Modifier
+    }
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = widthModifier.background(NfcTheme.colors.surfaceElevated),
+        offset = DpOffset(0.dp, 4.dp),
+        shape = shape,
+        containerColor = NfcTheme.colors.surfaceElevated,
+        tonalElevation = 0.dp,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+        content = content
+    )
+}
+
+/**
+ * Elemento de menú desplegable estilizado con resaltado de selección acorde a [NfcTheme].
+ */
+@Composable
+fun ToolsStyledDropdownItem(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) NfcTheme.colors.accent else NfcTheme.colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        trailingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = NfcTheme.colors.accent,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        } else null,
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+        modifier = Modifier
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) NfcTheme.colors.accentSoft else Color.Transparent)
+    )
 }

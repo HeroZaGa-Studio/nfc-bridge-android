@@ -55,7 +55,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.KeyOff
@@ -67,13 +66,10 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -91,6 +87,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -104,8 +101,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -293,7 +293,11 @@ fun ToolsOtherScreen(
                     controller.setOperationMode(ToolsOperationMode.CLONE_LOOP)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                OtherActionRow(Icons.Default.DeleteSweep, stringResource(ToolsR.string.tools_other_wipe), stringResource(ToolsR.string.tools_other_wipe_sub)) {
+                OtherActionRow(
+                    painter = painterResource(ToolsR.drawable.ic_symbols_ink_eraser),
+                    title = stringResource(ToolsR.string.tools_other_wipe),
+                    subtitle = stringResource(ToolsR.string.tools_other_wipe_sub)
+                ) {
                     controller.setOperationMode(ToolsOperationMode.WIPE)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
@@ -304,8 +308,7 @@ fun ToolsOtherScreen(
                 OtherActionRow(
                     icon = Icons.Default.Lock,
                     title = stringResource(ToolsR.string.tools_other_lock),
-                    subtitle = stringResource(ToolsR.string.tools_other_lock_sub),
-                    tint = RedDisconnect
+                    subtitle = stringResource(ToolsR.string.tools_other_lock_sub)
                 ) {
                     lockStep = 1
                 }
@@ -327,7 +330,11 @@ fun ToolsOtherScreen(
                     controller.setOperationMode(ToolsOperationMode.DUMP_READ)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                OtherActionRow(Icons.Default.UploadFile, stringResource(ToolsR.string.tools_other_dump_write), stringResource(ToolsR.string.tools_other_dump_write_sub)) {
+                OtherActionRow(
+                    painter = painterResource(ToolsR.drawable.ic_symbols_file_export),
+                    title = stringResource(ToolsR.string.tools_other_dump_write),
+                    subtitle = stringResource(ToolsR.string.tools_other_dump_write_sub)
+                ) {
                     loadBinLauncher.launch(arrayOf("application/octet-stream", "*/*"))
                 }
                 val dump = lastDump
@@ -802,7 +809,7 @@ fun ToolsOtherScreen(
                         Text(stringResource(ToolsR.string.tools_other_export_json), maxLines = 1)
                     }
                     OutlinedButton(
-                        onClick = { importSyncProfilesLauncher.launch(arrayOf("application/json", "*/*")) },
+                        onClick = { importSyncProfilesLauncher.launch(arrayOf("application/json", "text/json")) },
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp),
@@ -969,7 +976,12 @@ private fun ToolsAdvancedCommandsView(
                     style = MaterialTheme.typography.bodyMedium,
                     color = NfcTheme.colors.textMuted
                 )
-                Box(modifier = Modifier.weight(1f)) {
+                var ioMenuWidthPx by remember { mutableIntStateOf(0) }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .onGloballyPositioned { ioMenuWidthPx = it.size.width }
+                ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = NfcTheme.colors.surfaceElevated,
@@ -1002,19 +1014,16 @@ private fun ToolsAdvancedCommandsView(
                             )
                         }
                     }
-                    DropdownMenu(
+                    ToolsStyledDropdownMenu(
                         expanded = showIoClassMenu,
-                        onDismissRequest = { showIoClassMenu = false }
+                        onDismissRequest = { showIoClassMenu = false },
+                        matchWidthPx = ioMenuWidthPx,
+                        shape = RoundedCornerShape(10.dp)
                     ) {
                         NfcIoClass.entries.forEach { ioClass ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = ioClass.label,
-                                        color = if (ioClass == selectedIoClass) NfcTheme.colors.accent else NfcTheme.colors.textPrimary,
-                                        fontWeight = if (ioClass == selectedIoClass) FontWeight.SemiBold else FontWeight.Normal
-                                    )
-                                },
+                            ToolsStyledDropdownItem(
+                                text = ioClass.label,
+                                selected = ioClass == selectedIoClass,
                                 onClick = {
                                     selectedIoClass = ioClass
                                     showIoClassMenu = false
@@ -1519,7 +1528,12 @@ private fun ToolsAdvancedCommandsView(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Box(modifier = Modifier.fillMaxWidth()) {
+                var customIoMenuWidthPx by remember { mutableIntStateOf(0) }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { customIoMenuWidthPx = it.size.width }
+                ) {
                     Surface(
                         shape = NfcTheme.inputShape,
                         color = NfcTheme.colors.surfaceElevated,
@@ -1552,18 +1566,15 @@ private fun ToolsAdvancedCommandsView(
                             )
                         }
                     }
-                    DropdownMenu(
+                    ToolsStyledDropdownMenu(
                         expanded = showCustomIoMenu,
-                        onDismissRequest = { showCustomIoMenu = false }
+                        onDismissRequest = { showCustomIoMenu = false },
+                        matchWidthPx = customIoMenuWidthPx
                     ) {
                         NfcIoClass.entries.forEach { ioClass ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = ioClass.label,
-                                        color = if (ioClass == customCmdIoClass) NfcTheme.colors.accent else NfcTheme.colors.textPrimary
-                                    )
-                                },
+                            ToolsStyledDropdownItem(
+                                text = ioClass.label,
+                                selected = ioClass == customCmdIoClass,
                                 onClick = {
                                     customCmdIoClass = ioClass
                                     showCustomIoMenu = false
@@ -1625,42 +1636,19 @@ private fun ToolsAdvancedCommandsView(
 
 @Composable
 private fun OtherActionRow(
-    icon: ImageVector,
+    icon: ImageVector? = null,
     title: String,
     subtitle: String,
     tint: Color = NfcTheme.colors.accent,
     showChevron: Boolean = false,
+    painter: Painter? = null,
     onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = NfcTheme.colors.textPrimary
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = NfcTheme.colors.textMuted
-            )
-        }
-        if (showChevron) {
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = NfcTheme.colors.textMuted,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
+) = ToolsGroupedActionRow(
+    title = title,
+    subtitle = subtitle,
+    icon = icon,
+    painter = painter,
+    tint = tint,
+    showChevron = showChevron,
+    onClick = onClick
+)

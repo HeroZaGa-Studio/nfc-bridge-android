@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ChevronRight
@@ -64,7 +65,6 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Http
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Notifications
@@ -73,7 +73,6 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -106,8 +105,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -267,7 +268,7 @@ fun ToolsTasksScreen(
                     },
                     onManageProfiles = { showProfilesDialog = true },
                     onExportProfiles = { exportTasksLauncher.launch("nfc_bridge_tasks.json") },
-                    onImportProfiles = { importTasksLauncher.launch(arrayOf("application/json", "*/*")) },
+                    onImportProfiles = { importTasksLauncher.launch(arrayOf("application/json", "text/json")) },
                     onImportFromTag = {
                         Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_import_tag_soon), Toast.LENGTH_SHORT).show()
                     },
@@ -1010,7 +1011,7 @@ private fun TasksMoreOptionsView(
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 TaskGroupedRow(
-                    Icons.Default.FolderOpen,
+                    Icons.Default.Bookmarks,
                     stringResource(ToolsR.string.tools_write_opt_manage_profiles),
                     if (profilesCount > 0) {
                         stringResource(ToolsR.string.tools_write_opt_manage_profiles_sub, profilesCount)
@@ -1021,13 +1022,13 @@ private fun TasksMoreOptionsView(
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 TaskGroupedRow(
-                    Icons.Default.History,
-                    stringResource(ToolsR.string.tools_tasks_more_clear_hist),
-                    if (logsCount > 0) {
+                    title = stringResource(ToolsR.string.tools_tasks_more_clear_hist),
+                    subtitle = if (logsCount > 0) {
                         stringResource(ToolsR.string.tools_tasks_more_clear_hist_recent, logsCount)
                     } else {
                         stringResource(ToolsR.string.tools_tasks_more_clear_hist_empty)
                     },
+                    painter = painterResource(ToolsR.drawable.ic_symbols_delete_history),
                     onClick = onClearLogs
                 )
             }
@@ -1046,9 +1047,9 @@ private fun TasksMoreOptionsView(
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 TaskGroupedRow(
-                    Icons.Default.UploadFile,
-                    stringResource(ToolsR.string.tools_tasks_more_import),
-                    stringResource(ToolsR.string.tools_tasks_more_import_sub),
+                    title = stringResource(ToolsR.string.tools_tasks_more_import),
+                    subtitle = stringResource(ToolsR.string.tools_tasks_more_import_sub),
+                    painter = painterResource(ToolsR.drawable.ic_symbols_upload_2),
                     onClick = onImportProfiles
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
@@ -1115,42 +1116,21 @@ private fun TasksSectionLabel(title: String) {
 
 @Composable
 private fun TaskGroupedRow(
-    icon: ImageVector,
+    icon: ImageVector? = null,
     title: String,
     subtitle: String,
     tint: Color = NfcTheme.colors.accent,
+    painter: Painter? = null,
     onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = NfcTheme.colors.textPrimary
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = NfcTheme.colors.textMuted
-            )
-        }
-        Icon(
-            imageVector = Icons.Default.ChevronRight,
-            contentDescription = null,
-            tint = NfcTheme.colors.textMuted,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
+) = ToolsGroupedActionRow(
+    title = title,
+    subtitle = subtitle,
+    icon = icon,
+    painter = painter,
+    tint = tint,
+    showChevron = true,
+    onClick = onClick
+)
 
 private fun actionIcon(type: TaskActionType): ImageVector = when (type) {
     TaskActionType.OPEN_URL -> Icons.Default.OpenInBrowser

@@ -337,7 +337,7 @@
     <string name="tools_write_section_io">Import &amp; export</string>
     <string name="tools_write_section_emulation">Emulation</string>
     <string name="tools_write_opt_clear">Clear record list</string>
-    <string name="tools_write_opt_clear_sub">Removes all queued records</string>
+    <string name="tools_write_opt_clear_sub">Removes all records from the current list</string>
     <string name="tools_write_opt_save_profile">Save as profile</string>
     <string name="tools_write_opt_save_profile_sub">Save the current list for later reuse</string>
     <string name="tools_write_opt_manage_profiles">Load / Manage profiles</string>
@@ -479,8 +479,8 @@
     <string name="tools_tasks_cat_cond_sub">IF / Time window / Tag UID</string>
     <string name="tools_tasks_more_sec_list">List &amp; execution</string>
     <string name="tools_tasks_more_sec_profiles">Profiles &amp; tags</string>
-    <string name="tools_tasks_more_clear_list">Clear list</string>
-    <string name="tools_tasks_more_clear_list_sub">Clears the current task list</string>
+    <string name="tools_tasks_more_clear_list">Clear task list</string>
+    <string name="tools_tasks_more_clear_list_sub">Removes all tasks from the current list</string>
     <string name="tools_tasks_more_clear_hist">Clear run history</string>
     <string name="tools_tasks_more_clear_hist_recent">%1$d recent event(s)</string>
     <string name="tools_tasks_more_clear_hist_empty">No recent logs</string>

@@ -33,20 +33,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -258,29 +255,16 @@ fun ToolsProSettingsView(
                                     )
                                 }
                             }
-                            DropdownMenu(
+                            ToolsStyledDropdownMenu(
                                 expanded = showHistoryLimitMenu,
-                                onDismissRequest = { showHistoryLimitMenu = false }
+                                onDismissRequest = { showHistoryLimitMenu = false },
+                                minWidth = 156.dp,
+                                shape = RoundedCornerShape(10.dp)
                             ) {
                                 listOf(10, 20, 50, 75, 100, 200).forEach { limit ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = stringResource(ToolsR.string.tools_pro_hist_limit_val, limit),
-                                                fontWeight = if (historyLimit == limit) FontWeight.SemiBold else FontWeight.Normal,
-                                                color = if (historyLimit == limit) NfcTheme.colors.accent else NfcTheme.colors.textPrimary
-                                            )
-                                        },
-                                        trailingIcon = if (historyLimit == limit) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    tint = NfcTheme.colors.accent,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        } else null,
+                                    ToolsStyledDropdownItem(
+                                        text = stringResource(ToolsR.string.tools_pro_hist_limit_val, limit),
+                                        selected = historyLimit == limit,
                                         onClick = {
                                             controller.setHistoryLimit(limit)
                                             showHistoryLimitMenu = false
@@ -444,11 +428,11 @@ fun ToolsProSettingsView(
                     Text(stringResource(ToolsR.string.tools_pro_backup_export))
                 }
                 OutlinedButton(
-                    onClick = { importProfilesLauncher.launch(arrayOf("application/json", "*/*")) },
+                    onClick = { importProfilesLauncher.launch(arrayOf("application/json", "text/json")) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(ToolsR.drawable.ic_symbols_upload_2), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(ToolsR.string.tools_pro_backup_restore))
                 }

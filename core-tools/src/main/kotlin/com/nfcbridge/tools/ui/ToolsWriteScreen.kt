@@ -51,6 +51,7 @@ import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
@@ -66,15 +67,12 @@ import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
-import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -96,6 +94,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -119,9 +118,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -309,7 +311,7 @@ fun ToolsWriteScreen(
                     },
                     onManageProfiles = { showProfilesDialog = true },
                     onExportProfiles = { exportJsonLauncher.launch("nfc-bridge-profiles.json") },
-                    onImportProfiles = { importJsonLauncher.launch(arrayOf("application/json", "*/*")) },
+                    onImportProfiles = { importJsonLauncher.launch(arrayOf("application/json", "text/json")) },
                     onImportFromLastTag = {
                         val specs = lastScan?.ndefRecords?.mapNotNull { it.editableSpec }.orEmpty()
                         if (specs.isEmpty()) {
@@ -320,7 +322,14 @@ fun ToolsWriteScreen(
                         }
                     },
                     onImportCsv = {
-                        importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*"))
+                        importCsvLauncher.launch(
+                            arrayOf(
+                                "text/csv",
+                                "text/comma-separated-values",
+                                "application/csv",
+                                "application/vnd.ms-excel"
+                            )
+                        )
                     },
                     onEmulateHce = {
                         if (records.isEmpty()) {
@@ -1130,7 +1139,7 @@ private fun WriteMoreOptionsView(
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 WriteGroupedRow(
-                    icon = Icons.Default.FolderOpen,
+                    icon = Icons.Default.Bookmarks,
                     title = stringResource(ToolsR.string.tools_write_opt_manage_profiles),
                     subtitle = if (profilesCount > 0) {
                         stringResource(ToolsR.string.tools_write_opt_manage_profiles_sub, profilesCount)
@@ -1155,7 +1164,7 @@ private fun WriteMoreOptionsView(
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 WriteGroupedRow(
-                    icon = Icons.Default.UploadFile,
+                    painter = painterResource(ToolsR.drawable.ic_symbols_upload_2),
                     title = stringResource(ToolsR.string.tools_write_opt_import_json),
                     subtitle = stringResource(ToolsR.string.tools_write_opt_import_json_sub),
                     onClick = onImportProfiles
@@ -1205,36 +1214,21 @@ private fun WriteSectionLabel(title: String) {
 
 @Composable
 private fun WriteGroupedRow(
-    icon: ImageVector,
+    icon: ImageVector? = null,
     title: String,
     subtitle: String,
     tint: Color = NfcTheme.colors.accent,
+    painter: Painter? = null,
     onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = NfcTheme.colors.textPrimary
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = NfcTheme.colors.textMuted
-            )
-        }
-    }
-}
+) = ToolsGroupedActionRow(
+    title = title,
+    subtitle = subtitle,
+    icon = icon,
+    painter = painter,
+    tint = tint,
+    showChevron = false,
+    onClick = onClick
+)
 
 private data class RecordFormPickerSpec(
     val mode: RecordPickerMode,
@@ -1500,8 +1494,13 @@ private fun RecordFormDialog(
                     }
                     if (def.options.isNotEmpty()) {
                         var expandedMenu by remember(def.key) { mutableStateOf(false) }
+                        var menuWidthPx by remember(def.key) { mutableIntStateOf(0) }
                         val currentOpt = fieldState[def.key].orEmpty().ifBlank { def.defaultValue }
-                        Box(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { menuWidthPx = it.size.width }
+                        ) {
                             Surface(
                                 shape = NfcTheme.inputShape,
                                 color = NfcTheme.colors.surfaceElevated,
@@ -1540,19 +1539,15 @@ private fun RecordFormDialog(
                                     )
                                 }
                             }
-                            DropdownMenu(
+                            ToolsStyledDropdownMenu(
                                 expanded = expandedMenu,
-                                onDismissRequest = { expandedMenu = false }
+                                onDismissRequest = { expandedMenu = false },
+                                matchWidthPx = menuWidthPx
                             ) {
                                 def.options.forEach { option ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = localizedOptionLabel(option),
-                                                color = if (option == currentOpt) NfcTheme.colors.accent else NfcTheme.colors.textPrimary,
-                                                fontWeight = if (option == currentOpt) FontWeight.SemiBold else FontWeight.Normal
-                                            )
-                                        },
+                                    ToolsStyledDropdownItem(
+                                        text = localizedOptionLabel(option),
+                                        selected = option == currentOpt,
                                         onClick = {
                                             fieldState[def.key] = option
                                             expandedMenu = false
