@@ -657,8 +657,8 @@ private object NativeMapTileCache {
     @Volatile
     private var desiredNetKeys: Set<String> = emptySet()
 
-    fun keyOf(z: Int, x: Int, y: Int, isLight: Boolean): String =
-        "${if (isLight) "l" else "d"}_${z}_${x}_$y"
+    fun keyOf(z: Int, x: Int, y: Int, @Suppress("UNUSED_PARAMETER") isLight: Boolean): String =
+        "g2_${z}_${x}_$y"
 
     fun getCached(z: Int, x: Int, y: Int, isLight: Boolean): MapTileEntry? =
         memCache.get(keyOf(z, x, y, isLight))
@@ -728,19 +728,10 @@ private object NativeMapTileCache {
                 val n = 1 shl z
                 val wx = ((x % n) + n) % n
                 val mt = (wx + y) and 3
-                val candidates: List<Pair<String, Boolean>> = if (isLight) {
-                    listOf(
-                        "https://mt$mt.google.com/vt/lyrs=m&hl=$safeLang&scale=2&x=$wx&y=$y&z=$z" to false,
-                        "https://a.basemaps.cartocdn.com/rastertiles/voyager/$z/$wx/$y@2x.png" to false,
-                        "https://tile.openstreetmap.org/$z/$wx/$y.png" to false
-                    )
-                } else {
-                    listOf(
-                        "https://a.basemaps.cartocdn.com/dark_all/$z/$wx/$y@2x.png" to false,
-                        "https://mt$mt.google.com/vt/lyrs=m&hl=$safeLang&scale=2&x=$wx&y=$y&z=$z" to true,
-                        "https://tile.openstreetmap.org/$z/$wx/$y.png" to true
-                    )
-                }
+                val candidates: List<Pair<String, Boolean>> = listOf(
+                    "https://mt$mt.google.com/vt/lyrs=m&hl=$safeLang&scale=2&x=$wx&y=$y&z=$z" to !isLight,
+                    "https://tile.openstreetmap.org/$z/$wx/$y.png" to !isLight
+                )
 
                 for ((urlStr, needsInvert) in candidates) {
                     if (key !in desiredNetKeys) break
@@ -873,9 +864,9 @@ private fun scheduleViewportTiles(
 private val darkInvertColorFilter = ColorFilter.colorMatrix(
     ColorMatrix(
         floatArrayOf(
-            -0.9f, 0f, 0f, 0f, 238f,
-            0f, -0.9f, 0f, 0f, 240f,
-            0f, 0f, -0.9f, 0f, 246f,
+            0.5051f, -1.2584f, -0.1267f, 0f, 246.4f,
+            -0.3749f, -0.3784f, -0.1267f, 0f, 246.4f,
+            -0.3749f, -1.2584f, 0.7533f, 0f, 246.4f,
             0f, 0f, 0f, 1f, 0f
         )
     )
@@ -1396,7 +1387,7 @@ private fun LocationPickerContent(
                                         image = entry.bitmap,
                                         dstOffset = IntOffset(dstX, dstY),
                                         dstSize = IntSize(dstW, dstH),
-                                        colorFilter = if (entry.needsDarkInvert) darkInvertColorFilter else null,
+                                        colorFilter = if (!isLight) darkInvertColorFilter else null,
                                         filterQuality = FilterQuality.Medium
                                     )
                                 } else {
@@ -1423,7 +1414,7 @@ private fun LocationPickerContent(
                                                 srcSize = IntSize(subW, subH),
                                                 dstOffset = IntOffset(dstX, dstY),
                                                 dstSize = IntSize(dstW, dstH),
-                                                colorFilter = if (parent.needsDarkInvert) darkInvertColorFilter else null,
+                                                colorFilter = if (!isLight) darkInvertColorFilter else null,
                                                 filterQuality = FilterQuality.Low
                                             )
                                             drewFallback = true
@@ -1452,7 +1443,7 @@ private fun LocationPickerContent(
                                                     image = child.bitmap,
                                                     dstOffset = IntOffset(qDstX, qDstY),
                                                     dstSize = IntSize(qDstW, qDstH),
-                                                    colorFilter = if (child.needsDarkInvert) darkInvertColorFilter else null,
+                                                    colorFilter = if (!isLight) darkInvertColorFilter else null,
                                                     filterQuality = FilterQuality.Low
                                                 )
                                             }
