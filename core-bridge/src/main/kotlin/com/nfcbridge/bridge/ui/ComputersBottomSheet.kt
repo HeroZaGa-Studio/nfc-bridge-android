@@ -1,5 +1,6 @@
 package com.nfcbridge.bridge.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -145,6 +146,7 @@ fun ComputersBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                     .padding(horizontal = 20.dp, vertical = 12.dp)
                     .navigationBarsPadding()
                     .padding(bottom = 32.dp),

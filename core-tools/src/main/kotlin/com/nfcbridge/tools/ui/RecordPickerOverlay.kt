@@ -3487,9 +3487,10 @@ private fun CurrencyPickerContent(
     val customTitle = stringResource(ToolsR.string.preset_custom_name)
     val customSubtitle = stringResource(ToolsR.string.preset_custom_currency_sub)
     val allItems = remember(locale, customTitle, customSubtitle) {
-        currencyPresets().map { preset ->
-            resolveCurrencyItem(preset, locale, customTitle, customSubtitle)
-        }
+        val (customs, standard) = currencyPresets()
+            .map { preset -> resolveCurrencyItem(preset, locale, customTitle, customSubtitle) }
+            .partition { it.preset.isCustom }
+        customs + standard.sortedBy { it.preset.code }
     }
     var search by remember { mutableStateOf("") }
     val filtered = remember(allItems, search) {

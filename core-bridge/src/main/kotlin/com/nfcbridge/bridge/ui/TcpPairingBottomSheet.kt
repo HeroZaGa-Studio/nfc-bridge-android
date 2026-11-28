@@ -1,6 +1,7 @@
 package com.nfcbridge.bridge.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -152,6 +153,7 @@ fun TcpPairingBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                     .verticalScroll(scrollState)
                     .padding(horizontal = 20.dp, vertical = 8.dp)
                     .navigationBarsPadding()

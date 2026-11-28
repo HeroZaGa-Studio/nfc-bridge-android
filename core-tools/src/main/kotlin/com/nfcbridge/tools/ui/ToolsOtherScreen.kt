@@ -10,6 +10,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -335,7 +338,7 @@ fun ToolsOtherScreen(
                     title = stringResource(ToolsR.string.tools_other_dump_write),
                     subtitle = stringResource(ToolsR.string.tools_other_dump_write_sub)
                 ) {
-                    loadBinLauncher.launch(arrayOf("application/octet-stream", "*/*"))
+                    loadBinLauncher.launch(arrayOf("application/octet-stream", "application/x-binary"))
                 }
                 val dump = lastDump
                 if (dump != null && dump.success && dump.rawDump.isNotEmpty()) {
@@ -607,6 +610,7 @@ fun ToolsOtherScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -662,7 +666,7 @@ fun ToolsOtherScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp),
+                        .padding(top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedButton(
@@ -718,6 +722,7 @@ fun ToolsOtherScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -988,13 +993,14 @@ private fun ToolsAdvancedCommandsView(
                         border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .height(56.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { showIoClassMenu = true }
                     ) {
                         Row(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .fillMaxSize()
+                                .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -1226,6 +1232,7 @@ private fun ToolsAdvancedCommandsView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp)
             ) {
@@ -1281,57 +1288,37 @@ private fun ToolsAdvancedCommandsView(
                 val cardSurfaceColor = NfcTheme.colors.surfaceElevated
                 val outlineStrokeColor = NfcTheme.colors.outlineGhost
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .fillMaxWidth()
+                        .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)),
                     contentPadding = PaddingValues(bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    categories.forEachIndexed { catIdx, category ->
+                    items(
+                        items = categories,
+                        key = { "cat_${it.id}" },
+                        contentType = { "preset_category_card" }
+                    ) { category ->
                         val isExpanded = expandedCategories.contains(category.id) && category.items.isNotEmpty()
-                        item(key = "cat_hdr_${category.id}", contentType = "cat_header") {
-                            val hdrShape = if (isExpanded) {
-                                RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-                            } else {
-                                RoundedCornerShape(16.dp)
-                            }
-                            if (catIdx > 0) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(hdrShape)
-                                    .background(cardSurfaceColor)
-                                    .drawBehind {
-                                        val s = 1.dp.toPx()
-                                        val r = 16.dp.toPx()
-                                        val c = outlineStrokeColor
-                                        if (!isExpanded) {
-                                            drawRoundRect(
-                                                color = c,
-                                                topLeft = Offset(s / 2f, s / 2f),
-                                                size = Size(size.width - s, size.height - s),
-                                                cornerRadius = CornerRadius(r, r),
-                                                style = Stroke(width = s)
-                                            )
-                                        } else {
-                                            drawLine(c, Offset(s / 2f, r), Offset(s / 2f, size.height), s)
-                                            drawLine(c, Offset(size.width - s / 2f, r), Offset(size.width - s / 2f, size.height), s)
-                                            drawLine(c, Offset(r, s / 2f), Offset(size.width - r, s / 2f), s)
-                                            drawArc(c, 180f, 90f, false, Offset(s / 2f, s / 2f), Size(r * 2f, r * 2f), style = Stroke(s))
-                                            drawArc(c, 270f, 90f, false, Offset(size.width - r * 2f - s / 2f, s / 2f), Size(r * 2f, r * 2f), style = Stroke(s))
-                                        }
-                                    }
-                                    .clickable {
-                                        expandedCategories = if (isExpanded) {
-                                            expandedCategories - category.id
-                                        } else {
-                                            expandedCategories + category.id
-                                        }
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp)
-                            ) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = cardSurfaceColor,
+                            border = BorderStroke(1.dp, outlineStrokeColor),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            expandedCategories = if (isExpanded) {
+                                                expandedCategories - category.id
+                                            } else {
+                                                expandedCategories + category.id
+                                            }
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -1349,108 +1336,83 @@ private fun ToolsAdvancedCommandsView(
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-                            }
-                        }
 
-                        if (isExpanded) {
-                            itemsIndexed(
-                                items = category.items,
-                                key = { idx, p -> "preset_${category.id}_${idx}_${p.savedId ?: p.title}" },
-                                contentType = { _, _ -> "preset_row" }
-                            ) { idx, preset ->
-                                val isLast = idx == category.items.lastIndex
-                                val itemShape = if (isLast) {
-                                    RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
-                                } else {
-                                    RoundedCornerShape(0.dp)
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(itemShape)
-                                        .background(cardSurfaceColor)
-                                        .drawBehind {
-                                            val s = 1.dp.toPx()
-                                            val r = 16.dp.toPx()
-                                            val c = outlineStrokeColor
-                                            drawLine(c, Offset(s / 2f, 0f), Offset(s / 2f, if (isLast) size.height - r else size.height), s)
-                                            drawLine(c, Offset(size.width - s / 2f, 0f), Offset(size.width - s / 2f, if (isLast) size.height - r else size.height), s)
-                                            if (isLast) {
-                                                drawLine(c, Offset(r, size.height - s / 2f), Offset(size.width - r, size.height - s / 2f), s)
-                                                drawArc(c, 90f, 90f, false, Offset(s / 2f, size.height - r * 2f - s / 2f), Size(r * 2f, r * 2f), style = Stroke(s))
-                                                drawArc(c, 0f, 90f, false, Offset(size.width - r * 2f - s / 2f, size.height - r * 2f - s / 2f), Size(r * 2f, r * 2f), style = Stroke(s))
-                                            }
-                                        }
+                                AnimatedVisibility(
+                                    visible = isExpanded,
+                                    enter = expandVertically(tween(200, easing = FastOutSlowInEasing)) + fadeIn(tween(150)),
+                                    exit = shrinkVertically(tween(180, easing = FastOutSlowInEasing)) + fadeOut(tween(120))
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
-                                        HorizontalDivider(color = outlineStrokeColor)
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    rawCmdInput = preset.hex
-                                                    selectedIoClass = preset.ioClass
-                                                    showPresetsSheet = false
-                                                }
-                                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Memory,
-                                                contentDescription = null,
-                                                tint = NfcTheme.colors.textMuted,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        category.items.forEach { preset ->
+                                            HorizontalDivider(color = outlineStrokeColor)
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        rawCmdInput = preset.hex
+                                                        selectedIoClass = preset.ioClass
+                                                        showPresetsSheet = false
+                                                    }
+                                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                                             ) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Text(
-                                                        text = preset.title,
-                                                        style = MaterialTheme.typography.bodyLarge,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = NfcTheme.colors.textPrimary,
-                                                        modifier = Modifier.weight(1f)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                    Text(
-                                                        text = preset.ioClass.label.substringBefore(" "),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = NfcTheme.colors.accent
-                                                    )
-                                                }
-                                                if (!preset.subtitle.isNullOrBlank()) {
-                                                    Text(
-                                                        text = preset.subtitle,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = NfcTheme.colors.textMuted
-                                                    )
-                                                }
-                                                Text(
-                                                    text = preset.hex,
-                                                    style = MonoSmall,
-                                                    color = NfcTheme.colors.textMuted,
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis
+                                                Icon(
+                                                    imageVector = Icons.Default.Memory,
+                                                    contentDescription = null,
+                                                    tint = NfcTheme.colors.textMuted,
+                                                    modifier = Modifier.size(22.dp)
                                                 )
-                                            }
-                                            if (preset.savedId != null) {
-                                                IconButton(
-                                                    onClick = { controller.deleteCustomRawCommand(preset.savedId) },
-                                                    modifier = Modifier.size(32.dp)
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                                 ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.DeleteOutline,
-                                                        contentDescription = stringResource(ToolsR.string.tools_other_del_saved_cmd),
-                                                        tint = NfcTheme.colors.textMuted,
-                                                        modifier = Modifier.size(18.dp)
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = preset.title,
+                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = NfcTheme.colors.textPrimary,
+                                                            modifier = Modifier.weight(1f)
+                                                        )
+                                                        Spacer(modifier = Modifier.width(8.dp))
+                                                        Text(
+                                                            text = preset.ioClass.label.substringBefore(" "),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = NfcTheme.colors.accent
+                                                        )
+                                                    }
+                                                    if (!preset.subtitle.isNullOrBlank()) {
+                                                        Text(
+                                                            text = preset.subtitle,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = NfcTheme.colors.textMuted
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = preset.hex,
+                                                        style = MonoSmall,
+                                                        color = NfcTheme.colors.textMuted,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
+                                                }
+                                                if (preset.savedId != null) {
+                                                    IconButton(
+                                                        onClick = { controller.deleteCustomRawCommand(preset.savedId) },
+                                                        modifier = Modifier.size(32.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.DeleteOutline,
+                                                            contentDescription = stringResource(ToolsR.string.tools_other_del_saved_cmd),
+                                                            tint = NfcTheme.colors.textMuted,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -1477,8 +1439,9 @@ private fun ToolsAdvancedCommandsView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                     .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1539,14 +1502,16 @@ private fun ToolsAdvancedCommandsView(
                         color = NfcTheme.colors.surfaceElevated,
                         border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                         modifier = Modifier
+                            .padding(top = 8.dp)
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .clip(NfcTheme.inputShape)
                             .clickable { showCustomIoMenu = true }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -1587,7 +1552,7 @@ private fun ToolsAdvancedCommandsView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp),
+                        .padding(top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedButton(

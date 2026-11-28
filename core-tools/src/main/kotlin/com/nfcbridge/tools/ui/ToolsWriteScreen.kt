@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -798,6 +801,7 @@ fun ToolsWriteScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -885,6 +889,7 @@ fun ToolsWriteScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                     .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp),
@@ -1417,9 +1422,10 @@ private fun RecordFormDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1502,7 +1508,10 @@ private fun RecordFormDialog(
                         if (def.key == "color2Hex") {
                             OutlinedButton(
                                 onClick = { showAdvanced3dFields = !showAdvanced3dFields },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .padding(top = 8.dp)
+                                    .fillMaxWidth()
+                                    .height(52.dp),
                                 shape = RoundedCornerShape(10.dp),
                                 border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost)
                             ) {
@@ -1550,6 +1559,7 @@ private fun RecordFormDialog(
                         val currentOpt = fieldState[def.key].orEmpty().ifBlank { def.defaultValue }
                         Box(
                             modifier = Modifier
+                                .padding(top = 8.dp)
                                 .fillMaxWidth()
                                 .onGloballyPositioned { menuWidthPx = it.size.width }
                         ) {
@@ -1559,13 +1569,14 @@ private fun RecordFormDialog(
                                 border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
                                     .clip(NfcTheme.inputShape)
                                     .clickable { expandedMenu = true }
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .padding(horizontal = 16.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -1652,8 +1663,8 @@ private fun RecordFormDialog(
                                 color = NfcTheme.colors.surfaceElevated,
                                 border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                                 modifier = Modifier
-                                    .padding(top = 6.dp)
-                                    .size(52.dp)
+                                    .padding(top = 8.dp)
+                                    .size(56.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable { activePicker = RecordPickerMode.CURRENCY }
                             ) {
@@ -1737,7 +1748,7 @@ private fun RecordFormDialog(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
+                    .padding(top = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
@@ -1916,7 +1927,7 @@ private fun FilamentFormSectionHeader(title: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 2.dp),
+            .padding(top = 14.dp, bottom = 2.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         HorizontalDivider(color = NfcTheme.colors.outlineGhost)
@@ -1964,7 +1975,7 @@ private fun FilamentHexColorFieldRow(
         )
         Box(
             modifier = Modifier
-                .padding(top = 6.dp)
+                .padding(top = 8.dp)
                 .size(44.dp)
                 .clip(CircleShape)
                 .background(parsedColor ?: NfcTheme.colors.surfaceElevated)
@@ -1998,14 +2009,16 @@ private fun FilamentPickerActionRow(
         color = NfcTheme.colors.surfaceElevated,
         border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
         modifier = Modifier
+            .padding(top = 8.dp)
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clip(NfcTheme.inputShape)
             .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
