@@ -972,7 +972,7 @@ private fun ToolsAdvancedCommandsView(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "I/O Class:",
+                    text = stringResource(ToolsR.string.tools_other_io_class_label),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NfcTheme.colors.textMuted
                 )
@@ -1044,8 +1044,8 @@ private fun ToolsAdvancedCommandsView(
                 OutlinedTextField(
                     value = rawCmdInput,
                     onValueChange = { rawCmdInput = it },
-                    placeholder = { Text("30:1A...", style = MonoSmall) },
-                    label = { Text("Data (Hex)") },
+                    placeholder = { Text(stringResource(ToolsR.string.tools_other_data_hex_ph), style = MonoSmall) },
+                    label = { Text(stringResource(ToolsR.string.tools_other_data_hex)) },
                     textStyle = MonoSmall,
                     singleLine = true,
                     trailingIcon = {
@@ -1124,7 +1124,7 @@ private fun ToolsAdvancedCommandsView(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Logs",
+                text = stringResource(ToolsR.string.tools_other_logs_header),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = NfcTheme.colors.textPrimary
@@ -1519,8 +1519,8 @@ private fun ToolsAdvancedCommandsView(
                 OutlinedTextField(
                     value = customCmdHexInput,
                     onValueChange = { customCmdHexInput = it },
-                    label = { Text("Data (Hex)") },
-                    placeholder = { Text("Ej. 30:04 o 00:A4...,90:3C...") },
+                    label = { Text(stringResource(ToolsR.string.tools_other_data_hex)) },
+                    placeholder = { Text(stringResource(ToolsR.string.tools_other_custom_hex_ph)) },
                     textStyle = MonoSmall,
                     singleLine = true,
                     shape = NfcTheme.inputShape,
@@ -1551,7 +1551,7 @@ private fun ToolsAdvancedCommandsView(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "I/O Class: ${customCmdIoClass.label}",
+                                text = stringResource(ToolsR.string.tools_other_io_class_value, customCmdIoClass.label),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = NfcTheme.colors.textPrimary,
                                 maxLines = 1,

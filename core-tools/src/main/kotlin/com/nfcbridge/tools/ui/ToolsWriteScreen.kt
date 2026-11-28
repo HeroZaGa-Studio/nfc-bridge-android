@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Money
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.PersonSearch
@@ -1360,6 +1361,12 @@ private fun RecordFormDialog(
             paymentProviderPresets().any { !it.isCustom && (it.name.equals(initProv, ignoreCase = true) || it.id.equals(initProv, ignoreCase = true)) }
         mutableStateOf(matchesPreset)
     }
+    var isCurrencyPresetLocked by remember(meta, initialFields) {
+        val initCurrency = initialFields["currency"].orEmpty().trim()
+        val matchesPreset = meta.type == NdefRecordType.PAYMENT_LINK &&
+            currencyPresets().any { !it.isCustom && it.code.equals(initCurrency, ignoreCase = true) }
+        mutableStateOf(matchesPreset)
+    }
     var activeDatePickerKey by remember(meta) { mutableStateOf<String?>(null) }
     var activeColorPickerKey by remember(meta) { mutableStateOf<String?>(null) }
     var showAdvanced3dFields by remember(meta, initialFields) {
@@ -1535,6 +1542,7 @@ private fun RecordFormDialog(
                         def.key in PRINT_3D_COLOR_KEYS
                     val is3dTagsField = meta.type == NdefRecordType.PRINT_3D_FILAMENT && def.key == "tags"
                     val is3dCertsField = meta.type == NdefRecordType.PRINT_3D_FILAMENT && def.key == "certifications"
+                    val isPaymentCurrencyField = meta.type == NdefRecordType.PAYMENT_LINK && def.key == "currency"
 
                     if (def.options.isNotEmpty()) {
                         var expandedMenu by remember(def.key) { mutableStateOf(false) }
@@ -1611,6 +1619,54 @@ private fun RecordFormDialog(
                             onOpenColorPicker = { activeColorPickerKey = def.key },
                             colors = standardFieldColors
                         )
+                    } else if (isPaymentCurrencyField) {
+                        val phText = def.localizedPlaceholder()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = fieldState[def.key].orEmpty(),
+                                onValueChange = { if (!isCurrencyPresetLocked) fieldState[def.key] = it.uppercase(Locale.ROOT) },
+                                enabled = !isCurrencyPresetLocked,
+                                label = { Text(def.localizedLabel()) },
+                                placeholder = { if (phText.isNotEmpty()) Text(phText) },
+                                trailingIcon = if (isCurrencyPresetLocked) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = null,
+                                            tint = NfcTheme.colors.textMuted,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                } else null,
+                                singleLine = true,
+                                shape = NfcTheme.inputShape,
+                                colors = if (isCurrencyPresetLocked) lockedFieldColors else standardFieldColors,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = NfcTheme.colors.surfaceElevated,
+                                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                                modifier = Modifier
+                                    .padding(top = 6.dp)
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { activePicker = RecordPickerMode.CURRENCY }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Money,
+                                        contentDescription = stringResource(ToolsR.string.tools_write_cd_currency),
+                                        tint = NfcTheme.colors.accent,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                        }
                     } else if (is3dTagsField || is3dCertsField) {
                         FilamentPickerActionRow(
                             label = def.localizedLabel(),
@@ -1791,6 +1847,15 @@ private fun RecordFormDialog(
                         fieldState["provider"] = updates["provider"].orEmpty()
                     } else if (wasLocked) {
                         fieldState["provider"] = ""
+                    }
+                } else if (updates.containsKey("__currency_custom")) {
+                    val wasLocked = isCurrencyPresetLocked
+                    val custom = updates["__currency_custom"] == "true"
+                    isCurrencyPresetLocked = !custom
+                    if (!custom) {
+                        fieldState["currency"] = updates["currency"].orEmpty()
+                    } else if (wasLocked) {
+                        fieldState["currency"] = ""
                     }
                 } else if (updates.containsKey("__video_base")) {
                     val newBase = updates["__video_base"].orEmpty()

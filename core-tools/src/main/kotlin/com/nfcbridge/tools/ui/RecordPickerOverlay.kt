@@ -51,6 +51,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -105,6 +106,7 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
@@ -158,12 +160,14 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -196,6 +200,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Currency
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
@@ -224,6 +229,7 @@ enum class RecordPickerMode {
     SOCIAL_NETWORK,
     VIDEO_PLATFORM,
     PAYMENT_PROVIDER,
+    CURRENCY,
     FILAMENT_TAGS,
     FILAMENT_CERTIFICATIONS
 }
@@ -351,6 +357,7 @@ fun RecordPickerOverlayDialog(
         RecordPickerMode.SOCIAL_NETWORK -> stringResource(ToolsR.string.picker_title_social)
         RecordPickerMode.VIDEO_PLATFORM -> stringResource(ToolsR.string.picker_title_video)
         RecordPickerMode.PAYMENT_PROVIDER -> stringResource(ToolsR.string.picker_title_payment)
+        RecordPickerMode.CURRENCY -> stringResource(ToolsR.string.picker_title_currency)
         RecordPickerMode.FILAMENT_TAGS -> stringResource(ToolsR.string.picker_title_filament_tags)
         RecordPickerMode.FILAMENT_CERTIFICATIONS -> stringResource(ToolsR.string.picker_title_filament_certs)
     }
@@ -543,6 +550,20 @@ fun RecordPickerOverlayDialog(
                                             mapOf(
                                                 "__payment_custom" to "false",
                                                 "provider" to preset.name
+                                            )
+                                        )
+                                    }
+                                }
+                            )
+                            RecordPickerMode.CURRENCY -> CurrencyPickerContent(
+                                onSelect = { preset ->
+                                    if (preset.isCustom) {
+                                        applyAndClose(mapOf("__currency_custom" to "true"))
+                                    } else {
+                                        applyAndClose(
+                                            mapOf(
+                                                "__currency_custom" to "false",
+                                                "currency" to preset.code
                                             )
                                         )
                                     }
@@ -3397,6 +3418,165 @@ private fun PaymentProviderPickerContent(
                         )
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// 11B. Selector de Moneda (Banderas 1:1 SVG + Búsqueda + Personalizado)
+// =============================================================================
+
+private data class ResolvedCurrencyItem(
+    val preset: CurrencyPreset,
+    val title: String,
+    val subtitle: String,
+    val searchKeywords: String
+)
+
+private fun resolveCurrencyItem(
+    preset: CurrencyPreset,
+    locale: Locale,
+    customTitle: String,
+    customSubtitle: String
+): ResolvedCurrencyItem {
+    if (preset.isCustom) {
+        return ResolvedCurrencyItem(
+            preset = preset,
+            title = customTitle,
+            subtitle = customSubtitle,
+            searchKeywords = "$customTitle $customSubtitle custom personalizado"
+        )
+    }
+    val curr = runCatching { Currency.getInstance(preset.code) }.getOrNull()
+    val displayName = curr?.getDisplayName(locale)?.replaceFirstChar {
+        if (it.isLowerCase()) it.titlecase(locale) else it.toString()
+    } ?: preset.code
+    val displayNameEn = curr?.getDisplayName(Locale.ENGLISH).orEmpty()
+    val symbol = curr?.getSymbol(locale).orEmpty().takeIf { it.isNotBlank() && it != preset.code }
+    val countryName = if (preset.countryIso == "EU") {
+        if (locale.language.startsWith("es")) "Unión Europea" else "European Union"
+    } else {
+        Locale("", preset.countryIso).getDisplayCountry(locale)
+    }
+    val countryNameEn = if (preset.countryIso == "EU") {
+        "European Union"
+    } else {
+        Locale("", preset.countryIso).getDisplayCountry(Locale.ENGLISH)
+    }
+    val titleText = if (symbol != null) "${preset.code} · $displayName ($symbol)" else "${preset.code} · $displayName"
+    val keywords = "${preset.code} $displayName $displayNameEn $countryName $countryNameEn ${symbol.orEmpty()}"
+    return ResolvedCurrencyItem(
+        preset = preset,
+        title = titleText,
+        subtitle = countryName,
+        searchKeywords = keywords
+    )
+}
+
+@Composable
+private fun CurrencyPickerContent(
+    onSelect: (CurrencyPreset) -> Unit
+) {
+    val configuration = LocalConfiguration.current
+    val locale = remember(configuration) {
+        @Suppress("DEPRECATION")
+        configuration.locales.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
+    }
+    val customTitle = stringResource(ToolsR.string.preset_custom_name)
+    val customSubtitle = stringResource(ToolsR.string.preset_custom_currency_sub)
+    val allItems = remember(locale, customTitle, customSubtitle) {
+        currencyPresets().map { preset ->
+            resolveCurrencyItem(preset, locale, customTitle, customSubtitle)
+        }
+    }
+    var search by remember { mutableStateOf("") }
+    val filtered = remember(allItems, search) {
+        val q = normalizeForSearch(search.trim())
+        if (q.isEmpty()) allItems
+        else allItems.filter { it.preset.isCustom || normalizedContains(it.searchKeywords, q) }
+    }
+    val cardColor = NfcTheme.colors.surfaceCard
+    val outlineColor = NfcTheme.colors.outlineGhost
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_currency_filter))
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 16.dp)
+        ) {
+            groupedPickerItems(
+                items = filtered,
+                keyPrefix = "currency",
+                keySelector = { _, item -> item.preset.code },
+                cardColor = cardColor,
+                outlineColor = outlineColor
+            ) { item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(item.preset) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    if (item.preset.isCustom || item.preset.flagRes == 0) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFF3F4F6),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = null,
+                                    tint = Color(0xFF1E1E1E),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(0.5.dp, outlineColor, RoundedCornerShape(10.dp))
+                        ) {
+                            Image(
+                                painter = painterResource(id = item.preset.flagRes),
+                                contentDescription = item.subtitle,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = NfcTheme.colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = item.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NfcTheme.colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = NfcTheme.colors.textMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }

@@ -617,7 +617,7 @@ fun ToolsOperationBanner(
                     )
                 }
                 Text(
-                    text = "OK",
+                    text = stringResource(ToolsR.string.tools_write_action_ok),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = col,

@@ -607,7 +607,7 @@ class ToolsController(
                                     RawConsoleEntry(
                                         timestampMs = now,
                                         commandHex = NdefCodec.bytesToHex(cmd),
-                                        responseHex = err.message ?: "Error",
+                                        responseHex = err.message ?: context.getString(R.string.tools_raw_error),
                                         isError = true,
                                         ioClassLabel = ioClass.label
                                     )
@@ -620,9 +620,9 @@ class ToolsController(
                         _lastOperationResult.value = WriteOperationResult(
                             success = !hasError,
                             message = when {
-                                lastEntry == null -> "Sin respuesta"
+                                lastEntry == null -> context.getString(R.string.tools_raw_no_response)
                                 hasError -> lastEntry.responseHex
-                                batchEntries.size > 1 -> "${batchEntries.size} comandos OK • RX: ${lastEntry.responseHex}"
+                                batchEntries.size > 1 -> context.getString(R.string.tools_raw_batch_ok, batchEntries.size, lastEntry.responseHex)
                                 else -> "RX: ${lastEntry.responseHex}"
                             }
                         )

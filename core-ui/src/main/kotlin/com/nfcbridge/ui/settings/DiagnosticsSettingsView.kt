@@ -225,8 +225,11 @@ fun DiagnosticsSettingsView(
                             fontWeight = FontWeight.SemiBold
                         )
 
-                        val isNfcReady = state.isNfcHardwareAvailable && state.isNfcEnabled
-                        val ledColor = if (isNfcReady) LedGreen else RedDisconnect
+                        val ledColor = when {
+                            !state.isNfcHardwareAvailable -> NfcTheme.colors.textMuted
+                            state.isNfcEnabled -> LedGreen
+                            else -> RedDisconnect
+                        }
 
                         Surface(
                             shape = RoundedCornerShape(9999.dp),

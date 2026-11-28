@@ -375,7 +375,7 @@
     <string name="diag_unique_mobile_id">Unique Mobile ID</string>
     <string name="diag_copy_mobile_id_desc">Copy Mobile ID</string>
     <string name="diag_nfc_hw_status">NFC Hardware Status</string>
-    <string name="diag_hw_not_available">Not available on device</string>
+    <string name="diag_hw_not_available">Not available (no NFC)</string>
     <string name="diag_hw_available_active">Available and active</string>
     <string name="diag_hw_disabled_settings">Disabled in Settings</string>
     <string name="computers_empty_hint">Tap \'Add PC\' to pair a computer.</string>

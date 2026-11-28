@@ -380,7 +380,7 @@
     <string name="diag_unique_mobile_id">ID móvil único</string>
     <string name="diag_copy_mobile_id_desc">Copiar ID móvil</string>
     <string name="diag_nfc_hw_status">Estado del hardware NFC</string>
-    <string name="diag_hw_not_available">No disponible en dispositivo</string>
+    <string name="diag_hw_not_available">No disponible (sin NFC)</string>
     <string name="diag_hw_available_active">Disponible y activo</string>
     <string name="diag_hw_disabled_settings">Desactivado en Ajustes</string>
     <string name="computers_empty_hint">Presiona \'Agregar PC\' para vincular una computadora.</string>

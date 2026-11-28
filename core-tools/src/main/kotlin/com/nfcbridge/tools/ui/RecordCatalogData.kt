@@ -1,5 +1,6 @@
 package com.nfcbridge.tools.ui
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -54,6 +55,13 @@ internal data class VideoPlatformPreset(
     val icon: ImageVector,
     @StringRes val nameRes: Int = 0,
     @StringRes val subtitleRes: Int = 0
+)
+
+internal data class CurrencyPreset(
+    val code: String,
+    val countryIso: String,
+    @DrawableRes val flagRes: Int = 0,
+    val isCustom: Boolean = false
 )
 
 private fun brandVector(name: String, pathData: String): ImageVector =
@@ -416,4 +424,55 @@ internal fun videoPlatformPresets(): List<VideoPlatformPreset> = listOf(
     VideoPlatformPreset("youtube", "YouTube", "youtube.com", "https://youtu.be/", icon = BrandLogoVectors.YouTube),
     VideoPlatformPreset("vimeo", "Vimeo", "vimeo.com", "vimeo.com/", icon = BrandLogoVectors.Vimeo),
     VideoPlatformPreset("dailymotion", "Dailymotion", "dailymotion.com", "dai.ly/", icon = BrandLogoVectors.Dailymotion)
+)
+
+internal fun currencyPresets(): List<CurrencyPreset> = listOf(
+    CurrencyPreset("custom", "", flagRes = 0, isCustom = true),
+    CurrencyPreset("USD", "US", ToolsR.drawable.flag_us),
+    CurrencyPreset("EUR", "EU", ToolsR.drawable.flag_eu),
+    CurrencyPreset("PEN", "PE", ToolsR.drawable.flag_pe),
+    CurrencyPreset("GBP", "GB", ToolsR.drawable.flag_gb),
+    CurrencyPreset("JPY", "JP", ToolsR.drawable.flag_jp),
+    CurrencyPreset("MXN", "MX", ToolsR.drawable.flag_mx),
+    CurrencyPreset("COP", "CO", ToolsR.drawable.flag_co),
+    CurrencyPreset("CLP", "CL", ToolsR.drawable.flag_cl),
+    CurrencyPreset("ARS", "AR", ToolsR.drawable.flag_ar),
+    CurrencyPreset("BRL", "BR", ToolsR.drawable.flag_br),
+    CurrencyPreset("CAD", "CA", ToolsR.drawable.flag_ca),
+    CurrencyPreset("AUD", "AU", ToolsR.drawable.flag_au),
+    CurrencyPreset("CHF", "CH", ToolsR.drawable.flag_ch),
+    CurrencyPreset("CNY", "CN", ToolsR.drawable.flag_cn),
+    CurrencyPreset("KRW", "KR", ToolsR.drawable.flag_kr),
+    CurrencyPreset("INR", "IN", ToolsR.drawable.flag_in),
+    CurrencyPreset("BOB", "BO", ToolsR.drawable.flag_bo),
+    CurrencyPreset("UYU", "UY", ToolsR.drawable.flag_uy),
+    CurrencyPreset("PYG", "PY", ToolsR.drawable.flag_py),
+    CurrencyPreset("DOP", "DO", ToolsR.drawable.flag_do),
+    CurrencyPreset("CRC", "CR", ToolsR.drawable.flag_cr),
+    CurrencyPreset("GTQ", "GT", ToolsR.drawable.flag_gt),
+    CurrencyPreset("HNL", "HN", ToolsR.drawable.flag_hn),
+    CurrencyPreset("NIO", "NI", ToolsR.drawable.flag_ni),
+    CurrencyPreset("PAB", "PA", ToolsR.drawable.flag_pa),
+    CurrencyPreset("VES", "VE", ToolsR.drawable.flag_ve),
+    CurrencyPreset("SEK", "SE", ToolsR.drawable.flag_se),
+    CurrencyPreset("NOK", "NO", ToolsR.drawable.flag_no),
+    CurrencyPreset("DKK", "DK", ToolsR.drawable.flag_dk),
+    CurrencyPreset("PLN", "PL", ToolsR.drawable.flag_pl),
+    CurrencyPreset("CZK", "CZ", ToolsR.drawable.flag_cz),
+    CurrencyPreset("HUF", "HU", ToolsR.drawable.flag_hu),
+    CurrencyPreset("RON", "RO", ToolsR.drawable.flag_ro),
+    CurrencyPreset("TRY", "TR", ToolsR.drawable.flag_tr),
+    CurrencyPreset("RUB", "RU", ToolsR.drawable.flag_ru),
+    CurrencyPreset("ZAR", "ZA", ToolsR.drawable.flag_za),
+    CurrencyPreset("AED", "AE", ToolsR.drawable.flag_ae),
+    CurrencyPreset("SAR", "SA", ToolsR.drawable.flag_sa),
+    CurrencyPreset("ILS", "IL", ToolsR.drawable.flag_il),
+    CurrencyPreset("SGD", "SG", ToolsR.drawable.flag_sg),
+    CurrencyPreset("HKD", "HK", ToolsR.drawable.flag_hk),
+    CurrencyPreset("TWD", "TW", ToolsR.drawable.flag_tw),
+    CurrencyPreset("THB", "TH", ToolsR.drawable.flag_th),
+    CurrencyPreset("PHP", "PH", ToolsR.drawable.flag_ph),
+    CurrencyPreset("IDR", "ID", ToolsR.drawable.flag_id),
+    CurrencyPreset("MYR", "MY", ToolsR.drawable.flag_my),
+    CurrencyPreset("NZD", "NZ", ToolsR.drawable.flag_nz)
 )

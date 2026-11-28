@@ -284,6 +284,7 @@
     <string name="preset_custom_social_sub">Ingresa red o URL base manualmente</string>
     <string name="preset_custom_video_sub">Enlace completo personalizado</string>
     <string name="preset_custom_payment_sub">Ingresa proveedor o URL manualmente</string>
+    <string name="preset_custom_currency_sub">Ingresa el código ISO manualmente (ej. USD)</string>
 
     <!-- Selectores -->
     <string name="picker_title_location">Obtener una ubicación</string>
@@ -298,6 +299,19 @@
     <string name="picker_title_social">Redes sociales</string>
     <string name="picker_title_video">Plataformas de video</string>
     <string name="picker_title_payment">Proveedores de pago</string>
+    <string name="picker_title_currency">Seleccionar moneda</string>
+    <string name="picker_currency_filter">Buscar moneda o país…</string>
+    <string name="tools_write_cd_currency">Elegir moneda</string>
+    <string name="tools_other_io_class_label">Clase I/O:</string>
+    <string name="tools_other_io_class_value">Clase I/O: %1$s</string>
+    <string name="tools_other_data_hex">Datos (Hex)</string>
+    <string name="tools_other_data_hex_ph">30:1A…</string>
+    <string name="tools_other_custom_hex_ph">Ej. 30:04 o 00:A4…,90:3C…</string>
+    <string name="tools_other_logs_header">Logs</string>
+    <string name="tools_raw_no_response">Sin respuesta</string>
+    <string name="tools_raw_batch_ok">%1$d comandos OK • RX: %2$s</string>
+    <string name="tools_raw_error">Error</string>
+    <string name="tools_write_action_ok">OK</string>
 
     <string name="picker_loc_use_data">Utilizar los datos siguientes</string>
     <string name="picker_loc_perm_msg">Activa el permiso de ubicación para centrar el mapa en tu posición actual.</string>
