@@ -41,6 +41,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Build
@@ -50,7 +51,10 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Nfc
+import androidx.compose.material.icons.filled.PersonSearch
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
@@ -99,6 +103,7 @@ import com.nfcbridge.tools.ToolsOperationMode
 import com.nfcbridge.tools.hce.NfcBridgeHceRepository
 import com.nfcbridge.tools.model.NdefRecordCategory
 import com.nfcbridge.tools.model.NdefRecordSpec
+import com.nfcbridge.tools.model.NdefRecordType
 import com.nfcbridge.tools.model.TagProfile
 import com.nfcbridge.tools.ndef.NdefCodec
 import com.nfcbridge.tools.storage.WriteProfilesRepository
@@ -1056,6 +1061,55 @@ private fun WriteGroupedRow(
     }
 }
 
+private data class RecordFormPickerSpec(
+    val mode: RecordPickerMode,
+    val icon: ImageVector,
+    val contentDescription: String
+)
+
+private fun pickerSpecForRecordType(type: NdefRecordType): RecordFormPickerSpec? = when (type) {
+    NdefRecordType.LOCATION,
+    NdefRecordType.CUSTOM_LOCATION,
+    NdefRecordType.PROXIMITY_SEARCH,
+    NdefRecordType.STREET_VIEW -> RecordFormPickerSpec(
+        mode = RecordPickerMode.LOCATION,
+        icon = Icons.Default.MyLocation,
+        contentDescription = "Obtener ubicación"
+    )
+    NdefRecordType.WIFI_WSC -> RecordFormPickerSpec(
+        mode = RecordPickerMode.WIFI,
+        icon = NfcRecordSymbolIcons.WifiFind,
+        contentDescription = "Buscar redes Wi-Fi"
+    )
+    NdefRecordType.BLUETOOTH_OOB -> RecordFormPickerSpec(
+        mode = RecordPickerMode.BLUETOOTH,
+        icon = Icons.AutoMirrored.Filled.BluetoothSearching,
+        contentDescription = "Buscar dispositivos Bluetooth"
+    )
+    NdefRecordType.APPLICATION -> RecordFormPickerSpec(
+        mode = RecordPickerMode.APP,
+        icon = Icons.Default.Search,
+        contentDescription = "Buscar aplicación instalada"
+    )
+    NdefRecordType.PHONE,
+    NdefRecordType.SMS -> RecordFormPickerSpec(
+        mode = RecordPickerMode.PHONE_CONTACT,
+        icon = Icons.Default.PersonSearch,
+        contentDescription = "Seleccionar número de contacto"
+    )
+    NdefRecordType.VCARD -> RecordFormPickerSpec(
+        mode = RecordPickerMode.VCARD_CONTACT,
+        icon = Icons.Default.PersonSearch,
+        contentDescription = "Importar contacto"
+    )
+    NdefRecordType.FILE_LINK -> RecordFormPickerSpec(
+        mode = RecordPickerMode.FILE,
+        icon = NfcRecordSymbolIcons.DocumentSearch,
+        contentDescription = "Buscar archivo"
+    )
+    else -> null
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RecordFormDialog(
@@ -1071,6 +1125,9 @@ private fun RecordFormDialog(
             }
         }
     }
+    var activePicker by remember(meta) { mutableStateOf<RecordPickerMode?>(null) }
+    val pickerSpec = remember(meta.type) { pickerSpecForRecordType(meta.type) }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = NfcTheme.colors.surfaceCard
@@ -1084,28 +1141,49 @@ private fun RecordFormDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        imageVector = meta.icon,
-                        contentDescription = null,
-                        tint = NfcTheme.colors.accent,
-                        modifier = Modifier.size(20.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = meta.icon,
+                            contentDescription = null,
+                            tint = NfcTheme.colors.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = meta.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NfcTheme.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(
-                    text = meta.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = NfcTheme.colors.textPrimary
-                )
+                if (pickerSpec != null) {
+                    IconButton(
+                        onClick = { activePicker = pickerSpec.mode }
+                    ) {
+                        Icon(
+                            imageVector = pickerSpec.icon,
+                            contentDescription = pickerSpec.contentDescription,
+                            tint = NfcTheme.colors.textPrimary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
             }
 
             meta.fields.forEach { def ->
@@ -1152,5 +1230,19 @@ private fun RecordFormDialog(
             }
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    val currentPicker = activePicker
+    if (currentPicker != null) {
+        RecordPickerOverlayDialog(
+            mode = currentPicker,
+            initialFields = fieldState.toMap(),
+            onDismiss = { activePicker = null },
+            onApplyFields = { updates ->
+                updates.forEach { (k, v) ->
+                    fieldState[k] = v
+                }
+            }
+        )
     }
 }

@@ -537,7 +537,7 @@ fun ToolsOperationBanner(
     }
 }
 
-private object NfcRecordSymbolIcons {
+internal object NfcRecordSymbolIcons {
     val GlobeLocationPin: ImageVector by lazy {
         ImageVector.Builder(
             name = "GlobeLocationPin",
@@ -566,6 +566,40 @@ private object NfcRecordSymbolIcons {
             addPath(
                 pathData = PathParser().parsePathString(
                     "M12 14.3q1.35-1.25 2.1-2t1.175-1.25q.4-.5.563-.925T16 9.2q0-.9-.65-1.55T13.8 7q-.525 0-1.013.212T12 7.8q-.3-.375-.775-.587T10.2 7q-.9 0-1.55.65T8 9.2q0 .525.15.925t.55.9q.425.5 1.15 1.25T12 14.3m0 7.7q-4.025-3.425-6.012-6.362T4 10.2q0-3.75 2.413-5.975T12 2t5.588 2.225T20 10.2q0 2.5-1.987 5.438T12 22"
+                ).toNodes(),
+                fill = SolidColor(Color.Black)
+            )
+        }.build()
+    }
+
+    val WifiFind: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "WifiFind",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            addPath(
+                pathData = PathParser().parsePathString(
+                    "M12 21L0 8.975q2.325-2.325 5.388-3.65T12 4t6.613 1.325T24 8.975l-1.875 1.9Q21.375 9.6 20.063 8.8T17 8q-2.5 0-4.25 1.75T11 14q0 1.725.813 3.063t2.037 2.062zm9.6-1l-2.575-2.55q-.45.275-.95.413T17 18q-1.7 0-2.85-1.15T13 14t1.15-2.85T17 10t2.85 1.15T21 14q0 .575-.137 1.075t-.413.95L23 18.6zm-3.175-4.575Q19 14.85 19 14t-.575-1.425T17 12t-1.425.575T15 14t.575 1.425T17 16t1.425-.575"
+                ).toNodes(),
+                fill = SolidColor(Color.Black)
+            )
+        }.build()
+    }
+
+    val DocumentSearch: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "DocumentSearch",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            addPath(
+                pathData = PathParser().parsePathString(
+                    "M16.5 19q1.05 0 1.775-.725T19 16.5t-.725-1.775T16.5 14t-1.775.725T14 16.5t.725 1.775T16.5 19m5.1 4l-2.7-2.675q-.525.325-1.137.5T16.5 21q-1.875 0-3.187-1.312T12 16.5t1.313-3.187T16.5 12t3.188 1.313T21 16.5q0 .675-.187 1.288t-.513 1.137L23 21.6zM5 22q-.825 0-1.412-.587T3 20V4q0-.825.588-1.412T5 2h8l6 6v2.5q-.6-.25-1.225-.375T16.5 10q-3.075 0-4.812 2.038T9.95 16.575q0 1.55.738 3T13.025 22zm7-13h5l-5-5l5 5l-5-5z"
                 ).toNodes(),
                 fill = SolidColor(Color.Black)
             )
@@ -719,8 +753,7 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         icon = Icons.Default.LocationOn,
         fields = listOf(
             RecordFieldDef("lat", "Latitud", "-12.0464"),
-            RecordFieldDef("lon", "Longitud", "-77.0428"),
-            RecordFieldDef("label", "Etiqueta opcional", "Oficina")
+            RecordFieldDef("lon", "Longitud", "-77.0428")
         )
     ),
     RecordTypeMeta(
@@ -729,9 +762,9 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         title = "Localización personalizada",
         icon = NfcRecordSymbolIcons.GlobeLocationPin,
         fields = listOf(
+            RecordFieldDef("label", "Nombre de la ubicación", ""),
             RecordFieldDef("lat", "Latitud", "-12.0464"),
-            RecordFieldDef("lon", "Longitud", "-77.0428"),
-            RecordFieldDef("label", "Nombre del punto", "")
+            RecordFieldDef("lon", "Longitud", "-77.0428")
         )
     ),
     RecordTypeMeta(

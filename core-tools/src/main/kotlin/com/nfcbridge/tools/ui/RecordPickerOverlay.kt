@@ -1,0 +1,2050 @@
+package com.nfcbridge.tools.ui
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.net.Uri
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Environment
+import android.os.Looper
+import android.provider.ContactsContract
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import com.nfcbridge.ui.R
+import com.nfcbridge.ui.theme.MonoSmall
+import com.nfcbridge.ui.theme.NfcTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.asinh
+import kotlin.math.atan
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sinh
+import kotlin.math.tan
+
+enum class RecordPickerMode {
+    LOCATION,
+    WIFI,
+    BLUETOOTH,
+    APP,
+    PHONE_CONTACT,
+    VCARD_CONTACT,
+    FILE
+}
+
+/**
+ * Pantalla superpuesta a pantalla completa con la misma transición lateral GPU que Configuración,
+ * manteniendo abierto el BottomSheet de edición por debajo.
+ */
+@Composable
+fun RecordPickerOverlayDialog(
+    mode: RecordPickerMode,
+    initialFields: Map<String, String>,
+    onDismiss: () -> Unit,
+    onApplyFields: (Map<String, String>) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val panelAnim = remember { Animatable(0f) }
+    var closing by remember { mutableStateOf(false) }
+
+    fun animateClose(afterClose: () -> Unit = onDismiss) {
+        if (closing) return
+        closing = true
+        scope.launch {
+            panelAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+            )
+            afterClose()
+        }
+    }
+
+    fun applyAndClose(updates: Map<String, String>) {
+        onApplyFields(updates)
+        animateClose(onDismiss)
+    }
+
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        panelAnim.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+        )
+    }
+
+    val title = when (mode) {
+        RecordPickerMode.LOCATION -> "Obtener una ubicación"
+        RecordPickerMode.WIFI -> "Redes Wi-Fi disponibles"
+        RecordPickerMode.BLUETOOTH -> "Dispositivos Bluetooth"
+        RecordPickerMode.APP -> "Aplicaciones instaladas"
+        RecordPickerMode.PHONE_CONTACT -> "Seleccionar número"
+        RecordPickerMode.VCARD_CONTACT -> "Seleccionar contacto"
+        RecordPickerMode.FILE -> "Seleccionar archivo"
+    }
+
+    Dialog(
+        onDismissRequest = { animateClose() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false
+        )
+    ) {
+        val view = LocalView.current
+        SideEffect {
+            val window = (view.parent as? DialogWindowProvider)?.window
+            if (window != null) {
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                window.setDimAmount(0f)
+            }
+        }
+
+        BackHandler(enabled = !closing) {
+            animateClose()
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val p = panelAnim.value
+                    if (p > 0.001f) {
+                        drawRect(color = Color.Black, alpha = 0.35f * p)
+                    }
+                }
+        ) {
+            Surface(
+                color = NfcTheme.colors.canvasDark,
+                contentColor = NfcTheme.colors.textPrimary,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        translationX = size.width * (1f - panelAnim.value)
+                    }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        IconButton(onClick = { animateClose() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.action_back),
+                                tint = NfcTheme.colors.textPrimary
+                            )
+                        }
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NfcTheme.colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 12.dp)
+                    ) {
+                        when (mode) {
+                            RecordPickerMode.LOCATION -> LocationPickerContent(
+                                initialLat = initialFields["lat"]?.toDoubleOrNull(),
+                                initialLon = initialFields["lon"]?.toDoubleOrNull(),
+                                onConfirm = { lat, lon ->
+                                    applyAndClose(
+                                        mapOf(
+                                            "lat" to String.format(Locale.US, "%.6f", lat),
+                                            "lon" to String.format(Locale.US, "%.6f", lon)
+                                        )
+                                    )
+                                }
+                            )
+                            RecordPickerMode.WIFI -> WifiPickerContent(
+                                onSelect = { ssid, auth ->
+                                    applyAndClose(mapOf("ssid" to ssid, "auth" to auth))
+                                }
+                            )
+                            RecordPickerMode.BLUETOOTH -> BluetoothPickerContent(
+                                onSelect = { mac, name ->
+                                    val updates = buildMap {
+                                        put("mac", mac)
+                                        if (name.isNotBlank()) put("name", name)
+                                    }
+                                    applyAndClose(updates)
+                                }
+                            )
+                            RecordPickerMode.APP -> AppPickerContent(
+                                onSelect = { pkg ->
+                                    applyAndClose(mapOf("package" to pkg))
+                                }
+                            )
+                            RecordPickerMode.PHONE_CONTACT -> PhoneContactPickerContent(
+                                onSelect = { number ->
+                                    applyAndClose(mapOf("phone" to number))
+                                }
+                            )
+                            RecordPickerMode.VCARD_CONTACT -> VcardContactPickerContent(
+                                onSelect = { fields ->
+                                    applyAndClose(fields)
+                                }
+                            )
+                            RecordPickerMode.FILE -> FilePickerContent(
+                                onSelect = { uriOrPath ->
+                                    applyAndClose(mapOf("url" to uriOrPath))
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickerPermissionCard(
+    message: String,
+    buttonLabel: String,
+    onRequest: () -> Unit
+) {
+    ToolsCard {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = NfcTheme.colors.textPrimary
+        )
+        Button(
+            onClick = onRequest,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = NfcTheme.colors.accent,
+                contentColor = NfcTheme.colors.onAccent
+            ),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(buttonLabel, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun PickerSearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(placeholder) },
+        leadingIcon = {
+            Icon(Icons.Default.Search, contentDescription = null, tint = NfcTheme.colors.textMuted)
+        },
+        singleLine = true,
+        shape = NfcTheme.inputShape,
+        colors = NfcTheme.outlinedTextFieldColors(),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+// =============================================================================
+// 1. Selector interactivo de Ubicación (Mapa OSM + GPS + Geocoder)
+// =============================================================================
+
+@SuppressLint("MissingPermission")
+@Composable
+private fun LocationPickerContent(
+    initialLat: Double?,
+    initialLon: Double?,
+    onConfirm: (Double, Double) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val hasInitialCoords = initialLat != null && initialLon != null
+    var centerLat by remember { mutableDoubleStateOf(initialLat ?: -12.0464) }
+    var centerLon by remember { mutableDoubleStateOf(initialLon ?: -77.0428) }
+    var pinLat by remember { mutableDoubleStateOf(initialLat ?: -12.0464) }
+    var pinLon by remember { mutableDoubleStateOf(initialLon ?: -77.0428) }
+    var gpsLat by remember { mutableStateOf<Double?>(null) }
+    var gpsLon by remember { mutableStateOf<Double?>(null) }
+    var zoom by remember { mutableIntStateOf(15) }
+    var searchQuery by remember { mutableStateOf("") }
+    var hasAutoCentered by remember { mutableStateOf(hasInitialCoords) }
+
+    fun hasLocationPermission(): Boolean {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        return fine || coarse
+    }
+
+    var permissionGranted by remember { mutableStateOf(hasLocationPermission()) }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        permissionGranted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+    }
+
+    LaunchedEffect(Unit) {
+        if (!permissionGranted) {
+            permLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    DisposableEffect(permissionGranted) {
+        if (!permissionGranted) {
+            onDispose { }
+        } else {
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            val providers = buildList {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    add(LocationManager.FUSED_PROVIDER)
+                }
+                add(LocationManager.GPS_PROVIDER)
+                add(LocationManager.NETWORK_PROVIDER)
+                add(LocationManager.PASSIVE_PROVIDER)
+            }
+            val bestLast = providers.mapNotNull { provider ->
+                try {
+                    if (lm?.isProviderEnabled(provider) == true) lm.getLastKnownLocation(provider) else null
+                } catch (_: Exception) {
+                    null
+                }
+            }.maxByOrNull { it.time }
+
+            if (bestLast != null) {
+                gpsLat = bestLast.latitude
+                gpsLon = bestLast.longitude
+                if (!hasAutoCentered) {
+                    centerLat = bestLast.latitude
+                    centerLon = bestLast.longitude
+                    pinLat = bestLast.latitude
+                    pinLon = bestLast.longitude
+                    hasAutoCentered = true
+                }
+            }
+
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    gpsLat = location.latitude
+                    gpsLon = location.longitude
+                    if (!hasAutoCentered) {
+                        centerLat = location.latitude
+                        centerLon = location.longitude
+                        pinLat = location.latitude
+                        pinLon = location.longitude
+                        hasAutoCentered = true
+                    }
+                }
+            }
+
+            providers.filter { it != LocationManager.PASSIVE_PROVIDER }.forEach { p ->
+                try {
+                    if (lm?.isProviderEnabled(p) == true) {
+                        lm.requestLocationUpdates(p, 2000L, 5f, listener, Looper.getMainLooper())
+                    }
+                } catch (_: Exception) {
+                }
+            }
+
+            onDispose {
+                try {
+                    lm?.removeUpdates(listener)
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    val tileCache = remember { mutableStateMapOf<String, ImageBitmap>() }
+    val requestedTiles = remember { mutableSetOf<String>() }
+    val isLight = MaterialTheme.colorScheme.background.red > 0.5f
+    val darkTileFilter = remember(isLight) {
+        if (isLight) null
+        else ColorFilter.colorMatrix(
+            ColorMatrix(
+                floatArrayOf(
+                    -0.78f, 0f, 0f, 0f, 225f,
+                    0f, -0.76f, 0f, 0f, 228f,
+                    0f, 0f, -0.68f, 0f, 238f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+        )
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // Cabecera estilo "Utilizar los datos siguientes" (img 8)
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = NfcTheme.colors.surfaceCard,
+            contentColor = NfcTheme.colors.textPrimary,
+            border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.7f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { onConfirm(pinLat, pinLon) }
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = NfcTheme.colors.accent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = "Utilizar los datos siguientes",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = NfcTheme.colors.surfaceElevated,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "Lat : ${String.format(Locale.US, "%.6f", pinLat)}",
+                            style = MonoSmall,
+                            color = NfcTheme.colors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = NfcTheme.colors.surfaceElevated,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "Lng : ${String.format(Locale.US, "%.6f", pinLon)}",
+                            style = MonoSmall,
+                            color = NfcTheme.colors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!permissionGranted) {
+            PickerPermissionCard(
+                message = "Activa el permiso de ubicación para centrar el mapa en tu posición actual.",
+                buttonLabel = "Permitir ubicación",
+                onRequest = {
+                    permLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
+                }
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Buscar dirección o lugar...") },
+                singleLine = true,
+                shape = NfcTheme.inputShape,
+                colors = NfcTheme.outlinedTextFieldColors(),
+                modifier = Modifier.weight(1f)
+            )
+            Surface(
+                shape = NfcTheme.inputShape,
+                color = NfcTheme.colors.surfaceCard,
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(NfcTheme.inputShape)
+                    .clickable {
+                        val q = searchQuery.trim()
+                        if (q.isNotEmpty()) {
+                            scope.launch(Dispatchers.IO) {
+                                try {
+                                    @Suppress("DEPRECATION")
+                                    val results = Geocoder(context, Locale.getDefault()).getFromLocationName(q, 1)
+                                    val hit = results?.firstOrNull()
+                                    if (hit != null) {
+                                        withContext(Dispatchers.Main) {
+                                            centerLat = hit.latitude
+                                            centerLon = hit.longitude
+                                            pinLat = hit.latitude
+                                            pinLon = hit.longitude
+                                        }
+                                    }
+                                } catch (_: Exception) {
+                                }
+                            }
+                        }
+                    }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Search, contentDescription = "Buscar", tint = NfcTheme.colors.accent)
+                }
+            }
+        }
+
+        // Lienzo interactivo del mapa OSM
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = NfcTheme.colors.surfaceCard,
+            border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+            ) {
+                val density = LocalDensity.current
+                val tilePx = with(density) { 256.dp.toPx() }
+                val widthPx = with(density) { maxWidth.toPx() }
+                val heightPx = with(density) { maxHeight.toPx() }
+
+                val centerWorldX = lonToWorldX(centerLon, zoom, tilePx)
+                val centerWorldY = latToWorldY(centerLat, zoom, tilePx)
+                val topLeftWorldX = centerWorldX - widthPx / 2.0
+                val topLeftWorldY = centerWorldY - heightPx / 2.0
+
+                val maxTileIdx = (1 shl zoom) - 1
+                val minTx = floor(topLeftWorldX / tilePx).toInt().coerceIn(0, maxTileIdx)
+                val maxTx = floor((topLeftWorldX + widthPx) / tilePx).toInt().coerceIn(0, maxTileIdx)
+                val minTy = floor(topLeftWorldY / tilePx).toInt().coerceIn(0, maxTileIdx)
+                val maxTy = floor((topLeftWorldY + heightPx) / tilePx).toInt().coerceIn(0, maxTileIdx)
+
+                LaunchedEffect(zoom, minTx, maxTx, minTy, maxTy) {
+                    for (tx in minTx..maxTx) {
+                        for (ty in minTy..maxTy) {
+                            val key = "$zoom/$tx/$ty"
+                            if (!tileCache.containsKey(key) && requestedTiles.add(key)) {
+                                launch(Dispatchers.IO) {
+                                    val bmp = fetchOsmTile(zoom, tx, ty)
+                                    if (bmp != null) {
+                                        withContext(Dispatchers.Main) {
+                                            if (tileCache.size > 90) {
+                                                tileCache.keys.firstOrNull()?.let { tileCache.remove(it) }
+                                            }
+                                            tileCache[key] = bmp
+                                        }
+                                    } else {
+                                        requestedTiles.remove(key)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(zoom, widthPx, heightPx) {
+                            detectTapGestures { offset ->
+                                val wx = (lonToWorldX(centerLon, zoom, tilePx) - widthPx / 2.0) + offset.x
+                                val wy = (latToWorldY(centerLat, zoom, tilePx) - heightPx / 2.0) + offset.y
+                                pinLon = worldXToLon(wx, zoom, tilePx).coerceIn(-180.0, 180.0)
+                                pinLat = worldYToLat(wy, zoom, tilePx).coerceIn(-85.0, 85.0)
+                            }
+                        }
+                        .pointerInput(zoom, widthPx, heightPx) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                val wx = lonToWorldX(centerLon, zoom, tilePx) - dragAmount.x
+                                val wy = latToWorldY(centerLat, zoom, tilePx) - dragAmount.y
+                                centerLon = worldXToLon(wx, zoom, tilePx).coerceIn(-180.0, 180.0)
+                                centerLat = worldYToLat(wy, zoom, tilePx).coerceIn(-85.0, 85.0)
+                            }
+                        }
+                ) {
+                    val gridColor = Color(0xFF475569).copy(alpha = 0.25f)
+                    for (tx in minTx..maxTx) {
+                        for (ty in minTy..maxTy) {
+                            val drawX = (tx * tilePx - topLeftWorldX).roundToInt()
+                            val drawY = (ty * tilePx - topLeftWorldY).roundToInt()
+                            val bmp = tileCache["$zoom/$tx/$ty"]
+                            if (bmp != null) {
+                                drawImage(
+                                    image = bmp,
+                                    dstOffset = IntOffset(drawX, drawY),
+                                    dstSize = IntSize(tilePx.roundToInt() + 1, tilePx.roundToInt() + 1),
+                                    colorFilter = darkTileFilter
+                                )
+                            } else {
+                                drawLine(gridColor, Offset(drawX.toFloat(), 0f), Offset(drawX.toFloat(), size.height))
+                                drawLine(gridColor, Offset(0f, drawY.toFloat()), Offset(size.width, drawY.toFloat()))
+                            }
+                        }
+                    }
+
+                    // Punto GPS actual
+                    val curGpsLat = gpsLat
+                    val curGpsLon = gpsLon
+                    if (curGpsLat != null && curGpsLon != null) {
+                        val gx = (lonToWorldX(curGpsLon, zoom, tilePx) - topLeftWorldX).toFloat()
+                        val gy = (latToWorldY(curGpsLat, zoom, tilePx) - topLeftWorldY).toFloat()
+                        drawCircle(Color(0xFF3B82F6).copy(alpha = 0.25f), radius = 18.dp.toPx(), center = Offset(gx, gy))
+                        drawCircle(Color.White, radius = 7.dp.toPx(), center = Offset(gx, gy))
+                        drawCircle(Color(0xFF3B82F6), radius = 5.dp.toPx(), center = Offset(gx, gy))
+                    }
+
+                    // Marcador del punto seleccionado
+                    val px = (lonToWorldX(pinLon, zoom, tilePx) - topLeftWorldX).toFloat()
+                    val py = (latToWorldY(pinLat, zoom, tilePx) - topLeftWorldY).toFloat()
+                    drawCircle(Color(0xFFEF4444).copy(alpha = 0.28f), radius = 16.dp.toPx(), center = Offset(px, py))
+                    drawCircle(Color(0xFFEF4444), radius = 8.dp.toPx(), center = Offset(px, py))
+                    drawCircle(Color.White, radius = 3.dp.toPx(), center = Offset(px, py))
+                }
+
+                // Indicador discreto de interacción
+                Surface(
+                    color = NfcTheme.colors.surfaceCard.copy(alpha = 0.88f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = "Toca el mapa para mover el pin",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NfcTheme.colors.textMuted,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+
+                // Controles de zoom + mi ubicación
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = NfcTheme.colors.surfaceCard,
+                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                if (!permissionGranted) {
+                                    permLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_FINE_LOCATION,
+                                            Manifest.permission.ACCESS_COARSE_LOCATION
+                                        )
+                                    )
+                                } else {
+                                    val glat = gpsLat
+                                    val glon = gpsLon
+                                    if (glat != null && glon != null) {
+                                        centerLat = glat
+                                        centerLon = glon
+                                        pinLat = glat
+                                        pinLon = glon
+                                    }
+                                }
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.MyLocation, contentDescription = "Mi ubicación", tint = NfcTheme.colors.accent)
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = NfcTheme.colors.surfaceCard,
+                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost)
+                    ) {
+                        Column {
+                            IconButton(
+                                onClick = { zoom = (zoom + 1).coerceAtMost(18) },
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = "Acercar", tint = NfcTheme.colors.textPrimary)
+                            }
+                            HorizontalDivider(color = NfcTheme.colors.outlineGhost, modifier = Modifier.width(42.dp))
+                            IconButton(
+                                onClick = { zoom = (zoom - 1).coerceAtLeast(3) },
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Icon(Icons.Default.Remove, contentDescription = "Alejar", tint = NfcTheme.colors.textPrimary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun lonToWorldX(lon: Double, zoom: Int, tileSizePx: Float): Double =
+    ((lon + 180.0) / 360.0) * (1 shl zoom) * tileSizePx
+
+private fun latToWorldY(lat: Double, zoom: Int, tileSizePx: Float): Double {
+    val rad = Math.toRadians(lat.coerceIn(-85.0511, 85.0511))
+    val n = (1.0 - asinh(tan(rad)) / PI) / 2.0
+    return n * (1 shl zoom) * tileSizePx
+}
+
+private fun worldXToLon(worldX: Double, zoom: Int, tileSizePx: Float): Double =
+    (worldX / ((1 shl zoom) * tileSizePx)) * 360.0 - 180.0
+
+private fun worldYToLat(worldY: Double, zoom: Int, tileSizePx: Float): Double {
+    val n = PI - 2.0 * PI * (worldY / ((1 shl zoom) * tileSizePx))
+    return Math.toDegrees(atan(sinh(n)))
+}
+
+private fun fetchOsmTile(z: Int, x: Int, y: Int): ImageBitmap? {
+    return try {
+        val conn = (URL("https://tile.openstreetmap.org/$z/$x/$y.png").openConnection() as HttpURLConnection).apply {
+            setRequestProperty("User-Agent", "NFCBridgeTools/0.14 (Android)")
+            connectTimeout = 4000
+            readTimeout = 4000
+        }
+        if (conn.responseCode != 200) {
+            conn.disconnect()
+            return null
+        }
+        val bytes = conn.inputStream.use { it.readBytes() }
+        conn.disconnect()
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+    } catch (_: Exception) {
+        null
+    }
+}
+
+// =============================================================================
+// 2. Selector de Redes Wi-Fi
+// =============================================================================
+
+private data class ScannedWifiEntry(
+    val ssid: String,
+    val authMode: String,
+    val levelDbm: Int,
+    val isCurrent: Boolean = false
+)
+
+@SuppressLint("MissingPermission")
+@Composable
+private fun WifiPickerContent(
+    onSelect: (ssid: String, auth: String) -> Unit
+) {
+    val context = LocalContext.current
+    val wifiManager = remember {
+        context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    }
+    val requiredPerms = remember {
+        buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.NEARBY_WIFI_DEVICES)
+            }
+        }.toTypedArray()
+    }
+    fun checkPerms(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED)
+
+    var hasPerm by remember { mutableStateOf(checkPerms()) }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { hasPerm = checkPerms() }
+
+    var networks by remember { mutableStateOf<List<ScannedWifiEntry>>(emptyList()) }
+    var search by remember { mutableStateOf("") }
+    var scanning by remember { mutableStateOf(false) }
+
+    fun refreshWifi() {
+        if (!hasPerm || wifiManager == null) return
+        scanning = true
+        try {
+            @Suppress("DEPRECATION")
+            wifiManager.startScan()
+        } catch (_: Exception) {
+        }
+        val entries = LinkedHashMap<String, ScannedWifiEntry>()
+        try {
+            @Suppress("DEPRECATION")
+            val curSsid = wifiManager.connectionInfo?.ssid?.removeSurrounding("\"")
+                ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+            if (curSsid != null) {
+                entries[curSsid] = ScannedWifiEntry(curSsid, "WPA2", wifiManager.connectionInfo?.rssi ?: -50, isCurrent = true)
+            }
+            wifiManager.scanResults.orEmpty()
+                .sortedByDescending { it.level }
+                .forEach { res ->
+                    @Suppress("DEPRECATION")
+                    val ssid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        res.wifiSsid?.toString()?.removeSurrounding("\"").orEmpty()
+                    } else {
+                        res.SSID.orEmpty()
+                    }
+                    if (ssid.isNotBlank()) {
+                        val caps = res.capabilities.uppercase()
+                        val auth = when {
+                            caps.contains("SAE") || caps.contains("WPA3") -> "WPA3"
+                            caps.contains("WPA2") -> "WPA2"
+                            caps.contains("WPA") -> "WPA"
+                            else -> "OPEN"
+                        }
+                        if (!entries.containsKey(ssid) || entries[ssid]?.isCurrent == true) {
+                            entries[ssid] = ScannedWifiEntry(
+                                ssid = ssid,
+                                authMode = auth,
+                                levelDbm = res.level,
+                                isCurrent = entries[ssid]?.isCurrent == true
+                            )
+                        }
+                    }
+                }
+        } catch (_: Exception) {
+        }
+        networks = entries.values.toList()
+        scanning = false
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasPerm) permLauncher.launch(requiredPerms)
+    }
+
+    DisposableEffect(hasPerm) {
+        if (hasPerm) refreshWifi()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                refreshWifi()
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION),
+            ContextCompat.RECEIVER_EXPORTED
+        )
+        onDispose {
+            try {
+                context.unregisterReceiver(receiver)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    val filtered = remember(networks, search) {
+        val q = search.trim()
+        if (q.isEmpty()) networks else networks.filter { it.ssid.contains(q, ignoreCase = true) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (!hasPerm) {
+            PickerPermissionCard(
+                message = "Se necesita permiso de ubicación / dispositivos cercanos para listar redes Wi-Fi.",
+                buttonLabel = "Conceder permiso",
+                onRequest = { permLauncher.launch(requiredPerms) }
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                PickerSearchBar(search, { search = it }, "Filtrar por nombre SSID...")
+            }
+            IconButton(onClick = { refreshWifi() }) {
+                Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = NfcTheme.colors.accent)
+            }
+        }
+
+        if (filtered.isEmpty()) {
+            ToolsCard {
+                Text(
+                    text = if (scanning) "Buscando redes Wi-Fi..." else "No se detectaron redes Wi-Fi disponibles.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NfcTheme.colors.textMuted
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                item {
+                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                        filtered.forEachIndexed { idx, net ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelect(net.ssid, net.authMode) }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(Icons.Default.Wifi, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(net.ssid, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                                    Text(
+                                        text = buildString {
+                                            append(net.authMode)
+                                            append(" · ")
+                                            append("${net.levelDbm} dBm")
+                                            if (net.isCurrent) append(" · Conectada")
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NfcTheme.colors.textMuted
+                                    )
+                                }
+                            }
+                            if (idx < filtered.lastIndex) {
+                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// 3. Selector de Dispositivos Bluetooth
+// =============================================================================
+
+private data class BtDeviceEntry(
+    val address: String,
+    val name: String,
+    val bonded: Boolean
+)
+
+@SuppressLint("MissingPermission")
+@Composable
+private fun BluetoothPickerContent(
+    onSelect: (mac: String, name: String) -> Unit
+) {
+    val context = LocalContext.current
+    val adapter = remember {
+        (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+    }
+    val requiredPerms = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        } else {
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+    fun checkPerms(): Boolean = requiredPerms.all {
+        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+    }
+
+    var hasPerm by remember { mutableStateOf(checkPerms()) }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { hasPerm = checkPerms() }
+
+    val devices = remember { mutableStateMapOf<String, BtDeviceEntry>() }
+    var search by remember { mutableStateOf("") }
+    var isScanning by remember { mutableStateOf(false) }
+
+    fun loadBondedAndScan() {
+        if (!hasPerm || adapter == null) return
+        try {
+            adapter.bondedDevices.orEmpty().forEach { d ->
+                devices[d.address] = BtDeviceEntry(d.address, d.name.orEmpty(), bonded = true)
+            }
+            if (adapter.isEnabled) {
+                if (adapter.isDiscovering) adapter.cancelDiscovery()
+                isScanning = adapter.startDiscovery()
+            }
+        } catch (_: Exception) {
+            isScanning = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasPerm) permLauncher.launch(requiredPerms)
+    }
+
+    DisposableEffect(hasPerm) {
+        if (hasPerm) loadBondedAndScan()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    BluetoothDevice.ACTION_FOUND -> {
+                        @Suppress("DEPRECATION")
+                        val dev = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                        } else {
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                        }
+                        if (dev != null) {
+                            try {
+                                val existing = devices[dev.address]
+                                val name = dev.name.orEmpty().ifBlank { existing?.name.orEmpty() }
+                                devices[dev.address] = BtDeviceEntry(dev.address, name, existing?.bonded == true)
+                            } catch (_: SecurityException) {
+                            }
+                        }
+                    }
+                    BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
+                        isScanning = false
+                    }
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_FOUND)
+            addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            ContextCompat.RECEIVER_EXPORTED
+        )
+        onDispose {
+            try {
+                context.unregisterReceiver(receiver)
+                if (hasPerm && adapter?.isDiscovering == true) adapter.cancelDiscovery()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    val list = remember(devices.values.toList(), search) {
+        val all = devices.values.sortedWith(compareByDescending<BtDeviceEntry> { it.bonded }.thenBy { it.name.ifBlank { it.address } })
+        val q = search.trim()
+        if (q.isEmpty()) all else all.filter { it.name.contains(q, ignoreCase = true) || it.address.contains(q, ignoreCase = true) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (!hasPerm) {
+            PickerPermissionCard(
+                message = "Se necesitan permisos de Bluetooth para mostrar dispositivos emparejados y buscar periféricos.",
+                buttonLabel = "Conceder permiso",
+                onRequest = { permLauncher.launch(requiredPerms) }
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                PickerSearchBar(search, { search = it }, "Buscar dispositivo o MAC...")
+            }
+            if (isScanning) {
+                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = NfcTheme.colors.accent)
+            } else {
+                IconButton(onClick = { loadBondedAndScan() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Buscar", tint = NfcTheme.colors.accent)
+                }
+            }
+        }
+
+        if (list.isEmpty()) {
+            ToolsCard {
+                Text(
+                    text = if (isScanning) "Buscando dispositivos Bluetooth cercanos..." else "No se encontraron dispositivos Bluetooth.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NfcTheme.colors.textMuted
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                item {
+                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                        list.forEachIndexed { idx, dev ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelect(dev.address, dev.name) }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(Icons.Default.Bluetooth, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = dev.name.ifBlank { "Dispositivo Bluetooth" },
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = NfcTheme.colors.textPrimary
+                                    )
+                                    Text(
+                                        text = "${dev.address} · ${if (dev.bonded) "Emparejado" else "Detectado"}",
+                                        style = MonoSmall,
+                                        color = NfcTheme.colors.textMuted
+                                    )
+                                }
+                            }
+                            if (idx < list.lastIndex) {
+                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// 4. Selector de Aplicaciones Instaladas
+// =============================================================================
+
+private data class InstalledAppEntry(
+    val label: String,
+    val packageName: String,
+    val icon: ImageBitmap?
+)
+
+@Composable
+private fun AppPickerContent(
+    onSelect: (packageName: String) -> Unit
+) {
+    val context = LocalContext.current
+    var apps by remember { mutableStateOf<List<InstalledAppEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var search by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        val loaded = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val resolved = pm.queryIntentActivities(mainIntent, 0)
+            val seen = LinkedHashMap<String, InstalledAppEntry>()
+            resolved.forEach { ri ->
+                val pkg = ri.activityInfo?.packageName ?: return@forEach
+                if (!seen.containsKey(pkg)) {
+                    val label = ri.loadLabel(pm)?.toString().orEmpty().ifBlank { pkg }
+                    val bmp = drawableToImageBitmap(ri.loadIcon(pm))
+                    seen[pkg] = InstalledAppEntry(label, pkg, bmp)
+                }
+            }
+            seen.values.sortedBy { it.label.lowercase() }
+        }
+        apps = loaded
+        loading = false
+    }
+
+    val filtered = remember(apps, search) {
+        val q = search.trim()
+        if (q.isEmpty()) apps
+        else apps.filter { it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        PickerSearchBar(search, { search = it }, "Buscar aplicación o package...")
+
+        if (loading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = NfcTheme.colors.accent)
+            }
+        } else if (filtered.isEmpty()) {
+            ToolsCard {
+                Text("No hay aplicaciones que coincidan.", color = NfcTheme.colors.textMuted)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                item {
+                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                        filtered.forEachIndexed { idx, app ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelect(app.packageName) }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                if (app.icon != null) {
+                                    Image(
+                                        bitmap = app.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                    )
+                                } else {
+                                    Icon(Icons.Default.Apps, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(30.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(app.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                                    Text(app.packageName, style = MonoSmall, color = NfcTheme.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            if (idx < filtered.lastIndex) {
+                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun drawableToImageBitmap(drawable: android.graphics.drawable.Drawable?): ImageBitmap? {
+    if (drawable == null) return null
+    return try {
+        val size = 72
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = AndroidCanvas(bmp)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(canvas)
+        bmp.asImageBitmap()
+    } catch (_: Exception) {
+        null
+    }
+}
+
+// =============================================================================
+// 5. Selector de Números de Contacto (Teléfono y SMS)
+// =============================================================================
+
+private data class ContactPhoneEntry(
+    val id: String,
+    val name: String,
+    val number: String,
+    val label: String
+)
+
+@Composable
+private fun PhoneContactPickerContent(
+    onSelect: (phone: String) -> Unit
+) {
+    val context = LocalContext.current
+    var hasPerm by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> hasPerm = granted }
+
+    var itemsList by remember { mutableStateOf<List<ContactPhoneEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        if (!hasPerm) permLauncher.launch(Manifest.permission.READ_CONTACTS)
+    }
+
+    LaunchedEffect(hasPerm) {
+        if (!hasPerm) return@LaunchedEffect
+        loading = true
+        itemsList = withContext(Dispatchers.IO) {
+            val res = mutableListOf<ContactPhoneEntry>()
+            val projection = arrayOf(
+                ContactsContract.CommonDataKinds.Phone._ID,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY,
+                ContactsContract.CommonDataKinds.Phone.NUMBER,
+                ContactsContract.CommonDataKinds.Phone.TYPE,
+                ContactsContract.CommonDataKinds.Phone.LABEL
+            )
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                projection,
+                null,
+                null,
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY} ASC"
+            )?.use { c ->
+                val idIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone._ID)
+                val nameIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY)
+                val numIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                val typeIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.TYPE)
+                val lblIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.LABEL)
+                while (c.moveToNext()) {
+                    val number = if (numIdx >= 0) c.getString(numIdx).orEmpty().trim() else ""
+                    if (number.isEmpty()) continue
+                    val id = if (idIdx >= 0) c.getString(idIdx).orEmpty() else "${res.size}"
+                    val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty().ifBlank { number } else number
+                    val typeInt = if (typeIdx >= 0) c.getInt(typeIdx) else ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
+                    val customLbl = if (lblIdx >= 0) c.getString(lblIdx) else null
+                    val typeLabel = ContactsContract.CommonDataKinds.Phone.getTypeLabel(context.resources, typeInt, customLbl).toString()
+                    res += ContactPhoneEntry(id = "${id}_$number", name = name, number = number, label = typeLabel)
+                }
+            }
+            res
+        }
+        loading = false
+    }
+
+    val filtered = remember(itemsList, search) {
+        val q = search.trim()
+        if (q.isEmpty()) itemsList
+        else itemsList.filter { it.name.contains(q, ignoreCase = true) || it.number.contains(q, ignoreCase = true) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (!hasPerm) {
+            PickerPermissionCard(
+                message = "Permite el acceso a tus contactos para elegir un número directamente desde aquí.",
+                buttonLabel = "Permitir contactos",
+                onRequest = { permLauncher.launch(Manifest.permission.READ_CONTACTS) }
+            )
+            return@Column
+        }
+
+        PickerSearchBar(search, { search = it }, "Buscar contacto o número...")
+
+        if (loading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = NfcTheme.colors.accent)
+            }
+        } else if (filtered.isEmpty()) {
+            ToolsCard {
+                Text("No se encontraron números de teléfono.", color = NfcTheme.colors.textMuted)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                item {
+                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                        filtered.forEachIndexed { idx, entry ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelect(entry.number) }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .background(NfcTheme.colors.accentSoft, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Phone, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(18.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(entry.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                                    Text("${entry.number} · ${entry.label}", style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                                }
+                            }
+                            if (idx < filtered.lastIndex) {
+                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// 6. Selector de Contactos Completos (vCard auto-rellenado)
+// =============================================================================
+
+private data class VcardContactSummary(
+    val contactId: Long,
+    val displayName: String,
+    val subtitle: String
+)
+
+@Composable
+private fun VcardContactPickerContent(
+    onSelect: (Map<String, String>) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var hasPerm by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> hasPerm = granted }
+
+    var contacts by remember { mutableStateOf<List<VcardContactSummary>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        if (!hasPerm) permLauncher.launch(Manifest.permission.READ_CONTACTS)
+    }
+
+    LaunchedEffect(hasPerm) {
+        if (!hasPerm) return@LaunchedEffect
+        loading = true
+        contacts = withContext(Dispatchers.IO) {
+            val phoneMap = HashMap<Long, String>()
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                null,
+                null,
+                null
+            )?.use { c ->
+                val cidIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
+                val numIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                while (c.moveToNext()) {
+                    if (cidIdx >= 0 && numIdx >= 0) {
+                        val cid = c.getLong(cidIdx)
+                        val num = c.getString(numIdx).orEmpty().trim()
+                        if (num.isNotEmpty() && !phoneMap.containsKey(cid)) phoneMap[cid] = num
+                    }
+                }
+            }
+
+            val emailMap = HashMap<Long, String>()
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Email.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Email.CONTACT_ID, ContactsContract.CommonDataKinds.Email.ADDRESS),
+                null,
+                null,
+                null
+            )?.use { c ->
+                val cidIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Email.CONTACT_ID)
+                val addrIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Email.ADDRESS)
+                while (c.moveToNext()) {
+                    if (cidIdx >= 0 && addrIdx >= 0) {
+                        val cid = c.getLong(cidIdx)
+                        val mail = c.getString(addrIdx).orEmpty().trim()
+                        if (mail.isNotEmpty() && !emailMap.containsKey(cid)) emailMap[cid] = mail
+                    }
+                }
+            }
+
+            val list = mutableListOf<VcardContactSummary>()
+            context.contentResolver.query(
+                ContactsContract.Contacts.CONTENT_URI,
+                arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
+                null,
+                null,
+                "${ContactsContract.Contacts.DISPLAY_NAME_PRIMARY} ASC"
+            )?.use { c ->
+                val idIdx = c.getColumnIndex(ContactsContract.Contacts._ID)
+                val nameIdx = c.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)
+                while (c.moveToNext()) {
+                    val id = if (idIdx >= 0) c.getLong(idIdx) else continue
+                    val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty().trim() else ""
+                    if (name.isEmpty()) continue
+                    val sub = listOfNotNull(phoneMap[id], emailMap[id]).joinToString(" · ").ifBlank { "Sin datos adicionales" }
+                    list += VcardContactSummary(id, name, sub)
+                }
+            }
+            list
+        }
+        loading = false
+    }
+
+    val filtered = remember(contacts, search) {
+        val q = search.trim()
+        if (q.isEmpty()) contacts
+        else contacts.filter { it.displayName.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (!hasPerm) {
+            PickerPermissionCard(
+                message = "Permite el acceso a tus contactos para autorrellenar la tarjeta vCard.",
+                buttonLabel = "Permitir contactos",
+                onRequest = { permLauncher.launch(Manifest.permission.READ_CONTACTS) }
+            )
+            return@Column
+        }
+
+        PickerSearchBar(search, { search = it }, "Buscar contacto...")
+
+        if (loading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = NfcTheme.colors.accent)
+            }
+        } else if (filtered.isEmpty()) {
+            ToolsCard {
+                Text("No se encontraron contactos.", color = NfcTheme.colors.textMuted)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                item {
+                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                        filtered.forEachIndexed { idx, person ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        scope.launch {
+                                            val fields = loadVcardFieldsForContact(context, person.contactId, person.displayName)
+                                            onSelect(fields)
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .background(NfcTheme.colors.accentSoft, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Person, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(18.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(person.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                                    Text(person.subtitle, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            if (idx < filtered.lastIndex) {
+                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private suspend fun loadVcardFieldsForContact(
+    context: Context,
+    contactId: Long,
+    fallbackName: String
+): Map<String, String> = withContext(Dispatchers.IO) {
+    var fullName = fallbackName
+    var org = ""
+    var phone = ""
+    var email = ""
+    var address = ""
+    var website = ""
+
+    context.contentResolver.query(
+        ContactsContract.Data.CONTENT_URI,
+        null,
+        "${ContactsContract.Data.CONTACT_ID} = ?",
+        arrayOf(contactId.toString()),
+        null
+    )?.use { c ->
+        val mimeIdx = c.getColumnIndex(ContactsContract.Data.MIMETYPE)
+        while (c.moveToNext()) {
+            val mime = if (mimeIdx >= 0) c.getString(mimeIdx) else continue
+            when (mime) {
+                ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE -> {
+                    val given = c.getColumnIndex(ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME)
+                        .takeIf { it >= 0 }?.let { c.getString(it) }.orEmpty().trim()
+                    val family = c.getColumnIndex(ContactsContract.CommonDataKinds.StructuredName.FAMILY_NAME)
+                        .takeIf { it >= 0 }?.let { c.getString(it) }.orEmpty().trim()
+                    val combined = "$given $family".trim()
+                    if (combined.isNotEmpty()) fullName = combined
+                }
+                ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE -> {
+                    if (org.isEmpty()) {
+                        org = c.getColumnIndex(ContactsContract.CommonDataKinds.Organization.COMPANY)
+                            .takeIf { it >= 0 }?.let { c.getString(it) }.orEmpty().trim()
+                    }
+                }
+                ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE -> {
+                    if (phone.isEmpty()) {
+                        phone = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                            .takeIf { it >= 0 }?.let { c.getString(it) }.orEmpty().trim()
+                    }
+                }
+                ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE -> {
+                    if (email.isEmpty()) {
+                        email = c.getColumnIndex(ContactsContract.CommonDataKinds.Email.ADDRESS)
+                            .takeIf { it >= 0 }?.let { c.getString(it) }.orEmpty().trim()
+                    }
+                }
+                ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE -> {
+                    if (address.isEmpty()) {
+                        address = c.getColumnIndex(ContactsContract.CommonDataKinds.StructuredPostal.FORMATTED_ADDRESS)
+                            .takeIf { it >= 0 }?.let { c.getString(it) }.orEmpty().trim()
+                    }
+                }
+                ContactsContract.CommonDataKinds.Website.CONTENT_ITEM_TYPE -> {
+                    if (website.isEmpty()) {
+                        website = c.getColumnIndex(ContactsContract.CommonDataKinds.Website.URL)
+                            .takeIf { it >= 0 }?.let { c.getString(it) }.orEmpty().trim()
+                    }
+                }
+            }
+        }
+    }
+
+    mapOf(
+        "name" to fullName,
+        "org" to org,
+        "phone" to phone,
+        "email" to email,
+        "address" to address,
+        "website" to website
+    )
+}
+
+// =============================================================================
+// 7. Selector de Archivos (Explorador integrado + Archivos nativo del sistema)
+// =============================================================================
+
+private data class LocalFileEntry(
+    val name: String,
+    val pathOrUri: String,
+    val detail: String
+)
+
+private enum class FileFilterTab(val label: String) {
+    DOWNLOADS("Descargas"),
+    RECENT("Recientes")
+}
+
+@Composable
+private fun FilePickerContent(
+    onSelect: (uriOrPath: String) -> Unit
+) {
+    val context = LocalContext.current
+    val requiredPerms = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            arrayOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_AUDIO
+            )
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
+    fun checkPerms(): Boolean = requiredPerms.any {
+        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+    }
+
+    var hasPerm by remember { mutableStateOf(checkPerms()) }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { hasPerm = checkPerms() }
+
+    val openNativeDocLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val resolved = resolveSelectedDocumentPath(context, uri)
+            onSelect(resolved)
+        }
+    }
+
+    var selectedTab by remember { mutableStateOf(FileFilterTab.DOWNLOADS) }
+    var files by remember { mutableStateOf<List<LocalFileEntry>>(emptyList()) }
+    var search by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        if (!hasPerm) permLauncher.launch(requiredPerms)
+    }
+
+    LaunchedEffect(hasPerm, selectedTab) {
+        files = withContext(Dispatchers.IO) {
+            val out = LinkedHashMap<String, LocalFileEntry>()
+            // 1. Descargas públicas / MediaStore Downloads
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                try {
+                    context.contentResolver.query(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        arrayOf(
+                            MediaStore.Downloads._ID,
+                            MediaStore.Downloads.DISPLAY_NAME,
+                            MediaStore.Downloads.SIZE,
+                            MediaStore.Downloads.DATA
+                        ),
+                        null,
+                        null,
+                        "${MediaStore.Downloads.DATE_MODIFIED} DESC"
+                    )?.use { c ->
+                        val idIdx = c.getColumnIndex(MediaStore.Downloads._ID)
+                        val nameIdx = c.getColumnIndex(MediaStore.Downloads.DISPLAY_NAME)
+                        val sizeIdx = c.getColumnIndex(MediaStore.Downloads.SIZE)
+                        val dataIdx = c.getColumnIndex(MediaStore.Downloads.DATA)
+                        while (c.moveToNext() && out.size < 80) {
+                            val id = if (idIdx >= 0) c.getLong(idIdx) else continue
+                            val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty() else "archivo"
+                            val size = if (sizeIdx >= 0) c.getLong(sizeIdx) else 0L
+                            val rawPath = if (dataIdx >= 0) c.getString(dataIdx) else null
+                            val uriStr = if (!rawPath.isNullOrBlank()) "file://$rawPath"
+                            else ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id).toString()
+                            out[uriStr] = LocalFileEntry(name, uriStr, formatFileSize(size))
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+
+            if (selectedTab == FileFilterTab.RECENT && hasPerm) {
+                try {
+                    context.contentResolver.query(
+                        MediaStore.Files.getContentUri("external"),
+                        arrayOf(
+                            MediaStore.Files.FileColumns._ID,
+                            MediaStore.Files.FileColumns.DISPLAY_NAME,
+                            MediaStore.Files.FileColumns.SIZE,
+                            MediaStore.Files.FileColumns.DATA
+                        ),
+                        null,
+                        null,
+                        "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC"
+                    )?.use { c ->
+                        val idIdx = c.getColumnIndex(MediaStore.Files.FileColumns._ID)
+                        val nameIdx = c.getColumnIndex(MediaStore.Files.FileColumns.DISPLAY_NAME)
+                        val sizeIdx = c.getColumnIndex(MediaStore.Files.FileColumns.SIZE)
+                        val dataIdx = c.getColumnIndex(MediaStore.Files.FileColumns.DATA)
+                        while (c.moveToNext() && out.size < 100) {
+                            val id = if (idIdx >= 0) c.getLong(idIdx) else continue
+                            val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty() else continue
+                            val size = if (sizeIdx >= 0) c.getLong(sizeIdx) else 0L
+                            val rawPath = if (dataIdx >= 0) c.getString(dataIdx) else null
+                            val uriStr = if (!rawPath.isNullOrBlank()) "file://$rawPath"
+                            else ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id).toString()
+                            out.putIfAbsent(uriStr, LocalFileEntry(name, uriStr, formatFileSize(size)))
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+
+            // 2. Fallback directorio público Descargas / Documentos
+            listOf(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+            ).forEach { dir ->
+                try {
+                    dir?.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() }?.take(40)?.forEach { f ->
+                        val path = "file://${f.absolutePath}"
+                        out.putIfAbsent(path, LocalFileEntry(f.name, path, formatFileSize(f.length())))
+                    }
+                } catch (_: Exception) {
+                }
+            }
+
+            out.values.toList()
+        }
+    }
+
+    val filtered = remember(files, search) {
+        val q = search.trim()
+        if (q.isEmpty()) files else files.filter { it.name.contains(q, ignoreCase = true) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // Acceso directo al selector nativo de Archivos del sistema
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = NfcTheme.colors.surfaceCard,
+            contentColor = NfcTheme.colors.textPrimary,
+            border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.7f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { openNativeDocLauncher.launch(arrayOf("*/*")) }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = NfcTheme.colors.accent)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Abrir app nativa de Archivos",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                    Text(
+                        text = "Selecciona cualquier PDF, imagen, documento o archivo",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NfcTheme.colors.textMuted
+                    )
+                }
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FileFilterTab.entries.forEach { tab ->
+                val selected = selectedTab == tab
+                FilterChip(
+                    selected = selected,
+                    onClick = { selectedTab = tab },
+                    label = { Text(tab.label) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = NfcTheme.colors.accentSoft,
+                        selectedLabelColor = NfcTheme.colors.accent
+                    )
+                )
+            }
+            if (!hasPerm) {
+                OutlinedButton(
+                    onClick = { permLauncher.launch(requiredPerms) },
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text("Permitir acceso")
+                }
+            }
+        }
+
+        PickerSearchBar(search, { search = it }, "Filtrar archivos...")
+
+        if (filtered.isEmpty()) {
+            ToolsCard {
+                Text(
+                    text = "No se listaron archivos locales aquí. Usa \"Abrir app nativa de Archivos\" arriba para elegir cualquier documento.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NfcTheme.colors.textMuted
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                item {
+                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                        filtered.forEachIndexed { idx, file ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelect(file.pathOrUri) }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(Icons.Default.Description, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(file.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(file.detail, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                                }
+                            }
+                            if (idx < filtered.lastIndex) {
+                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun resolveSelectedDocumentPath(context: Context, uri: Uri): String {
+    if (uri.scheme == "file") return uri.toString()
+    try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) {
+                    val name = c.getString(idx).orEmpty()
+                    if (name.isNotBlank()) {
+                        val downloadCandidate = File(
+                            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                            name
+                        )
+                        if (downloadCandidate.exists()) return "file://${downloadCandidate.absolutePath}"
+                    }
+                }
+            }
+        }
+    } catch (_: Exception) {
+    }
+    return uri.toString()
+}
+
+private fun formatFileSize(bytes: Long): String = when {
+    bytes <= 0L -> "Archivo"
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> "${bytes / 1024L} KB"
+    else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+}
