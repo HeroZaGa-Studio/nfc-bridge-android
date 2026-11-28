@@ -58,6 +58,14 @@ data class TagTaskRule(
     val createdAtMs: Long = System.currentTimeMillis()
 )
 
+@Serializable
+data class SavedTaskProfile(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val rules: List<TagTaskRule>,
+    val updatedAtMs: Long = System.currentTimeMillis()
+)
+
 data class TaskExecutionLog(
     val timestampMs: Long,
     val ruleName: String,
@@ -84,6 +92,7 @@ class TasksEngine(
     )
 
     private val lock = Any()
+    private val profilesFile = File(rulesFile.parentFile ?: File("."), "tools_task_profiles.json")
     private val json = Json {
         prettyPrint = true
         ignoreUnknownKeys = true
@@ -95,6 +104,9 @@ class TasksEngine(
 
     private val _rules = MutableStateFlow<List<TagTaskRule>>(loadRules())
     val rules: StateFlow<List<TagTaskRule>> = _rules.asStateFlow()
+
+    private val _profiles = MutableStateFlow<List<SavedTaskProfile>>(loadProfiles())
+    val profiles: StateFlow<List<SavedTaskProfile>> = _profiles.asStateFlow()
 
     private val _logs = MutableStateFlow<List<TaskExecutionLog>>(emptyList())
     val logs: StateFlow<List<TaskExecutionLog>> = _logs.asStateFlow()
@@ -151,6 +163,37 @@ class TasksEngine(
     }
 
     fun exportRulesJson(): String = json.encodeToString(_rules.value)
+
+    fun saveProfile(name: String, defaultName: String = "Task Profile"): SavedTaskProfile {
+        synchronized(lock) {
+            val saved = SavedTaskProfile(
+                name = name.trim().ifBlank { defaultName },
+                rules = _rules.value.toList(),
+                updatedAtMs = System.currentTimeMillis()
+            )
+            val updated = listOf(saved) + _profiles.value
+            _profiles.value = updated
+            saveProfiles(updated)
+            return saved
+        }
+    }
+
+    fun loadProfile(profileId: String): Boolean {
+        synchronized(lock) {
+            val profile = _profiles.value.firstOrNull { it.id == profileId } ?: return false
+            _rules.value = profile.rules
+            saveRules(profile.rules)
+            return true
+        }
+    }
+
+    fun deleteProfile(profileId: String) {
+        synchronized(lock) {
+            val updated = _profiles.value.filterNot { it.id == profileId }
+            _profiles.value = updated
+            saveProfiles(updated)
+        }
+    }
 
     fun importRulesJson(raw: String): Int {
         val imported = json.decodeFromString<List<TagTaskRule>>(raw)
@@ -314,6 +357,21 @@ class TasksEngine(
     private fun saveRules(list: List<TagTaskRule>) {
         try {
             rulesFile.writeText(json.encodeToString(list))
+        } catch (_: Exception) {}
+    }
+
+    private fun loadProfiles(): List<SavedTaskProfile> {
+        if (!profilesFile.exists()) return emptyList()
+        return try {
+            json.decodeFromString<List<SavedTaskProfile>>(profilesFile.readText())
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveProfiles(list: List<SavedTaskProfile>) {
+        try {
+            profilesFile.writeText(json.encodeToString(list))
         } catch (_: Exception) {}
     }
 

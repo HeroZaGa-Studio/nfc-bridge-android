@@ -6,9 +6,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -21,17 +24,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -41,10 +52,12 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Contactless
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
@@ -65,16 +78,21 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -97,7 +115,9 @@ import androidx.compose.ui.unit.dp
 import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ToolsOperationMode
+import com.nfcbridge.tools.hce.NfcBridgeHceRepository
 import com.nfcbridge.tools.ndef.NdefCodec
+import com.nfcbridge.tools.tasks.SavedTaskProfile
 import com.nfcbridge.tools.tasks.TagTaskRule
 import com.nfcbridge.tools.tasks.TaskActionType
 import com.nfcbridge.tools.tasks.TaskTriggerType
@@ -121,6 +141,7 @@ private enum class TasksSubView {
     MORE_OPTIONS
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsTasksScreen(
     controller: ToolsController,
@@ -131,9 +152,13 @@ fun ToolsTasksScreen(
     val engine = controller.tasksEngine
     val masterEnabled by engine.tasksMasterEnabled.collectAsState()
     val rules by engine.rules.collectAsState()
+    val profiles by engine.profiles.collectAsState()
     val logs by engine.logs.collectAsState()
     val lastScan by controller.lastScan.collectAsState()
     val verifyAfterWrite by controller.verifyAfterWrite.collectAsState()
+    val hceEnabled by NfcBridgeHceRepository.isEnabled.collectAsState()
+    val hceBytes by NfcBridgeHceRepository.ndefBytes.collectAsState()
+    val hceServed by NfcBridgeHceRepository.serveCount.collectAsState()
 
     val taskBytes = remember(rules) {
         if (rules.none { it.enabled }) 0
@@ -144,6 +169,8 @@ fun ToolsTasksScreen(
 
     var subView by remember { mutableStateOf(TasksSubView.MAIN) }
     var showClearTasksDialog by remember { mutableStateOf(false) }
+    var showSaveProfileDialog by remember { mutableStateOf(false) }
+    var showProfilesDialog by remember { mutableStateOf(false) }
 
     val addTaskTitle = stringResource(ToolsR.string.tools_tasks_add_title)
     val moreOptionsTitle = stringResource(R.string.tools_write_more_options)
@@ -229,11 +256,31 @@ fun ToolsTasksScreen(
                 TasksMoreOptionsView(
                     masterEnabled = masterEnabled,
                     onToggleMaster = { engine.setMasterEnabled(it) },
+                    profilesCount = profiles.size,
                     onClearList = { showClearTasksDialog = true },
+                    onSaveProfile = {
+                        if (rules.isEmpty()) {
+                            Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_empty_save_profile), Toast.LENGTH_SHORT).show()
+                        } else {
+                            showSaveProfileDialog = true
+                        }
+                    },
+                    onManageProfiles = { showProfilesDialog = true },
                     onExportProfiles = { exportTasksLauncher.launch("nfc_bridge_tasks.json") },
                     onImportProfiles = { importTasksLauncher.launch(arrayOf("application/json", "*/*")) },
                     onImportFromTag = {
                         Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_import_tag_soon), Toast.LENGTH_SHORT).show()
+                    },
+                    onEmulateHce = {
+                        val specs = controller.buildTaskTriggerNdefSpecs()
+                        if (specs.isEmpty()) {
+                            Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_enable_one), Toast.LENGTH_SHORT).show()
+                        } else {
+                            val bytes = NdefCodec.encodeMessageBytes(specs)
+                            val summary = rules.filter { it.enabled }.joinToString(", ") { it.name }
+                            NfcBridgeHceRepository.startEmulation(bytes, summary)
+                            subView = TasksSubView.MAIN
+                        }
                     },
                     logsCount = logs.size,
                     onClearLogs = {
@@ -245,6 +292,29 @@ fun ToolsTasksScreen(
             TasksSubView.MAIN -> {
                 val recentLogs = remember(logs) { logs.take(10) }
                 Column(modifier = Modifier.fillMaxSize()) {
+                    AnimatedVisibility(
+                        visible = hceEnabled,
+                        enter = fadeIn(tween(220)) + expandVertically(tween(240)),
+                        exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            ToolsCard(borderColor = NfcTheme.colors.accent.copy(alpha = 0.5f)) {
+                                Text(
+                                    text = stringResource(R.string.tools_write_hce_active, hceBytes.size, hceServed),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = NfcTheme.colors.textPrimary
+                                )
+                                OutlinedButton(
+                                    onClick = { NfcBridgeHceRepository.stopEmulation() },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(text = stringResource(R.string.tools_write_hce_stop))
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+                    }
+
                     LazyColumn(
                         modifier = Modifier
                             .weight(1f)
@@ -565,6 +635,184 @@ fun ToolsTasksScreen(
             }
         )
     }
+
+    if (showSaveProfileDialog) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        var profileName by remember { mutableStateOf("") }
+        val defaultProfileName = stringResource(ToolsR.string.tools_tasks_profile_default_name)
+        ModalBottomSheet(
+            onDismissRequest = { showSaveProfileDialog = false },
+            sheetState = sheetState,
+            containerColor = NfcTheme.colors.surfaceCard,
+            contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) },
+            modifier = Modifier.statusBarsPadding()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BookmarkAdd,
+                            contentDescription = null,
+                            tint = NfcTheme.colors.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = stringResource(ToolsR.string.tools_write_save_profile_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                }
+
+                OutlinedTextField(
+                    value = profileName,
+                    onValueChange = { profileName = it },
+                    label = { Text(stringResource(ToolsR.string.tools_write_profile_name_label)) },
+                    singleLine = true,
+                    shape = NfcTheme.inputShape,
+                    colors = NfcTheme.outlinedTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { showSaveProfileDialog = false },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(stringResource(ToolsR.string.tools_action_cancel))
+                    }
+                    Button(
+                        onClick = {
+                            engine.saveProfile(profileName, defaultProfileName)
+                            showSaveProfileDialog = false
+                            Toast.makeText(context, context.getString(ToolsR.string.tools_write_profile_saved), Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NfcTheme.colors.accent,
+                            contentColor = NfcTheme.colors.onAccent
+                        )
+                    ) {
+                        Text(stringResource(ToolsR.string.tools_action_save), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+
+    if (showProfilesDialog) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showProfilesDialog = false },
+            sheetState = sheetState,
+            containerColor = NfcTheme.colors.surfaceCard,
+            modifier = Modifier.statusBarsPadding()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FolderOpen,
+                            contentDescription = null,
+                            tint = NfcTheme.colors.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = stringResource(ToolsR.string.tools_write_saved_profiles_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = NfcTheme.colors.textPrimary
+                    )
+                }
+
+                if (profiles.isEmpty()) {
+                    Text(
+                        text = stringResource(ToolsR.string.tools_write_no_saved_profiles),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NfcTheme.colors.textMuted,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    profiles.forEach { prof: SavedTaskProfile ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = NfcTheme.colors.surfaceElevated,
+                            border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    engine.loadProfile(prof.id)
+                                    showProfilesDialog = false
+                                    subView = TasksSubView.MAIN
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(prof.name, fontWeight = FontWeight.SemiBold, color = NfcTheme.colors.textPrimary)
+                                    Text(
+                                        stringResource(ToolsR.string.tools_tasks_profile_rule_count, prof.rules.size),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NfcTheme.colors.textMuted
+                                    )
+                                }
+                                IconButton(onClick = { engine.deleteProfile(prof.id) }) {
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted)
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
 }
 
 @Composable
@@ -698,10 +946,14 @@ private fun TasksAddCategoryView(
 private fun TasksMoreOptionsView(
     masterEnabled: Boolean,
     onToggleMaster: (Boolean) -> Unit,
+    profilesCount: Int,
     onClearList: () -> Unit,
+    onSaveProfile: () -> Unit,
+    onManageProfiles: () -> Unit,
     onExportProfiles: () -> Unit,
     onImportProfiles: () -> Unit,
     onImportFromTag: () -> Unit,
+    onEmulateHce: () -> Unit,
     logsCount: Int,
     onClearLogs: () -> Unit
 ) {
@@ -751,6 +1003,24 @@ private fun TasksMoreOptionsView(
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 TaskGroupedRow(
+                    Icons.Default.BookmarkAdd,
+                    stringResource(ToolsR.string.tools_write_opt_save_profile),
+                    stringResource(ToolsR.string.tools_tasks_more_save_profile_sub),
+                    onClick = onSaveProfile
+                )
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(
+                    Icons.Default.FolderOpen,
+                    stringResource(ToolsR.string.tools_write_opt_manage_profiles),
+                    if (profilesCount > 0) {
+                        stringResource(ToolsR.string.tools_write_opt_manage_profiles_sub, profilesCount)
+                    } else {
+                        stringResource(ToolsR.string.tools_write_no_saved_profiles)
+                    },
+                    onClick = onManageProfiles
+                )
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                TaskGroupedRow(
                     Icons.Default.History,
                     stringResource(ToolsR.string.tools_tasks_more_clear_hist),
                     if (logsCount > 0) {
@@ -787,6 +1057,20 @@ private fun TasksMoreOptionsView(
                     stringResource(ToolsR.string.tools_tasks_more_import_tag),
                     stringResource(ToolsR.string.tools_tasks_more_import_tag_sub),
                     onClick = onImportFromTag
+                )
+            }
+        }
+
+        item {
+            TasksSectionLabel(stringResource(ToolsR.string.tools_write_section_emulation))
+        }
+        item {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                TaskGroupedRow(
+                    Icons.Default.Contactless,
+                    stringResource(ToolsR.string.tools_write_opt_emulate_hce),
+                    stringResource(ToolsR.string.tools_tasks_more_emulate_hce_sub),
+                    onClick = onEmulateHce
                 )
             }
         }

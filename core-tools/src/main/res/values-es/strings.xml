@@ -490,6 +490,11 @@
     <string name="tools_tasks_more_import_sub">Importa tareas desde un archivo JSON</string>
     <string name="tools_tasks_more_import_tag">Importar tareas desde una etiqueta</string>
     <string name="tools_tasks_more_import_tag_sub">Añadir tareas desde una etiqueta existente</string>
+    <string name="tools_tasks_more_save_profile_sub">Guarda la secuencia de tareas actual para reutilizarla</string>
+    <string name="tools_tasks_empty_save_profile">Agrega al menos una tarea antes de guardar el perfil</string>
+    <string name="tools_tasks_profile_rule_count">%1$d tarea(s)</string>
+    <string name="tools_tasks_profile_default_name">Perfil de tareas</string>
+    <string name="tools_tasks_more_emulate_hce_sub">Comparte las tareas activas emulando una etiqueta</string>
     <string name="tools_tasks_act_url">Abrir URL</string>
     <string name="tools_tasks_act_app">Abrir aplicación (package)</string>
     <string name="tools_tasks_act_notif">Mostrar notificación</string>

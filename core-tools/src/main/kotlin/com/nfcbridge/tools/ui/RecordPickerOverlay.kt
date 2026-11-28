@@ -349,10 +349,17 @@ fun RecordPickerOverlayDialog(
     val hostView = LocalView.current
     val parentComposition = rememberCompositionContext()
     val density = LocalDensity.current
-    val (hostStatusTopDp, hostNavBottomDp) = remember(hostContext) {
-        val activity = generateSequence(hostContext) { (it as? ContextWrapper)?.baseContext }
+    val activityContext = remember(hostView, hostContext) {
+        generateSequence(hostView.context) { (it as? ContextWrapper)?.baseContext }
             .filterIsInstance<Activity>()
             .firstOrNull()
+            ?: generateSequence(hostContext) { (it as? ContextWrapper)?.baseContext }
+                .filterIsInstance<Activity>()
+                .firstOrNull()
+            ?: hostView.context
+    }
+    val (hostStatusTopDp, hostNavBottomDp) = remember(activityContext) {
+        val activity = activityContext as? Activity
         val decor = activity?.window?.decorView
         val insets = decor?.let { ViewCompat.getRootWindowInsets(it) }
         val topPx = maxOf(
@@ -540,14 +547,23 @@ fun RecordPickerOverlayDialog(
     val currentAnimateClose by rememberUpdatedState { animateClose() }
     val currentIsLight by rememberUpdatedState(isLight)
 
-    val dialogHolder = remember(hostView) {
-        val themedCtx = ContextThemeWrapper(hostContext, R.style.NfcEdgeToEdgeDialogTheme)
-        val dialog = ComponentDialog(themedCtx)
+    val dialogHolder = remember(hostView, activityContext) {
+        val dialog = ComponentDialog(activityContext, R.style.NfcEdgeToEdgeDialogTheme)
         val win = dialog.window
         if (win != null) {
-            win.requestFeature(Window.FEATURE_NO_TITLE)
-            win.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            win.setBackgroundDrawableResource(android.R.color.transparent)
             WindowCompat.setDecorFitsSystemWindows(win, false)
+        }
+        val composeView = ComposeView(activityContext).apply {
+            setTag(androidx.compose.ui.R.id.compose_view_saveable_id_tag, "PickerDialog")
+            clipChildren = false
+            setParentCompositionContext(parentComposition)
+        }
+        dialog.setContentView(composeView)
+        composeView.setViewTreeLifecycleOwner(hostView.findViewTreeLifecycleOwner())
+        composeView.setViewTreeViewModelStoreOwner(hostView.findViewTreeViewModelStoreOwner())
+        composeView.setViewTreeSavedStateRegistryOwner(hostView.findViewTreeSavedStateRegistryOwner())
+        if (win != null) {
             win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             win.setSoftInputMode(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -567,14 +583,6 @@ fun RecordPickerOverlayDialog(
             win.navigationBarColor = android.graphics.Color.TRANSPARENT
             win.setDimAmount(0f)
         }
-        val composeView = ComposeView(themedCtx).apply {
-            clipChildren = false
-            setViewTreeLifecycleOwner(hostView.findViewTreeLifecycleOwner())
-            setViewTreeViewModelStoreOwner(hostView.findViewTreeViewModelStoreOwner())
-            setViewTreeSavedStateRegistryOwner(hostView.findViewTreeSavedStateRegistryOwner())
-            setParentCompositionContext(parentComposition)
-        }
-        dialog.setContentView(composeView)
         dialog.setCancelable(false)
         dialog.setCanceledOnTouchOutside(false)
         dialog.onBackPressedDispatcher.addCallback(dialog) {
@@ -582,8 +590,8 @@ fun RecordPickerOverlayDialog(
         }
         composeView.setContent {
             SideEffect {
-                dialog.window?.let { win ->
-                    WindowCompat.getInsetsController(win, composeView).apply {
+                dialog.window?.let { dWin ->
+                    WindowCompat.getInsetsController(dWin, composeView).apply {
                         isAppearanceLightStatusBars = currentIsLight
                         isAppearanceLightNavigationBars = currentIsLight
                     }
@@ -603,8 +611,8 @@ fun RecordPickerOverlayDialog(
         val (dialog, composeView) = dialogHolder
         dialog.show()
         onDispose {
-            composeView.disposeComposition()
             dialog.dismiss()
+            composeView.disposeComposition()
         }
     }
 }

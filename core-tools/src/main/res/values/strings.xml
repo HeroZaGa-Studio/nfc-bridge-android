@@ -490,6 +490,11 @@
     <string name="tools_tasks_more_import_sub">Imports tasks from a JSON file</string>
     <string name="tools_tasks_more_import_tag">Import tasks from a tag</string>
     <string name="tools_tasks_more_import_tag_sub">Add tasks from an existing tag</string>
+    <string name="tools_tasks_more_save_profile_sub">Saves the current task sequence to reuse later</string>
+    <string name="tools_tasks_empty_save_profile">Add at least one task before saving a profile</string>
+    <string name="tools_tasks_profile_rule_count">%1$d task(s)</string>
+    <string name="tools_tasks_profile_default_name">Task Profile</string>
+    <string name="tools_tasks_more_emulate_hce_sub">Shares enabled tasks by emulating an NFC tag</string>
     <string name="tools_tasks_act_url">Open URL</string>
     <string name="tools_tasks_act_app">Launch app (package)</string>
     <string name="tools_tasks_act_notif">Show notification</string>
