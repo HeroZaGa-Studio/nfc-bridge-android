@@ -40,7 +40,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -75,6 +74,7 @@ import com.nfcbridge.bridge.transport.WifiDirectBridgeTransport
 import com.nfcbridge.bridge.transport.WifiDirectCredentials
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.LedState
+import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -145,7 +145,7 @@ fun WifiDirectPairingBottomSheet(
         }
     }
 
-    ModalBottomSheet(
+    NfcModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
         containerColor = NfcTheme.colors.surfaceCard,

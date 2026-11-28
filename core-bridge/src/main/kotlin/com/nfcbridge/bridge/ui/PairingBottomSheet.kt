@@ -41,7 +41,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -66,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.NfcTheme
@@ -176,7 +176,7 @@ fun PairingBottomSheet(
         }
     }
 
-    ModalBottomSheet(
+    NfcModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
         containerColor = NfcTheme.colors.surfaceCard,

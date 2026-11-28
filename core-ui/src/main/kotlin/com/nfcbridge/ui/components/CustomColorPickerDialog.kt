@@ -21,7 +21,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -111,7 +110,7 @@ fun CustomColorPickerDialog(
     val parentConfig = LocalConfiguration.current
     val parentContext = LocalContext.current
 
-    ModalBottomSheet(
+    NfcModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
         containerColor = NfcTheme.colors.surfaceCard,

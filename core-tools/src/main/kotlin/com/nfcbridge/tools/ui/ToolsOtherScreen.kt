@@ -79,7 +79,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -124,6 +123,7 @@ import com.nfcbridge.tools.ndef.NdefCodec
 import com.nfcbridge.tools.nfc.NfcIoClass
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
+import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardSheetLazyScroll
 import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.theme.LedGreen
@@ -605,7 +605,7 @@ fun ToolsOtherScreen(
     passwordDialogMode?.let { mode ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         DismissKeyboardOnSheetHide(sheetState)
-        ModalBottomSheet(
+        NfcModalBottomSheet(
             onDismissRequest = { passwordDialogMode = null },
             sheetState = sheetState,
             containerColor = NfcTheme.colors.surfaceCard,
@@ -718,7 +718,7 @@ fun ToolsOtherScreen(
     if (showPcSyncDialog) {
         val isPcConnected = bridgeConnState is ConnectionState.Connected
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
+        NfcModalBottomSheet(
             onDismissRequest = { showPcSyncDialog = false },
             sheetState = sheetState,
             containerColor = NfcTheme.colors.surfaceCard,
@@ -1226,7 +1226,7 @@ private fun ToolsAdvancedCommandsView(
 
     if (showPresetsSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
+        NfcModalBottomSheet(
             onDismissRequest = { showPresetsSheet = false },
             sheetState = sheetState,
             containerColor = NfcTheme.colors.surfaceCard,
@@ -1237,12 +1237,11 @@ private fun ToolsAdvancedCommandsView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -1297,7 +1296,7 @@ private fun ToolsAdvancedCommandsView(
                         .weight(1f, fill = false)
                         .fillMaxWidth()
                         .guardSheetLazyScroll(presetsListState),
-                    contentPadding = PaddingValues(bottom = 20.dp),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(
@@ -1437,7 +1436,7 @@ private fun ToolsAdvancedCommandsView(
     if (showSaveCustomSheet) {
         val saveSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         DismissKeyboardOnSheetHide(saveSheetState)
-        ModalBottomSheet(
+        NfcModalBottomSheet(
             onDismissRequest = { showSaveCustomSheet = false },
             sheetState = saveSheetState,
             containerColor = NfcTheme.colors.surfaceCard,

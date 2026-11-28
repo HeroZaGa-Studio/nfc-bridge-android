@@ -51,7 +51,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -81,6 +80,7 @@ import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.storage.VaultPasswordEntry
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
+import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.settings.SettingsSectionHeader
 import com.nfcbridge.ui.settings.SettingsSwitchRow
@@ -474,7 +474,7 @@ fun ToolsProSettingsView(
         var label by remember(currentEntry?.id) { mutableStateOf(currentEntry?.label.orEmpty()) }
         var pwd by remember(currentEntry?.id) { mutableStateOf(currentEntry?.passwordHex.orEmpty()) }
 
-        ModalBottomSheet(
+        NfcModalBottomSheet(
             onDismissRequest = {
                 showVaultSheet = false
                 editingVaultEntry = null

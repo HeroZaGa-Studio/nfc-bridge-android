@@ -43,7 +43,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -87,6 +86,7 @@ import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.LedState
+import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardSheetLazyScroll
 import com.nfcbridge.ui.components.OsLogoIcon
 import com.nfcbridge.ui.theme.AmberPause
@@ -135,7 +135,7 @@ fun ComputersBottomSheet(
         }
     }
 
-    ModalBottomSheet(
+    NfcModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
         containerColor = NfcTheme.colors.surfaceCard,
@@ -420,7 +420,7 @@ fun ComputersBottomSheet(
     if (targetForRename != null) {
         val renameSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         DismissKeyboardOnSheetHide(renameSheetState)
-        ModalBottomSheet(
+        NfcModalBottomSheet(
             onDismissRequest = { editingProfile = null },
             sheetState = renameSheetState,
             containerColor = NfcTheme.colors.surfaceCard,

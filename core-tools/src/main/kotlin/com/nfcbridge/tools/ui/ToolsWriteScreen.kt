@@ -91,7 +91,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -150,6 +149,7 @@ import com.nfcbridge.tools.ToolsOperationMode
 import com.nfcbridge.tools.hce.NfcBridgeHceRepository
 import com.nfcbridge.ui.components.CustomColorPickerDialog
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
+import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.tools.model.NdefRecordCategory
 import com.nfcbridge.tools.model.NdefRecordSpec
@@ -797,7 +797,7 @@ fun ToolsWriteScreen(
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         DismissKeyboardOnSheetHide(sheetState)
         var profileName by remember { mutableStateOf("") }
-        ModalBottomSheet(
+        NfcModalBottomSheet(
             onDismissRequest = { showSaveProfileDialog = false },
             sheetState = sheetState,
             containerColor = NfcTheme.colors.surfaceCard,
@@ -886,7 +886,7 @@ fun ToolsWriteScreen(
 
     if (showProfilesDialog) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
+        NfcModalBottomSheet(
             onDismissRequest = { showProfilesDialog = false },
             sheetState = sheetState,
             containerColor = NfcTheme.colors.surfaceCard,
@@ -1419,7 +1419,7 @@ private fun RecordFormDialog(
     val standardFieldColors = NfcTheme.outlinedTextFieldColors()
     val lockedFieldColors = lockedRecordTextFieldColors()
 
-    ModalBottomSheet(
+    NfcModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = NfcTheme.colors.surfaceCard,

@@ -85,7 +85,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -133,6 +132,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
+import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardedVerticalScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -647,7 +647,7 @@ fun ToolsTasksScreen(
         DismissKeyboardOnSheetHide(sheetState)
         var profileName by remember { mutableStateOf("") }
         val defaultProfileName = stringResource(ToolsR.string.tools_tasks_profile_default_name)
-        ModalBottomSheet(
+        NfcModalBottomSheet(
             onDismissRequest = { showSaveProfileDialog = false },
             sheetState = sheetState,
             containerColor = NfcTheme.colors.surfaceCard,
@@ -735,7 +735,7 @@ fun ToolsTasksScreen(
 
     if (showProfilesDialog) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
+        NfcModalBottomSheet(
             onDismissRequest = { showProfilesDialog = false },
             sheetState = sheetState,
             containerColor = NfcTheme.colors.surfaceCard,
