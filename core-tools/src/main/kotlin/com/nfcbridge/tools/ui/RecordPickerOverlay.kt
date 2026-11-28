@@ -62,13 +62,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -144,6 +142,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -168,6 +167,7 @@ import com.nfcbridge.ui.theme.NfcTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -343,12 +343,7 @@ fun RecordPickerOverlayDialog(
             insets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())?.top ?: 0,
             insets?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
         )
-        val bottomPx = maxOf(
-            insets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0,
-            insets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.mandatorySystemGestures())?.bottom ?: 0,
-            insets?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0,
-            insets?.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures())?.bottom ?: 0
-        )
+        val bottomPx = insets?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
         with(density) { topPx.toDp() to bottomPx.toDp() }
     }
 
@@ -363,12 +358,12 @@ fun RecordPickerOverlayDialog(
     ) {
         val view = LocalView.current
         val dialogStatusTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val dialogInsetsBottomDp = maxOf(
-            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-            WindowInsets.mandatorySystemGestures.asPaddingValues().calculateBottomPadding()
-        )
+        val dialogVisibleNavBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val dialogImeBottomDp = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
         val effectiveTopPadding = maxOf(hostStatusTopDp, dialogStatusTopDp)
-        val effectiveBottomPadding = maxOf(hostNavBottomDp, dialogInsetsBottomDp, 16.dp)
+        val visibleNavBottomDp = maxOf(hostNavBottomDp, dialogVisibleNavBottomDp)
+        val baseBottomPadding = if (visibleNavBottomDp >= 40.dp) visibleNavBottomDp + 20.dp else 20.dp
+        val effectiveBottomPadding = maxOf(baseBottomPadding, dialogImeBottomDp)
         SideEffect {
             val window = (view.parent as? DialogWindowProvider)?.window
             if (window != null) {
@@ -436,7 +431,7 @@ fun RecordPickerOverlayDialog(
                             start = 20.dp,
                             end = 20.dp,
                             top = effectiveTopPadding + 16.dp,
-                            bottom = effectiveBottomPadding + 20.dp
+                            bottom = effectiveBottomPadding
                         )
                 ) {
                     Row(
@@ -636,7 +631,14 @@ private fun PickerSearchBar(
 
 private data class MapTileEntry(
     val bitmap: ImageBitmap,
-    val needsDarkInvert: Boolean
+    val needsDarkInvert: Boolean,
+    val sizeKb: Int
+)
+
+private data class MapTileCoord(
+    val z: Int,
+    val wx: Int,
+    val ty: Int
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -644,15 +646,26 @@ private object NativeMapTileCache {
     private const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
 
-    private val memCache = LruCache<String, MapTileEntry>(220)
-    private val inFlight = ConcurrentHashMap.newKeySet<String>()
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(8))
+    private val memCache = object : LruCache<String, MapTileEntry>(64 * 1024) {
+        override fun sizeOf(key: String, value: MapTileEntry): Int = value.sizeKb
+    }
+    private val diskInFlight = ConcurrentHashMap.newKeySet<String>()
+    private val netInFlight = ConcurrentHashMap.newKeySet<String>()
+    private val diskScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(4))
+    private val netScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(8))
 
-    private fun keyOf(z: Int, x: Int, y: Int, isLight: Boolean): String =
+    @Volatile
+    private var desiredNetKeys: Set<String> = emptySet()
+
+    fun keyOf(z: Int, x: Int, y: Int, isLight: Boolean): String =
         "${if (isLight) "l" else "d"}_${z}_${x}_$y"
 
     fun getCached(z: Int, x: Int, y: Int, isLight: Boolean): MapTileEntry? =
         memCache.get(keyOf(z, x, y, isLight))
+
+    fun setDesiredNetworkKeys(keys: Set<String>) {
+        desiredNetKeys = keys
+    }
 
     fun requestTile(
         context: Context,
@@ -661,26 +674,56 @@ private object NativeMapTileCache {
         y: Int,
         isLight: Boolean,
         lang: String,
+        allowNetwork: Boolean,
         onLoaded: () -> Unit
     ) {
         val key = keyOf(z, x, y, isLight)
-        if (memCache.get(key) != null || !inFlight.add(key)) return
+        if (memCache.get(key) != null) return
+        if (!diskInFlight.add(key)) return
+
         val appContext = context.applicationContext ?: context
-        ioScope.launch {
+        diskScope.launch {
+            var loadedFromDisk = false
+            val diskDir = File(appContext.cacheDir, "nfc_map_tiles").apply { mkdirs() }
+            val diskFile = File(diskDir, "$key.png")
+            val invertFile = File(diskDir, "$key.inv")
             try {
-                val diskDir = File(appContext.cacheDir, "nfc_map_tiles").apply { mkdirs() }
-                val diskFile = File(diskDir, "$key.png")
-                val invertFile = File(diskDir, "$key.inv")
                 if (diskFile.exists() && diskFile.length() > 128L) {
                     val bytes = diskFile.readBytes()
-                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                    val bmp = decodeMapBitmap(bytes)
                     if (bmp != null) {
-                        memCache.put(key, MapTileEntry(bmp, invertFile.exists()))
+                        val sizeKb = (bmp.allocationByteCount / 1024).coerceAtLeast(1)
+                        memCache.put(key, MapTileEntry(bmp.asImageBitmap(), invertFile.exists(), sizeKb))
+                        loadedFromDisk = true
                         withContext(Dispatchers.Main) { onLoaded() }
-                        return@launch
                     }
                 }
+            } catch (_: Exception) {
+            } finally {
+                diskInFlight.remove(key)
+            }
 
+            if (!loadedFromDisk && allowNetwork && key in desiredNetKeys) {
+                enqueueNetworkTile(diskFile, invertFile, key, z, x, y, isLight, lang, onLoaded)
+            }
+        }
+    }
+
+    private fun enqueueNetworkTile(
+        diskFile: File,
+        invertFile: File,
+        key: String,
+        z: Int,
+        x: Int,
+        y: Int,
+        isLight: Boolean,
+        lang: String,
+        onLoaded: () -> Unit
+    ) {
+        if (memCache.get(key) != null || key !in desiredNetKeys || !netInFlight.add(key)) return
+        netScope.launch {
+            try {
+                if (memCache.get(key) != null || key !in desiredNetKeys) return@launch
                 val safeLang = lang.take(2).ifBlank { "en" }
                 val n = 1 shl z
                 val wx = ((x % n) + n) % n
@@ -700,10 +743,11 @@ private object NativeMapTileCache {
                 }
 
                 for ((urlStr, needsInvert) in candidates) {
+                    if (key !in desiredNetKeys) break
                     val bytes = downloadTileBytes(urlStr) ?: continue
-                    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: continue
-                    val entry = MapTileEntry(decoded.asImageBitmap(), needsInvert)
-                    memCache.put(key, entry)
+                    val decoded = decodeMapBitmap(bytes) ?: continue
+                    val sizeKb = (decoded.allocationByteCount / 1024).coerceAtLeast(1)
+                    memCache.put(key, MapTileEntry(decoded.asImageBitmap(), needsInvert, sizeKb))
                     runCatching {
                         diskFile.writeBytes(bytes)
                         if (needsInvert) invertFile.writeText("1") else invertFile.delete()
@@ -712,9 +756,16 @@ private object NativeMapTileCache {
                     break
                 }
             } finally {
-                inFlight.remove(key)
+                netInFlight.remove(key)
             }
         }
+    }
+
+    private fun decodeMapBitmap(bytes: ByteArray): Bitmap? {
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }
 
     private fun downloadTileBytes(urlStr: String): ByteArray? {
@@ -737,6 +788,85 @@ private object NativeMapTileCache {
         } finally {
             conn?.disconnect()
         }
+    }
+}
+
+private fun scheduleViewportTiles(
+    context: Context,
+    targetLat: Double,
+    targetLon: Double,
+    targetZoom: Double,
+    viewportSize: IntSize,
+    tileBasePx: Double,
+    isLight: Boolean,
+    lang: String,
+    allowNetwork: Boolean,
+    onLoaded: () -> Unit
+) {
+    val vw = viewportSize.width.toDouble()
+    val vh = viewportSize.height.toDouble()
+    if (vw <= 0.0 || vh <= 0.0) return
+
+    val zInt = targetZoom.roundToInt().coerceIn(2, 19)
+    val scale = 2.0.pow(targetZoom - zInt)
+    val scaledTilePx = tileBasePx * scale
+    val (cxWorld, cyWorld) = latLonToWorldPx(targetLat, targetLon, targetZoom, tileBasePx)
+    val leftW = cxWorld - vw / 2.0
+    val topW = cyWorld - vh / 2.0
+    val rightW = leftW + vw
+    val bottomW = topW + vh
+    val maxT = 1 shl zInt
+
+    val minX = floor(leftW / scaledTilePx).toInt()
+    val maxX = floor(rightW / scaledTilePx).toInt()
+    val minY = floor(topW / scaledTilePx).toInt().coerceAtLeast(0)
+    val maxY = floor(bottomW / scaledTilePx).toInt().coerceAtMost(maxT - 1)
+
+    val cTileX = cxWorld / scaledTilePx
+    val cTileY = cyWorld / scaledTilePx
+
+    val visibleTiles = ArrayList<Pair<MapTileCoord, Double>>((maxX - minX + 1) * (maxY - minY + 1))
+    val diskParentCoords = LinkedHashSet<MapTileCoord>()
+
+    for (tx in minX..maxX) {
+        val wrappedTx = ((tx % maxT) + maxT) % maxT
+        for (ty in minY..maxY) {
+            val dx = (tx + 0.5) - cTileX
+            val dy = (ty + 0.5) - cTileY
+            visibleTiles.add(MapTileCoord(zInt, wrappedTx, ty) to (dx * dx + dy * dy))
+            if (zInt > 2) {
+                diskParentCoords.add(MapTileCoord(zInt - 1, wrappedTx shr 1, ty shr 1))
+            }
+        }
+    }
+    visibleTiles.sortBy { it.second }
+
+    val netQueue = ArrayList<MapTileCoord>(visibleTiles.size + 1)
+    visibleTiles.forEach { netQueue.add(it.first) }
+
+    if (allowNetwork && zInt >= 4) {
+        val uZ = zInt - 2
+        val uMax = 1 shl uZ
+        val ux = ((floor(cTileX / 4.0).toInt() % uMax) + uMax) % uMax
+        val uy = floor(cTileY / 4.0).toInt().coerceIn(0, uMax - 1)
+        netQueue.add(MapTileCoord(uZ, ux, uy))
+    }
+
+    if (allowNetwork) {
+        val keys = HashSet<String>(netQueue.size)
+        for (coord in netQueue) {
+            keys.add(NativeMapTileCache.keyOf(coord.z, coord.wx, coord.ty, isLight))
+        }
+        NativeMapTileCache.setDesiredNetworkKeys(keys)
+    }
+
+    // Read immediate parent tiles from local disk first if evicted from RAM (zero network cost)
+    for (pCoord in diskParentCoords) {
+        NativeMapTileCache.requestTile(context, pCoord.z, pCoord.wx, pCoord.ty, isLight, lang, allowNetwork = false, onLoaded = onLoaded)
+    }
+
+    for (coord in netQueue) {
+        NativeMapTileCache.requestTile(context, coord.z, coord.wx, coord.ty, isLight, lang, allowNetwork = allowNetwork, onLoaded = onLoaded)
     }
 }
 
@@ -800,24 +930,101 @@ private fun LocationPickerContent(
     var isSearching by remember { mutableStateOf(false) }
     var hasAutoCentered by remember { mutableStateOf(hasInitialCoords) }
     var tileRevision by remember { mutableIntStateOf(0) }
+    var mapSizePx by remember { mutableStateOf(IntSize.Zero) }
+    var cameraAnimJob by remember { mutableStateOf<Job?>(null) }
+    var isCameraAnimating by remember { mutableStateOf(false) }
+    var isGesturing by remember { mutableStateOf(false) }
+    var animTargetZoom by remember { mutableDoubleStateOf(15.0) }
+
+    val isLight = MaterialTheme.colorScheme.background.red > 0.5f
+    val accentColor = NfcTheme.colors.accent
+    val langCode = Locale.getDefault().language
+    val tileBasePx = with(density) { 256.dp.toPx().toDouble() }
+    val tapSlopPx = with(density) { 10.dp.toPx() }
+    val mapBgColor = if (isLight) Color(0xFFEEF1F6) else Color(0xFF12151C)
+    val gridStrokeColor = if (isLight) Color(0x0D000000) else Color(0x0FFFFFFF)
 
     fun animateCameraTo(targetLat: Double, targetLon: Double, targetZoom: Double) {
-        scope.launch {
-            val sLat = centerLat
-            val sLon = centerLon
-            val sZoom = zoom
-            val cZoom = targetZoom.coerceIn(2.0, 19.0)
-            val anim = Animatable(0f)
-            anim.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
-            ) {
-                val p = value.toDouble()
-                centerLat = sLat + (targetLat - sLat) * p
-                centerLon = sLon + (targetLon - sLon) * p
-                zoom = sZoom + (cZoom - sZoom) * p
+        cameraAnimJob?.cancel()
+        val cZoom = targetZoom.coerceIn(2.0, 19.0)
+        animTargetZoom = cZoom
+        if (mapSizePx.width > 0 && mapSizePx.height > 0) {
+            scheduleViewportTiles(
+                context = context,
+                targetLat = targetLat,
+                targetLon = targetLon,
+                targetZoom = cZoom,
+                viewportSize = mapSizePx,
+                tileBasePx = tileBasePx,
+                isLight = isLight,
+                lang = langCode,
+                allowNetwork = true
+            ) { tileRevision++ }
+        }
+        cameraAnimJob = scope.launch {
+            isCameraAnimating = true
+            try {
+                val sLat = centerLat
+                val sLon = centerLon
+                val sZoom = zoom
+                val anim = Animatable(0f)
+                anim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                ) {
+                    val p = value.toDouble()
+                    centerLat = sLat + (targetLat - sLat) * p
+                    centerLon = sLon + (targetLon - sLon) * p
+                    zoom = sZoom + (cZoom - sZoom) * p
+                }
+            } finally {
+                isCameraAnimating = false
             }
         }
+    }
+
+    LaunchedEffect(centerLat, centerLon, zoom, mapSizePx, isLight, isCameraAnimating, isGesturing) {
+        if (mapSizePx.width <= 0 || mapSizePx.height <= 0) return@LaunchedEffect
+        if (isCameraAnimating) {
+            // Disk-only reads during intermediate camera flight frames; destination HTTP is already running
+            scheduleViewportTiles(
+                context = context,
+                targetLat = centerLat,
+                targetLon = centerLon,
+                targetZoom = zoom,
+                viewportSize = mapSizePx,
+                tileBasePx = tileBasePx,
+                isLight = isLight,
+                lang = langCode,
+                allowNetwork = false
+            ) { tileRevision++ }
+            return@LaunchedEffect
+        }
+        if (isGesturing) {
+            scheduleViewportTiles(
+                context = context,
+                targetLat = centerLat,
+                targetLon = centerLon,
+                targetZoom = zoom,
+                viewportSize = mapSizePx,
+                tileBasePx = tileBasePx,
+                isLight = isLight,
+                lang = langCode,
+                allowNetwork = false
+            ) { tileRevision++ }
+            delay(75)
+        }
+        scheduleViewportTiles(
+            context = context,
+            targetLat = centerLat,
+            targetLon = centerLon,
+            targetZoom = zoom,
+            viewportSize = mapSizePx,
+            tileBasePx = tileBasePx,
+            isLight = isLight,
+            lang = langCode,
+            allowNetwork = true
+        ) { tileRevision++ }
     }
 
     fun hasLocationPermission(): Boolean {
@@ -909,14 +1116,6 @@ private fun LocationPickerContent(
             }
         }
     }
-
-    val isLight = MaterialTheme.colorScheme.background.red > 0.5f
-    val accentColor = NfcTheme.colors.accent
-    val langCode = Locale.getDefault().language
-    val tileBasePx = with(density) { 256.dp.toPx().toDouble() }
-    val tapSlopPx = with(density) { 10.dp.toPx() }
-    val mapBgColor = if (isLight) Color(0xFFEEF1F6) else Color(0xFF12151C)
-    val gridStrokeColor = if (isLight) Color(0x0D000000) else Color(0x0FFFFFFF)
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -1077,64 +1276,72 @@ private fun LocationPickerContent(
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
+                        .onSizeChanged { mapSizePx = it }
                         .background(mapBgColor)
                         .pointerInput(Unit) {
                             awaitEachGesture {
-                                val firstDown = awaitFirstDown(requireUnconsumed = false)
-                                val downPos = firstDown.position
-                                var totalDragDist = 0f
-                                var multiTouchUsed = false
-                                do {
-                                    val event = awaitPointerEvent()
-                                    val pressed = event.changes.count { it.pressed }
-                                    if (pressed >= 2) {
-                                        multiTouchUsed = true
-                                    }
-                                    if (pressed >= 1) {
-                                        val zoomFactor = event.calculateZoom()
-                                        val pan = event.calculatePan()
-                                        val centroid = event.calculateCentroid()
-                                        if (zoomFactor != 1f && zoomFactor > 0f) {
-                                            val oldZ = zoom
-                                            val newZ = (oldZ + log2(zoomFactor.toDouble())).coerceIn(2.0, 19.0)
-                                            if (centroid.isSpecified) {
-                                                val vw = size.width.toDouble()
-                                                val vh = size.height.toDouble()
-                                                val (cWx, cWy) = latLonToWorldPx(centerLat, centerLon, oldZ, tileBasePx)
-                                                val anchorWx = cWx + (centroid.x - vw / 2.0)
-                                                val anchorWy = cWy + (centroid.y - vh / 2.0)
-                                                val (aLat, aLon) = worldPxToLatLon(anchorWx, anchorWy, oldZ, tileBasePx)
-                                                val (newAnchorWx, newAnchorWy) = latLonToWorldPx(aLat, aLon, newZ, tileBasePx)
-                                                val newCWx = newAnchorWx - (centroid.x - vw / 2.0)
-                                                val newCWy = newAnchorWy - (centroid.y - vh / 2.0)
-                                                val (nLat, nLon) = worldPxToLatLon(newCWx, newCWy, newZ, tileBasePx)
+                                isGesturing = true
+                                try {
+                                    cameraAnimJob?.cancel()
+                                    isCameraAnimating = false
+                                    val firstDown = awaitFirstDown(requireUnconsumed = false)
+                                    val downPos = firstDown.position
+                                    var totalDragDist = 0f
+                                    var multiTouchUsed = false
+                                    do {
+                                        val event = awaitPointerEvent()
+                                        val pressed = event.changes.count { it.pressed }
+                                        if (pressed >= 2) {
+                                            multiTouchUsed = true
+                                        }
+                                        if (pressed >= 1) {
+                                            val zoomFactor = event.calculateZoom()
+                                            val pan = event.calculatePan()
+                                            val centroid = event.calculateCentroid()
+                                            if (zoomFactor != 1f && zoomFactor > 0f) {
+                                                val oldZ = zoom
+                                                val newZ = (oldZ + log2(zoomFactor.toDouble())).coerceIn(2.0, 19.0)
+                                                if (centroid.isSpecified) {
+                                                    val vw = size.width.toDouble()
+                                                    val vh = size.height.toDouble()
+                                                    val (cWx, cWy) = latLonToWorldPx(centerLat, centerLon, oldZ, tileBasePx)
+                                                    val anchorWx = cWx + (centroid.x - vw / 2.0)
+                                                    val anchorWy = cWy + (centroid.y - vh / 2.0)
+                                                    val (aLat, aLon) = worldPxToLatLon(anchorWx, anchorWy, oldZ, tileBasePx)
+                                                    val (newAnchorWx, newAnchorWy) = latLonToWorldPx(aLat, aLon, newZ, tileBasePx)
+                                                    val newCWx = newAnchorWx - (centroid.x - vw / 2.0)
+                                                    val newCWy = newAnchorWy - (centroid.y - vh / 2.0)
+                                                    val (nLat, nLon) = worldPxToLatLon(newCWx, newCWy, newZ, tileBasePx)
+                                                    centerLat = nLat
+                                                    centerLon = nLon
+                                                }
+                                                zoom = newZ
+                                            }
+                                            if (pan != Offset.Zero) {
+                                                totalDragDist += hypot(pan.x, pan.y)
+                                                val (cWx, cWy) = latLonToWorldPx(centerLat, centerLon, zoom, tileBasePx)
+                                                val (nLat, nLon) = worldPxToLatLon(cWx - pan.x, cWy - pan.y, zoom, tileBasePx)
                                                 centerLat = nLat
                                                 centerLon = nLon
                                             }
-                                            zoom = newZ
+                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
                                         }
-                                        if (pan != Offset.Zero) {
-                                            totalDragDist += hypot(pan.x, pan.y)
-                                            val (cWx, cWy) = latLonToWorldPx(centerLat, centerLon, zoom, tileBasePx)
-                                            val (nLat, nLon) = worldPxToLatLon(cWx - pan.x, cWy - pan.y, zoom, tileBasePx)
-                                            centerLat = nLat
-                                            centerLon = nLon
-                                        }
-                                        event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                    }
-                                } while (event.changes.any { it.pressed })
+                                    } while (event.changes.any { it.pressed })
 
-                                val upChange = currentEvent.changes.firstOrNull() ?: firstDown
-                                val delta = hypot(upChange.position.x - downPos.x, upChange.position.y - downPos.y)
-                                if (!multiTouchUsed && totalDragDist <= tapSlopPx && delta <= tapSlopPx) {
-                                    val vw = size.width.toDouble()
-                                    val vh = size.height.toDouble()
-                                    val (cWx, cWy) = latLonToWorldPx(centerLat, centerLon, zoom, tileBasePx)
-                                    val tapWx = cWx + (upChange.position.x - vw / 2.0)
-                                    val tapWy = cWy + (upChange.position.y - vh / 2.0)
-                                    val (tLat, tLon) = worldPxToLatLon(tapWx, tapWy, zoom, tileBasePx)
-                                    pinLat = tLat
-                                    pinLon = tLon
+                                    val upChange = currentEvent.changes.firstOrNull() ?: firstDown
+                                    val delta = hypot(upChange.position.x - downPos.x, upChange.position.y - downPos.y)
+                                    if (!multiTouchUsed && totalDragDist <= tapSlopPx && delta <= tapSlopPx) {
+                                        val vw = size.width.toDouble()
+                                        val vh = size.height.toDouble()
+                                        val (cWx, cWy) = latLonToWorldPx(centerLat, centerLon, zoom, tileBasePx)
+                                        val tapWx = cWx + (upChange.position.x - vw / 2.0)
+                                        val tapWy = cWy + (upChange.position.y - vh / 2.0)
+                                        val (tLat, tLon) = worldPxToLatLon(tapWx, tapWy, zoom, tileBasePx)
+                                        pinLat = tLat
+                                        pinLon = tLon
+                                    }
+                                } finally {
+                                    isGesturing = false
                                 }
                             }
                         }
@@ -1168,10 +1375,10 @@ private fun LocationPickerContent(
                         val rightW = leftW + vw
                         val bottomW = topW + vh
                         val maxT = 1 shl zInt
-                        val minX = floor(leftW / scaledTilePx).toInt() - 1
-                        val maxX = floor(rightW / scaledTilePx).toInt() + 1
-                        val minY = (floor(topW / scaledTilePx).toInt() - 1).coerceAtLeast(0)
-                        val maxY = (floor(bottomW / scaledTilePx).toInt() + 1).coerceAtMost(maxT - 1)
+                        val minX = floor(leftW / scaledTilePx).toInt()
+                        val maxX = floor(rightW / scaledTilePx).toInt()
+                        val minY = floor(topW / scaledTilePx).toInt().coerceAtLeast(0)
+                        val maxY = floor(bottomW / scaledTilePx).toInt().coerceAtMost(maxT - 1)
 
                         for (tx in minX..maxX) {
                             val wrappedTx = ((tx % maxT) + maxT) % maxT
@@ -1193,22 +1400,23 @@ private fun LocationPickerContent(
                                         filterQuality = FilterQuality.Medium
                                     )
                                 } else {
-                                    NativeMapTileCache.requestTile(context, zInt, wrappedTx, ty, isLight, langCode) {
-                                        tileRevision++
-                                    }
-                                    // Draw nearest cached parent tile scaled underneath so panning/zooming never flashes white
-                                    for (dz in 1..4) {
+                                    var drewFallback = false
+                                    // Draw nearest cached ancestor tile (up to z = 2) so fast zoom-in never blanks out
+                                    for (dz in 1..(zInt - 2)) {
                                         val pz = zInt - dz
-                                        if (pz < 2) break
                                         val px = wrappedTx shr dz
                                         val py = ty shr dz
                                         val parent = NativeMapTileCache.getCached(pz, px, py, isLight)
                                         if (parent != null) {
                                             val factor = 1 shl dz
-                                            val subW = (parent.bitmap.width / factor).coerceAtLeast(1)
-                                            val subH = (parent.bitmap.height / factor).coerceAtLeast(1)
-                                            val subX = (wrappedTx and (factor - 1)) * subW
-                                            val subY = (ty and (factor - 1)) * subH
+                                            val bmpW = parent.bitmap.width
+                                            val bmpH = parent.bitmap.height
+                                            val subW = (bmpW / factor).coerceAtLeast(1)
+                                            val subH = (bmpH / factor).coerceAtLeast(1)
+                                            val fracX = (wrappedTx and (factor - 1)).toDouble() / factor.toDouble()
+                                            val fracY = (ty and (factor - 1)).toDouble() / factor.toDouble()
+                                            val subX = (fracX * bmpW).toInt().coerceIn(0, (bmpW - subW).coerceAtLeast(0))
+                                            val subY = (fracY * bmpH).toInt().coerceIn(0, (bmpH - subH).coerceAtLeast(0))
                                             drawImage(
                                                 image = parent.bitmap,
                                                 srcOffset = IntOffset(subX, subY),
@@ -1218,23 +1426,38 @@ private fun LocationPickerContent(
                                                 colorFilter = if (parent.needsDarkInvert) darkInvertColorFilter else null,
                                                 filterQuality = FilterQuality.Low
                                             )
+                                            drewFallback = true
                                             break
                                         }
                                     }
-                                }
-                            }
-                        }
-
-                        // Pre-fetch z - 2 overview tiles cleanly so zooming out/panning has instant underlays
-                        if (zInt >= 4) {
-                            val uZ = zInt - 2
-                            val centerTileX = floor(cxWorld / (scaledTilePx * 4.0)).toInt()
-                            val centerTileY = floor(cyWorld / (scaledTilePx * 4.0)).toInt()
-                            val uMax = 1 shl uZ
-                            val ux = ((centerTileX % uMax) + uMax) % uMax
-                            if (centerTileY in 0 until uMax) {
-                                NativeMapTileCache.requestTile(context, uZ, ux, centerTileY, isLight, langCode) {
-                                    tileRevision++
+                                    // Or draw cached child quadrants (zInt + 1) when zooming out quickly
+                                    if (!drewFallback && zInt < 19) {
+                                        val cz = zInt + 1
+                                        val cMax = 1 shl cz
+                                        val baseCx = wrappedTx * 2
+                                        val baseCy = ty * 2
+                                        val halfW = (dstW / 2).coerceAtLeast(1)
+                                        val halfH = (dstH / 2).coerceAtLeast(1)
+                                        for (qx in 0..1) {
+                                            val cx = ((baseCx + qx) % cMax + cMax) % cMax
+                                            val qDstX = if (qx == 0) dstX else dstX + halfW
+                                            val qDstW = if (qx == 0) halfW else (dstW - halfW).coerceAtLeast(1)
+                                            for (qy in 0..1) {
+                                                val cy = baseCy + qy
+                                                if (cy !in 0 until cMax) continue
+                                                val child = NativeMapTileCache.getCached(cz, cx, cy, isLight) ?: continue
+                                                val qDstY = if (qy == 0) dstY else dstY + halfH
+                                                val qDstH = if (qy == 0) halfH else (dstH - halfH).coerceAtLeast(1)
+                                                drawImage(
+                                                    image = child.bitmap,
+                                                    dstOffset = IntOffset(qDstX, qDstY),
+                                                    dstSize = IntSize(qDstW, qDstH),
+                                                    colorFilter = if (child.needsDarkInvert) darkInvertColorFilter else null,
+                                                    filterQuality = FilterQuality.Low
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1322,14 +1545,20 @@ private fun LocationPickerContent(
                     ) {
                         Column {
                             IconButton(
-                                onClick = { animateCameraTo(centerLat, centerLon, zoom + 1.0) },
+                                onClick = {
+                                    val baseZ = if (isCameraAnimating) animTargetZoom else zoom
+                                    animateCameraTo(centerLat, centerLon, baseZ + 1.0)
+                                },
                                 modifier = Modifier.size(42.dp)
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = stringResource(ToolsR.string.picker_loc_zoom_in), tint = NfcTheme.colors.textPrimary)
                             }
                             HorizontalDivider(color = NfcTheme.colors.outlineGhost, modifier = Modifier.width(42.dp))
                             IconButton(
-                                onClick = { animateCameraTo(centerLat, centerLon, zoom - 1.0) },
+                                onClick = {
+                                    val baseZ = if (isCameraAnimating) animTargetZoom else zoom
+                                    animateCameraTo(centerLat, centerLon, baseZ - 1.0)
+                                },
                                 modifier = Modifier.size(42.dp)
                             ) {
                                 Icon(Icons.Default.Remove, contentDescription = stringResource(ToolsR.string.picker_loc_zoom_out), tint = NfcTheme.colors.textPrimary)
