@@ -121,6 +121,9 @@ class BridgeEngine(
             ?: RelayBridgeTransport(scope = scope)
     }
 
+    @Volatile
+    var usbUserOverrodeToWireless: Boolean = false
+
     private val _pairingRejectedEvent = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
     val pairingRejectedEvent: kotlinx.coroutines.flow.SharedFlow<String> = _pairingRejectedEvent
 
@@ -253,6 +256,9 @@ class BridgeEngine(
                     }
                 }
                 internalSwitchRevertInProgress = false
+                if (profile.transportType != TransportType.USB) {
+                    usbUserOverrodeToWireless = true
+                }
                 when (profile.transportType) {
                     TransportType.BLUETOOTH -> {
                         val existing = profileRepository.savedProfiles.value.find {
@@ -358,6 +364,7 @@ class BridgeEngine(
         ctx: android.content.Context,
         accessory: android.hardware.usb.UsbAccessory? = null
     ): Boolean {
+        usbUserOverrodeToWireless = false
         switchTransport(usbTransport)
         val ok = usbTransport.connectAccessory(ctx, accessory)
         if (ok) {
@@ -888,9 +895,14 @@ class BridgeEngine(
                 null
             }
         }
+        val activeRawToken = if (transport.transportType == TransportType.USB) {
+            null
+        } else {
+            profileRepository.activeProfile.value?.tokenPin
+        }
         val helloPayload = PairingTokenCodec.buildHelloPayloadJson(
             deviceName = settingsState?.deviceName,
-            rawTokenPin = profileRepository.activeProfile.value?.tokenPin,
+            rawTokenPin = activeRawToken,
             isPaused = _isPaused.value,
             mobileId = settingsState?.mobileId,
             transport = transport.transportType.name.lowercase(),

@@ -119,8 +119,13 @@ fun ComputersBottomSheet(
     var editingProfile by remember { mutableStateOf<PcProfile?>(null) }
     var editNameDraft by remember { mutableStateOf("") }
 
-    LaunchedEffect(profiles.isEmpty()) {
-        if (profiles.isEmpty()) {
+    val canEditAny = profiles.any {
+        it.id != com.nfcbridge.bridge.model.PcProfileRepository.EPHEMERAL_USB_PROFILE_ID &&
+            it.transportType != TransportType.USB
+    }
+
+    LaunchedEffect(profiles.isEmpty(), canEditAny) {
+        if (profiles.isEmpty() || !canEditAny) {
             isEditMode = false
             editingProfile = null
         }
@@ -212,6 +217,9 @@ fun ComputersBottomSheet(
                             key = { it.id },
                             contentType = { "pc_profile_item" }
                         ) { pc ->
+                            val isEphemeralUsb =
+                                pc.id == com.nfcbridge.bridge.model.PcProfileRepository.EPHEMERAL_USB_PROFILE_ID ||
+                                    pc.transportType == TransportType.USB
                             val isSelected = pc.id == activeProfileId
                             val ledColor = when (pc.status) {
                                 LedState.CONNECTED -> LedGreen
@@ -244,7 +252,7 @@ fun ComputersBottomSheet(
                                             }
                                         },
                                         onLongClick = {
-                                            if (!isEditMode) {
+                                            if (!isEditMode && canEditAny) {
                                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 isEditMode = true
                                             }
@@ -308,7 +316,11 @@ fun ComputersBottomSheet(
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
                                                 Text(
-                                                    text = "ID: ${pc.id}",
+                                                    text = if (isEphemeralUsb) {
+                                                        stringResource(R.string.pairing_usb_cable)
+                                                    } else {
+                                                        "ID: ${pc.id}"
+                                                    },
                                                     style = MonoSmall,
                                                     color = NfcTheme.colors.textMuted
                                                 )
@@ -342,7 +354,7 @@ fun ComputersBottomSheet(
 
                                     // Acciones derechas: en modo edición -> editar + borrar (sin check);
                                     // en modo normal -> solo check si está seleccionada.
-                                    if (isEditMode) {
+                                    if (isEditMode && !isEphemeralUsb) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)

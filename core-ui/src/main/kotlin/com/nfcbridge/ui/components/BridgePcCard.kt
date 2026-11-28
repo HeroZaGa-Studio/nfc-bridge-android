@@ -140,7 +140,7 @@ fun BridgePcCard(
                     .fillMaxWidth()
                     .heightIn(min = 78.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable(enabled = !isUsbPrioritized && onOpenComputersSheet != null) {
+                    .clickable(enabled = onOpenComputersSheet != null) {
                         onOpenComputersSheet?.invoke()
                     }
                     .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -244,22 +244,13 @@ fun BridgePcCard(
                     }
                 }
 
-                // Extremo derecho: Candado (si USB bloquea perfiles) o Chevron '>' (para abrir lista de PCs)
-                if (isUsbPrioritized) {
-                    Icon(
-                        imageVector = Icons.Outlined.Lock,
-                        contentDescription = stringResource(R.string.profile_switch_blocked_usb),
-                        tint = NfcTheme.colors.textMuted,
-                        modifier = Modifier.size(20.dp)
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = stringResource(R.string.computers_sheet_title),
-                        tint = NfcTheme.colors.textMuted,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                // Extremo derecho: Chevron '>' (para abrir lista de PCs / cambiar de modo)
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = stringResource(R.string.computers_sheet_title),
+                    tint = NfcTheme.colors.textMuted,
+                    modifier = Modifier.size(22.dp)
+                )
             }
         } else {
             // Estado Vacío (Stitch: sync_sin_dispositivos)

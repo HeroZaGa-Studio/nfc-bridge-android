@@ -23,6 +23,9 @@ class PcProfileRepository(context: Context? = null) {
     private val _activeProfile = MutableStateFlow<PcProfile?>(null)
     val activeProfile: StateFlow<PcProfile?> = _activeProfile.asStateFlow()
 
+    private val _lastUsbPcName = MutableStateFlow<String?>(null)
+    val lastUsbPcName: StateFlow<String?> = _lastUsbPcName.asStateFlow()
+
     private var previousProfileBeforeUsb: PcProfile? = null
 
     private val pendingRevocations = linkedSetOf<String>()
@@ -190,15 +193,23 @@ class PcProfileRepository(context: Context? = null) {
         }
     }
 
+    fun clearLastUsbPcName() {
+        _lastUsbPcName.value = null
+    }
+
     fun setUsbPriority(active: Boolean) {
         if (active) {
             if (_activeProfile.value?.isUsbPrioritized != true) {
                 previousProfileBeforeUsb = _activeProfile.value
             }
             val existing = _activeProfile.value
+            val resolvedName = _lastUsbPcName.value
+                ?: existing?.name
+                ?: _savedProfiles.value.firstOrNull()?.name
+                ?: "PC (USB)"
             val usbSession = PcProfile(
-                id = existing?.id ?: "USB-SESSION",
-                name = existing?.name ?: "PC (USB)",
+                id = EPHEMERAL_USB_PROFILE_ID,
+                name = resolvedName,
                 osType = existing?.osType ?: OsType.WINDOWS,
                 lastUsedEndpoint = "127.0.0.1",
                 lastPort = 45362,
@@ -280,7 +291,9 @@ class PcProfileRepository(context: Context? = null) {
                 )
             }
             _activeProfile.value = updated
-            if (updated.transportType != TransportType.USB) {
+            if (updated.transportType == TransportType.USB) {
+                _lastUsbPcName.value = name
+            } else {
                 val list = _savedProfiles.value.toMutableList()
                 val index = list.indexOfFirst { it.id == updated.id }
                 if (index != -1) {
@@ -295,6 +308,7 @@ class PcProfileRepository(context: Context? = null) {
     }
 
     companion object {
+        const val EPHEMERAL_USB_PROFILE_ID = "__usb_live__"
         private val ID_REGEX = Regex(""""id"\s*:\s*"([^"]+)"""")
         private val NAME_REGEX = Regex(""""name"\s*:\s*"([^"]+)"""")
         private val OS_REGEX = Regex(""""osType"\s*:\s*"([^"]+)"""")

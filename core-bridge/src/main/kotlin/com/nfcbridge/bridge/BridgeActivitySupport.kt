@@ -109,6 +109,7 @@ object BridgeActivitySupport {
         val action = intent?.action ?: return
         when (action) {
             UsbManager.ACTION_USB_ACCESSORY_ATTACHED -> {
+                engine.usbUserOverrodeToWireless = false
                 val accessory = extractUsbAccessory(intent)
                 if (autoUsbPriority) {
                     engine.scope.launch {
@@ -117,6 +118,8 @@ object BridgeActivitySupport {
                 }
             }
             UsbManager.ACTION_USB_ACCESSORY_DETACHED -> {
+                engine.usbUserOverrodeToWireless = false
+                engine.profileRepository.clearLastUsbPcName()
                 if (engine.profileRepository.activeProfile.value?.isUsbPrioritized == true) {
                     engine.releaseUsbBridge()
                 }
@@ -125,11 +128,15 @@ object BridgeActivitySupport {
             Intent.ACTION_POWER_CONNECTED,
             Intent.ACTION_POWER_DISCONNECTED -> {
                 val isHost = UsbBridgeTransport.isUsbConnectedToHost(context)
-                if (!isHost && engine.profileRepository.activeProfile.value?.isUsbPrioritized == true) {
-                    engine.releaseUsbBridge()
-                } else if (isHost && autoUsbPriority) {
+                if (!isHost) {
+                    engine.usbUserOverrodeToWireless = false
+                    engine.profileRepository.clearLastUsbPcName()
+                    if (engine.profileRepository.activeProfile.value?.isUsbPrioritized == true) {
+                        engine.releaseUsbBridge()
+                    }
+                } else if (autoUsbPriority && !engine.usbUserOverrodeToWireless) {
                     val accessory = UsbBridgeTransport.findMatchingAccessory(context)
-                    if (accessory != null) {
+                    if (accessory != null && engine.profileRepository.activeProfile.value?.isUsbPrioritized != true) {
                         engine.scope.launch {
                             engine.connectUsbAoa(context, accessory)
                         }

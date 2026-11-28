@@ -197,6 +197,7 @@ fun BridgeScreenContent(
     val liveLatencyMs by engine.liveLatencyMs.collectAsState()
 
     val activeProfile by engine.profileRepository.activeProfile.collectAsState()
+    val lastUsbPcName by engine.profileRepository.lastUsbPcName.collectAsState()
     val updateUiState by AppUpdateManager.state.collectAsState()
     val savedProfiles by engine.profileRepository.savedProfiles.collectAsState()
     val pendingSwitchRequest by engine.pendingSwitchRequest.collectAsState()
@@ -281,6 +282,41 @@ fun BridgeScreenContent(
     val canUseSleepMode = !isInspection && activeProfile != null && connectionState is ConnectionState.Connected && ledStatus == LedStatus.GREEN && settingsState.isNfcEnabled
     val canAutoSleepWithSensor = canUseSleepMode && !showSettings && (settingsState.activateOnFaceDown || settingsState.deactivateOnFaceUp)
     val isUsbPrioritized = activeProfile?.isUsbPrioritized == true
+
+    var isUsbCableAttached by remember {
+        mutableStateOf(
+            if (isInspection) false else com.nfcbridge.bridge.transport.UsbBridgeTransport.isUsbConnectedToHost(context)
+        )
+    }
+
+    if (!isInspection) {
+        androidx.compose.runtime.DisposableEffect(context) {
+            isUsbCableAttached = com.nfcbridge.bridge.transport.UsbBridgeTransport.isUsbConnectedToHost(context)
+            val receiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(ctx: android.content.Context?, intent: android.content.Intent?) {
+                    isUsbCableAttached = com.nfcbridge.bridge.transport.UsbBridgeTransport.isUsbConnectedToHost(context)
+                }
+            }
+            val filter = android.content.IntentFilter().apply {
+                addAction(android.hardware.usb.UsbManager.ACTION_USB_ACCESSORY_ATTACHED)
+                addAction(android.hardware.usb.UsbManager.ACTION_USB_ACCESSORY_DETACHED)
+                addAction("android.hardware.usb.action.USB_STATE")
+                addAction(android.content.Intent.ACTION_POWER_CONNECTED)
+                addAction(android.content.Intent.ACTION_POWER_DISCONNECTED)
+            }
+            androidx.core.content.ContextCompat.registerReceiver(
+                context,
+                receiver,
+                filter,
+                androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+            )
+            onDispose {
+                try {
+                    context.unregisterReceiver(receiver)
+                } catch (_: Exception) {}
+            }
+        }
+    }
 
     if (!isInspection) {
         val haptics = remember(context) { com.nfcbridge.bridge.sensor.HapticFeedbackHelper(context) }
@@ -605,7 +641,9 @@ fun BridgeScreenContent(
                         } else {
                             BridgePcCard(
                                 pcName = activeProfile?.name,
-                                pcId = activeProfile?.id,
+                                pcId = activeProfile?.id?.takeUnless {
+                                    it == com.nfcbridge.bridge.model.PcProfileRepository.EPHEMERAL_USB_PROFILE_ID
+                                },
                                 osName = activeProfile?.osType?.name ?: "WINDOWS",
                                 transportDesc = when (activeProfile?.transportType) {
                                     TransportType.USB -> stringResource(R.string.transport_desc_usb)
@@ -1222,17 +1260,74 @@ fun BridgeScreenContent(
 
             // BottomSheet "Mis Computadoras"
             if (showComputersSheet) {
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    if (!isInspection) {
+                        isUsbCableAttached = com.nfcbridge.bridge.transport.UsbBridgeTransport.isUsbConnectedToHost(context)
+                    }
+                }
+                val isUsbActiveNow = activeProfile?.transportType == TransportType.USB &&
+                    (connectionState is ConnectionState.Connected || isPaused)
+                val showEphemeralUsbInSheet = !isInspection &&
+                    (isUsbActiveNow || isUsbCableAttached)
+                val sheetProfiles = remember(
+                    savedProfiles,
+                    showEphemeralUsbInSheet,
+                    isUsbActiveNow,
+                    activeProfile,
+                    lastUsbPcName,
+                    ledState
+                ) {
+                    val persisted = savedProfiles.filter { it.transportType != TransportType.USB }
+                    if (showEphemeralUsbInSheet) {
+                        val usbName = lastUsbPcName
+                            ?: activeProfile?.takeIf { it.transportType == TransportType.USB }?.name
+                            ?: activeProfile?.name
+                            ?: persisted.firstOrNull()?.name
+                            ?: "PC (USB)"
+                        val usbLed = if (isUsbActiveNow) ledState else LedState.CONNECTED
+                        val usbItem = PcProfile(
+                            id = com.nfcbridge.bridge.model.PcProfileRepository.EPHEMERAL_USB_PROFILE_ID,
+                            name = usbName,
+                            osType = activeProfile?.osType ?: OsType.WINDOWS,
+                            lastUsedEndpoint = "USB-AOA",
+                            lastPort = 0,
+                            transportType = TransportType.USB,
+                            isUsbPrioritized = isUsbActiveNow,
+                            status = usbLed
+                        )
+                        listOf(usbItem) + persisted
+                    } else {
+                        persisted
+                    }
+                }
+                val effectiveActiveId = if (activeProfile?.transportType == TransportType.USB) {
+                    com.nfcbridge.bridge.model.PcProfileRepository.EPHEMERAL_USB_PROFILE_ID
+                } else {
+                    activeProfile?.id
+                }
                 ComputersBottomSheet(
-                    profiles = savedProfiles,
-                    activeProfileId = activeProfile?.id,
+                    profiles = sheetProfiles,
+                    activeProfileId = effectiveActiveId,
                     onSelectProfile = { id ->
-                        val target = savedProfiles.find { it.id == id }
-                        if (target != null) {
-                            connectWithPermissionGate(target)
+                        if (id == com.nfcbridge.bridge.model.PcProfileRepository.EPHEMERAL_USB_PROFILE_ID) {
+                            showComputersSheet = false
+                            scope.launch {
+                                val connected = engine.connectUsbAoa(context)
+                                if (!connected) {
+                                    usbWarningTitle = context.getString(R.string.warn_no_sync_pc_title)
+                                    usbWarningMessage = context.getString(R.string.warn_no_sync_pc_desc)
+                                    showUsbWarningDialog = true
+                                }
+                            }
                         } else {
-                            engine.profileRepository.selectProfile(id)
+                            val target = savedProfiles.find { it.id == id }
+                            if (target != null) {
+                                connectWithPermissionGate(target)
+                            } else {
+                                engine.profileRepository.selectProfile(id)
+                            }
+                            showComputersSheet = false
                         }
-                        showComputersSheet = false
                     },
                     onRenameProfile = { id, newName ->
                         engine.profileRepository.renameProfile(id, newName)
