@@ -68,6 +68,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -96,6 +97,7 @@ import androidx.compose.ui.unit.dp
 import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ToolsOperationMode
+import com.nfcbridge.tools.ndef.NdefCodec
 import com.nfcbridge.tools.tasks.TagTaskRule
 import com.nfcbridge.tools.tasks.TaskActionType
 import com.nfcbridge.tools.tasks.TaskTriggerType
@@ -130,6 +132,15 @@ fun ToolsTasksScreen(
     val masterEnabled by engine.tasksMasterEnabled.collectAsState()
     val rules by engine.rules.collectAsState()
     val logs by engine.logs.collectAsState()
+    val lastScan by controller.lastScan.collectAsState()
+    val verifyAfterWrite by controller.verifyAfterWrite.collectAsState()
+
+    val taskBytes = remember(rules) {
+        if (rules.none { it.enabled }) 0
+        else NdefCodec.calculateMessageByteSize(controller.buildTaskTriggerNdefSpecs())
+    }
+    val knownMaxBytes = lastScan?.let { if (it.maxNdefBytes > 0) it.maxNdefBytes else it.totalUserBytes } ?: 0
+    val overCapacity = knownMaxBytes > 0 && taskBytes > knownMaxBytes
 
     var subView by remember { mutableStateOf(TasksSubView.MAIN) }
     var showClearTasksDialog by remember { mutableStateOf(false) }
@@ -454,33 +465,82 @@ fun ToolsTasksScreen(
                         }
                     }
 
-                    // Pie anclado inferior: Grabar tareas en etiqueta
-                    Button(
-                        onClick = {
-                            if (rules.none { it.enabled }) {
-                                Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_enable_one), Toast.LENGTH_SHORT).show()
-                            } else {
-                                controller.setOperationMode(ToolsOperationMode.WRITE_TASKS_TAG)
-                            }
-                        },
-                        enabled = rules.isNotEmpty(),
+                    // Pie anclado inferior: Grabar tareas + barra de capacidad estimada
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp, bottom = 12.dp)
-                            .height(50.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NfcTheme.colors.accent,
-                            contentColor = NfcTheme.colors.onAccent
-                        )
+                            .padding(top = 6.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(ToolsR.string.tools_tasks_write_tag),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                        Button(
+                            onClick = {
+                                if (rules.none { it.enabled }) {
+                                    Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_enable_one), Toast.LENGTH_SHORT).show()
+                                } else {
+                                    controller.setOperationMode(ToolsOperationMode.WRITE_TASKS_TAG)
+                                }
+                            },
+                            enabled = rules.isNotEmpty(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
+                                contentColor = NfcTheme.colors.onAccent
+                            )
+                        ) {
+                            Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(ToolsR.string.tools_tasks_write_tag),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        val refCapBytes = if (knownMaxBytes > 0) knownMaxBytes else 504
+                        val pct = (taskBytes.toFloat() / refCapBytes.toFloat()).coerceIn(0f, 1f)
+                        LinearProgressIndicator(
+                            progress = { pct },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
+                            trackColor = NfcTheme.colors.surfaceElevated,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {}
                         )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(ToolsR.string.tools_write_est_capacity),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = NfcTheme.colors.textMuted
+                                )
+                                if (verifyAfterWrite) {
+                                    Text(
+                                        text = "• ${stringResource(R.string.tools_write_verify_badge)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = NfcTheme.colors.accent
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "$taskBytes / $refCapBytes bytes",
+                                style = MonoSmall,
+                                color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.textMuted
+                            )
+                        }
                     }
                 }
             }

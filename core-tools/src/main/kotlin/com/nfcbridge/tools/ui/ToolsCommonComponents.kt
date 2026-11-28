@@ -94,6 +94,22 @@ import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
 import kotlinx.coroutines.delay
+import java.text.Normalizer
+import java.util.Locale
+
+private val combiningDiacriticsRegex = Regex("\\p{InCombiningDiacriticalMarks}+")
+
+internal fun normalizeForSearch(input: String): String {
+    if (input.isEmpty()) return ""
+    val nfd = Normalizer.normalize(input, Normalizer.Form.NFD)
+    return combiningDiacriticsRegex.replace(nfd, "").lowercase(Locale.ROOT)
+}
+
+internal fun normalizedContains(text: String, normalizedQuery: String): Boolean {
+    if (normalizedQuery.isEmpty()) return true
+    if (text.isEmpty()) return false
+    return normalizeForSearch(text).contains(normalizedQuery)
+}
 
 data class RecordFieldDef(
     val key: String,

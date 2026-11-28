@@ -940,7 +940,7 @@ private fun WriteAddRecordView(
     val context = LocalContext.current
     val all = remember { editableRecordCatalog() }
     var searchQuery by remember { mutableStateOf("") }
-    val normalizedQuery = searchQuery.trim()
+    val normalizedQuery = remember(searchQuery) { normalizeForSearch(searchQuery.trim()) }
     val filteredByCat = remember(normalizedQuery, all, context.resources.configuration) {
         NdefRecordCategory.entries.mapNotNull { cat ->
             val catTitle = context.getString(categoryLabelRes(cat))
@@ -949,9 +949,9 @@ private fun WriteAddRecordView(
                 if (normalizedQuery.isEmpty()) return@filter true
                 val locTitle = if (meta.titleRes != 0) context.getString(meta.titleRes) else meta.title
                 val locDesc = if (meta.descriptionRes != 0) context.getString(meta.descriptionRes) else meta.description
-                locTitle.contains(normalizedQuery, ignoreCase = true) ||
-                    locDesc.contains(normalizedQuery, ignoreCase = true) ||
-                    meta.title.contains(normalizedQuery, ignoreCase = true)
+                normalizedContains(locTitle, normalizedQuery) ||
+                    normalizedContains(locDesc, normalizedQuery) ||
+                    normalizedContains(meta.title, normalizedQuery)
             }
             if (itemsInCat.isEmpty()) null else Triple(cat, catTitle, itemsInCat)
         }

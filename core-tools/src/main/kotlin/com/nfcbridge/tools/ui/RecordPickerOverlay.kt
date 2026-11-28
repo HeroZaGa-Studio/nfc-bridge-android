@@ -57,6 +57,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -72,11 +74,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ContactPage
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Person
@@ -85,6 +91,7 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -297,14 +304,19 @@ fun RecordPickerOverlayDialog(
     val hostContext = LocalContext.current
     val density = LocalDensity.current
     val hostNavBottomDp = remember(hostContext) {
-        val decor = (hostContext as? Activity)?.window?.decorView
-        val bottomPx = decor?.let {
-            ViewCompat.getRootWindowInsets(it)?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom
-        } ?: 0
+        val activity = generateSequence(hostContext) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<Activity>()
+            .firstOrNull()
+        val decor = activity?.window?.decorView
+        val insets = decor?.let { ViewCompat.getRootWindowInsets(it) }
+        val bottomPx = maxOf(
+            insets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0,
+            insets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.mandatorySystemGestures())?.bottom ?: 0,
+            insets?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0,
+            insets?.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures())?.bottom ?: 0
+        )
         with(density) { bottomPx.toDp() }
     }
-    val dialogNavBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val effectiveBottomPadding = maxOf(hostNavBottomDp, dialogNavBottomDp)
 
     Dialog(
         onDismissRequest = { animateClose() },
@@ -316,6 +328,11 @@ fun RecordPickerOverlayDialog(
         )
     ) {
         val view = LocalView.current
+        val dialogInsetsBottomDp = maxOf(
+            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+            WindowInsets.mandatorySystemGestures.asPaddingValues().calculateBottomPadding()
+        )
+        val effectiveBottomPadding = maxOf(hostNavBottomDp, dialogInsetsBottomDp)
         SideEffect {
             val window = (view.parent as? DialogWindowProvider)?.window
             if (window != null) {
@@ -588,101 +605,236 @@ private fun buildVectorMapHtml(
     initLat: Double,
     initLon: Double,
     isLight: Boolean,
-    accentHex: String
+    accentHex: String,
+    lang: String
 ): String {
-    val primaryStyle = if (isLight) {
-        "https://tiles.openfreemap.org/styles/liberty"
-    } else {
-        "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
-    }
-    val fallbackBg = if (isLight) "#F3F4F6" else "#1A1D24"
-    val rasterUrls = "['https://mt0.google.com/vt/lyrs=m&scale=2&x={x}&y={y}&z={z}','https://mt1.google.com/vt/lyrs=m&scale=2&x={x}&y={y}&z={z}','https://mt2.google.com/vt/lyrs=m&scale=2&x={x}&y={y}&z={z}','https://mt3.google.com/vt/lyrs=m&scale=2&x={x}&y={y}&z={z}']"
+    val bg = if (isLight) "#EEF1F6" else "#12151C"
+    val gridColor = if (isLight) "rgba(0,0,0,0.035)" else "rgba(255,255,255,0.04)"
+    val tileFilter = if (isLight) "none" else "invert(92%) hue-rotate(180deg) brightness(94%) contrast(92%) saturate(0.95)"
+    val safeLang = lang.take(2).ifBlank { "en" }
     return """
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
 <style>
-  html,body,#map{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:$fallbackBg;touch-action:none;}
-  .pin-wrap{width:28px;height:28px;border-radius:50%;background:rgba(239,68,68,0.26);display:flex;align-items:center;justify-content:center;pointer-events:none;}
-  .pin-dot{width:14px;height:14px;border-radius:50%;background:#EF4444;border:3px solid #FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,0.4);}
-  .gps-wrap{width:26px;height:26px;border-radius:50%;background:rgba(59,130,246,0.24);display:flex;align-items:center;justify-content:center;pointer-events:none;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body,#map{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:$bg;touch-action:none;user-select:none;}
+  #map{position:relative;background-image:linear-gradient($gridColor 1px,transparent 1px),linear-gradient(90deg,$gridColor 1px,transparent 1px);background-size:32px 32px;}
+  .layer{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;pointer-events:none;filter:$tileFilter;will-change:transform;}
+  .tile{position:absolute;width:256px;height:256px;image-rendering:auto;opacity:0;transition:opacity 160ms ease-out;pointer-events:none;}
+  .tile.u{transition:none;opacity:1;}
+  .tile.ready{opacity:1;}
+  .marker{position:absolute;transform:translate(-50%,-50%);pointer-events:none;will-change:left,top;}
+  .pin-wrap{width:32px;height:32px;border-radius:50%;background:rgba(239,68,68,0.25);display:flex;align-items:center;justify-content:center;z-index:20;}
+  .pin-dot{width:15px;height:15px;border-radius:50%;background:#EF4444;border:3px solid #FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,0.45);}
+  .gps-wrap{width:28px;height:28px;border-radius:50%;background:rgba(59,130,246,0.22);display:flex;align-items:center;justify-content:center;z-index:15;}
   .gps-dot{width:10px;height:10px;border-radius:50%;background:$accentHex;border:2.5px solid #FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,0.35);}
 </style>
 </head>
 <body>
-<div id="map"></div>
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js';s.onload=initMap;document.head.appendChild(s);"></script>
+<div id="map">
+  <div id="under" class="layer"></div>
+  <div id="fg" class="layer"></div>
+  <div id="gps" class="marker gps-wrap" style="display:none"><div class="gps-dot"></div></div>
+  <div id="pin" class="marker pin-wrap"><div class="pin-dot"></div></div>
+</div>
 <script>
-  var map=null, pinMarker=null, gpsMarker=null, fallbackUsed=false;
-  var curPinLat=$initLat, curPinLon=$initLon, curGps=null;
-  var rasterStyle={version:8,sources:{g:{type:'raster',tiles:$rasterUrls,tileSize:256}},layers:[{id:'g',type:'raster',source:'g'}]};
+(function(){
+  var mapEl=document.getElementById('map');
+  var underEl=document.getElementById('under');
+  var fgEl=document.getElementById('fg');
+  var pinEl=document.getElementById('pin');
+  var gpsEl=document.getElementById('gps');
 
-  function makePinEl(){
-    var w=document.createElement('div');w.className='pin-wrap';
-    var d=document.createElement('div');d.className='pin-dot';w.appendChild(d);return w;
+  var cLat=$initLat, cLon=$initLon, zoom=15.0;
+  var pinLat=$initLat, pinLon=$initLon, gpsPos=null;
+  var tiles=Object.create(null), underTiles=Object.create(null);
+  var animRaf=0;
+
+  function clampLat(lat){return Math.max(-85.0511,Math.min(85.0511,lat));}
+  function wrapLon(lon){var x=((lon+180)%360+360)%360-180;return x===-180?180:x;}
+  function worldSize(z){return 256*Math.pow(2,z);}
+  function llToWorld(lat,lon,z){
+    var s=worldSize(z);
+    var sin=Math.sin(clampLat(lat)*Math.PI/180);
+    var y=0.5-Math.log((1+sin)/(1-sin))/(4*Math.PI);
+    return {x:(wrapLon(lon)+180)/360*s, y:Math.max(0,Math.min(s,y*s))};
   }
-  function makeGpsEl(){
-    var w=document.createElement('div');w.className='gps-wrap';
-    var d=document.createElement('div');d.className='gps-dot';w.appendChild(d);return w;
+  function worldToLl(wx,wy,z){
+    var s=worldSize(z);
+    var lon=wrapLon(wx/s*360-180);
+    var n=Math.PI-2*Math.PI*wy/s;
+    var lat=180/Math.PI*Math.atan(0.5*(Math.exp(n)-Math.exp(-n)));
+    return {lat:clampLat(lat), lon:lon};
   }
-  function syncPin(lat,lon){
-    curPinLat=lat;curPinLon=lon;
-    if(map && window.maplibregl){
-      if(!pinMarker) pinMarker=new maplibregl.Marker({element:makePinEl(),anchor:'center'}).setLngLat([lon,lat]).addTo(map);
-      else pinMarker.setLngLat([lon,lat]);
+  function tileUrl(z,x,y){
+    var n=1<<z, wx=((x%n)+n)%n;
+    var mt=(wx+y)&3;
+    return 'https://mt'+mt+'.google.com/vt/lyrs=m&hl=$safeLang&scale=2&x='+wx+'&y='+y+'&z='+z;
+  }
+  function osmUrl(z,x,y){
+    var n=1<<z, wx=((x%n)+n)%n;
+    return 'https://tile.openstreetmap.org/'+z+'/'+wx+'/'+y+'.png';
+  }
+  function makeTileImg(z,x,y,isUnder){
+    var img=document.createElement('img');
+    img.className=isUnder?'tile u':'tile';
+    img.decoding='async';
+    img.loading='eager';
+    img.draggable=false;
+    img.onload=function(){img.classList.add('ready');};
+    img.onerror=function(){
+      if(!img.dataset.osm){
+        img.dataset.osm='1';
+        img.src=osmUrl(z,x,y);
+      }
+    };
+    img.src=tileUrl(z,x,y);
+    return img;
+  }
+  function syncTiles(targetZ,container,cache,isUnder,cxWorld,cyWorld,vw,vh){
+    var scale=Math.pow(2,zoom-targetZ);
+    var leftW=cxWorld/scale - vw/(2*scale);
+    var topW=cyWorld/scale - vh/(2*scale);
+    var rightW=leftW + vw/scale;
+    var bottomW=topW + vh/scale;
+    var maxT=(1<<targetZ);
+    var minX=Math.floor(leftW/256)-1, maxX=Math.floor(rightW/256)+1;
+    var minY=Math.max(0,Math.floor(topW/256)-1), maxY=Math.min(maxT-1,Math.floor(bottomW/256)+1);
+    var seen=Object.create(null);
+    for(var tx=minX;tx<=maxX;tx++){
+      for(var ty=minY;ty<=maxY;ty++){
+        var k=targetZ+'_'+tx+'_'+ty;
+        seen[k]=true;
+        var el=cache[k];
+        if(!el){
+          el=makeTileImg(targetZ,tx,ty,isUnder);
+          el.style.left=(tx*256)+'px';
+          el.style.top=(ty*256)+'px';
+          cache[k]=el;
+          container.appendChild(el);
+        }
+      }
+    }
+    for(var k in cache){
+      if(!seen[k]){
+        var node=cache[k];
+        if(node && node.parentNode) node.parentNode.removeChild(node);
+        delete cache[k];
+      }
+    }
+    var ox=vw/2 - cxWorld;
+    var oy=vh/2 - cyWorld;
+    container.style.transform='translate3d('+ox.toFixed(2)+'px,'+oy.toFixed(2)+'px,0) scale('+scale.toFixed(5)+')';
+  }
+  function positionMarkers(cxWorld,cyWorld,vw,vh){
+    var p=llToWorld(pinLat,pinLon,zoom);
+    pinEl.style.left=(vw/2+(p.x-cxWorld))+'px';
+    pinEl.style.top=(vh/2+(p.y-cyWorld))+'px';
+    if(gpsPos){
+      var g=llToWorld(gpsPos[0],gpsPos[1],zoom);
+      gpsEl.style.display='flex';
+      gpsEl.style.left=(vw/2+(g.x-cxWorld))+'px';
+      gpsEl.style.top=(vh/2+(g.y-cyWorld))+'px';
     }
   }
+  function render(){
+    var vw=mapEl.clientWidth||window.innerWidth||360;
+    var vh=mapEl.clientHeight||window.innerHeight||360;
+    var zInt=Math.max(2,Math.min(19,Math.round(zoom)));
+    var uZ=Math.max(2,zInt-2);
+    var c=llToWorld(cLat,cLon,zoom);
+    syncTiles(uZ,underEl,underTiles,true,c.x,c.y,vw,vh);
+    syncTiles(zInt,fgEl,tiles,false,c.x,c.y,vw,vh);
+    positionMarkers(c.x,c.y,vw,vh);
+  }
+  function animateTo(tLat,tLon,tZ,dur){
+    if(animRaf) cancelAnimationFrame(animRaf);
+    var sLat=cLat,sLon=cLon,sZ=zoom,t0=performance.now();
+    tZ=Math.max(2,Math.min(19,tZ));
+    function step(now){
+      var p=Math.min(1,(now-t0)/dur);
+      var e=1-Math.pow(1-p,3);
+      cLat=sLat+(tLat-sLat)*e;
+      cLon=sLon+(tLon-sLon)*e;
+      zoom=sZ+(tZ-sZ)*e;
+      render();
+      if(p<1) animRaf=requestAnimationFrame(step);
+      else animRaf=0;
+    }
+    animRaf=requestAnimationFrame(step);
+  }
+
   window.setGps=function(lat,lon,fly){
-    curGps=[lon,lat];
-    if(!map || !window.maplibregl) return;
-    if(!gpsMarker) gpsMarker=new maplibregl.Marker({element:makeGpsEl(),anchor:'center'}).setLngLat([lon,lat]).addTo(map);
-    else gpsMarker.setLngLat([lon,lat]);
+    gpsPos=[lat,lon];
     if(fly){
-      syncPin(lat,lon);
-      map.easeTo({center:[lon,lat],zoom:Math.max(map.getZoom(),15),duration:360});
-    }
+      pinLat=lat;pinLon=lon;
+      animateTo(lat,lon,Math.max(zoom,15),320);
+    }else render();
   };
   window.goTo=function(lat,lon,z){
-    syncPin(lat,lon);
-    if(map) map.easeTo({center:[lon,lat],zoom:z||15,duration:380});
+    pinLat=lat;pinLon=lon;
+    animateTo(lat,lon,z||15,320);
   };
   window.zoomBy=function(delta){
-    if(map) map.easeTo({zoom:Math.min(19,Math.max(2,map.getZoom()+delta)),duration:200});
+    animateTo(cLat,cLon,zoom+delta,180);
   };
-  function initMap(){
-    if(map || !window.maplibregl) return;
-    try{
-      map=new maplibregl.Map({
-        container:'map',
-        style:'$primaryStyle',
-        center:[$initLon,$initLat],
-        zoom:15,
-        attributionControl:false,
-        dragRotate:false,
-        pitchWithRotate:false
-      });
-      map.on('error',function(){
-        if(!fallbackUsed){fallbackUsed=true;try{map.setStyle(rasterStyle);}catch(e){}}
-      });
-      map.on('load',function(){
-        syncPin(curPinLat,curPinLon);
-        if(curGps) window.setGps(curGps[1],curGps[0],false);
-        if(window.AndroidBridge) AndroidBridge.onMapReady();
-      });
-      map.on('click',function(e){
-        var lat=e.lngLat.lat, lon=e.lngLat.lng;
-        syncPin(lat,lon);
-        if(window.AndroidBridge) AndroidBridge.onPinMoved(lat,lon);
-      });
-    }catch(e){
-      fallbackUsed=true;
+
+  var dragging=false, moved=false, lastX=0, lastY=0, startX=0, startY=0;
+  var pinchDist=0, pinchZoom=zoom;
+  mapEl.addEventListener('touchstart',function(ev){
+    if(animRaf){cancelAnimationFrame(animRaf);animRaf=0;}
+    if(ev.touches.length===1){
+      var t=ev.touches[0];
+      dragging=true;moved=false;lastX=startX=t.clientX;lastY=startY=t.clientY;
+    }else if(ev.touches.length===2){
+      dragging=false;moved=true;
+      var dx=ev.touches[0].clientX-ev.touches[1].clientX;
+      var dy=ev.touches[0].clientY-ev.touches[1].clientY;
+      pinchDist=Math.hypot(dx,dy);pinchZoom=zoom;
     }
-  }
-  if(window.maplibregl) initMap();
-  else window.addEventListener('load', initMap);
+  },{passive:false});
+  mapEl.addEventListener('touchmove',function(ev){
+    ev.preventDefault();
+    if(ev.touches.length===1 && dragging){
+      var t=ev.touches[0];
+      var dx=t.clientX-lastX, dy=t.clientY-lastY;
+      if(Math.hypot(t.clientX-startX,t.clientY-startY)>8) moved=true;
+      var c=llToWorld(cLat,cLon,zoom);
+      var n=worldToLl(c.x-dx,c.y-dy,zoom);
+      cLat=n.lat;cLon=n.lon;lastX=t.clientX;lastY=t.clientY;
+      render();
+    }else if(ev.touches.length===2 && pinchDist>0){
+      var dx=ev.touches[0].clientX-ev.touches[1].clientX;
+      var dy=ev.touches[0].clientY-ev.touches[1].clientY;
+      var d=Math.hypot(dx,dy);
+      if(d>0){
+        zoom=Math.max(2,Math.min(19,pinchZoom+Math.log2(d/pinchDist)));
+        render();
+      }
+    }
+  },{passive:false});
+  mapEl.addEventListener('touchend',function(ev){
+    if(dragging && !moved && ev.changedTouches.length===1){
+      var t=ev.changedTouches[0];
+      var rect=mapEl.getBoundingClientRect();
+      var vw=rect.width, vh=rect.height;
+      var c=llToWorld(cLat,cLon,zoom);
+      var tapped=worldToLl(c.x+(t.clientX-rect.left-vw/2), c.y+(t.clientY-rect.top-vh/2), zoom);
+      pinLat=tapped.lat;pinLon=tapped.lon;
+      render();
+      if(window.AndroidBridge) AndroidBridge.onPinMoved(pinLat,pinLon);
+    }
+    if(ev.touches.length<2) pinchDist=0;
+    if(ev.touches.length===0) dragging=false;
+  });
+
+  window.addEventListener('resize', render);
+  render();
+  if(window.AndroidBridge) AndroidBridge.onMapReady();
+})();
 </script>
 </body>
 </html>
@@ -739,6 +891,7 @@ private fun LocationPickerContent(
     val isLight = MaterialTheme.colorScheme.background.red > 0.5f
     val accentHex = String.format(Locale.US, "#%06X", 0xFFFFFF and NfcTheme.colors.accent.toArgb())
     val surfaceBgArgb = NfcTheme.colors.surfaceCard.toArgb()
+    val langCode = Locale.getDefault().language
 
     val webView = remember {
         WebView(context).apply {
@@ -749,6 +902,8 @@ private fun LocationPickerContent(
             isHorizontalScrollBarEnabled = false
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
@@ -774,8 +929,8 @@ private fun LocationPickerContent(
                 "AndroidBridge"
             )
             loadDataWithBaseURL(
-                "https://nfcbridge.local/",
-                buildVectorMapHtml(startLat, startLon, isLight, accentHex),
+                "https://localhost/",
+                buildVectorMapHtml(startLat, startLon, isLight, accentHex, langCode),
                 "text/html",
                 "utf-8",
                 null
@@ -1253,8 +1408,8 @@ private fun WifiPickerContent(
     }
 
     val filtered = remember(networks, search) {
-        val q = search.trim()
-        if (q.isEmpty()) networks else networks.filter { it.ssid.contains(q, ignoreCase = true) }
+        val q = normalizeForSearch(search.trim())
+        if (q.isEmpty()) networks else networks.filter { normalizedContains(it.ssid, q) }
     }
 
     Column(
@@ -1461,8 +1616,8 @@ private fun BluetoothPickerContent(
     val list by remember(search) {
         derivedStateOf {
             val all = devices.values.sortedWith(compareByDescending<BtDeviceEntry> { it.bonded }.thenBy { it.name.ifBlank { it.address } })
-            val q = search.trim()
-            if (q.isEmpty()) all else all.filter { it.name.contains(q, ignoreCase = true) || it.address.contains(q, ignoreCase = true) }
+            val q = normalizeForSearch(search.trim())
+            if (q.isEmpty()) all else all.filter { normalizedContains(it.name, q) || normalizedContains(it.address, q) }
         }
     }
 
@@ -1607,9 +1762,9 @@ private fun AppPickerContent(
     }
 
     val filtered = remember(apps, search) {
-        val q = search.trim()
+        val q = normalizeForSearch(search.trim())
         if (q.isEmpty()) apps
-        else apps.filter { it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
+        else apps.filter { normalizedContains(it.label, q) || normalizedContains(it.packageName, q) }
     }
 
     Column(
@@ -1688,11 +1843,82 @@ private fun drawableToImageBitmap(drawable: android.graphics.drawable.Drawable?)
 // 5. Selector de Números de Contacto (Teléfono y SMS)
 // =============================================================================
 
+private data class ContactExtraMetadata(
+    val nickname: String = "",
+    val searchTerms: String = ""
+)
+
+private fun loadContactExtrasMap(context: Context): Map<Long, ContactExtraMetadata> {
+    val nickMap = HashMap<Long, String>(64)
+    val termsMap = HashMap<Long, StringBuilder>(128)
+    val mimeTypes = arrayOf(
+        ContactsContract.CommonDataKinds.Nickname.CONTENT_ITEM_TYPE,
+        ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE,
+        ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE,
+        ContactsContract.CommonDataKinds.Note.CONTENT_ITEM_TYPE,
+        ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE
+    )
+    val selection = "${ContactsContract.Data.MIMETYPE} IN (?,?,?,?,?)"
+    try {
+        context.contentResolver.query(
+            ContactsContract.Data.CONTENT_URI,
+            arrayOf(
+                ContactsContract.Data.CONTACT_ID,
+                ContactsContract.Data.MIMETYPE,
+                ContactsContract.Data.DATA1,
+                ContactsContract.Data.DATA4
+            ),
+            selection,
+            mimeTypes,
+            null
+        )?.use { c ->
+            val cidIdx = c.getColumnIndex(ContactsContract.Data.CONTACT_ID)
+            val mimeIdx = c.getColumnIndex(ContactsContract.Data.MIMETYPE)
+            val d1Idx = c.getColumnIndex(ContactsContract.Data.DATA1)
+            val d4Idx = c.getColumnIndex(ContactsContract.Data.DATA4)
+            while (c.moveToNext()) {
+                if (cidIdx < 0 || mimeIdx < 0) continue
+                val cid = c.getLong(cidIdx)
+                val mime = c.getString(mimeIdx) ?: continue
+                val d1 = if (d1Idx >= 0) c.getString(d1Idx).orEmpty().trim() else ""
+                val d4 = if (d4Idx >= 0) c.getString(d4Idx).orEmpty().trim() else ""
+                if (mime == ContactsContract.CommonDataKinds.Nickname.CONTENT_ITEM_TYPE && d1.isNotEmpty() && !nickMap.containsKey(cid)) {
+                    nickMap[cid] = d1
+                }
+                if (d1.isNotEmpty() || d4.isNotEmpty()) {
+                    val sb = termsMap.getOrPut(cid) { StringBuilder() }
+                    if (d1.isNotEmpty()) {
+                        if (sb.isNotEmpty()) sb.append(' ')
+                        sb.append(d1)
+                    }
+                    if (d4.isNotEmpty() && mime == ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE) {
+                        if (sb.isNotEmpty()) sb.append(' ')
+                        sb.append(d4)
+                    }
+                }
+            }
+        }
+    } catch (_: Exception) {
+    }
+    val allIds = HashSet<Long>(nickMap.size + termsMap.size).apply {
+        addAll(nickMap.keys)
+        addAll(termsMap.keys)
+    }
+    return allIds.associateWith { cid ->
+        ContactExtraMetadata(
+            nickname = nickMap[cid].orEmpty(),
+            searchTerms = termsMap[cid]?.toString().orEmpty()
+        )
+    }
+}
+
 private data class ContactPhoneEntry(
     val id: String,
     val name: String,
     val number: String,
-    val label: String
+    val label: String,
+    val nickname: String = "",
+    val normalizedSearch: String = normalizeForSearch("$name $number")
 )
 
 private fun fastPhoneTypeLabel(context: Context, type: Int, customLabel: String?): String = when (type) {
@@ -1711,9 +1937,11 @@ private suspend fun loadCachedPhoneEntries(context: Context): List<ContactPhoneE
     PickerDataCache.phones?.let { return it }
     delay(180)
     return withContext(Dispatchers.IO) {
+        val extrasMap = loadContactExtrasMap(context)
         val res = ArrayList<ContactPhoneEntry>(256)
         val projection = arrayOf(
             ContactsContract.CommonDataKinds.Phone._ID,
+            ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY,
             ContactsContract.CommonDataKinds.Phone.NUMBER,
             ContactsContract.CommonDataKinds.Phone.TYPE,
@@ -1727,6 +1955,7 @@ private suspend fun loadCachedPhoneEntries(context: Context): List<ContactPhoneE
             "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY} ASC"
         )?.use { c ->
             val idIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone._ID)
+            val cidIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
             val nameIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY)
             val numIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
             val typeIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.TYPE)
@@ -1735,11 +1964,29 @@ private suspend fun loadCachedPhoneEntries(context: Context): List<ContactPhoneE
                 val number = if (numIdx >= 0) c.getString(numIdx).orEmpty().trim() else ""
                 if (number.isEmpty()) continue
                 val id = if (idIdx >= 0) c.getString(idIdx).orEmpty() else "${res.size}"
+                val cid = if (cidIdx >= 0) c.getLong(cidIdx) else -1L
                 val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty().ifBlank { number } else number
                 val typeInt = if (typeIdx >= 0) c.getInt(typeIdx) else ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
                 val customLbl = if (lblIdx >= 0) c.getString(lblIdx) else null
                 val typeLabel = fastPhoneTypeLabel(context, typeInt, customLbl)
-                res += ContactPhoneEntry(id = "${id}_$number", name = name, number = number, label = typeLabel)
+                val extras = extrasMap[cid]
+                val nickname = extras?.nickname.orEmpty()
+                val searchBlob = normalizeForSearch(
+                    buildString {
+                        append(name).append(' ').append(number)
+                        if (!extras?.searchTerms.isNullOrBlank()) {
+                            append(' ').append(extras!!.searchTerms)
+                        }
+                    }
+                )
+                res += ContactPhoneEntry(
+                    id = "${id}_$number",
+                    name = name,
+                    number = number,
+                    label = typeLabel,
+                    nickname = nickname,
+                    normalizedSearch = searchBlob
+                )
             }
         }
         PickerDataCache.phones = res
@@ -1802,9 +2049,9 @@ private fun PhoneOrEmergencyContactPickerContent(
     }
 
     val filtered = remember(itemsList, search) {
-        val q = search.trim()
+        val q = normalizeForSearch(search.trim())
         if (q.isEmpty()) itemsList
-        else itemsList.filter { it.name.contains(q, ignoreCase = true) || it.number.contains(q, ignoreCase = true) }
+        else itemsList.filter { it.normalizedSearch.contains(q) }
     }
 
     Column(
@@ -1862,7 +2109,12 @@ private fun PhoneOrEmergencyContactPickerContent(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(entry.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
-                            Text("${entry.number} · ${entry.label}", style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                            val subLine = if (entry.nickname.isNotBlank()) {
+                                "${entry.nickname} · ${entry.number} · ${entry.label}"
+                            } else {
+                                "${entry.number} · ${entry.label}"
+                            }
+                            Text(subLine, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -1878,7 +2130,8 @@ private fun PhoneOrEmergencyContactPickerContent(
 private data class VcardContactSummary(
     val contactId: Long,
     val displayName: String,
-    val subtitle: String
+    val subtitle: String,
+    val normalizedSearch: String = normalizeForSearch("$displayName $subtitle")
 )
 
 @Composable
@@ -1910,6 +2163,7 @@ private fun VcardContactPickerContent(
             loading = true
             delay(180)
             val loaded = withContext(Dispatchers.IO) {
+                val extrasMap = loadContactExtrasMap(context)
                 val phoneMap = HashMap<Long, String>(256)
                 context.contentResolver.query(
                     ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
@@ -1930,6 +2184,7 @@ private fun VcardContactPickerContent(
                 }
 
                 val list = ArrayList<VcardContactSummary>(256)
+                val defaultTapHint = context.getString(ToolsR.string.picker_vcard_tap_import)
                 context.contentResolver.query(
                     ContactsContract.Contacts.CONTENT_URI,
                     arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
@@ -1943,8 +2198,22 @@ private fun VcardContactPickerContent(
                         val id = if (idIdx >= 0) c.getLong(idIdx) else continue
                         val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty().trim() else ""
                         if (name.isEmpty()) continue
-                        val sub = phoneMap[id] ?: context.getString(ToolsR.string.picker_vcard_tap_import)
-                        list += VcardContactSummary(id, name, sub)
+                        val extras = extrasMap[id]
+                        val phone = phoneMap[id].orEmpty()
+                        val sub = when {
+                            !extras?.nickname.isNullOrBlank() && phone.isNotBlank() -> "${extras!!.nickname} · $phone"
+                            !extras?.nickname.isNullOrBlank() -> extras!!.nickname
+                            phone.isNotBlank() -> phone
+                            else -> defaultTapHint
+                        }
+                        val searchBlob = normalizeForSearch(
+                            buildString {
+                                append(name)
+                                if (phone.isNotBlank()) append(' ').append(phone)
+                                if (!extras?.searchTerms.isNullOrBlank()) append(' ').append(extras!!.searchTerms)
+                            }
+                        )
+                        list += VcardContactSummary(id, name, sub, searchBlob)
                     }
                 }
                 list
@@ -1958,9 +2227,9 @@ private fun VcardContactPickerContent(
     }
 
     val filtered = remember(contacts, search) {
-        val q = search.trim()
+        val q = normalizeForSearch(search.trim())
         if (q.isEmpty()) contacts
-        else contacts.filter { it.displayName.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true) }
+        else contacts.filter { it.normalizedSearch.contains(q) }
     }
 
     Column(
@@ -2254,8 +2523,8 @@ private fun FilePickerContent(
     }
 
     val filtered = remember(files, search) {
-        val q = search.trim()
-        if (q.isEmpty()) files else files.filter { it.name.contains(q, ignoreCase = true) }
+        val q = normalizeForSearch(search.trim())
+        if (q.isEmpty()) files else files.filter { normalizedContains(it.name, q) }
     }
 
     Column(
@@ -2353,7 +2622,12 @@ private fun FilePickerContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.Description, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
+                        Icon(
+                            imageVector = iconForFileName(file.name),
+                            contentDescription = null,
+                            tint = NfcTheme.colors.accent,
+                            modifier = Modifier.size(22.dp)
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(file.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(file.detail, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
@@ -2362,6 +2636,24 @@ private fun FilePickerContent(
                 }
             }
         }
+    }
+}
+
+private val videoFileExts = setOf("mp4", "mkv", "avi", "mov", "webm", "wmv", "flv", "m4v", "3gp", "mpeg", "mpg", "ts")
+private val audioFileExts = setOf("mp3", "wav", "flac", "aac", "ogg", "m4a", "wma", "opus", "amr", "mid", "midi", "aiff")
+private val imageFileExts = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "svg", "tiff", "tif", "ico", "raw", "dng", "avif")
+private val contactFileExts = setOf("vcf", "vcard")
+private val compressedFileExts = setOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst", "lz", "lzma", "cab", "iso")
+
+private fun iconForFileName(fileName: String): androidx.compose.ui.graphics.vector.ImageVector {
+    val ext = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+    return when (ext) {
+        in videoFileExts -> Icons.Default.VideoFile
+        in audioFileExts -> Icons.Default.AudioFile
+        in imageFileExts -> Icons.Default.Image
+        in contactFileExts -> Icons.Default.ContactPage
+        in compressedFileExts -> Icons.Default.FolderZip
+        else -> Icons.Default.Description
     }
 }
 
@@ -2406,9 +2698,9 @@ private fun SearchEnginePickerContent(
     val engines = remember { searchEnginePresets() }
     var search by remember { mutableStateOf("") }
     val filtered = remember(engines, search) {
-        val q = search.trim()
+        val q = normalizeForSearch(search.trim())
         if (q.isEmpty()) engines
-        else engines.filter { it.isCustom || it.name.contains(q, ignoreCase = true) || it.domain.contains(q, ignoreCase = true) }
+        else engines.filter { it.isCustom || normalizedContains(it.name, q) || normalizedContains(it.domain, q) }
     }
     val cardColor = NfcTheme.colors.surfaceCard
     val outlineColor = NfcTheme.colors.outlineGhost
@@ -2482,9 +2774,9 @@ private fun SocialNetworkPickerContent(
     val all = remember { socialNetworkPresets() }
     var search by remember { mutableStateOf("") }
     val filtered = remember(all, search) {
-        val q = search.trim()
+        val q = normalizeForSearch(search.trim())
         if (q.isEmpty()) all
-        else all.filter { it.isCustom || it.name.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true) }
+        else all.filter { it.isCustom || normalizedContains(it.name, q) || normalizedContains(it.subtitle, q) }
     }
     val cardColor = NfcTheme.colors.surfaceCard
     val outlineColor = NfcTheme.colors.outlineGhost
@@ -2558,9 +2850,9 @@ private fun VideoPlatformPickerContent(
     val platforms = remember { videoPlatformPresets() }
     var search by remember { mutableStateOf("") }
     val filtered = remember(platforms, search) {
-        val q = search.trim()
+        val q = normalizeForSearch(search.trim())
         if (q.isEmpty()) platforms
-        else platforms.filter { it.isCustom || it.name.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true) }
+        else platforms.filter { it.isCustom || normalizedContains(it.name, q) || normalizedContains(it.subtitle, q) }
     }
     val cardColor = NfcTheme.colors.surfaceCard
     val outlineColor = NfcTheme.colors.outlineGhost
@@ -2634,9 +2926,9 @@ private fun PaymentProviderPickerContent(
     val providers = remember { paymentProviderPresets() }
     var search by remember { mutableStateOf("") }
     val filtered = remember(providers, search) {
-        val q = search.trim()
+        val q = normalizeForSearch(search.trim())
         if (q.isEmpty()) providers
-        else providers.filter { it.isCustom || it.name.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true) }
+        else providers.filter { it.isCustom || normalizedContains(it.name, q) || normalizedContains(it.subtitle, q) }
     }
     val cardColor = NfcTheme.colors.surfaceCard
     val outlineColor = NfcTheme.colors.outlineGhost
