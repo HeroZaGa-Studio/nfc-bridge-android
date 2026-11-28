@@ -73,6 +73,7 @@
     <string name="pairing_subtitle">Use your phone\'s NFC reader on Windows</string>
     <string name="pairing_nfc_active">Phone NFC active</string>
     <string name="pairing_nfc_inactive">Phone NFC inactive</string>
+    <string name="pairing_nfc_unavailable">Device without NFC</string>
     <string name="pairing_scan_qr">Scan QR code</string>
     <string name="pairing_scan_qr_desc">Instant pairing with NFC Bridge on your PC</string>
     <string name="pairing_manual_pin">Enter manual PIN</string>
@@ -168,7 +169,7 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="pure_black_title">Pure Black Background (OLED / AMOLED)</string>
+    <string name="pure_black_title">Pure Black Background</string>
     <string name="pure_black_desc">Use absolute black (#000000) in dark mode for maximum battery saving on AMOLED screens.</string>
     <string name="accent_color_title">Accent Color</string>
     <string name="dynamic_colors_title">Dynamic Colors</string>
@@ -352,6 +353,8 @@
     <string name="bridge_press_back_again_to_exit">Press back again to exit</string>
     <string name="bridge_nfc_disabled">NFC disabled</string>
     <string name="bridge_nfc_disabled_hint">Turn on NFC in your phone quick settings to begin</string>
+    <string name="nfc_unsupported_title">No NFC hardware</string>
+    <string name="nfc_unsupported_desc">This device does not have NFC reading hardware</string>
     <string name="transport_desc_usb">USB Cable</string>
     <string name="transport_desc_bluetooth">Bluetooth</string>
     <string name="transport_desc_wifi_direct">Wi-Fi Direct</string>

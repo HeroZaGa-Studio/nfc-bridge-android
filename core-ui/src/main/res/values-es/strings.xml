@@ -73,6 +73,7 @@
     <string name="pairing_subtitle">Usa el lector NFC de tu celular en Windows</string>
     <string name="pairing_nfc_active">NFC del teléfono activado</string>
     <string name="pairing_nfc_inactive">NFC del teléfono desactivado</string>
+    <string name="pairing_nfc_unavailable">Sin tecnología NFC en este teléfono</string>
     <string name="pairing_scan_qr">Escanear código QR</string>
     <string name="pairing_scan_qr_desc">Vinculación instantánea con NFC Bridge en tu PC</string>
     <string name="pairing_manual_pin">Ingresar PIN manual</string>
@@ -168,7 +169,7 @@
     <string name="theme_system">Sistema</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
-    <string name="pure_black_title">Fondo negro puro (OLED / AMOLED)</string>
+    <string name="pure_black_title">Fondo negro puro</string>
     <string name="pure_black_desc">Usa negro absoluto (#000000) en modo oscuro para máximo ahorro de batería en pantallas AMOLED.</string>
     <string name="accent_color_title">Color de acento</string>
     <string name="dynamic_colors_title">Colores dinámicos</string>
@@ -357,6 +358,8 @@
     <string name="bridge_press_back_again_to_exit">Presiona de nuevo para salir</string>
     <string name="bridge_nfc_disabled">NFC desactivado</string>
     <string name="bridge_nfc_disabled_hint">Activa el sensor NFC en los ajustes rápidos de tu teléfono para comenzar</string>
+    <string name="nfc_unsupported_title">Sin lector NFC</string>
+    <string name="nfc_unsupported_desc">Este dispositivo no cuenta con tecnología de lectura NFC</string>
     <string name="transport_desc_usb">Cable USB</string>
     <string name="transport_desc_bluetooth">Bluetooth</string>
     <string name="transport_desc_wifi_direct">Wi-Fi Direct</string>

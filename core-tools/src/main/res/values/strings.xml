@@ -53,6 +53,7 @@
     <string name="tap_title_dump_write">Write Dump (.bin)</string>
     <string name="tap_title_raw_cmd">Send NFC command</string>
     <string name="tap_sub_nfc_off">NFC sensor is turned off. Enable NFC on your phone to continue.</string>
+    <string name="tap_sub_nfc_unsupported">This device does not have NFC reading hardware.</string>
     <string name="tap_sub_sync_active">Turn OFF or pause Sync above to free the NFC antenna.</string>
     <string name="tap_sub_processing">Processing NFC tag…</string>
     <string name="tap_sub_write_ndef">Keep the tag against the antenna until writing finishes.</string>

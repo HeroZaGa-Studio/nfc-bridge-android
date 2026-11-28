@@ -30,10 +30,12 @@ import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.LruCache
-import android.view.Gravity
+import android.view.ContextThemeWrapper
 import android.view.ViewGroup
+import android.view.Window
 import android.view.WindowManager
-import androidx.activity.compose.BackHandler
+import androidx.activity.ComponentDialog
+import androidx.activity.addCallback
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -50,6 +52,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +76,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -105,10 +110,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -120,7 +125,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -136,6 +143,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -143,6 +151,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -153,13 +163,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.findViewTreeViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.findViewTreeSavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.MonoSmall
@@ -332,6 +345,9 @@ fun RecordPickerOverlayDialog(
 
     val isLight = MaterialTheme.colorScheme.background.red > 0.5f
     val hostContext = LocalContext.current
+    val hostConfig = LocalConfiguration.current
+    val hostView = LocalView.current
+    val parentComposition = rememberCompositionContext()
     val density = LocalDensity.current
     val (hostStatusTopDp, hostNavBottomDp) = remember(hostContext) {
         val activity = generateSequence(hostContext) { (it as? ContextWrapper)?.baseContext }
@@ -347,72 +363,14 @@ fun RecordPickerOverlayDialog(
         with(density) { topPx.toDp() to bottomPx.toDp() }
     }
 
-    Dialog(
-        onDismissRequest = { animateClose() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false
-        )
-    ) {
-        val view = LocalView.current
+    val overlayContent: @Composable () -> Unit = {
         val dialogStatusTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val dialogVisibleNavBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val dialogImeBottomDp = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
         val effectiveTopPadding = maxOf(hostStatusTopDp, dialogStatusTopDp)
         val visibleNavBottomDp = maxOf(hostNavBottomDp, dialogVisibleNavBottomDp)
-        val baseBottomPadding = if (visibleNavBottomDp >= 40.dp) visibleNavBottomDp + 20.dp else 20.dp
+        val baseBottomPadding = if (visibleNavBottomDp >= 36.dp) visibleNavBottomDp + 20.dp else 20.dp
         val effectiveBottomPadding = maxOf(baseBottomPadding, dialogImeBottomDp)
-        SideEffect {
-            val window = (view.parent as? DialogWindowProvider)?.window
-            if (window != null) {
-                window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-                @Suppress("DEPRECATION")
-                window.clearFlags(
-                    WindowManager.LayoutParams.FLAG_DIM_BEHIND or
-                        WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
-                        WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
-                )
-                window.addFlags(
-                    WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                )
-                val attrs = window.attributes
-                attrs.gravity = Gravity.TOP or Gravity.START
-                attrs.x = 0
-                attrs.y = 0
-                attrs.width = ViewGroup.LayoutParams.MATCH_PARENT
-                attrs.height = ViewGroup.LayoutParams.MATCH_PARENT
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    attrs.fitInsetsTypes = 0
-                }
-                window.attributes = attrs
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    window.isStatusBarContrastEnforced = false
-                    window.isNavigationBarContrastEnforced = false
-                }
-                @Suppress("DEPRECATION")
-                window.statusBarColor = android.graphics.Color.TRANSPARENT
-                @Suppress("DEPRECATION")
-                window.navigationBarColor = android.graphics.Color.TRANSPARENT
-                WindowCompat.setDecorFitsSystemWindows(window, false)
-                window.setDimAmount(0f)
-                WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = isLight
-                    isAppearanceLightNavigationBars = isLight
-                }
-            }
-        }
-
-        BackHandler(enabled = !closing) {
-            animateClose()
-        }
 
         Box(modifier = Modifier.fillMaxSize()) {
             Surface(
@@ -577,6 +535,78 @@ fun RecordPickerOverlayDialog(
             }
         }
     }
+
+    val currentContent by rememberUpdatedState(overlayContent)
+    val currentAnimateClose by rememberUpdatedState { animateClose() }
+    val currentIsLight by rememberUpdatedState(isLight)
+
+    val dialogHolder = remember(hostView) {
+        val themedCtx = ContextThemeWrapper(hostContext, R.style.NfcEdgeToEdgeDialogTheme)
+        val dialog = ComponentDialog(themedCtx)
+        val win = dialog.window
+        if (win != null) {
+            win.requestFeature(Window.FEATURE_NO_TITLE)
+            win.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            WindowCompat.setDecorFitsSystemWindows(win, false)
+            win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            win.setSoftInputMode(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+                } else {
+                    @Suppress("DEPRECATION")
+                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                }
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                win.isStatusBarContrastEnforced = false
+                win.isNavigationBarContrastEnforced = false
+            }
+            @Suppress("DEPRECATION")
+            win.statusBarColor = android.graphics.Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            win.navigationBarColor = android.graphics.Color.TRANSPARENT
+            win.setDimAmount(0f)
+        }
+        val composeView = ComposeView(themedCtx).apply {
+            clipChildren = false
+            setViewTreeLifecycleOwner(hostView.findViewTreeLifecycleOwner())
+            setViewTreeViewModelStoreOwner(hostView.findViewTreeViewModelStoreOwner())
+            setViewTreeSavedStateRegistryOwner(hostView.findViewTreeSavedStateRegistryOwner())
+            setParentCompositionContext(parentComposition)
+        }
+        dialog.setContentView(composeView)
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.onBackPressedDispatcher.addCallback(dialog) {
+            currentAnimateClose()
+        }
+        composeView.setContent {
+            SideEffect {
+                dialog.window?.let { win ->
+                    WindowCompat.getInsetsController(win, composeView).apply {
+                        isAppearanceLightStatusBars = currentIsLight
+                        isAppearanceLightNavigationBars = currentIsLight
+                    }
+                }
+            }
+            CompositionLocalProvider(
+                LocalContext provides hostContext,
+                LocalConfiguration provides hostConfig
+            ) {
+                currentContent()
+            }
+        }
+        dialog to composeView
+    }
+
+    DisposableEffect(dialogHolder) {
+        val (dialog, composeView) = dialogHolder
+        dialog.show()
+        onDispose {
+            composeView.disposeComposition()
+            dialog.dismiss()
+        }
+    }
 }
 
 @Composable
@@ -606,21 +636,79 @@ private fun PickerPermissionCard(
 }
 
 @Composable
+private fun PickerCompactSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    showLeadingIcon: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val borderColor = if (isFocused) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost
+    val borderWidth = if (isFocused) 2.dp else 1.dp
+
+    Surface(
+        shape = NfcTheme.inputShape,
+        color = Color.Transparent,
+        border = BorderStroke(borderWidth, borderColor),
+        modifier = modifier
+            .height(56.dp)
+            .clip(NfcTheme.inputShape)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (showLeadingIcon) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = if (isFocused) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = NfcTheme.colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    interactionSource = interactionSource,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = NfcTheme.colors.textPrimary),
+                    cursorBrush = SolidColor(NfcTheme.colors.accent),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PickerSearchBar(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String
 ) {
-    OutlinedTextField(
+    PickerCompactSearchField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = { Text(placeholder) },
-        leadingIcon = {
-            Icon(Icons.Default.Search, contentDescription = null, tint = NfcTheme.colors.textMuted)
-        },
-        singleLine = true,
-        shape = NfcTheme.inputShape,
-        colors = NfcTheme.outlinedTextFieldColors(),
+        placeholder = placeholder,
+        showLeadingIcon = true,
         modifier = Modifier.fillMaxWidth()
     )
 }
@@ -1195,13 +1283,11 @@ private fun LocationPickerContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedTextField(
+            PickerCompactSearchField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text(stringResource(ToolsR.string.picker_loc_search_hint)) },
-                singleLine = true,
-                shape = NfcTheme.inputShape,
-                colors = NfcTheme.outlinedTextFieldColors(),
+                placeholder = stringResource(ToolsR.string.picker_loc_search_hint),
+                showLeadingIcon = false,
                 modifier = Modifier.weight(1f)
             )
             Surface(

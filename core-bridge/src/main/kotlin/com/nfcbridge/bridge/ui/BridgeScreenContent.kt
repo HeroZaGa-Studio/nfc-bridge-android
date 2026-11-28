@@ -671,7 +671,9 @@ fun BridgeScreenContent(
                     ) {
                         val isTagPresent by engine.isTagPresent.collectAsState()
 
+                        val isNfcReady = settingsState.isNfcHardwareAvailable && settingsState.isNfcEnabled
                         val statusText = when {
+                            !settingsState.isNfcHardwareAvailable -> stringResource(R.string.nfc_unsupported_title)
                             !settingsState.isNfcEnabled -> stringResource(R.string.bridge_nfc_disabled)
                             connectionState is ConnectionState.Connecting -> stringResource(R.string.bridge_status_connecting)
                             !hasActiveSession -> stringResource(R.string.bridge_status_disconnected)
@@ -681,6 +683,7 @@ fun BridgeScreenContent(
                         }
 
                         val subtitleText = when {
+                            !settingsState.isNfcHardwareAvailable -> stringResource(R.string.nfc_unsupported_desc)
                             !settingsState.isNfcEnabled -> stringResource(R.string.bridge_nfc_disabled_hint)
                             !hasActiveSession -> stringResource(R.string.no_computer_desc)
                             isPaused -> stringResource(R.string.nfc_reader_paused_hint)
@@ -689,9 +692,9 @@ fun BridgeScreenContent(
                         }
 
                         NfcRadarSignal(
-                            isActive = hasActiveSession && settingsState.isNfcEnabled,
+                            isActive = hasActiveSession && isNfcReady,
                             isPaused = isPaused,
-                            isNfcEnabled = settingsState.isNfcEnabled,
+                            isNfcEnabled = isNfcReady,
                             isTagPresent = isTagPresent,
                             statusText = statusText,
                             subtitleText = subtitleText
@@ -1054,7 +1057,8 @@ fun BridgeScreenContent(
                             }
                         }
                     },
-                    isNfcEnabled = settingsState.isNfcEnabled
+                    isNfcEnabled = settingsState.isNfcEnabled,
+                    isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
                 )
             }
 

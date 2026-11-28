@@ -80,8 +80,10 @@ import java.util.Locale
 @Composable
 fun ToolsReadEmptyCard(
     isNfcEnabled: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isNfcHardwareAvailable: Boolean = true
 ) {
+    val isNfcReady = isNfcHardwareAvailable && isNfcEnabled
     ToolsCard(modifier = modifier) {
         Column(
             modifier = Modifier
@@ -94,11 +96,11 @@ fun ToolsReadEmptyCard(
                 modifier = Modifier
                     .size(64.dp)
                     .background(
-                        if (isNfcEnabled) NfcTheme.colors.accentSoft else RedDisconnect.copy(alpha = 0.14f),
+                        if (isNfcReady) NfcTheme.colors.accentSoft else RedDisconnect.copy(alpha = 0.14f),
                         CircleShape
                     )
                     .then(
-                        if (!isNfcEnabled) {
+                        if (!isNfcReady) {
                             Modifier.border(1.5.dp, RedDisconnect.copy(alpha = 0.65f), CircleShape)
                         } else {
                             Modifier
@@ -108,16 +110,20 @@ fun ToolsReadEmptyCard(
             ) {
                 Icon(
                     painter = painterResource(
-                        if (isNfcEnabled) R.drawable.ic_symbols_nfc else R.drawable.ic_symbols_nfc_off
+                        if (isNfcReady) R.drawable.ic_symbols_nfc else R.drawable.ic_symbols_nfc_off
                     ),
                     contentDescription = null,
-                    tint = if (isNfcEnabled) NfcTheme.colors.accent else RedDisconnect,
+                    tint = if (isNfcReady) NfcTheme.colors.accent else RedDisconnect,
                     modifier = Modifier.size(32.dp)
                 )
             }
             Text(
                 text = stringResource(
-                    if (isNfcEnabled) R.string.tools_read_wait_title else R.string.nfc_disabled_title
+                    when {
+                        !isNfcHardwareAvailable -> R.string.nfc_unsupported_title
+                        !isNfcEnabled -> R.string.nfc_disabled_title
+                        else -> R.string.tools_read_wait_title
+                    }
                 ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -126,10 +132,14 @@ fun ToolsReadEmptyCard(
             )
             Text(
                 text = stringResource(
-                    if (isNfcEnabled) R.string.tools_read_wait_desc else R.string.bridge_nfc_disabled_hint
+                    when {
+                        !isNfcHardwareAvailable -> R.string.nfc_unsupported_desc
+                        !isNfcEnabled -> R.string.bridge_nfc_disabled_hint
+                        else -> R.string.tools_read_wait_desc
+                    }
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (isNfcEnabled) NfcTheme.colors.textMuted else RedDisconnect,
+                color = if (isNfcReady) NfcTheme.colors.textMuted else RedDisconnect,
                 textAlign = TextAlign.Center
             )
         }
@@ -141,7 +151,8 @@ fun ToolsReadScreen(
     controller: ToolsController,
     onEditRecordsInWriteTab: (List<NdefRecordSpec>) -> Unit,
     isNfcEnabled: Boolean = true,
-    showEmptyCardInline: Boolean = true
+    showEmptyCardInline: Boolean = true,
+    isNfcHardwareAvailable: Boolean = true
 ) {
     val context = LocalContext.current
     val isSyncEnabled by controller.isSyncModeEnabled.collectAsState()
@@ -163,7 +174,8 @@ fun ToolsReadScreen(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp)
+                    .padding(bottom = 16.dp),
+                isNfcHardwareAvailable = isNfcHardwareAvailable
             )
         }
 
@@ -192,7 +204,10 @@ fun ToolsReadScreen(
             ) {
                 if (displayedScan == null) {
                     item {
-                        ToolsReadEmptyCard(isNfcEnabled = isNfcEnabled)
+                        ToolsReadEmptyCard(
+                            isNfcEnabled = isNfcEnabled,
+                            isNfcHardwareAvailable = isNfcHardwareAvailable
+                        )
                     }
         } else {
             item {

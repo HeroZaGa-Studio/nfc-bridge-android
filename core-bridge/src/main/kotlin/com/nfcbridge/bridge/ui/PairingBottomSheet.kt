@@ -80,7 +80,8 @@ fun PairingBottomSheet(
     onScanQrClick: () -> Unit,
     onSelectTransport: (TransportType) -> Unit,
     modifier: Modifier = Modifier,
-    isNfcEnabled: Boolean = true
+    isNfcEnabled: Boolean = true,
+    isNfcHardwareAvailable: Boolean = true
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val parentConfig = LocalConfiguration.current
@@ -179,9 +180,7 @@ fun PairingBottomSheet(
         sheetState = sheetState,
         containerColor = NfcTheme.colors.surfaceCard,
         tonalElevation = 0.dp,
-        modifier = modifier
-            .statusBarsPadding()
-            .padding(top = 16.dp)
+        modifier = modifier.statusBarsPadding()
     ) {
         CompositionLocalProvider(
             LocalConfiguration provides parentConfig,
@@ -225,13 +224,18 @@ fun PairingBottomSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val isNfcReady = isNfcHardwareAvailable && isNfcEnabled
                     Box(
                         modifier = Modifier
                             .size(8.dp)
-                            .background(if (isNfcEnabled) LedGreen else RedDisconnect, CircleShape)
+                            .background(if (isNfcReady) LedGreen else RedDisconnect, CircleShape)
                     )
                     Text(
-                        text = if (isNfcEnabled) stringResource(R.string.pairing_nfc_active) else stringResource(R.string.pairing_nfc_inactive),
+                        text = when {
+                            !isNfcHardwareAvailable -> stringResource(R.string.pairing_nfc_unavailable)
+                            isNfcEnabled -> stringResource(R.string.pairing_nfc_active)
+                            else -> stringResource(R.string.pairing_nfc_inactive)
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = NfcTheme.colors.textPrimary,
                         fontSize = 12.sp

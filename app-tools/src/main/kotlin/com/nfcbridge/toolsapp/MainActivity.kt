@@ -527,7 +527,8 @@ class MainActivity : ComponentActivity() {
                                                     modifier = Modifier
                                                         .align(Alignment.Center)
                                                         .fillMaxWidth()
-                                                        .padding(bottom = 16.dp)
+                                                        .padding(bottom = 16.dp),
+                                                    isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
                                                 )
                                             }
                                             Column(modifier = Modifier.fillMaxSize()) {
@@ -573,7 +574,8 @@ class MainActivity : ComponentActivity() {
                                                                         selectedTabIndex = ToolsTab.WRITE.ordinal
                                                                     },
                                                                     isNfcEnabled = settingsState.isNfcEnabled,
-                                                                    showEmptyCardInline = false
+                                                                    showEmptyCardInline = false,
+                                                                    isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
                                                                 )
                                                                 ToolsTab.WRITE -> ToolsWriteScreen(
                                                                     controller = toolsController,
@@ -658,7 +660,8 @@ class MainActivity : ComponentActivity() {
                     )
                     ToolsNfcTapDialog(
                         controller = toolsController,
-                        isNfcEnabled = settingsState.isNfcEnabled
+                        isNfcEnabled = settingsState.isNfcEnabled,
+                        isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
                     )
                 }
             }

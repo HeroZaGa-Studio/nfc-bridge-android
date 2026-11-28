@@ -136,9 +136,7 @@ fun ComputersBottomSheet(
         sheetState = sheetState,
         containerColor = NfcTheme.colors.surfaceCard,
         tonalElevation = 0.dp,
-        modifier = modifier
-            .statusBarsPadding()
-            .padding(top = 16.dp)
+        modifier = modifier.statusBarsPadding()
     ) {
         CompositionLocalProvider(
             LocalConfiguration provides parentConfig,
@@ -416,7 +414,8 @@ fun ComputersBottomSheet(
         ModalBottomSheet(
             onDismissRequest = { editingProfile = null },
             sheetState = renameSheetState,
-            containerColor = NfcTheme.colors.surfaceCard
+            containerColor = NfcTheme.colors.surfaceCard,
+            modifier = Modifier.statusBarsPadding()
         ) {
             Column(
                 modifier = Modifier

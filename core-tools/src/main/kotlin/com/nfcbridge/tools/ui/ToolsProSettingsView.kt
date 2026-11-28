@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -490,7 +491,8 @@ fun ToolsProSettingsView(
             },
             sheetState = sheetState,
             containerColor = NfcTheme.colors.surfaceCard,
-            contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) }
+            contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) },
+            modifier = Modifier.statusBarsPadding()
         ) {
             Column(
                 modifier = Modifier

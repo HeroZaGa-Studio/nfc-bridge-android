@@ -305,8 +305,10 @@ fun ToolsKvRow(
 @Composable
 fun ToolsNfcTapDialog(
     controller: ToolsController,
-    isNfcEnabled: Boolean = true
+    isNfcEnabled: Boolean = true,
+    isNfcHardwareAvailable: Boolean = true
 ) {
+    val isNfcReady = isNfcHardwareAvailable && isNfcEnabled
     val activeMode by controller.activeOperation.collectAsState()
     val opResult by controller.lastOperationResult.collectAsState()
     val isBusy by controller.isBusy.collectAsState()
@@ -378,6 +380,7 @@ fun ToolsNfcTapDialog(
 
     val modalSubtitle = when {
         displayDone != null -> displayDone.message
+        !isNfcHardwareAvailable -> stringResource(ToolsR.string.tap_sub_nfc_unsupported)
         !isNfcEnabled -> stringResource(ToolsR.string.tap_sub_nfc_off)
         syncBlocksLocal -> stringResource(ToolsR.string.tap_sub_sync_active)
         isBusy -> stringResource(ToolsR.string.tap_sub_processing)
@@ -429,12 +432,12 @@ fun ToolsNfcTapDialog(
                     }
                     else -> {
                         NfcRadarSignal(
-                            isActive = isNfcEnabled && !syncBlocksLocal,
-                            isPaused = isNfcEnabled && syncBlocksLocal,
+                            isActive = isNfcReady && !syncBlocksLocal,
+                            isPaused = isNfcReady && syncBlocksLocal,
                             statusText = "",
                             subtitleText = "",
-                            isNfcEnabled = isNfcEnabled,
-                            isTagPresent = isNfcEnabled && !syncBlocksLocal && isBusy,
+                            isNfcEnabled = isNfcReady,
+                            isTagPresent = isNfcReady && !syncBlocksLocal && isBusy,
                             baseSize = 84.dp,
                             showLabels = false
                         )
@@ -445,7 +448,7 @@ fun ToolsNfcTapDialog(
                     text = modalSubtitle,
                     color = when {
                         displayDone != null -> if (displayDone.success) LedGreen else RedDisconnect
-                        !isNfcEnabled -> RedDisconnect
+                        !isNfcReady -> RedDisconnect
                         syncBlocksLocal -> AmberPause
                         else -> NfcTheme.colors.textMuted
                     },
@@ -454,7 +457,7 @@ fun ToolsNfcTapDialog(
                 )
 
                 val stepNotice = opResult
-                if (displayDone == null && stepNotice != null && isNfcEnabled && !syncBlocksLocal) {
+                if (displayDone == null && stepNotice != null && isNfcReady && !syncBlocksLocal) {
                     Text(
                         text = stepNotice.message,
                         color = if (stepNotice.success) LedGreen else RedDisconnect,

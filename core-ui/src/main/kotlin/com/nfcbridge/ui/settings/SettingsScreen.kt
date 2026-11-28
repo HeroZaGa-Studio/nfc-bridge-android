@@ -494,16 +494,16 @@ fun SettingsScreen(
             var detectedUid by remember(probeSessionId) { mutableStateOf<String?>(null) }
             val hapticFeedback = LocalHapticFeedback.current
 
-            DisposableEffect(probeSessionId, settingsState.isNfcEnabled) {
-                val canProbe = settingsState.isNfcEnabled
-                onAntennaProbeActiveChange(canProbe)
+            val isNfcReady = settingsState.isNfcHardwareAvailable && settingsState.isNfcEnabled
+            DisposableEffect(probeSessionId, isNfcReady) {
+                onAntennaProbeActiveChange(isNfcReady)
                 onDispose {
                     onAntennaProbeActiveChange(false)
                 }
             }
 
-            LaunchedEffect(probeSessionId, settingsState.isNfcEnabled, detectedUid) {
-                if (!settingsState.isNfcEnabled || detectedUid != null) return@LaunchedEffect
+            LaunchedEffect(probeSessionId, isNfcReady, detectedUid) {
+                if (!isNfcReady || detectedUid != null) return@LaunchedEffect
                 while (secondsLeft > 0) {
                     delay(1_000L)
                     secondsLeft -= 1
@@ -511,8 +511,8 @@ fun SettingsScreen(
                 onAntennaProbeActiveChange(false)
             }
 
-            LaunchedEffect(probeSessionId, antennaProbeEvents, settingsState.isNfcEnabled) {
-                if (!settingsState.isNfcEnabled || antennaProbeEvents == null) return@LaunchedEffect
+            LaunchedEffect(probeSessionId, antennaProbeEvents, isNfcReady) {
+                if (!isNfcReady || antennaProbeEvents == null) return@LaunchedEffect
                 antennaProbeEvents.collect { uid ->
                     if (detectedUid == null && secondsLeft > 0) {
                         detectedUid = uid
@@ -541,7 +541,7 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         when {
-                            !settingsState.isNfcEnabled -> {
+                            !isNfcReady -> {
                                 Icon(
                                     imageVector = Icons.Default.Nfc,
                                     contentDescription = null,
@@ -549,7 +549,13 @@ fun SettingsScreen(
                                     modifier = Modifier.size(36.dp)
                                 )
                                 Text(
-                                    text = stringResource(R.string.antenna_wizard_nfc_off),
+                                    text = stringResource(
+                                        if (!settingsState.isNfcHardwareAvailable) {
+                                            R.string.nfc_unsupported_desc
+                                        } else {
+                                            R.string.antenna_wizard_nfc_off
+                                        }
+                                    ),
                                     color = NfcTheme.colors.textMuted,
                                     style = MaterialTheme.typography.bodyMedium,
                                     textAlign = TextAlign.Center

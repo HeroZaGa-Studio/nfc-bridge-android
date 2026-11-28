@@ -146,9 +146,7 @@ fun WifiDirectPairingBottomSheet(
         sheetState = sheetState,
         containerColor = NfcTheme.colors.surfaceCard,
         tonalElevation = 0.dp,
-        modifier = modifier
-            .statusBarsPadding()
-            .padding(top = 16.dp)
+        modifier = modifier.statusBarsPadding()
     ) {
         CompositionLocalProvider(
             LocalConfiguration provides parentConfig,

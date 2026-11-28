@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -593,7 +594,8 @@ fun ToolsOtherScreen(
             onDismissRequest = { passwordDialogMode = null },
             sheetState = sheetState,
             containerColor = NfcTheme.colors.surfaceCard,
-            contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) }
+            contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) },
+            modifier = Modifier.statusBarsPadding()
         ) {
             Column(
                 modifier = Modifier
@@ -703,7 +705,8 @@ fun ToolsOtherScreen(
         ModalBottomSheet(
             onDismissRequest = { showPcSyncDialog = false },
             sheetState = sheetState,
-            containerColor = NfcTheme.colors.surfaceCard
+            containerColor = NfcTheme.colors.surfaceCard,
+            modifier = Modifier.statusBarsPadding()
         ) {
             Column(
                 modifier = Modifier
@@ -1208,7 +1211,8 @@ private fun ToolsAdvancedCommandsView(
             onDismissRequest = { showPresetsSheet = false },
             sheetState = sheetState,
             containerColor = NfcTheme.colors.surfaceCard,
-            contentColor = NfcTheme.colors.textPrimary
+            contentColor = NfcTheme.colors.textPrimary,
+            modifier = Modifier.statusBarsPadding()
         ) {
             Column(
                 modifier = Modifier
@@ -1458,7 +1462,8 @@ private fun ToolsAdvancedCommandsView(
             sheetState = saveSheetState,
             containerColor = NfcTheme.colors.surfaceCard,
             contentColor = NfcTheme.colors.textPrimary,
-            contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) }
+            contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) },
+            modifier = Modifier.statusBarsPadding()
         ) {
             Column(
                 modifier = Modifier

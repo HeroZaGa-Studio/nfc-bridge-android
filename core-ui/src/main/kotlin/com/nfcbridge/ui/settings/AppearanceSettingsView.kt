@@ -209,8 +209,10 @@ fun AppearanceSettingsView(
                 )
             }
 
-            // Opción de Fondo Negro Puro OLED / AMOLED (disponible en modo oscuro o sistema)
-            if (state.themeMode != AppThemeMode.LIGHT) {
+            // Opción de Fondo Negro Puro (visible únicamente cuando el modo oscuro está activo)
+            val isDarkActive = state.themeMode == AppThemeMode.DARK ||
+                (state.themeMode == AppThemeMode.SYSTEM && androidx.compose.foundation.isSystemInDarkTheme())
+            if (isDarkActive) {
                 Surface(
                     color = NfcTheme.colors.surfaceCard,
                     shape = RoundedCornerShape(16.dp),

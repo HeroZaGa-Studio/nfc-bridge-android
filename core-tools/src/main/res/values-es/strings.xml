@@ -53,6 +53,7 @@
     <string name="tap_title_dump_write">Escribir Dump (.bin)</string>
     <string name="tap_title_raw_cmd">Enviar comando NFC</string>
     <string name="tap_sub_nfc_off">El sensor NFC está desactivado. Enciende el NFC en tu teléfono para continuar.</string>
+    <string name="tap_sub_nfc_unsupported">Este dispositivo no cuenta con tecnología de lectura NFC.</string>
     <string name="tap_sub_sync_active">Apaga o pausa Sync arriba para liberar la antena NFC.</string>
     <string name="tap_sub_processing">Procesando etiqueta NFC…</string>
     <string name="tap_sub_write_ndef">Mantén la etiqueta pegada a la antena hasta completar la grabación.</string>

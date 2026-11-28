@@ -515,30 +515,38 @@ fun ToolsTasksScreen(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
+                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
                                     text = stringResource(ToolsR.string.tools_write_est_capacity),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = NfcTheme.colors.textMuted
+                                    color = NfcTheme.colors.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                                 if (verifyAfterWrite) {
                                     Text(
                                         text = "• ${stringResource(R.string.tools_write_verify_badge)}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = NfcTheme.colors.accent
+                                        color = NfcTheme.colors.accent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                             Text(
                                 text = "$taskBytes / $refCapBytes bytes",
                                 style = MonoSmall,
-                                color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.textMuted
+                                color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.textMuted,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }

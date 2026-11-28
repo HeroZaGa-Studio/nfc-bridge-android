@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -658,30 +659,38 @@ fun ToolsWriteScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = stringResource(ToolsR.string.tools_write_est_capacity),
                         style = MaterialTheme.typography.bodySmall,
-                        color = NfcTheme.colors.textMuted
+                        color = NfcTheme.colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (verifyAfterWrite) {
                         Text(
                             text = "• ${stringResource(R.string.tools_write_verify_badge)}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = NfcTheme.colors.accent
+                            color = NfcTheme.colors.accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 Text(
                     text = "$totalBytes / $refCapBytes bytes",
                     style = MonoSmall,
-                    color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.textMuted
+                    color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.textMuted,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -764,7 +773,8 @@ fun ToolsWriteScreen(
             onDismissRequest = { showSaveProfileDialog = false },
             sheetState = sheetState,
             containerColor = NfcTheme.colors.surfaceCard,
-            contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) }
+            contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) },
+            modifier = Modifier.statusBarsPadding()
         ) {
             Column(
                 modifier = Modifier
@@ -850,7 +860,8 @@ fun ToolsWriteScreen(
         ModalBottomSheet(
             onDismissRequest = { showProfilesDialog = false },
             sheetState = sheetState,
-            containerColor = NfcTheme.colors.surfaceCard
+            containerColor = NfcTheme.colors.surfaceCard,
+            modifier = Modifier.statusBarsPadding()
         ) {
             Column(
                 modifier = Modifier
@@ -964,7 +975,13 @@ private fun WriteAddRecordView(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text(stringResource(ToolsR.string.tools_write_search_records)) },
+            placeholder = {
+                Text(
+                    stringResource(ToolsR.string.tools_write_search_records),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
@@ -1378,7 +1395,8 @@ private fun RecordFormDialog(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = NfcTheme.colors.surfaceCard,
-        contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) }
+        contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) },
+        modifier = Modifier.statusBarsPadding()
     ) {
         Column(
             modifier = Modifier
