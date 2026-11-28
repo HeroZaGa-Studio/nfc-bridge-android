@@ -9,10 +9,12 @@ import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.ContentUris
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.drawable.ColorDrawable
 import android.location.Geocoder
@@ -27,14 +29,10 @@ import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import android.view.View
+import android.util.LruCache
+import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,9 +41,15 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,6 +118,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,21 +132,28 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -153,12 +165,30 @@ import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.PI
+import kotlin.math.atan
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.ln
+import kotlin.math.log2
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sinh
+import kotlin.math.tan
 
 enum class RecordPickerMode {
     LOCATION,
@@ -303,19 +333,23 @@ fun RecordPickerOverlayDialog(
     val isLight = MaterialTheme.colorScheme.background.red > 0.5f
     val hostContext = LocalContext.current
     val density = LocalDensity.current
-    val hostNavBottomDp = remember(hostContext) {
-        val activity = generateSequence(hostContext) { (it as? android.content.ContextWrapper)?.baseContext }
+    val (hostStatusTopDp, hostNavBottomDp) = remember(hostContext) {
+        val activity = generateSequence(hostContext) { (it as? ContextWrapper)?.baseContext }
             .filterIsInstance<Activity>()
             .firstOrNull()
         val decor = activity?.window?.decorView
         val insets = decor?.let { ViewCompat.getRootWindowInsets(it) }
+        val topPx = maxOf(
+            insets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())?.top ?: 0,
+            insets?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
+        )
         val bottomPx = maxOf(
             insets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0,
             insets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.mandatorySystemGestures())?.bottom ?: 0,
             insets?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0,
             insets?.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures())?.bottom ?: 0
         )
-        with(density) { bottomPx.toDp() }
+        with(density) { topPx.toDp() to bottomPx.toDp() }
     }
 
     Dialog(
@@ -328,11 +362,13 @@ fun RecordPickerOverlayDialog(
         )
     ) {
         val view = LocalView.current
+        val dialogStatusTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val dialogInsetsBottomDp = maxOf(
             WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
             WindowInsets.mandatorySystemGestures.asPaddingValues().calculateBottomPadding()
         )
-        val effectiveBottomPadding = maxOf(hostNavBottomDp, dialogInsetsBottomDp)
+        val effectiveTopPadding = maxOf(hostStatusTopDp, dialogStatusTopDp)
+        val effectiveBottomPadding = maxOf(hostNavBottomDp, dialogInsetsBottomDp, 16.dp)
         SideEffect {
             val window = (view.parent as? DialogWindowProvider)?.window
             if (window != null) {
@@ -344,14 +380,24 @@ fun RecordPickerOverlayDialog(
                         WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
                         WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
                 )
-                window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+                window.addFlags(
+                    WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                )
+                val attrs = window.attributes
+                attrs.gravity = Gravity.TOP or Gravity.START
+                attrs.x = 0
+                attrs.y = 0
+                attrs.width = ViewGroup.LayoutParams.MATCH_PARENT
+                attrs.height = ViewGroup.LayoutParams.MATCH_PARENT
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    val attrs = window.attributes
-                    if (attrs.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
-                        attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                        window.attributes = attrs
-                    }
+                    attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    attrs.fitInsetsTypes = 0
+                }
+                window.attributes = attrs
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     window.isStatusBarContrastEnforced = false
                     window.isNavigationBarContrastEnforced = false
@@ -386,10 +432,12 @@ fun RecordPickerOverlayDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(bottom = effectiveBottomPadding + 20.dp)
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 16.dp)
+                        .padding(
+                            start = 20.dp,
+                            end = 20.dp,
+                            top = effectiveTopPadding + 16.dp,
+                            bottom = effectiveBottomPadding + 20.dp
+                        )
                 ) {
                     Row(
                         modifier = Modifier
@@ -583,265 +631,151 @@ private fun PickerSearchBar(
 }
 
 // =============================================================================
-// 1. Selector interactivo de Ubicación (Mapa Vectorial MapLibre GL + GPS + Geocoder)
+// 1. Selector interactivo de Ubicación (Mapa Nativo Compose Canvas + Caché RAM/Disco)
 // =============================================================================
 
-private class LocationMapJsBridge(
-    private val onPin: (Double, Double) -> Unit,
-    private val onReady: () -> Unit
-) {
-    @JavascriptInterface
-    fun onPinMoved(lat: Double, lon: Double) {
-        onPin(lat, lon)
-    }
+private data class MapTileEntry(
+    val bitmap: ImageBitmap,
+    val needsDarkInvert: Boolean
+)
 
-    @JavascriptInterface
-    fun onMapReady() {
-        onReady()
-    }
-}
+@OptIn(ExperimentalCoroutinesApi::class)
+private object NativeMapTileCache {
+    private const val USER_AGENT =
+        "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
 
-private fun buildVectorMapHtml(
-    initLat: Double,
-    initLon: Double,
-    isLight: Boolean,
-    accentHex: String,
-    lang: String
-): String {
-    val bg = if (isLight) "#EEF1F6" else "#12151C"
-    val gridColor = if (isLight) "rgba(0,0,0,0.035)" else "rgba(255,255,255,0.04)"
-    val tileFilter = if (isLight) "none" else "invert(92%) hue-rotate(180deg) brightness(94%) contrast(92%) saturate(0.95)"
-    val safeLang = lang.take(2).ifBlank { "en" }
-    return """
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-<style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-  html,body,#map{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:$bg;touch-action:none;user-select:none;}
-  #map{position:relative;background-image:linear-gradient($gridColor 1px,transparent 1px),linear-gradient(90deg,$gridColor 1px,transparent 1px);background-size:32px 32px;}
-  .layer{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;pointer-events:none;filter:$tileFilter;will-change:transform;}
-  .tile{position:absolute;width:256px;height:256px;image-rendering:auto;opacity:0;transition:opacity 160ms ease-out;pointer-events:none;}
-  .tile.u{transition:none;opacity:1;}
-  .tile.ready{opacity:1;}
-  .marker{position:absolute;transform:translate(-50%,-50%);pointer-events:none;will-change:left,top;}
-  .pin-wrap{width:32px;height:32px;border-radius:50%;background:rgba(239,68,68,0.25);display:flex;align-items:center;justify-content:center;z-index:20;}
-  .pin-dot{width:15px;height:15px;border-radius:50%;background:#EF4444;border:3px solid #FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,0.45);}
-  .gps-wrap{width:28px;height:28px;border-radius:50%;background:rgba(59,130,246,0.22);display:flex;align-items:center;justify-content:center;z-index:15;}
-  .gps-dot{width:10px;height:10px;border-radius:50%;background:$accentHex;border:2.5px solid #FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,0.35);}
-</style>
-</head>
-<body>
-<div id="map">
-  <div id="under" class="layer"></div>
-  <div id="fg" class="layer"></div>
-  <div id="gps" class="marker gps-wrap" style="display:none"><div class="gps-dot"></div></div>
-  <div id="pin" class="marker pin-wrap"><div class="pin-dot"></div></div>
-</div>
-<script>
-(function(){
-  var mapEl=document.getElementById('map');
-  var underEl=document.getElementById('under');
-  var fgEl=document.getElementById('fg');
-  var pinEl=document.getElementById('pin');
-  var gpsEl=document.getElementById('gps');
+    private val memCache = LruCache<String, MapTileEntry>(220)
+    private val inFlight = ConcurrentHashMap.newKeySet<String>()
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(8))
 
-  var cLat=$initLat, cLon=$initLon, zoom=15.0;
-  var pinLat=$initLat, pinLon=$initLon, gpsPos=null;
-  var tiles=Object.create(null), underTiles=Object.create(null);
-  var animRaf=0;
+    private fun keyOf(z: Int, x: Int, y: Int, isLight: Boolean): String =
+        "${if (isLight) "l" else "d"}_${z}_${x}_$y"
 
-  function clampLat(lat){return Math.max(-85.0511,Math.min(85.0511,lat));}
-  function wrapLon(lon){var x=((lon+180)%360+360)%360-180;return x===-180?180:x;}
-  function worldSize(z){return 256*Math.pow(2,z);}
-  function llToWorld(lat,lon,z){
-    var s=worldSize(z);
-    var sin=Math.sin(clampLat(lat)*Math.PI/180);
-    var y=0.5-Math.log((1+sin)/(1-sin))/(4*Math.PI);
-    return {x:(wrapLon(lon)+180)/360*s, y:Math.max(0,Math.min(s,y*s))};
-  }
-  function worldToLl(wx,wy,z){
-    var s=worldSize(z);
-    var lon=wrapLon(wx/s*360-180);
-    var n=Math.PI-2*Math.PI*wy/s;
-    var lat=180/Math.PI*Math.atan(0.5*(Math.exp(n)-Math.exp(-n)));
-    return {lat:clampLat(lat), lon:lon};
-  }
-  function tileUrl(z,x,y){
-    var n=1<<z, wx=((x%n)+n)%n;
-    var mt=(wx+y)&3;
-    return 'https://mt'+mt+'.google.com/vt/lyrs=m&hl=$safeLang&scale=2&x='+wx+'&y='+y+'&z='+z;
-  }
-  function osmUrl(z,x,y){
-    var n=1<<z, wx=((x%n)+n)%n;
-    return 'https://tile.openstreetmap.org/'+z+'/'+wx+'/'+y+'.png';
-  }
-  function makeTileImg(z,x,y,isUnder){
-    var img=document.createElement('img');
-    img.className=isUnder?'tile u':'tile';
-    img.decoding='async';
-    img.loading='eager';
-    img.draggable=false;
-    img.onload=function(){img.classList.add('ready');};
-    img.onerror=function(){
-      if(!img.dataset.osm){
-        img.dataset.osm='1';
-        img.src=osmUrl(z,x,y);
-      }
-    };
-    img.src=tileUrl(z,x,y);
-    return img;
-  }
-  function syncTiles(targetZ,container,cache,isUnder,cxWorld,cyWorld,vw,vh){
-    var scale=Math.pow(2,zoom-targetZ);
-    var leftW=cxWorld/scale - vw/(2*scale);
-    var topW=cyWorld/scale - vh/(2*scale);
-    var rightW=leftW + vw/scale;
-    var bottomW=topW + vh/scale;
-    var maxT=(1<<targetZ);
-    var minX=Math.floor(leftW/256)-1, maxX=Math.floor(rightW/256)+1;
-    var minY=Math.max(0,Math.floor(topW/256)-1), maxY=Math.min(maxT-1,Math.floor(bottomW/256)+1);
-    var seen=Object.create(null);
-    for(var tx=minX;tx<=maxX;tx++){
-      for(var ty=minY;ty<=maxY;ty++){
-        var k=targetZ+'_'+tx+'_'+ty;
-        seen[k]=true;
-        var el=cache[k];
-        if(!el){
-          el=makeTileImg(targetZ,tx,ty,isUnder);
-          el.style.left=(tx*256)+'px';
-          el.style.top=(ty*256)+'px';
-          cache[k]=el;
-          container.appendChild(el);
+    fun getCached(z: Int, x: Int, y: Int, isLight: Boolean): MapTileEntry? =
+        memCache.get(keyOf(z, x, y, isLight))
+
+    fun requestTile(
+        context: Context,
+        z: Int,
+        x: Int,
+        y: Int,
+        isLight: Boolean,
+        lang: String,
+        onLoaded: () -> Unit
+    ) {
+        val key = keyOf(z, x, y, isLight)
+        if (memCache.get(key) != null || !inFlight.add(key)) return
+        val appContext = context.applicationContext ?: context
+        ioScope.launch {
+            try {
+                val diskDir = File(appContext.cacheDir, "nfc_map_tiles").apply { mkdirs() }
+                val diskFile = File(diskDir, "$key.png")
+                val invertFile = File(diskDir, "$key.inv")
+                if (diskFile.exists() && diskFile.length() > 128L) {
+                    val bytes = diskFile.readBytes()
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                    if (bmp != null) {
+                        memCache.put(key, MapTileEntry(bmp, invertFile.exists()))
+                        withContext(Dispatchers.Main) { onLoaded() }
+                        return@launch
+                    }
+                }
+
+                val safeLang = lang.take(2).ifBlank { "en" }
+                val n = 1 shl z
+                val wx = ((x % n) + n) % n
+                val mt = (wx + y) and 3
+                val candidates: List<Pair<String, Boolean>> = if (isLight) {
+                    listOf(
+                        "https://mt$mt.google.com/vt/lyrs=m&hl=$safeLang&scale=2&x=$wx&y=$y&z=$z" to false,
+                        "https://a.basemaps.cartocdn.com/rastertiles/voyager/$z/$wx/$y@2x.png" to false,
+                        "https://tile.openstreetmap.org/$z/$wx/$y.png" to false
+                    )
+                } else {
+                    listOf(
+                        "https://a.basemaps.cartocdn.com/dark_all/$z/$wx/$y@2x.png" to false,
+                        "https://mt$mt.google.com/vt/lyrs=m&hl=$safeLang&scale=2&x=$wx&y=$y&z=$z" to true,
+                        "https://tile.openstreetmap.org/$z/$wx/$y.png" to true
+                    )
+                }
+
+                for ((urlStr, needsInvert) in candidates) {
+                    val bytes = downloadTileBytes(urlStr) ?: continue
+                    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: continue
+                    val entry = MapTileEntry(decoded.asImageBitmap(), needsInvert)
+                    memCache.put(key, entry)
+                    runCatching {
+                        diskFile.writeBytes(bytes)
+                        if (needsInvert) invertFile.writeText("1") else invertFile.delete()
+                    }
+                    withContext(Dispatchers.Main) { onLoaded() }
+                    break
+                }
+            } finally {
+                inFlight.remove(key)
+            }
         }
-      }
     }
-    for(var k in cache){
-      if(!seen[k]){
-        var node=cache[k];
-        if(node && node.parentNode) node.parentNode.removeChild(node);
-        delete cache[k];
-      }
-    }
-    var ox=vw/2 - cxWorld;
-    var oy=vh/2 - cyWorld;
-    container.style.transform='translate3d('+ox.toFixed(2)+'px,'+oy.toFixed(2)+'px,0) scale('+scale.toFixed(5)+')';
-  }
-  function positionMarkers(cxWorld,cyWorld,vw,vh){
-    var p=llToWorld(pinLat,pinLon,zoom);
-    pinEl.style.left=(vw/2+(p.x-cxWorld))+'px';
-    pinEl.style.top=(vh/2+(p.y-cyWorld))+'px';
-    if(gpsPos){
-      var g=llToWorld(gpsPos[0],gpsPos[1],zoom);
-      gpsEl.style.display='flex';
-      gpsEl.style.left=(vw/2+(g.x-cxWorld))+'px';
-      gpsEl.style.top=(vh/2+(g.y-cyWorld))+'px';
-    }
-  }
-  function render(){
-    var vw=mapEl.clientWidth||window.innerWidth||360;
-    var vh=mapEl.clientHeight||window.innerHeight||360;
-    var zInt=Math.max(2,Math.min(19,Math.round(zoom)));
-    var uZ=Math.max(2,zInt-2);
-    var c=llToWorld(cLat,cLon,zoom);
-    syncTiles(uZ,underEl,underTiles,true,c.x,c.y,vw,vh);
-    syncTiles(zInt,fgEl,tiles,false,c.x,c.y,vw,vh);
-    positionMarkers(c.x,c.y,vw,vh);
-  }
-  function animateTo(tLat,tLon,tZ,dur){
-    if(animRaf) cancelAnimationFrame(animRaf);
-    var sLat=cLat,sLon=cLon,sZ=zoom,t0=performance.now();
-    tZ=Math.max(2,Math.min(19,tZ));
-    function step(now){
-      var p=Math.min(1,(now-t0)/dur);
-      var e=1-Math.pow(1-p,3);
-      cLat=sLat+(tLat-sLat)*e;
-      cLon=sLon+(tLon-sLon)*e;
-      zoom=sZ+(tZ-sZ)*e;
-      render();
-      if(p<1) animRaf=requestAnimationFrame(step);
-      else animRaf=0;
-    }
-    animRaf=requestAnimationFrame(step);
-  }
 
-  window.setGps=function(lat,lon,fly){
-    gpsPos=[lat,lon];
-    if(fly){
-      pinLat=lat;pinLon=lon;
-      animateTo(lat,lon,Math.max(zoom,15),320);
-    }else render();
-  };
-  window.goTo=function(lat,lon,z){
-    pinLat=lat;pinLon=lon;
-    animateTo(lat,lon,z||15,320);
-  };
-  window.zoomBy=function(delta){
-    animateTo(cLat,cLon,zoom+delta,180);
-  };
-
-  var dragging=false, moved=false, lastX=0, lastY=0, startX=0, startY=0;
-  var pinchDist=0, pinchZoom=zoom;
-  mapEl.addEventListener('touchstart',function(ev){
-    if(animRaf){cancelAnimationFrame(animRaf);animRaf=0;}
-    if(ev.touches.length===1){
-      var t=ev.touches[0];
-      dragging=true;moved=false;lastX=startX=t.clientX;lastY=startY=t.clientY;
-    }else if(ev.touches.length===2){
-      dragging=false;moved=true;
-      var dx=ev.touches[0].clientX-ev.touches[1].clientX;
-      var dy=ev.touches[0].clientY-ev.touches[1].clientY;
-      pinchDist=Math.hypot(dx,dy);pinchZoom=zoom;
+    private fun downloadTileBytes(urlStr: String): ByteArray? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5_000
+                readTimeout = 8_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("Accept", "image/webp,image/png,image/*,*/*;q=0.8")
+            }
+            if (conn.responseCode in 200..299) {
+                conn.inputStream.use { it.readBytes() }?.takeIf { it.size > 128 }
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
     }
-  },{passive:false});
-  mapEl.addEventListener('touchmove',function(ev){
-    ev.preventDefault();
-    if(ev.touches.length===1 && dragging){
-      var t=ev.touches[0];
-      var dx=t.clientX-lastX, dy=t.clientY-lastY;
-      if(Math.hypot(t.clientX-startX,t.clientY-startY)>8) moved=true;
-      var c=llToWorld(cLat,cLon,zoom);
-      var n=worldToLl(c.x-dx,c.y-dy,zoom);
-      cLat=n.lat;cLon=n.lon;lastX=t.clientX;lastY=t.clientY;
-      render();
-    }else if(ev.touches.length===2 && pinchDist>0){
-      var dx=ev.touches[0].clientX-ev.touches[1].clientX;
-      var dy=ev.touches[0].clientY-ev.touches[1].clientY;
-      var d=Math.hypot(dx,dy);
-      if(d>0){
-        zoom=Math.max(2,Math.min(19,pinchZoom+Math.log2(d/pinchDist)));
-        render();
-      }
-    }
-  },{passive:false});
-  mapEl.addEventListener('touchend',function(ev){
-    if(dragging && !moved && ev.changedTouches.length===1){
-      var t=ev.changedTouches[0];
-      var rect=mapEl.getBoundingClientRect();
-      var vw=rect.width, vh=rect.height;
-      var c=llToWorld(cLat,cLon,zoom);
-      var tapped=worldToLl(c.x+(t.clientX-rect.left-vw/2), c.y+(t.clientY-rect.top-vh/2), zoom);
-      pinLat=tapped.lat;pinLon=tapped.lon;
-      render();
-      if(window.AndroidBridge) AndroidBridge.onPinMoved(pinLat,pinLon);
-    }
-    if(ev.touches.length<2) pinchDist=0;
-    if(ev.touches.length===0) dragging=false;
-  });
-
-  window.addEventListener('resize', render);
-  render();
-  if(window.AndroidBridge) AndroidBridge.onMapReady();
-})();
-</script>
-</body>
-</html>
-    """.trimIndent()
 }
 
-@SuppressLint("MissingPermission", "SetJavaScriptEnabled")
+private val darkInvertColorFilter = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            -0.9f, 0f, 0f, 0f, 238f,
+            0f, -0.9f, 0f, 0f, 240f,
+            0f, 0f, -0.9f, 0f, 246f,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+)
+
+private fun clampMercatorLat(lat: Double): Double = lat.coerceIn(-85.0511, 85.0511)
+
+private fun wrapMercatorLon(lon: Double): Double {
+    val x = ((lon + 180.0) % 360.0 + 360.0) % 360.0 - 180.0
+    return if (x == -180.0) 180.0 else x
+}
+
+private fun latLonToWorldPx(lat: Double, lon: Double, zoom: Double, tilePx: Double): Pair<Double, Double> {
+    val world = tilePx * 2.0.pow(zoom)
+    val sinLat = sin(clampMercatorLat(lat) * PI / 180.0)
+    val yNorm = 0.5 - ln((1.0 + sinLat) / (1.0 - sinLat)) / (4.0 * PI)
+    val wx = ((wrapMercatorLon(lon) + 180.0) / 360.0) * world
+    val wy = (yNorm * world).coerceIn(0.0, world)
+    return wx to wy
+}
+
+private fun worldPxToLatLon(wx: Double, wy: Double, zoom: Double, tilePx: Double): Pair<Double, Double> {
+    val world = tilePx * 2.0.pow(zoom)
+    val lon = wrapMercatorLon((wx / world) * 360.0 - 180.0)
+    val n = PI - 2.0 * PI * wy / world
+    val lat = (180.0 / PI) * atan(sinh(n))
+    return clampMercatorLat(lat) to lon
+}
+
+@SuppressLint("MissingPermission")
 @Composable
 private fun LocationPickerContent(
     initialLat: Double?,
@@ -850,9 +784,14 @@ private fun LocationPickerContent(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
     val hasInitialCoords = initialLat != null && initialLon != null
     val startLat = initialLat ?: -12.0464
     val startLon = initialLon ?: -77.0428
+
+    var centerLat by remember { mutableDoubleStateOf(startLat) }
+    var centerLon by remember { mutableDoubleStateOf(startLon) }
+    var zoom by remember { mutableDoubleStateOf(15.0) }
     var pinLat by remember { mutableDoubleStateOf(startLat) }
     var pinLon by remember { mutableDoubleStateOf(startLon) }
     var gpsLat by remember { mutableStateOf<Double?>(null) }
@@ -860,8 +799,26 @@ private fun LocationPickerContent(
     var searchQuery by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
     var hasAutoCentered by remember { mutableStateOf(hasInitialCoords) }
-    var mapReady by remember { mutableStateOf(false) }
-    var mapLoading by remember { mutableStateOf(true) }
+    var tileRevision by remember { mutableIntStateOf(0) }
+
+    fun animateCameraTo(targetLat: Double, targetLon: Double, targetZoom: Double) {
+        scope.launch {
+            val sLat = centerLat
+            val sLon = centerLon
+            val sZoom = zoom
+            val cZoom = targetZoom.coerceIn(2.0, 19.0)
+            val anim = Animatable(0f)
+            anim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+            ) {
+                val p = value.toDouble()
+                centerLat = sLat + (targetLat - sLat) * p
+                centerLon = sLon + (targetLon - sLon) * p
+                zoom = sZoom + (cZoom - sZoom) * p
+            }
+        }
+    }
 
     fun hasLocationPermission(): Boolean {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -885,63 +842,6 @@ private fun LocationPickerContent(
                     Manifest.permission.ACCESS_COARSE_LOCATION
                 )
             )
-        }
-    }
-
-    val isLight = MaterialTheme.colorScheme.background.red > 0.5f
-    val accentHex = String.format(Locale.US, "#%06X", 0xFFFFFF and NfcTheme.colors.accent.toArgb())
-    val surfaceBgArgb = NfcTheme.colors.surfaceCard.toArgb()
-    val langCode = Locale.getDefault().language
-
-    val webView = remember {
-        WebView(context).apply {
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
-            setBackgroundColor(surfaceBgArgb)
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isVerticalScrollBarEnabled = false
-            isHorizontalScrollBarEnabled = false
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
-            webChromeClient = WebChromeClient()
-            webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    mapLoading = false
-                }
-            }
-            addJavascriptInterface(
-                LocationMapJsBridge(
-                    onPin = { lat, lon ->
-                        post {
-                            pinLat = lat
-                            pinLon = lon
-                        }
-                    },
-                    onReady = {
-                        post {
-                            mapReady = true
-                            mapLoading = false
-                        }
-                    }
-                ),
-                "AndroidBridge"
-            )
-            loadDataWithBaseURL(
-                "https://localhost/",
-                buildVectorMapHtml(startLat, startLon, isLight, accentHex, langCode),
-                "text/html",
-                "utf-8",
-                null
-            )
-        }
-    }
-
-    DisposableEffect(webView) {
-        onDispose {
-            webView.stopLoading()
-            webView.destroy()
         }
     }
 
@@ -972,6 +872,8 @@ private fun LocationPickerContent(
                 if (!hasAutoCentered) {
                     pinLat = bestLast.latitude
                     pinLon = bestLast.longitude
+                    centerLat = bestLast.latitude
+                    centerLon = bestLast.longitude
                     hasAutoCentered = true
                 }
             }
@@ -980,17 +882,12 @@ private fun LocationPickerContent(
                 override fun onLocationChanged(location: Location) {
                     gpsLat = location.latitude
                     gpsLon = location.longitude
-                    val shouldFly = !hasAutoCentered
-                    if (shouldFly) {
+                    if (!hasAutoCentered) {
                         pinLat = location.latitude
                         pinLon = location.longitude
+                        centerLat = location.latitude
+                        centerLon = location.longitude
                         hasAutoCentered = true
-                    }
-                    if (mapReady) {
-                        webView.evaluateJavascript(
-                            "window.setGps(${location.latitude}, ${location.longitude}, $shouldFly);",
-                            null
-                        )
                     }
                 }
             }
@@ -1013,14 +910,13 @@ private fun LocationPickerContent(
         }
     }
 
-    LaunchedEffect(mapReady, gpsLat, gpsLon) {
-        val glat = gpsLat
-        val glon = gpsLon
-        if (mapReady && glat != null && glon != null) {
-            val flyToStart = !hasInitialCoords
-            webView.evaluateJavascript("window.setGps($glat, $glon, $flyToStart);", null)
-        }
-    }
+    val isLight = MaterialTheme.colorScheme.background.red > 0.5f
+    val accentColor = NfcTheme.colors.accent
+    val langCode = Locale.getDefault().language
+    val tileBasePx = with(density) { 256.dp.toPx().toDouble() }
+    val tapSlopPx = with(density) { 10.dp.toPx() }
+    val mapBgColor = if (isLight) Color(0xFFEEF1F6) else Color(0xFF12151C)
+    val gridStrokeColor = if (isLight) Color(0x0D000000) else Color(0x0FFFFFFF)
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -1138,7 +1034,7 @@ private fun LocationPickerContent(
                                         withContext(Dispatchers.Main) {
                                             pinLat = hit.latitude
                                             pinLon = hit.longitude
-                                            webView.evaluateJavascript("window.goTo(${hit.latitude}, ${hit.longitude}, 16);", null)
+                                            animateCameraTo(hit.latitude, hit.longitude, 16.0)
                                         }
                                     }
                                 } catch (_: Exception) {
@@ -1167,7 +1063,7 @@ private fun LocationPickerContent(
 
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = NfcTheme.colors.surfaceCard,
+            color = mapBgColor,
             border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1178,16 +1074,194 @@ private fun LocationPickerContent(
                     .fillMaxSize()
                     .clip(RoundedCornerShape(16.dp))
             ) {
-                AndroidView(
-                    factory = { webView },
-                    modifier = Modifier.fillMaxSize()
-                )
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(mapBgColor)
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                val firstDown = awaitFirstDown(requireUnconsumed = false)
+                                val downPos = firstDown.position
+                                var totalDragDist = 0f
+                                var multiTouchUsed = false
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val pressed = event.changes.count { it.pressed }
+                                    if (pressed >= 2) {
+                                        multiTouchUsed = true
+                                    }
+                                    if (pressed >= 1) {
+                                        val zoomFactor = event.calculateZoom()
+                                        val pan = event.calculatePan()
+                                        val centroid = event.calculateCentroid()
+                                        if (zoomFactor != 1f && zoomFactor > 0f) {
+                                            val oldZ = zoom
+                                            val newZ = (oldZ + log2(zoomFactor.toDouble())).coerceIn(2.0, 19.0)
+                                            if (centroid.isSpecified) {
+                                                val vw = size.width.toDouble()
+                                                val vh = size.height.toDouble()
+                                                val (cWx, cWy) = latLonToWorldPx(centerLat, centerLon, oldZ, tileBasePx)
+                                                val anchorWx = cWx + (centroid.x - vw / 2.0)
+                                                val anchorWy = cWy + (centroid.y - vh / 2.0)
+                                                val (aLat, aLon) = worldPxToLatLon(anchorWx, anchorWy, oldZ, tileBasePx)
+                                                val (newAnchorWx, newAnchorWy) = latLonToWorldPx(aLat, aLon, newZ, tileBasePx)
+                                                val newCWx = newAnchorWx - (centroid.x - vw / 2.0)
+                                                val newCWy = newAnchorWy - (centroid.y - vh / 2.0)
+                                                val (nLat, nLon) = worldPxToLatLon(newCWx, newCWy, newZ, tileBasePx)
+                                                centerLat = nLat
+                                                centerLon = nLon
+                                            }
+                                            zoom = newZ
+                                        }
+                                        if (pan != Offset.Zero) {
+                                            totalDragDist += hypot(pan.x, pan.y)
+                                            val (cWx, cWy) = latLonToWorldPx(centerLat, centerLon, zoom, tileBasePx)
+                                            val (nLat, nLon) = worldPxToLatLon(cWx - pan.x, cWy - pan.y, zoom, tileBasePx)
+                                            centerLat = nLat
+                                            centerLon = nLon
+                                        }
+                                        event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                    }
+                                } while (event.changes.any { it.pressed })
 
-                if (mapLoading) {
-                    CircularProgressIndicator(
-                        color = NfcTheme.colors.accent,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+                                val upChange = currentEvent.changes.firstOrNull() ?: firstDown
+                                val delta = hypot(upChange.position.x - downPos.x, upChange.position.y - downPos.y)
+                                if (!multiTouchUsed && totalDragDist <= tapSlopPx && delta <= tapSlopPx) {
+                                    val vw = size.width.toDouble()
+                                    val vh = size.height.toDouble()
+                                    val (cWx, cWy) = latLonToWorldPx(centerLat, centerLon, zoom, tileBasePx)
+                                    val tapWx = cWx + (upChange.position.x - vw / 2.0)
+                                    val tapWy = cWy + (upChange.position.y - vh / 2.0)
+                                    val (tLat, tLon) = worldPxToLatLon(tapWx, tapWy, zoom, tileBasePx)
+                                    pinLat = tLat
+                                    pinLon = tLon
+                                }
+                            }
+                        }
+                ) {
+                    @Suppress("UNUSED_VARIABLE")
+                    val rev = tileRevision
+                    val vw = size.width.toDouble()
+                    val vh = size.height.toDouble()
+                    if (vw <= 0.0 || vh <= 0.0) return@Canvas
+
+                    clipRect {
+                        // Subtle metric grid (visible immediately on frame 0)
+                        val gridStep = with(density) { 32.dp.toPx() }
+                        var gx = 0f
+                        while (gx <= size.width) {
+                            drawLine(gridStrokeColor, Offset(gx, 0f), Offset(gx, size.height), 1f)
+                            gx += gridStep
+                        }
+                        var gy = 0f
+                        while (gy <= size.height) {
+                            drawLine(gridStrokeColor, Offset(0f, gy), Offset(size.width, gy), 1f)
+                            gy += gridStep
+                        }
+
+                        val zInt = zoom.roundToInt().coerceIn(2, 19)
+                        val scale = 2.0.pow(zoom - zInt)
+                        val scaledTilePx = tileBasePx * scale
+                        val (cxWorld, cyWorld) = latLonToWorldPx(centerLat, centerLon, zoom, tileBasePx)
+                        val leftW = cxWorld - vw / 2.0
+                        val topW = cyWorld - vh / 2.0
+                        val rightW = leftW + vw
+                        val bottomW = topW + vh
+                        val maxT = 1 shl zInt
+                        val minX = floor(leftW / scaledTilePx).toInt() - 1
+                        val maxX = floor(rightW / scaledTilePx).toInt() + 1
+                        val minY = (floor(topW / scaledTilePx).toInt() - 1).coerceAtLeast(0)
+                        val maxY = (floor(bottomW / scaledTilePx).toInt() + 1).coerceAtMost(maxT - 1)
+
+                        for (tx in minX..maxX) {
+                            val wrappedTx = ((tx % maxT) + maxT) % maxT
+                            for (ty in minY..maxY) {
+                                val dstX = (tx * scaledTilePx - leftW).roundToInt()
+                                val dstY = (ty * scaledTilePx - topW).roundToInt()
+                                val dstX2 = ((tx + 1) * scaledTilePx - leftW).roundToInt()
+                                val dstY2 = ((ty + 1) * scaledTilePx - topW).roundToInt()
+                                val dstW = (dstX2 - dstX).coerceAtLeast(1)
+                                val dstH = (dstY2 - dstY).coerceAtLeast(1)
+
+                                val entry = NativeMapTileCache.getCached(zInt, wrappedTx, ty, isLight)
+                                if (entry != null) {
+                                    drawImage(
+                                        image = entry.bitmap,
+                                        dstOffset = IntOffset(dstX, dstY),
+                                        dstSize = IntSize(dstW, dstH),
+                                        colorFilter = if (entry.needsDarkInvert) darkInvertColorFilter else null,
+                                        filterQuality = FilterQuality.Medium
+                                    )
+                                } else {
+                                    NativeMapTileCache.requestTile(context, zInt, wrappedTx, ty, isLight, langCode) {
+                                        tileRevision++
+                                    }
+                                    // Draw nearest cached parent tile scaled underneath so panning/zooming never flashes white
+                                    for (dz in 1..4) {
+                                        val pz = zInt - dz
+                                        if (pz < 2) break
+                                        val px = wrappedTx shr dz
+                                        val py = ty shr dz
+                                        val parent = NativeMapTileCache.getCached(pz, px, py, isLight)
+                                        if (parent != null) {
+                                            val factor = 1 shl dz
+                                            val subW = (parent.bitmap.width / factor).coerceAtLeast(1)
+                                            val subH = (parent.bitmap.height / factor).coerceAtLeast(1)
+                                            val subX = (wrappedTx and (factor - 1)) * subW
+                                            val subY = (ty and (factor - 1)) * subH
+                                            drawImage(
+                                                image = parent.bitmap,
+                                                srcOffset = IntOffset(subX, subY),
+                                                srcSize = IntSize(subW, subH),
+                                                dstOffset = IntOffset(dstX, dstY),
+                                                dstSize = IntSize(dstW, dstH),
+                                                colorFilter = if (parent.needsDarkInvert) darkInvertColorFilter else null,
+                                                filterQuality = FilterQuality.Low
+                                            )
+                                            break
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Pre-fetch z - 2 overview tiles cleanly so zooming out/panning has instant underlays
+                        if (zInt >= 4) {
+                            val uZ = zInt - 2
+                            val centerTileX = floor(cxWorld / (scaledTilePx * 4.0)).toInt()
+                            val centerTileY = floor(cyWorld / (scaledTilePx * 4.0)).toInt()
+                            val uMax = 1 shl uZ
+                            val ux = ((centerTileX % uMax) + uMax) % uMax
+                            if (centerTileY in 0 until uMax) {
+                                NativeMapTileCache.requestTile(context, uZ, ux, centerTileY, isLight, langCode) {
+                                    tileRevision++
+                                }
+                            }
+                        }
+
+                        // GPS Dot
+                        val glat = gpsLat
+                        val glon = gpsLon
+                        if (glat != null && glon != null) {
+                            val (gWx, gWy) = latLonToWorldPx(glat, glon, zoom, tileBasePx)
+                            val gxPx = (vw / 2.0 + (gWx - cxWorld)).toFloat()
+                            val gyPx = (vh / 2.0 + (gWy - cyWorld)).toFloat()
+                            val gCenter = Offset(gxPx, gyPx)
+                            drawCircle(accentColor.copy(alpha = 0.24f), radius = with(density) { 14.dp.toPx() }, center = gCenter)
+                            drawCircle(Color.White, radius = with(density) { 7.dp.toPx() }, center = gCenter)
+                            drawCircle(accentColor, radius = with(density) { 5.dp.toPx() }, center = gCenter)
+                        }
+
+                        // Selected Red Target Pin
+                        val (pWx, pWy) = latLonToWorldPx(pinLat, pinLon, zoom, tileBasePx)
+                        val pxScreen = (vw / 2.0 + (pWx - cxWorld)).toFloat()
+                        val pyScreen = (vh / 2.0 + (pWy - cyWorld)).toFloat()
+                        val pinCenter = Offset(pxScreen, pyScreen)
+                        drawCircle(Color(0x40EF4444), radius = with(density) { 16.dp.toPx() }, center = pinCenter)
+                        drawCircle(Color(0x38000000), radius = with(density) { 9.5.dp.toPx() }, center = pinCenter + Offset(0f, with(density) { 1.5.dp.toPx() }))
+                        drawCircle(Color.White, radius = with(density) { 9.dp.toPx() }, center = pinCenter)
+                        drawCircle(Color(0xFFEF4444), radius = with(density) { 6.5.dp.toPx() }, center = pinCenter)
+                    }
                 }
 
                 Surface(
@@ -1232,7 +1306,7 @@ private fun LocationPickerContent(
                                     if (glat != null && glon != null) {
                                         pinLat = glat
                                         pinLon = glon
-                                        webView.evaluateJavascript("window.goTo($glat, $glon, 16);", null)
+                                        animateCameraTo(glat, glon, 16.0)
                                     }
                                 }
                             }
@@ -1248,14 +1322,14 @@ private fun LocationPickerContent(
                     ) {
                         Column {
                             IconButton(
-                                onClick = { webView.evaluateJavascript("window.zoomBy(1);", null) },
+                                onClick = { animateCameraTo(centerLat, centerLon, zoom + 1.0) },
                                 modifier = Modifier.size(42.dp)
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = stringResource(ToolsR.string.picker_loc_zoom_in), tint = NfcTheme.colors.textPrimary)
                             }
                             HorizontalDivider(color = NfcTheme.colors.outlineGhost, modifier = Modifier.width(42.dp))
                             IconButton(
-                                onClick = { webView.evaluateJavascript("window.zoomBy(-1);", null) },
+                                onClick = { animateCameraTo(centerLat, centerLon, zoom - 1.0) },
                                 modifier = Modifier.size(42.dp)
                             ) {
                                 Icon(Icons.Default.Remove, contentDescription = stringResource(ToolsR.string.picker_loc_zoom_out), tint = NfcTheme.colors.textPrimary)
