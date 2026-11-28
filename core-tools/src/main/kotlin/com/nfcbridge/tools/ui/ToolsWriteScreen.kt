@@ -25,13 +25,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -43,6 +47,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Contactless
@@ -51,6 +56,7 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.PersonSearch
@@ -58,8 +64,11 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -69,6 +78,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -710,13 +720,12 @@ fun ToolsWriteScreen(
         ModalBottomSheet(
             onDismissRequest = { showSaveProfileDialog = false },
             sheetState = sheetState,
-            containerColor = NfcTheme.colors.surfaceCard
+            containerColor = NfcTheme.colors.surfaceCard,
+            contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .imePadding()
-                    .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -1107,8 +1116,31 @@ private fun pickerSpecForRecordType(type: NdefRecordType): RecordFormPickerSpec?
         icon = NfcRecordSymbolIcons.DocumentSearch,
         contentDescription = "Buscar archivo"
     )
+    NdefRecordType.SEARCH -> RecordFormPickerSpec(
+        mode = RecordPickerMode.SEARCH_ENGINE,
+        icon = NfcRecordSymbolIcons.TravelExplore,
+        contentDescription = "Seleccionar motor de búsqueda"
+    )
+    NdefRecordType.SOCIAL -> RecordFormPickerSpec(
+        mode = RecordPickerMode.SOCIAL_NETWORK,
+        icon = NfcRecordSymbolIcons.GroupSearch,
+        contentDescription = "Seleccionar red social"
+    )
+    NdefRecordType.VIDEO -> RecordFormPickerSpec(
+        mode = RecordPickerMode.VIDEO_PLATFORM,
+        icon = NfcRecordSymbolIcons.VideoSearch,
+        contentDescription = "Seleccionar plataforma de video"
+    )
     else -> null
 }
+
+@Composable
+private fun lockedRecordTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    disabledContainerColor = Color.Transparent,
+    disabledTextColor = NfcTheme.colors.textMuted,
+    disabledBorderColor = NfcTheme.colors.outlineGhost.copy(alpha = 0.65f),
+    disabledLabelColor = NfcTheme.colors.textMuted
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1125,17 +1157,52 @@ private fun RecordFormDialog(
             }
         }
     }
+    var isSocialPresetLocked by remember(meta, initialFields) {
+        val initNet = initialFields["network"].orEmpty().trim()
+        val matchesPreset = meta.type == NdefRecordType.SOCIAL &&
+            socialNetworkPresets().any { !it.isCustom && it.prefixUrl.equals(initNet, ignoreCase = true) }
+        mutableStateOf(matchesPreset)
+    }
+
+    var videoBasePrefix by remember(meta, initialFields) {
+        val rawUrl = initialFields["url"].orEmpty().trim()
+        val matched = if (meta.type == NdefRecordType.VIDEO && rawUrl.isNotEmpty()) {
+            when {
+                rawUrl.startsWith("https://youtu.be/", ignoreCase = true) -> "https://youtu.be/"
+                rawUrl.startsWith("http://youtu.be/", ignoreCase = true) -> "https://youtu.be/"
+                rawUrl.startsWith("https://vimeo.com/", ignoreCase = true) -> "vimeo.com/"
+                rawUrl.startsWith("vimeo.com/", ignoreCase = true) -> "vimeo.com/"
+                rawUrl.startsWith("https://dai.ly/", ignoreCase = true) -> "dai.ly/"
+                rawUrl.startsWith("dai.ly/", ignoreCase = true) -> "dai.ly/"
+                else -> ""
+            }
+        } else ""
+        mutableStateOf(matched)
+    }
+    var videoSuffix by remember(meta, initialFields) {
+        val rawUrl = initialFields["url"].orEmpty().trim()
+        val suffix = when {
+            videoBasePrefix == "https://youtu.be/" -> rawUrl.replaceFirst(Regex("^https?://youtu\\.be/", RegexOption.IGNORE_CASE), "")
+            videoBasePrefix == "vimeo.com/" -> rawUrl.replaceFirst(Regex("^(https?://)?vimeo\\.com/", RegexOption.IGNORE_CASE), "")
+            videoBasePrefix == "dai.ly/" -> rawUrl.replaceFirst(Regex("^(https?://)?dai\\.ly/", RegexOption.IGNORE_CASE), "")
+            else -> ""
+        }
+        mutableStateOf(suffix)
+    }
+
     var activePicker by remember(meta) { mutableStateOf<RecordPickerMode?>(null) }
     val pickerSpec = remember(meta.type) { pickerSpecForRecordType(meta.type) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = NfcTheme.colors.surfaceCard
+        sheetState = sheetState,
+        containerColor = NfcTheme.colors.surfaceCard,
+        contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1186,17 +1253,126 @@ private fun RecordFormDialog(
                 }
             }
 
-            meta.fields.forEach { def ->
+            if (meta.type == NdefRecordType.VIDEO && videoBasePrefix.isNotEmpty()) {
                 OutlinedTextField(
-                    value = fieldState[def.key].orEmpty(),
-                    onValueChange = { fieldState[def.key] = it },
-                    label = { Text(def.label) },
-                    placeholder = { if (def.placeholder.isNotEmpty()) Text(def.placeholder) },
-                    singleLine = def.singleLine,
+                    value = videoBasePrefix,
+                    onValueChange = {},
+                    enabled = false,
+                    label = { Text("Plataforma") },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = NfcTheme.colors.textMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    singleLine = true,
+                    shape = NfcTheme.inputShape,
+                    colors = lockedRecordTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = videoSuffix,
+                    onValueChange = { videoSuffix = it },
+                    label = { Text("Enlace del video") },
+                    placeholder = { Text("ID del video") },
+                    singleLine = true,
                     shape = NfcTheme.inputShape,
                     colors = NfcTheme.outlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
+            } else {
+                meta.fields.forEach { def ->
+                    if (def.options.isNotEmpty()) {
+                        var expandedMenu by remember(def.key) { mutableStateOf(false) }
+                        val currentOpt = fieldState[def.key].orEmpty().ifBlank { def.defaultValue }
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Surface(
+                                shape = NfcTheme.inputShape,
+                                color = NfcTheme.colors.surfaceElevated,
+                                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(NfcTheme.inputShape)
+                                    .clickable { expandedMenu = true }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = def.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = NfcTheme.colors.textMuted
+                                        )
+                                        Text(
+                                            text = currentOpt,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = NfcTheme.colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDropDown,
+                                        contentDescription = null,
+                                        tint = NfcTheme.colors.textMuted,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                            DropdownMenu(
+                                expanded = expandedMenu,
+                                onDismissRequest = { expandedMenu = false }
+                            ) {
+                                def.options.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = option,
+                                                color = if (option == currentOpt) NfcTheme.colors.accent else NfcTheme.colors.textPrimary,
+                                                fontWeight = if (option == currentOpt) FontWeight.SemiBold else FontWeight.Normal
+                                            )
+                                        },
+                                        onClick = {
+                                            fieldState[def.key] = option
+                                            expandedMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        val isLockedSocialNetwork =
+                            meta.type == NdefRecordType.SOCIAL && def.key == "network" && isSocialPresetLocked
+                        OutlinedTextField(
+                            value = fieldState[def.key].orEmpty(),
+                            onValueChange = { if (!isLockedSocialNetwork) fieldState[def.key] = it },
+                            enabled = !isLockedSocialNetwork,
+                            label = { Text(def.label) },
+                            placeholder = { if (def.placeholder.isNotEmpty()) Text(def.placeholder) },
+                            trailingIcon = if (isLockedSocialNetwork) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = null,
+                                        tint = NfcTheme.colors.textMuted,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else null,
+                            singleLine = def.singleLine,
+                            shape = NfcTheme.inputShape,
+                            colors = if (isLockedSocialNetwork) lockedRecordTextFieldColors() else NfcTheme.outlinedTextFieldColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
             }
 
             Row(
@@ -1215,7 +1391,13 @@ private fun RecordFormDialog(
                     Text("Cancelar")
                 }
                 Button(
-                    onClick = { onSave(fieldState.toMap()) },
+                    onClick = {
+                        val out = fieldState.toMutableMap()
+                        if (meta.type == NdefRecordType.VIDEO && videoBasePrefix.isNotEmpty()) {
+                            out["url"] = videoBasePrefix + videoSuffix.trim().trimStart('/')
+                        }
+                        onSave(out)
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
@@ -1239,8 +1421,25 @@ private fun RecordFormDialog(
             initialFields = fieldState.toMap(),
             onDismiss = { activePicker = null },
             onApplyFields = { updates ->
-                updates.forEach { (k, v) ->
-                    fieldState[k] = v
+                if (updates.containsKey("__social_custom")) {
+                    val custom = updates["__social_custom"] == "true"
+                    isSocialPresetLocked = !custom
+                    if (!custom) {
+                        fieldState["network"] = updates["network"].orEmpty()
+                    }
+                } else if (updates.containsKey("__video_base")) {
+                    val newBase = updates["__video_base"].orEmpty()
+                    videoBasePrefix = newBase
+                    if (newBase.isEmpty()) {
+                        // vuelve a modo Personalizado con 1 input
+                        videoSuffix = ""
+                    } else {
+                        videoSuffix = ""
+                    }
+                } else {
+                    updates.forEach { (k, v) ->
+                        fieldState[k] = v
+                    }
                 }
             }
         )

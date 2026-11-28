@@ -227,44 +227,74 @@ object NdefCodec {
                 val text = f["text"].orEmpty()
                 buildTextRawRecord(text, lang)
             }
+            NdefRecordType.VIDEO -> {
+                val rawUrl = f["url"].orEmpty().trim()
+                val normalized = when {
+                    rawUrl.isEmpty() -> ""
+                    rawUrl.contains("://") -> rawUrl
+                    else -> "https://$rawUrl"
+                }
+                buildUriRawRecord(normalized)
+            }
             NdefRecordType.URI,
             NdefRecordType.CUSTOM_URI,
             NdefRecordType.MULTI_LINK,
             NdefRecordType.PAYMENT_LINK,
-            NdefRecordType.VIDEO,
             NdefRecordType.FILE_LINK -> {
                 val url = f["url"].orEmpty().trim()
                 buildUriRawRecord(url)
             }
             NdefRecordType.SEARCH -> {
                 val query = f["query"].orEmpty().trim()
-                val engine = f["engine"].orEmpty().ifBlank { "google" }.lowercase()
+                val engine = f["engine"].orEmpty().ifBlank { "google" }.lowercase().trim()
                 val url = if (query.startsWith("http://") || query.startsWith("https://")) {
                     query
                 } else {
                     val encoded = URLEncoder.encode(query, "UTF-8")
-                    when (engine) {
-                        "duckduckgo" -> "https://duckduckgo.com/?q=$encoded"
-                        "youtube" -> "https://www.youtube.com/results?search_query=$encoded"
+                    when {
+                        engine.contains("duckduckgo") -> "https://duckduckgo.com/?q=$encoded"
+                        engine.contains("bing") -> "https://www.bing.com/search?q=$encoded"
+                        engine.contains("yahoo") -> "https://search.yahoo.com/search?p=$encoded"
+                        engine.contains("youtube") -> "https://www.youtube.com/results?search_query=$encoded"
+                        engine.contains("amazon") -> "https://www.amazon.com/s?k=$encoded"
+                        engine.contains("wikipedia") -> "https://es.wikipedia.org/wiki/Special:Search?search=$encoded"
+                        engine.contains("brave") -> "https://search.brave.com/search?q=$encoded"
+                        engine.contains("ecosia") -> "https://www.ecosia.org/search?q=$encoded"
+                        engine.contains("startpage") -> "https://www.startpage.com/sp/search?query=$encoded"
                         else -> "https://www.google.com/search?q=$encoded"
                     }
                 }
                 buildUriRawRecord(url)
             }
             NdefRecordType.SOCIAL -> {
-                val network = f["network"].orEmpty().ifBlank { "instagram" }.lowercase()
-                val handle = f["handle"].orEmpty().trim().removePrefix("@")
-                val url = if (handle.startsWith("http://") || handle.startsWith("https://")) {
-                    handle
-                } else {
-                    when (network) {
-                        "x", "twitter" -> "https://x.com/$handle"
-                        "youtube" -> "https://www.youtube.com/@$handle"
-                        "tiktok" -> "https://www.tiktok.com/@$handle"
-                        "github" -> "https://github.com/$handle"
-                        "linkedin" -> "https://www.linkedin.com/in/$handle"
-                        "facebook" -> "https://www.facebook.com/$handle"
-                        else -> "https://www.instagram.com/$handle"
+                val network = f["network"].orEmpty().trim()
+                val rawHandle = f["handle"].orEmpty().trim()
+                val cleanHandle = rawHandle.removePrefix("@")
+                val url = when {
+                    rawHandle.startsWith("http://", ignoreCase = true) ||
+                        rawHandle.startsWith("https://", ignoreCase = true) -> rawHandle
+                    network.contains("://") -> {
+                        val trimmedNet = network.trim()
+                        when {
+                            trimmedNet.endsWith("@") || trimmedNet.endsWith("/") || trimmedNet.endsWith("?") ->
+                                trimmedNet + cleanHandle
+                            else -> "$trimmedNet/$cleanHandle"
+                        }
+                    }
+                    network.contains(".") -> "https://${network.trimEnd('/')}/$cleanHandle"
+                    else -> when (network.lowercase()) {
+                        "x", "twitter" -> "https://x.com/$cleanHandle"
+                        "youtube" -> "https://www.youtube.com/@$cleanHandle"
+                        "tiktok" -> "https://www.tiktok.com/@$cleanHandle"
+                        "github" -> "https://github.com/$cleanHandle"
+                        "linkedin" -> "https://www.linkedin.com/in/$cleanHandle"
+                        "facebook" -> "https://www.facebook.com/$cleanHandle"
+                        "steam" -> "https://steamcommunity.com/id/$cleanHandle"
+                        "telegram" -> "https://t.me/$cleanHandle"
+                        "twitch" -> "https://www.twitch.tv/$cleanHandle"
+                        "reddit" -> "https://www.reddit.com/user/$cleanHandle"
+                        "discord" -> "https://discord.com/users/$cleanHandle"
+                        else -> "https://www.instagram.com/$cleanHandle"
                     }
                 }
                 buildUriRawRecord(url)
@@ -378,7 +408,8 @@ object NdefCodec {
             NdefRecordType.WIFI_WSC -> buildWifiWscRawRecord(
                 ssid = f["ssid"].orEmpty(),
                 password = f["password"].orEmpty(),
-                authMode = f["auth"].orEmpty().ifBlank { "WPA2" },
+                authMode = f["auth"].orEmpty().ifBlank { "WPA/WPA2-Personal" },
+                encMode = f["enc"].orEmpty(),
                 hidden = f["hidden"].equals("true", ignoreCase = true)
             )
             NdefRecordType.PRINT_3D_FILAMENT -> {
@@ -499,16 +530,28 @@ object NdefCodec {
     fun buildWifiWscRawRecord(
         ssid: String,
         password: String,
-        authMode: String = "WPA2",
+        authMode: String = "WPA/WPA2-Personal",
+        encMode: String = "",
         hidden: Boolean = false
     ): RawRecord {
-        val authCode = when (authMode.uppercase()) {
+        val authCode = when (authMode.trim().uppercase()) {
             "OPEN", "NONE" -> 0x0001
-            "WPA", "WPA_PSK" -> 0x0002
-            "WPA2", "WPA2_PSK", "WPA3" -> 0x0020
-            else -> 0x0020
+            "WPA", "WPA_PSK", "WPA-PERSONAL" -> 0x0002
+            "SHARED" -> 0x0004
+            "WPA-ENTERPRISE", "WPA_ENTERPRISE" -> 0x0008
+            "WPA2-ENTERPRISE", "WPA2_ENTERPRISE" -> 0x0010
+            "WPA2", "WPA2_PSK", "WPA2-PERSONAL", "WPA3" -> 0x0020
+            "WPA/WPA2-PERSONAL", "WPA_WPA2_PERSONAL", "WPA/WPA2" -> 0x0022
+            else -> 0x0022
         }
-        val encCode = if (authCode == 0x0001 || password.isEmpty()) 0x0001 else 0x0008
+        val encCode = when (encMode.trim().uppercase()) {
+            "NONE" -> 0x0001
+            "WEP" -> 0x0002
+            "TKIP" -> 0x0004
+            "AES" -> 0x0008
+            "AES/TKIP", "TKIP/AES" -> 0x000C
+            else -> if (authCode == 0x0001 || password.isEmpty()) 0x0001 else 0x000C
+        }
 
         fun writeTlv(buf: ByteArrayOutputStream, id: Int, value: ByteArray) {
             buf.write((id ushr 8) and 0xFF)
@@ -719,7 +762,8 @@ object NdefCodec {
     private fun parseWifiWsc(index: Int, payload: ByteArray, rawHex: String, totalBytes: Int): ParsedNdefRecord {
         var ssid = ""
         var key = ""
-        var authLabel = "WPA/WPA2"
+        var authLabel = "WPA/WPA2-Personal"
+        var encLabel = "AES/TKIP"
 
         fun walkTlv(data: ByteArray, start: Int, end: Int) {
             var pos = start
@@ -736,10 +780,25 @@ object NdefCodec {
                     0x1003 -> if (slice.size >= 2) {
                         val code = ((slice[0].toInt() and 0xFF) shl 8) or (slice[1].toInt() and 0xFF)
                         authLabel = when (code) {
-                            0x0001 -> "OPEN"
-                            0x0002 -> "WPA_PSK"
-                            0x0020 -> "WPA2"
-                            else -> "WPA2"
+                            0x0001 -> "Open"
+                            0x0002 -> "WPA-Personal"
+                            0x0004 -> "Shared"
+                            0x0008 -> "WPA-Enterprise"
+                            0x0010 -> "WPA2-Enterprise"
+                            0x0020 -> "WPA2-Personal"
+                            0x0022 -> "WPA/WPA2-Personal"
+                            else -> "WPA/WPA2-Personal"
+                        }
+                    }
+                    0x100F -> if (slice.size >= 2) {
+                        val code = ((slice[0].toInt() and 0xFF) shl 8) or (slice[1].toInt() and 0xFF)
+                        encLabel = when (code) {
+                            0x0001 -> "None"
+                            0x0002 -> "WEP"
+                            0x0004 -> "TKIP"
+                            0x0008 -> "AES"
+                            0x000C -> "AES/TKIP"
+                            else -> "AES/TKIP"
                         }
                     }
                 }
@@ -754,12 +813,22 @@ object NdefCodec {
             tnf = TNF_MIME_MEDIA,
             typeLabel = "Wi-Fi ($authLabel)",
             summary = "SSID: $ssid",
-            detailLines = listOf("SSID: $ssid", "Seguridad: $authLabel", "Clave: ${if (key.isBlank()) "(vacía)" else key}"),
+            detailLines = listOf(
+                "SSID: $ssid",
+                "Autenticación: $authLabel",
+                "Encriptación: $encLabel",
+                "Clave: ${if (key.isBlank()) "(vacía)" else key}"
+            ),
             rawPayloadHex = rawHex,
             totalByteSize = totalBytes,
             editableSpec = NdefRecordSpec(
                 type = NdefRecordType.WIFI_WSC,
-                fields = mapOf("ssid" to ssid, "password" to key, "auth" to authLabel)
+                fields = mapOf(
+                    "ssid" to ssid,
+                    "password" to key,
+                    "auth" to authLabel,
+                    "enc" to encLabel
+                )
             )
         )
     }

@@ -2,6 +2,7 @@ package com.nfcbridge.tools.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -26,6 +27,7 @@ import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,12 +48,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -64,12 +70,14 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
@@ -126,11 +134,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -154,7 +165,10 @@ enum class RecordPickerMode {
     APP,
     PHONE_CONTACT,
     VCARD_CONTACT,
-    FILE
+    FILE,
+    SEARCH_ENGINE,
+    SOCIAL_NETWORK,
+    VIDEO_PLATFORM
 }
 
 /**
@@ -205,7 +219,23 @@ fun RecordPickerOverlayDialog(
         RecordPickerMode.PHONE_CONTACT -> "Seleccionar número"
         RecordPickerMode.VCARD_CONTACT -> "Seleccionar contacto"
         RecordPickerMode.FILE -> "Seleccionar archivo"
+        RecordPickerMode.SEARCH_ENGINE -> "Motores de búsqueda"
+        RecordPickerMode.SOCIAL_NETWORK -> "Redes sociales"
+        RecordPickerMode.VIDEO_PLATFORM -> "Plataformas de video"
     }
+
+    val hostContext = LocalContext.current
+    val density = LocalDensity.current
+    val hostInsets = remember(hostContext) {
+        val decor = (hostContext as? Activity)?.window?.decorView
+        decor?.let { ViewCompat.getRootWindowInsets(it)?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()) }
+    }
+    val hostTopDp = with(density) { (hostInsets?.top ?: 0).toDp() }
+    val hostBottomDp = with(density) { (hostInsets?.bottom ?: 0).toDp() }
+    val dialogStatusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val dialogNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val effectiveTopPadding = maxOf(hostTopDp, dialogStatusTop)
+    val effectiveBottomPadding = maxOf(hostBottomDp, dialogNavBottom)
 
     Dialog(
         onDismissRequest = { animateClose() },
@@ -220,6 +250,7 @@ fun RecordPickerOverlayDialog(
         SideEffect {
             val window = (view.parent as? DialogWindowProvider)?.window
             if (window != null) {
+                window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 WindowCompat.setDecorFitsSystemWindows(window, false)
                 window.setDimAmount(0f)
             }
@@ -251,8 +282,7 @@ fun RecordPickerOverlayDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
+                        .padding(top = effectiveTopPadding, bottom = effectiveBottomPadding)
                 ) {
                     Row(
                         modifier = Modifier
@@ -298,8 +328,8 @@ fun RecordPickerOverlayDialog(
                                 }
                             )
                             RecordPickerMode.WIFI -> WifiPickerContent(
-                                onSelect = { ssid, auth ->
-                                    applyAndClose(mapOf("ssid" to ssid, "auth" to auth))
+                                onSelect = { ssid, auth, enc ->
+                                    applyAndClose(mapOf("ssid" to ssid, "auth" to auth, "enc" to enc))
                                 }
                             )
                             RecordPickerMode.BLUETOOTH -> BluetoothPickerContent(
@@ -329,6 +359,30 @@ fun RecordPickerOverlayDialog(
                             RecordPickerMode.FILE -> FilePickerContent(
                                 onSelect = { uriOrPath ->
                                     applyAndClose(mapOf("url" to uriOrPath))
+                                }
+                            )
+                            RecordPickerMode.SEARCH_ENGINE -> SearchEnginePickerContent(
+                                onSelect = { engineId ->
+                                    applyAndClose(mapOf("engine" to engineId))
+                                }
+                            )
+                            RecordPickerMode.SOCIAL_NETWORK -> SocialNetworkPickerContent(
+                                onSelect = { preset ->
+                                    if (preset.isCustom) {
+                                        applyAndClose(mapOf("__social_custom" to "true"))
+                                    } else {
+                                        applyAndClose(
+                                            mapOf(
+                                                "__social_custom" to "false",
+                                                "network" to preset.prefixUrl
+                                            )
+                                        )
+                                    }
+                                }
+                            )
+                            RecordPickerMode.VIDEO_PLATFORM -> VideoPlatformPickerContent(
+                                onSelect = { preset ->
+                                    applyAndClose(mapOf("__video_base" to preset.basePrefix))
                                 }
                             )
                         }
@@ -618,7 +672,7 @@ private fun LocationPickerContent(
                 color = NfcTheme.colors.surfaceCard,
                 border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(56.dp)
                     .clip(NfcTheme.inputShape)
                     .clickable {
                         val q = searchQuery.trim()
@@ -860,22 +914,31 @@ private fun worldYToLat(worldY: Double, zoom: Int, tileSizePx: Float): Double {
 }
 
 private fun fetchOsmTile(z: Int, x: Int, y: Int): ImageBitmap? {
-    return try {
-        val conn = (URL("https://tile.openstreetmap.org/$z/$x/$y.png").openConnection() as HttpURLConnection).apply {
-            setRequestProperty("User-Agent", "NFCBridgeTools/0.14 (Android)")
-            connectTimeout = 4000
-            readTimeout = 4000
+    val lang = Locale.getDefault().language.ifBlank { "es" }
+    val shard = ((x + y) and 3)
+    val urls = listOf(
+        "https://mt$shard.google.com/vt/lyrs=m&hl=$lang&x=$x&y=$y&z=$z",
+        "https://tile.openstreetmap.org/$z/$x/$y.png"
+    )
+    for (urlStr in urls) {
+        try {
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Android) NFCBridgeTools/0.15")
+                connectTimeout = 4000
+                readTimeout = 4000
+            }
+            if (conn.responseCode == 200) {
+                val bytes = conn.inputStream.use { it.readBytes() }
+                conn.disconnect()
+                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                if (bmp != null) return bmp
+            } else {
+                conn.disconnect()
+            }
+        } catch (_: Exception) {
         }
-        if (conn.responseCode != 200) {
-            conn.disconnect()
-            return null
-        }
-        val bytes = conn.inputStream.use { it.readBytes() }
-        conn.disconnect()
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-    } catch (_: Exception) {
-        null
     }
+    return null
 }
 
 // =============================================================================
@@ -885,6 +948,7 @@ private fun fetchOsmTile(z: Int, x: Int, y: Int): ImageBitmap? {
 private data class ScannedWifiEntry(
     val ssid: String,
     val authMode: String,
+    val encMode: String,
     val levelDbm: Int,
     val isCurrent: Boolean = false
 )
@@ -892,7 +956,7 @@ private data class ScannedWifiEntry(
 @SuppressLint("MissingPermission")
 @Composable
 private fun WifiPickerContent(
-    onSelect: (ssid: String, auth: String) -> Unit
+    onSelect: (ssid: String, auth: String, enc: String) -> Unit
 ) {
     val context = LocalContext.current
     val wifiManager = remember {
@@ -920,14 +984,21 @@ private fun WifiPickerContent(
     var networks by remember { mutableStateOf<List<ScannedWifiEntry>>(emptyList()) }
     var search by remember { mutableStateOf("") }
     var scanning by remember { mutableStateOf(false) }
+    val wifiScope = rememberCoroutineScope()
 
-    fun refreshWifi() {
+    fun refreshWifi(triggerActiveScan: Boolean = true) {
         if (!hasPerm || wifiManager == null) return
-        scanning = true
-        try {
-            @Suppress("DEPRECATION")
-            wifiManager.startScan()
-        } catch (_: Exception) {
+        if (triggerActiveScan) {
+            scanning = true
+            try {
+                @Suppress("DEPRECATION")
+                wifiManager.startScan()
+            } catch (_: Exception) {
+            }
+            wifiScope.launch {
+                delay(1800)
+                scanning = false
+            }
         }
         val entries = LinkedHashMap<String, ScannedWifiEntry>()
         try {
@@ -935,7 +1006,7 @@ private fun WifiPickerContent(
             val curSsid = wifiManager.connectionInfo?.ssid?.removeSurrounding("\"")
                 ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
             if (curSsid != null) {
-                entries[curSsid] = ScannedWifiEntry(curSsid, "WPA2", wifiManager.connectionInfo?.rssi ?: -50, isCurrent = true)
+                entries[curSsid] = ScannedWifiEntry(curSsid, "WPA/WPA2-Personal", "AES/TKIP", wifiManager.connectionInfo?.rssi ?: -50, isCurrent = true)
             }
             wifiManager.scanResults.orEmpty()
                 .sortedByDescending { it.level }
@@ -949,15 +1020,27 @@ private fun WifiPickerContent(
                     if (ssid.isNotBlank()) {
                         val caps = res.capabilities.uppercase()
                         val auth = when {
-                            caps.contains("SAE") || caps.contains("WPA3") -> "WPA3"
-                            caps.contains("WPA2") -> "WPA2"
-                            caps.contains("WPA") -> "WPA"
-                            else -> "OPEN"
+                            caps.contains("EAP") && caps.contains("RSN") -> "WPA2-Enterprise"
+                            caps.contains("EAP") -> "WPA-Enterprise"
+                            (caps.contains("WPA2") || caps.contains("RSN")) && caps.contains("WPA-") -> "WPA/WPA2-Personal"
+                            caps.contains("WPA2") || caps.contains("RSN") || caps.contains("SAE") -> "WPA2-Personal"
+                            caps.contains("WPA") -> "WPA-Personal"
+                            caps.contains("WEP") -> "Shared"
+                            else -> "Open"
+                        }
+                        val enc = when {
+                            auth == "Open" -> "None"
+                            caps.contains("WEP") -> "WEP"
+                            caps.contains("CCMP") && caps.contains("TKIP") -> "AES/TKIP"
+                            caps.contains("CCMP") -> "AES"
+                            caps.contains("TKIP") -> "TKIP"
+                            else -> "AES/TKIP"
                         }
                         if (!entries.containsKey(ssid) || entries[ssid]?.isCurrent == true) {
                             entries[ssid] = ScannedWifiEntry(
                                 ssid = ssid,
                                 authMode = auth,
+                                encMode = enc,
                                 levelDbm = res.level,
                                 isCurrent = entries[ssid]?.isCurrent == true
                             )
@@ -967,7 +1050,9 @@ private fun WifiPickerContent(
         } catch (_: Exception) {
         }
         networks = entries.values.toList()
-        scanning = false
+        if (!triggerActiveScan) {
+            scanning = false
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -975,10 +1060,10 @@ private fun WifiPickerContent(
     }
 
     DisposableEffect(hasPerm) {
-        if (hasPerm) refreshWifi()
+        if (hasPerm) refreshWifi(triggerActiveScan = true)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
-                refreshWifi()
+                refreshWifi(triggerActiveScan = false)
             }
         }
         ContextCompat.registerReceiver(
@@ -1012,14 +1097,37 @@ private fun WifiPickerContent(
             )
         }
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 PickerSearchBar(search, { search = it }, "Filtrar por nombre SSID...")
             }
-            IconButton(onClick = { refreshWifi() }) {
-                Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = NfcTheme.colors.accent)
+            Surface(
+                shape = NfcTheme.inputShape,
+                color = NfcTheme.colors.surfaceCard,
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(NfcTheme.inputShape)
+                    .clickable(enabled = !scanning) { refreshWifi(triggerActiveScan = true) }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (scanning) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp,
+                            color = NfcTheme.colors.accent
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Actualizar",
+                            tint = NfcTheme.colors.accent
+                        )
+                    }
+                }
             }
         }
 
@@ -1042,7 +1150,7 @@ private fun WifiPickerContent(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onSelect(net.ssid, net.authMode) }
+                                    .clickable { onSelect(net.ssid, net.authMode, net.encMode) }
                                     .padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1195,17 +1303,36 @@ private fun BluetoothPickerContent(
             )
         }
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 PickerSearchBar(search, { search = it }, "Buscar dispositivo o MAC...")
             }
-            if (isScanning) {
-                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = NfcTheme.colors.accent)
-            } else {
-                IconButton(onClick = { loadBondedAndScan() }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Buscar", tint = NfcTheme.colors.accent)
+            Surface(
+                shape = NfcTheme.inputShape,
+                color = NfcTheme.colors.surfaceCard,
+                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(NfcTheme.inputShape)
+                    .clickable(enabled = !isScanning) { loadBondedAndScan() }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (isScanning) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp,
+                            color = NfcTheme.colors.accent
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Buscar",
+                            tint = NfcTheme.colors.accent
+                        )
+                    }
                 }
             }
         }
@@ -2047,4 +2174,189 @@ private fun formatFileSize(bytes: Long): String = when {
     bytes < 1024L -> "$bytes B"
     bytes < 1024L * 1024L -> "${bytes / 1024L} KB"
     else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+}
+
+// =============================================================================
+// 8. Selector de Motores de Búsqueda
+// =============================================================================
+
+@Composable
+private fun SearchEnginePickerContent(
+    onSelect: (engineId: String) -> Unit
+) {
+    val engines = remember { searchEnginePresets() }
+    var search by remember { mutableStateOf("") }
+    val filtered = remember(engines, search) {
+        val q = search.trim()
+        if (q.isEmpty()) engines
+        else engines.filter { it.name.contains(q, ignoreCase = true) || it.domain.contains(q, ignoreCase = true) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        PickerSearchBar(search, { search = it }, "Buscar motor de búsqueda...")
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 16.dp)
+        ) {
+            item {
+                ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                    filtered.forEachIndexed { idx, item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(item.id) }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Default.Public, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                                Text(item.domain, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                            }
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
+                        }
+                        if (idx < filtered.lastIndex) {
+                            HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// 9. Selector de Redes Sociales (img 10-12 + Personalizado)
+// =============================================================================
+
+@Composable
+private fun SocialNetworkPickerContent(
+    onSelect: (SocialNetworkPreset) -> Unit
+) {
+    val all = remember { socialNetworkPresets() }
+    var search by remember { mutableStateOf("") }
+    val filtered = remember(all, search) {
+        val q = search.trim()
+        if (q.isEmpty()) all
+        else all.filter { it.isCustom || it.name.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        PickerSearchBar(search, { search = it }, "Buscar red social...")
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 16.dp)
+        ) {
+            item {
+                ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                    filtered.forEachIndexed { idx, net ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(net) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (net.isCustom) NfcTheme.colors.accentSoft else Color(0xFFF3F4F6),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = net.icon,
+                                        contentDescription = null,
+                                        tint = if (net.isCustom) NfcTheme.colors.accent else Color(0xFF1E1E1E),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(net.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                                Text(net.subtitle, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                            }
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
+                        }
+                        if (idx < filtered.lastIndex) {
+                            HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// 10. Selector de Plataformas de Video (img 13 + Personalizado)
+// =============================================================================
+
+@Composable
+private fun VideoPlatformPickerContent(
+    onSelect: (VideoPlatformPreset) -> Unit
+) {
+    val platforms = remember { videoPlatformPresets() }
+    var search by remember { mutableStateOf("") }
+    val filtered = remember(platforms, search) {
+        val q = search.trim()
+        if (q.isEmpty()) platforms
+        else platforms.filter { it.isCustom || it.name.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        PickerSearchBar(search, { search = it }, "Buscar plataforma de video...")
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 16.dp)
+        ) {
+            item {
+                ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                    filtered.forEachIndexed { idx, item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(item) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (item.isCustom) NfcTheme.colors.accentSoft else Color(0xFFF3F4F6),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = null,
+                                        tint = if (item.isCustom) NfcTheme.colors.accent else Color(0xFF1E1E1E),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                                Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                            }
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
+                        }
+                        if (idx < filtered.lastIndex) {
+                            HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

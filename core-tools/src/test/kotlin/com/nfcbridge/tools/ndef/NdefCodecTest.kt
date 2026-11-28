@@ -86,4 +86,47 @@ class NdefCodecTest {
         assertThat(NdefCodec.parseHexCommandSequence("30:04,123")).isEmpty()
         assertThat(NdefCodec.parseHexCommandSequence("   ")).isEmpty()
     }
+
+    @Test
+    fun `wifi wsc preserves extended auth and enc modes`() {
+        val specs = listOf(
+            NdefRecordSpec(
+                type = NdefRecordType.WIFI_WSC,
+                fields = mapOf(
+                    "ssid" to "OficinaWiFi",
+                    "password" to "Secreta2026",
+                    "auth" to "WPA/WPA2-Personal",
+                    "enc" to "AES/TKIP"
+                )
+            )
+        )
+        val decoded = NdefCodec.decodeMessageBytes(NdefCodec.encodeMessageBytes(specs))
+        assertThat(decoded).hasSize(1)
+        assertThat(decoded[0].editableSpec?.fields?.get("auth")).isEqualTo("WPA/WPA2-Personal")
+        assertThat(decoded[0].editableSpec?.fields?.get("enc")).isEqualTo("AES/TKIP")
+        assertThat(decoded[0].editableSpec?.fields?.get("ssid")).isEqualTo("OficinaWiFi")
+    }
+
+    @Test
+    fun `social and video presets encode valid URIs`() {
+        val specs = listOf(
+            NdefRecordSpec(
+                type = NdefRecordType.SOCIAL,
+                fields = mapOf("network" to "https://steamcommunity.com/id/", "handle" to "hectorzaga")
+            ),
+            NdefRecordSpec(
+                type = NdefRecordType.VIDEO,
+                fields = mapOf("url" to "vimeo.com/123456")
+            ),
+            NdefRecordSpec(
+                type = NdefRecordType.SEARCH,
+                fields = mapOf("engine" to "bing", "query" to "nfc tools")
+            )
+        )
+        val decoded = NdefCodec.decodeMessageBytes(NdefCodec.encodeMessageBytes(specs))
+        assertThat(decoded).hasSize(3)
+        assertThat(decoded[0].summary).isEqualTo("https://steamcommunity.com/id/hectorzaga")
+        assertThat(decoded[1].summary).isEqualTo("https://vimeo.com/123456")
+        assertThat(decoded[2].summary).contains("bing.com/search?q=nfc+tools")
+    }
 }

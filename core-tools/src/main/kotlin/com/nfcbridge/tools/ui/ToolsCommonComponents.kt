@@ -96,7 +96,8 @@ data class RecordFieldDef(
     val label: String,
     val placeholder: String = "",
     val singleLine: Boolean = true,
-    val defaultValue: String = ""
+    val defaultValue: String = "",
+    val options: List<String> = emptyList()
 )
 
 data class RecordTypeMeta(
@@ -605,6 +606,57 @@ internal object NfcRecordSymbolIcons {
             )
         }.build()
     }
+
+    val TravelExplore: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "TravelExplore",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            addPath(
+                pathData = PathParser().parsePathString(
+                    "M12 22q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2q3.65 0 6.388 2.288t3.412 5.737h-2.05q-.475-1.825-1.713-3.262T15 4.6V5q0 .825-.587 1.413T13 7h-2v2q0 .425-.288.713T10 10H8v2h2v3H9l-4.8-4.8q-.075.45-.137.9T4 12q0 3.275 2.3 5.625T12 20zm9.1-.5l-3.2-3.2q-.525.3-1.125.5T15.5 19q-1.875 0-3.187-1.312T11 14.5t1.313-3.187T15.5 10t3.188 1.313T20 14.5q0 .675-.2 1.275t-.5 1.125l3.2 3.2zm-3.825-5.225Q18 15.55 18 14.5t-.725-1.775T15.5 12t-1.775.725T13 14.5t.725 1.775T15.5 17t1.775-.725"
+                ).toNodes(),
+                fill = SolidColor(Color.Black)
+            )
+        }.build()
+    }
+
+    val GroupSearch: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "GroupSearch",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            addPath(
+                pathData = PathParser().parsePathString(
+                    "M6.175 10.825Q5 9.65 5 8t1.175-2.825T9 4t2.825 1.175T13 8t-1.175 2.825T9 12t-2.825-1.175M18.413 18.5q.562-.5.587-1.5q.025-.85-.562-1.425T17 15t-1.425.575T15 17t.575 1.425T17 19t1.413-.5M21.6 23l-2.55-2.55q-.45.275-.962.413T17 21q-1.65 0-2.825-1.175T13 17t1.175-2.825T17 13t2.825 1.175T21 17q0 .575-.137 1.088t-.413.962L23 21.6zM1 20v-2.8q0-.85.438-1.562T2.6 14.55q1.55-.775 3.15-1.162T9 13q.8 0 1.613.088t1.612.287q-.6.8-.912 1.725T11 17q0 .8.2 1.563T11.8 20zm16.825-9.175Q16.65 12 15 12q-.275 0-.7-.062t-.7-.138q.675-.8 1.038-1.775T15 8t-.362-2.025T13.6 4.2q.35-.125.7-.163T15 4q1.65 0 2.825 1.175T19 8t-1.175 2.825"
+                ).toNodes(),
+                fill = SolidColor(Color.Black)
+            )
+        }.build()
+    }
+
+    val VideoSearch: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "VideoSearch",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            addPath(
+                pathData = PathParser().parsePathString(
+                    "m19.6 21l-6.3-6.3q-.75.6-1.725.95T9.5 16q-2.725 0-4.612-1.888T3 9.5t1.888-4.612T9.5 3t4.613 1.888T16 9.5q0 1.1-.35 2.075T14.7 13.3l6.3 6.3zM9.5 14q1.875 0 3.188-1.312T14 9.5t-1.312-3.187T9.5 5T6.313 6.313T5 9.5t1.313 3.188T9.5 14M8 12V7l4 2.5z"
+                ).toNodes(),
+                fill = SolidColor(Color.Black)
+            )
+        }.build()
+    }
 }
 
 fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
@@ -646,7 +698,7 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         title = "Búsqueda",
         icon = Icons.Default.Search,
         fields = listOf(
-            RecordFieldDef("engine", "Buscador (google/duckduckgo/youtube)", "google", defaultValue = "google"),
+            RecordFieldDef("engine", "Buscador", "google", defaultValue = "google"),
             RecordFieldDef("query", "Término de búsqueda", "NFC Bridge")
         )
     ),
@@ -663,8 +715,8 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         title = "Redes sociales",
         icon = Icons.Default.Groups,
         fields = listOf(
-            RecordFieldDef("network", "Red (instagram/x/youtube/tiktok/github)", "instagram", defaultValue = "instagram"),
-            RecordFieldDef("handle", "Usuario o URL", "@usuario")
+            RecordFieldDef("network", "Red", "https://...", defaultValue = ""),
+            RecordFieldDef("handle", "Usuario", "@usuario")
         )
     ),
     RecordTypeMeta(
@@ -820,8 +872,27 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         title = "Red Wi-Fi (WSC)",
         icon = Icons.Default.Wifi,
         fields = listOf(
-            RecordFieldDef("ssid", "Nombre de red (SSID)", "MiWiFi"),
-            RecordFieldDef("auth", "Seguridad (WPA2 / WPA_PSK / OPEN)", "WPA2", defaultValue = "WPA2"),
+            RecordFieldDef(
+                key = "auth",
+                label = "Autenticación",
+                defaultValue = "WPA/WPA2-Personal",
+                options = listOf(
+                    "Open",
+                    "WPA-Personal",
+                    "Shared",
+                    "WPA-Enterprise",
+                    "WPA2-Enterprise",
+                    "WPA2-Personal",
+                    "WPA/WPA2-Personal"
+                )
+            ),
+            RecordFieldDef(
+                key = "enc",
+                label = "Encriptación",
+                defaultValue = "AES/TKIP",
+                options = listOf("None", "WEP", "TKIP", "AES", "AES/TKIP")
+            ),
+            RecordFieldDef("ssid", "SSID", "MiWiFi"),
             RecordFieldDef("password", "Contraseña", "")
         )
     ),
