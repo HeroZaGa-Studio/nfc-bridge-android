@@ -49,6 +49,7 @@ import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
+import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
 
@@ -87,7 +88,7 @@ fun RelayPairingBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .guardedVerticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp)
                     .imePadding()
                     .navigationBarsPadding()

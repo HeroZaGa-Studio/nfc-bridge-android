@@ -1,5 +1,11 @@
 package com.nfcbridge.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -212,7 +218,11 @@ fun AppearanceSettingsView(
             // Opción de Fondo Negro Puro (visible únicamente cuando el modo oscuro está activo)
             val isDarkActive = state.themeMode == AppThemeMode.DARK ||
                 (state.themeMode == AppThemeMode.SYSTEM && androidx.compose.foundation.isSystemInDarkTheme())
-            if (isDarkActive) {
+            AnimatedVisibility(
+                visible = isDarkActive,
+                enter = expandVertically(tween(180)) + fadeIn(tween(150)),
+                exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
+            ) {
                 Surface(
                     color = NfcTheme.colors.surfaceCard,
                     shape = RoundedCornerShape(16.dp),
@@ -278,70 +288,76 @@ fun AppearanceSettingsView(
                         )
                     }
 
-                    if (!state.dynamicColors) {
-                        HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                    AnimatedVisibility(
+                        visible = !state.dynamicColors,
+                        enter = expandVertically(tween(180)) + fadeIn(tween(150)),
+                        exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
+                    ) {
+                        Column {
+                            HorizontalDivider(color = NfcTheme.colors.outlineGhost)
 
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.preset_or_manual_color),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = NfcTheme.colors.textMuted
-                            )
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.preset_or_manual_color),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = NfcTheme.colors.textMuted
+                                )
 
-                            // Paleta de colores preestablecidos (2 filas de 4)
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    presetColors.take(4).forEach { (color, hex) ->
-                                        ColorSwatchCircle(
-                                            color = color,
-                                            selected = !state.dynamicColors && state.accentHex.equals(hex, ignoreCase = true),
-                                            onClick = { onAccentColorChange(color, hex) }
-                                        )
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    presetColors.drop(4).forEach { (color, hex) ->
-                                        ColorSwatchCircle(
-                                            color = color,
-                                            selected = !state.dynamicColors && state.accentHex.equals(hex, ignoreCase = true),
-                                            onClick = { onAccentColorChange(color, hex) }
-                                        )
-                                    }
-                                    // Botón selector personalizado (BottomSheet Stitch)
-                                    val isCustomSelected = !state.dynamicColors &&
-                                        presetColors.none { (_, hex) -> state.accentHex.equals(hex, ignoreCase = true) }
-                                    val customColor = NfcTheme.colors.accent
-                                    val customLuminance = 0.299f * customColor.red + 0.587f * customColor.green + 0.114f * customColor.blue
-                                    val onCustomColor = if (customLuminance > 0.55f) Color(0xFF101211) else Color.White
-
-                                    Box(
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isCustomSelected) customColor else NfcTheme.colors.surfaceElevated)
-                                            .border(
-                                                width = if (isCustomSelected) 2.5.dp else 1.dp,
-                                                color = if (isCustomSelected) onCustomColor else NfcTheme.colors.outlineGhost,
-                                                shape = CircleShape
-                                            )
-                                            .clickable(onClick = onOpenCustomColorPicker),
-                                        contentAlignment = Alignment.Center
+                                // Paleta de colores preestablecidos (2 filas de 4)
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Colorize,
-                                            contentDescription = stringResource(R.string.custom_color_title),
-                                            tint = if (isCustomSelected) onCustomColor else NfcTheme.colors.textPrimary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                        presetColors.take(4).forEach { (color, hex) ->
+                                            ColorSwatchCircle(
+                                                color = color,
+                                                selected = !state.dynamicColors && state.accentHex.equals(hex, ignoreCase = true),
+                                                onClick = { onAccentColorChange(color, hex) }
+                                            )
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        presetColors.drop(4).forEach { (color, hex) ->
+                                            ColorSwatchCircle(
+                                                color = color,
+                                                selected = !state.dynamicColors && state.accentHex.equals(hex, ignoreCase = true),
+                                                onClick = { onAccentColorChange(color, hex) }
+                                            )
+                                        }
+                                        // Botón selector personalizado (BottomSheet Stitch)
+                                        val isCustomSelected = !state.dynamicColors &&
+                                            presetColors.none { (_, hex) -> state.accentHex.equals(hex, ignoreCase = true) }
+                                        val customColor = NfcTheme.colors.accent
+                                        val customLuminance = 0.299f * customColor.red + 0.587f * customColor.green + 0.114f * customColor.blue
+                                        val onCustomColor = if (customLuminance > 0.55f) Color(0xFF101211) else Color.White
+
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isCustomSelected) customColor else NfcTheme.colors.surfaceElevated)
+                                                .border(
+                                                    width = if (isCustomSelected) 2.5.dp else 1.dp,
+                                                    color = if (isCustomSelected) onCustomColor else NfcTheme.colors.outlineGhost,
+                                                    shape = CircleShape
+                                                )
+                                                .clickable(onClick = onOpenCustomColorPicker),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Colorize,
+                                                contentDescription = stringResource(R.string.custom_color_title),
+                                                tint = if (isCustomSelected) onCustomColor else NfcTheme.colors.textPrimary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }

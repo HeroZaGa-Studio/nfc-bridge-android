@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
@@ -190,7 +191,7 @@ fun PairingBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(scrollState)
+                    .guardedVerticalScroll(scrollState)
                     .padding(horizontal = 20.dp, vertical = 8.dp)
                     .navigationBarsPadding()
                     .padding(bottom = 32.dp),

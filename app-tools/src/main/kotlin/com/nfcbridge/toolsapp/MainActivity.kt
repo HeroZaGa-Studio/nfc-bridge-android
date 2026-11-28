@@ -8,7 +8,9 @@ import android.content.res.Configuration
 import android.hardware.usb.UsbManager
 import android.nfc.NfcAdapter
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
@@ -72,6 +74,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -455,6 +458,26 @@ class MainActivity : ComponentActivity() {
                                         ToolsTab.TASKS -> tasksSubHeader
                                         ToolsTab.OTHER -> otherSubHeader
                                         else -> null
+                                    }
+
+                                    // Doble gesto Atrás para salir en todas las pestañas de Tools (paridad con Sync / Lite)
+                                    var lastBackPressTime by remember { mutableLongStateOf(0L) }
+                                    BackHandler(
+                                        enabled = currentTab != ToolsTab.SYNC &&
+                                            !showSettings &&
+                                            activeTasksHeader == null
+                                    ) {
+                                        val now = System.currentTimeMillis()
+                                        if (now - lastBackPressTime < 2000L) {
+                                            this@MainActivity.finish()
+                                        } else {
+                                            lastBackPressTime = now
+                                            Toast.makeText(
+                                                localizedContext,
+                                                localizedContext.getString(R.string.bridge_press_back_again_to_exit),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
                                     }
 
                                     AnimatedContent(

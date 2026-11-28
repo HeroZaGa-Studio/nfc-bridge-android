@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -86,6 +87,7 @@ import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.LedState
+import com.nfcbridge.ui.components.guardSheetLazyScroll
 import com.nfcbridge.ui.components.OsLogoIcon
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
@@ -210,7 +212,10 @@ fun ComputersBottomSheet(
                         }
                     }
                 } else {
+                    val computersListState = rememberLazyListState()
                     LazyColumn(
+                        state = computersListState,
+                        modifier = Modifier.guardSheetLazyScroll(computersListState),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(

@@ -133,6 +133,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
+import com.nfcbridge.ui.components.guardedVerticalScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -745,7 +746,7 @@ fun ToolsTasksScreen(
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                     .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
+                    .guardedVerticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {

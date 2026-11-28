@@ -80,6 +80,8 @@ import androidx.compose.ui.unit.sp
 import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.storage.VaultPasswordEntry
+import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
+import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.settings.SettingsSectionHeader
 import com.nfcbridge.ui.settings.SettingsSwitchRow
 import com.nfcbridge.ui.settings.SettingsTopBar
@@ -467,6 +469,7 @@ fun ToolsProSettingsView(
     if (showVaultSheet) {
         val currentEntry = editingVaultEntry
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        DismissKeyboardOnSheetHide(sheetState)
         var uid by remember(currentEntry?.id) { mutableStateOf(currentEntry?.uidHex.orEmpty()) }
         var label by remember(currentEntry?.id) { mutableStateOf(currentEntry?.label.orEmpty()) }
         var pwd by remember(currentEntry?.id) { mutableStateOf(currentEntry?.passwordHex.orEmpty()) }
@@ -485,7 +488,7 @@ fun ToolsProSettingsView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
-                    .verticalScroll(rememberScrollState())
+                    .guardedVerticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {

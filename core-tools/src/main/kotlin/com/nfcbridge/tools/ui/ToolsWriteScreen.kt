@@ -150,6 +150,7 @@ import com.nfcbridge.tools.ToolsOperationMode
 import com.nfcbridge.tools.hce.NfcBridgeHceRepository
 import com.nfcbridge.ui.components.CustomColorPickerDialog
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
+import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.tools.model.NdefRecordCategory
 import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.NdefRecordType
@@ -896,7 +897,7 @@ fun ToolsWriteScreen(
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                     .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
+                    .guardedVerticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1429,7 +1430,7 @@ private fun RecordFormDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
-                .verticalScroll(rememberScrollState())
+                .guardedVerticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

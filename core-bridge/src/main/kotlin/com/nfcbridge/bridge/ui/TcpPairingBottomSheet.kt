@@ -85,6 +85,7 @@ import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.LedState
+import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
@@ -156,7 +157,7 @@ fun TcpPairingBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
-                    .verticalScroll(scrollState)
+                    .guardedVerticalScroll(scrollState)
                     .padding(horizontal = 20.dp, vertical = 8.dp)
                     .navigationBarsPadding()
                     .imePadding()

@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -123,6 +124,8 @@ import com.nfcbridge.tools.ndef.NdefCodec
 import com.nfcbridge.tools.nfc.NfcIoClass
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
+import com.nfcbridge.ui.components.guardSheetLazyScroll
+import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -494,8 +497,8 @@ fun ToolsOtherScreen(
                 Button(
                     onClick = { lockStep = 2 },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = RedDisconnect,
-                        contentColor = Color.White
+                        containerColor = NfcTheme.colors.accent,
+                        contentColor = NfcTheme.colors.onAccent
                     ),
                     shape = RoundedCornerShape(12.dp)
                 ) {
@@ -533,8 +536,8 @@ fun ToolsOtherScreen(
                         controller.setOperationMode(ToolsOperationMode.LOCK)
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = RedDisconnect,
-                        contentColor = Color.White
+                        containerColor = NfcTheme.colors.accent,
+                        contentColor = NfcTheme.colors.onAccent
                     ),
                     shape = RoundedCornerShape(12.dp)
                 ) {
@@ -613,7 +616,7 @@ fun ToolsOtherScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
-                    .verticalScroll(rememberScrollState())
+                    .guardedVerticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -862,9 +865,9 @@ private fun ToolsAdvancedCommandsView(
     var customCmdHexInput by remember { mutableStateOf("") }
     var customCmdIoClass by remember { mutableStateOf(NfcIoClass.NFC_A) }
     var showCustomIoMenu by remember { mutableStateOf(false) }
-    var expandedCategories by remember {
+    var collapsedCategories by remember {
         mutableStateOf(
-            setOf("custom", "general", "type2", "type5", "nxp", "em")
+            AccordionCategoryPrefs.loadCollapsedIds(context, AccordionCategoryPrefs.KEY_PRESET_COMMANDS)
         )
     }
 
@@ -1234,7 +1237,6 @@ private fun ToolsAdvancedCommandsView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp)
             ) {
@@ -1289,11 +1291,13 @@ private fun ToolsAdvancedCommandsView(
 
                 val cardSurfaceColor = NfcTheme.colors.surfaceElevated
                 val outlineStrokeColor = NfcTheme.colors.outlineGhost
+                val presetsListState = rememberLazyListState()
                 LazyColumn(
+                    state = presetsListState,
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .fillMaxWidth()
-                        .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)),
+                        .guardSheetLazyScroll(presetsListState),
                     contentPadding = PaddingValues(bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -1302,7 +1306,7 @@ private fun ToolsAdvancedCommandsView(
                         key = { "cat_${it.id}" },
                         contentType = { "preset_category_card" }
                     ) { category ->
-                        val isExpanded = expandedCategories.contains(category.id) && category.items.isNotEmpty()
+                        val isExpanded = category.items.isNotEmpty() && !collapsedCategories.contains(category.id)
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = cardSurfaceColor,
@@ -1314,11 +1318,12 @@ private fun ToolsAdvancedCommandsView(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            expandedCategories = if (isExpanded) {
-                                                expandedCategories - category.id
-                                            } else {
-                                                expandedCategories + category.id
-                                            }
+                                            collapsedCategories = AccordionCategoryPrefs.toggleCollapsed(
+                                                context = context,
+                                                key = AccordionCategoryPrefs.KEY_PRESET_COMMANDS,
+                                                categoryId = category.id,
+                                                currentCollapsed = collapsedCategories
+                                            )
                                         }
                                         .padding(horizontal = 16.dp, vertical = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1329,20 +1334,22 @@ private fun ToolsAdvancedCommandsView(
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = NfcTheme.colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Icon(
                                         imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                         contentDescription = null,
                                         tint = NfcTheme.colors.textMuted,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
 
                                 AnimatedVisibility(
                                     visible = isExpanded,
-                                    enter = expandVertically(tween(200, easing = FastOutSlowInEasing)) + fadeIn(tween(150)),
-                                    exit = shrinkVertically(tween(180, easing = FastOutSlowInEasing)) + fadeOut(tween(120))
+                                    enter = expandVertically(tween(180)) + fadeIn(tween(150)),
+                                    exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
                                         category.items.forEach { preset ->
@@ -1579,7 +1586,12 @@ private fun ToolsAdvancedCommandsView(
                                     hex = customCmdHexInput,
                                     ioClass = customCmdIoClass
                                 )
-                                expandedCategories = expandedCategories + "custom"
+                                collapsedCategories = AccordionCategoryPrefs.ensureExpanded(
+                                    context = context,
+                                    key = AccordionCategoryPrefs.KEY_PRESET_COMMANDS,
+                                    categoryId = "custom",
+                                    currentCollapsed = collapsedCategories
+                                )
                                 showSaveCustomSheet = false
                                 Toast.makeText(context, context.getString(ToolsR.string.tools_other_cmd_saved), Toast.LENGTH_SHORT).show()
                             }

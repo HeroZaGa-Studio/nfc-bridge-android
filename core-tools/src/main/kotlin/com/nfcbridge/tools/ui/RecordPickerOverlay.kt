@@ -3725,11 +3725,12 @@ private fun FilamentTagsPickerContent(
             }
         }
     }
+    val context = LocalContext.current
     var search by remember { mutableStateOf("") }
-    val expandedCategories = remember {
-        mutableStateMapOf<String, Boolean>().apply {
-            put("biological", true)
-        }
+    var collapsedCategories by remember {
+        mutableStateOf(
+            AccordionCategoryPrefs.loadCollapsedIds(context, AccordionCategoryPrefs.KEY_FILAMENT_TAGS)
+        )
     }
 
     val normalizedQuery = normalizeForSearch(search.trim())
@@ -3762,7 +3763,7 @@ private fun FilamentTagsPickerContent(
             filteredCategories.forEach { (cat, tags) ->
                 item(key = "tag_cat_${cat.id}") {
                     val isSearching = normalizedQuery.isNotEmpty()
-                    val isExpanded = if (isSearching) true else (expandedCategories[cat.id] == true)
+                    val isExpanded = if (isSearching) true else !collapsedCategories.contains(cat.id)
                     val selectedInCat = cat.tags.count { selectedLabels[it.label] == true }
 
                     Surface(
@@ -3777,7 +3778,12 @@ private fun FilamentTagsPickerContent(
                                     .fillMaxWidth()
                                     .clickable {
                                         if (!isSearching) {
-                                            expandedCategories[cat.id] = !(expandedCategories[cat.id] == true)
+                                            collapsedCategories = AccordionCategoryPrefs.toggleCollapsed(
+                                                context = context,
+                                                key = AccordionCategoryPrefs.KEY_FILAMENT_TAGS,
+                                                categoryId = cat.id,
+                                                currentCollapsed = collapsedCategories
+                                            )
                                         }
                                     }
                                     .padding(horizontal = 16.dp, vertical = 14.dp),

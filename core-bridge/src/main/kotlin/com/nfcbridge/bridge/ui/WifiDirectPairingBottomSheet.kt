@@ -75,6 +75,7 @@ import com.nfcbridge.bridge.transport.WifiDirectBridgeTransport
 import com.nfcbridge.bridge.transport.WifiDirectCredentials
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.LedState
+import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import java.util.UUID
@@ -159,7 +160,7 @@ fun WifiDirectPairingBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
-                    .verticalScroll(rememberScrollState())
+                    .guardedVerticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp)
                     .imePadding()
                     .navigationBarsPadding()
