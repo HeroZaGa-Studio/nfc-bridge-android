@@ -131,6 +131,8 @@ import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -170,7 +172,7 @@ fun ToolsTasksScreen(
     val knownMaxBytes = lastScan?.let { if (it.maxNdefBytes > 0) it.maxNdefBytes else it.totalUserBytes } ?: 0
     val overCapacity = knownMaxBytes > 0 && taskBytes > knownMaxBytes
 
-    var subView by remember { mutableStateOf(TasksSubView.MAIN) }
+    var subView by rememberSaveable { mutableStateOf(TasksSubView.MAIN) }
     var showClearTasksDialog by remember { mutableStateOf(false) }
     var showSaveProfileDialog by remember { mutableStateOf(false) }
     var showProfilesDialog by remember { mutableStateOf(false) }
@@ -641,6 +643,7 @@ fun ToolsTasksScreen(
 
     if (showSaveProfileDialog) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        DismissKeyboardOnSheetHide(sheetState)
         var profileName by remember { mutableStateOf("") }
         val defaultProfileName = stringResource(ToolsR.string.tools_tasks_profile_default_name)
         ModalBottomSheet(

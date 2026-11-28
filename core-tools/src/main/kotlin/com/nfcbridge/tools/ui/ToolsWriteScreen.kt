@@ -83,6 +83,7 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -111,6 +112,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -140,12 +142,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ToolsOperationMode
 import com.nfcbridge.tools.hce.NfcBridgeHceRepository
 import com.nfcbridge.ui.components.CustomColorPickerDialog
+import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.tools.model.NdefRecordCategory
 import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.NdefRecordType
@@ -180,7 +184,7 @@ fun ToolsWriteScreen(
     val hceServed by NfcBridgeHceRepository.serveCount.collectAsState()
     val hceBytes by NfcBridgeHceRepository.ndefBytes.collectAsState()
 
-    var subView by remember { mutableStateOf(WriteSubView.MAIN) }
+    var subView by rememberSaveable { mutableStateOf(WriteSubView.MAIN) }
     var editingMeta by remember { mutableStateOf<RecordTypeMeta?>(null) }
     var editingIndex by remember { mutableStateOf<Int?>(null) }
     var editingInitialFields by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -790,6 +794,7 @@ fun ToolsWriteScreen(
 
     if (showSaveProfileDialog) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        DismissKeyboardOnSheetHide(sheetState)
         var profileName by remember { mutableStateOf("") }
         ModalBottomSheet(
             onDismissRequest = { showSaveProfileDialog = false },
@@ -1409,6 +1414,7 @@ private fun RecordFormDialog(
     var activePicker by remember(meta) { mutableStateOf<RecordPickerMode?>(null) }
     val pickerSpec = remember(meta.type) { pickerSpecForRecordType(meta.type) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    DismissKeyboardOnSheetHide(sheetState)
     val standardFieldColors = NfcTheme.outlinedTextFieldColors()
     val lockedFieldColors = lockedRecordTextFieldColors()
 
@@ -1425,7 +1431,7 @@ private fun RecordFormDialog(
                 .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1459,7 +1465,7 @@ private fun RecordFormDialog(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (pickerSpec != null) {
+                if (pickerSpec != null && meta.type != NdefRecordType.EMERGENCY) {
                     IconButton(
                         onClick = { activePicker = pickerSpec.mode }
                     ) {
@@ -1544,7 +1550,13 @@ private fun RecordFormDialog(
                     }
 
                     if (meta.type == NdefRecordType.EMERGENCY && def.key == "contactName") {
-                        FilamentFormSectionHeader(stringResource(ToolsR.string.rec_field_emg_contact_section))
+                        FilamentFormSectionHeader(
+                            title = stringResource(ToolsR.string.rec_field_emg_contact_section),
+                            emphasizeTitle = true,
+                            actionIcon = pickerSpec?.icon ?: Icons.Default.PersonSearch,
+                            actionContentDescription = pickerSpec?.let { stringResource(it.contentDescriptionRes) },
+                            onActionClick = { activePicker = RecordPickerMode.EMERGENCY_CONTACT }
+                        )
                     }
 
                     val is3dColorField = meta.type == NdefRecordType.PRINT_3D_FILAMENT &&
@@ -1709,8 +1721,22 @@ private fun RecordFormDialog(
                             value = fieldState[def.key].orEmpty(),
                             onValueChange = { if (!isLockedField) fieldState[def.key] = it },
                             enabled = !isLockedField,
-                            label = { Text(def.localizedLabel()) },
-                            placeholder = { if (phText.isNotEmpty()) Text(phText) },
+                            label = {
+                                Text(
+                                    text = def.localizedLabel(),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            placeholder = {
+                                if (phText.isNotEmpty()) {
+                                    Text(
+                                        text = phText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            },
                             trailingIcon = when {
                                 isLockedField -> {
                                     {
@@ -1748,7 +1774,7 @@ private fun RecordFormDialog(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp),
+                    .padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
@@ -1788,8 +1814,28 @@ private fun RecordFormDialog(
     if (dateFieldKey != null) {
         val datePickerState = rememberDatePickerState()
         val pattern = if (dateFieldKey == "birthDate") "dd/MM/yyyy" else "yyyy-MM-dd"
+        val datePickerColors = DatePickerDefaults.colors(
+            containerColor = NfcTheme.colors.surfaceCard,
+            titleContentColor = NfcTheme.colors.textMuted,
+            headlineContentColor = NfcTheme.colors.textPrimary,
+            weekdayContentColor = NfcTheme.colors.textMuted,
+            subheadContentColor = NfcTheme.colors.textPrimary,
+            navigationContentColor = NfcTheme.colors.textPrimary,
+            yearContentColor = NfcTheme.colors.textPrimary,
+            currentYearContentColor = NfcTheme.colors.accent,
+            selectedYearContentColor = NfcTheme.colors.onAccent,
+            selectedYearContainerColor = NfcTheme.colors.accent,
+            dayContentColor = NfcTheme.colors.textPrimary,
+            selectedDayContentColor = NfcTheme.colors.onAccent,
+            selectedDayContainerColor = NfcTheme.colors.accent,
+            todayContentColor = NfcTheme.colors.accent,
+            todayDateBorderColor = NfcTheme.colors.accent,
+            dividerColor = NfcTheme.colors.outlineGhost
+        )
         DatePickerDialog(
             onDismissRequest = { activeDatePickerKey = null },
+            colors = datePickerColors,
+            tonalElevation = 0.dp,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1801,18 +1847,22 @@ private fun RecordFormDialog(
                             fieldState[dateFieldKey] = fmt.format(Date(millis))
                         }
                         activeDatePickerKey = null
-                    }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = NfcTheme.colors.accent)
                 ) {
-                    Text(stringResource(ToolsR.string.tools_action_accept))
+                    Text(stringResource(ToolsR.string.tools_action_accept), fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { activeDatePickerKey = null }) {
+                TextButton(
+                    onClick = { activeDatePickerKey = null },
+                    colors = ButtonDefaults.textButtonColors(contentColor = NfcTheme.colors.textMuted)
+                ) {
                     Text(stringResource(ToolsR.string.tools_action_cancel))
                 }
             }
         ) {
-            DatePicker(state = datePickerState)
+            DatePicker(state = datePickerState, colors = datePickerColors)
         }
     }
 
@@ -1923,20 +1973,49 @@ private fun parseHexColorOrNull(raw: String): Color? {
 }
 
 @Composable
-private fun FilamentFormSectionHeader(title: String) {
+private fun FilamentFormSectionHeader(
+    title: String,
+    emphasizeTitle: Boolean = false,
+    actionIcon: ImageVector? = null,
+    actionContentDescription: String? = null,
+    onActionClick: (() -> Unit)? = null
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 14.dp, bottom = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(top = 8.dp, bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = NfcTheme.colors.accent
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = title,
+                style = if (emphasizeTitle) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                fontSize = if (emphasizeTitle) 16.sp else MaterialTheme.typography.titleSmall.fontSize,
+                fontWeight = FontWeight.SemiBold,
+                color = NfcTheme.colors.accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (actionIcon != null && onActionClick != null) {
+                IconButton(
+                    onClick = onActionClick,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = actionIcon,
+                        contentDescription = actionContentDescription,
+                        tint = NfcTheme.colors.textPrimary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
     }
 }
 

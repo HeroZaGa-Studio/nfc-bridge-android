@@ -163,11 +163,11 @@
     <string name="rec_field_sms_body">Mensaje</string>
     <string name="rec_field_emg_lang">Idioma</string>
     <string name="rec_field_emg_birth">Fecha de nacimiento</string>
-    <string name="rec_field_emg_allergies">Alergias, medicamentos o condiciones especiales</string>
+    <string name="rec_field_emg_allergies">Alergias y condiciones</string>
     <string name="rec_field_emg_blood">Grupo sanguíneo</string>
     <string name="rec_field_emg_donor">Donante de órganos</string>
     <string name="rec_field_emg_notes">Informaciones adicionales</string>
-    <string name="rec_field_emg_contact_section">Persona de contacto en caso de emergencia</string>
+    <string name="rec_field_emg_contact_section">Contacto de emergencia</string>
     <string name="rec_field_emg_contact_name">Nombre completo</string>
     <string name="rec_field_emg_contact_tel">Teléfono</string>
     <string name="rec_field_lat">Latitud</string>
@@ -364,6 +364,7 @@
     <string name="picker_file_open_native">Abrir app nativa de Archivos</string>
     <string name="picker_file_open_native_sub">Selecciona cualquier PDF, imagen, documento o archivo</string>
     <string name="picker_file_allow">Permitir acceso</string>
+    <string name="picker_file_all_files_btn">Ver PDF, JSON y otros</string>
     <string name="picker_file_filter">Filtrar archivos…</string>
     <string name="picker_file_empty">No se listaron archivos locales aquí. Usa \"Abrir app nativa de Archivos\" arriba para elegir cualquier documento.</string>
     <string name="picker_file_default_name">Archivo</string>

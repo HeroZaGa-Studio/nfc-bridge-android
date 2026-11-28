@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
 
@@ -63,6 +64,7 @@ fun RelayPairingBottomSheet(
     modifier: Modifier = Modifier
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    DismissKeyboardOnSheetHide(sheetState)
     val parentConfig = LocalConfiguration.current
     val parentContext = LocalContext.current
 

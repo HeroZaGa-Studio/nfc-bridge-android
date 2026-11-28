@@ -961,7 +961,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
                 RecordFieldDef("name", "Nombre completo", "", labelRes = ToolsR.string.rec_field_full_name),
                 RecordFieldDef("birthDate", "Fecha de nacimiento", "dd/mm/aaaa", labelRes = ToolsR.string.rec_field_emg_birth, placeholderRes = ToolsR.string.rec_ph_date),
                 RecordFieldDef("address", "Dirección", "", labelRes = ToolsR.string.rec_field_address),
-                RecordFieldDef("allergies", "Alergias, medicamentos o condiciones especiales", "", singleLine = false, labelRes = ToolsR.string.rec_field_emg_allergies),
+                RecordFieldDef("allergies", "Alergias y condiciones", "", singleLine = false, labelRes = ToolsR.string.rec_field_emg_allergies),
                 RecordFieldDef(
                     key = "bloodType",
                     label = "Grupo sanguíneo",

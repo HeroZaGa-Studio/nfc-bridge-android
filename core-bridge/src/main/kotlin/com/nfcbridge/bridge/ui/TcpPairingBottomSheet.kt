@@ -83,6 +83,7 @@ import com.nfcbridge.bridge.discovery.LanDiscoveryService
 import com.nfcbridge.bridge.model.OsType
 import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.transport.TransportType
+import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
@@ -114,6 +115,7 @@ fun TcpPairingBottomSheet(
     modifier: Modifier = Modifier
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    DismissKeyboardOnSheetHide(sheetState)
     val parentConfig = LocalConfiguration.current
     val parentContext = LocalContext.current
 

@@ -53,6 +53,7 @@ fun DeviceNameBottomSheet(
     modifier: Modifier = Modifier
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    DismissKeyboardOnSheetHide(sheetState)
     val parentConfig = LocalConfiguration.current
     val parentContext = LocalContext.current
     var currentName by remember(initialName) { mutableStateOf(initialName) }

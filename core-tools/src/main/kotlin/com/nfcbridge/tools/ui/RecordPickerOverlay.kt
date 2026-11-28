@@ -29,6 +29,7 @@ import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.util.LruCache
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
@@ -179,6 +180,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.findViewTreeViewModelStoreOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -2816,7 +2819,8 @@ private suspend fun loadVcardFieldsForContact(
 private data class LocalFileEntry(
     val name: String,
     val pathOrUri: String,
-    val detail: String
+    val detail: String,
+    val modifiedSec: Long = 0L
 )
 
 private enum class FileFilterTab(@StringRes val labelRes: Int) {
@@ -2829,6 +2833,7 @@ private fun FilePickerContent(
     onSelect: (uriOrPath: String) -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     val requiredPerms = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             arrayOf(
@@ -2840,14 +2845,32 @@ private fun FilePickerContent(
             arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
     }
-    fun checkPerms(): Boolean = requiredPerms.any {
+    fun checkMediaPerms(): Boolean = requiredPerms.any {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
+    fun checkAllFilesAccess(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
 
-    var hasPerm by remember { mutableStateOf(checkPerms()) }
+    var hasPerm by remember { mutableStateOf(checkMediaPerms()) }
+    var hasAllFiles by remember { mutableStateOf(checkAllFilesAccess()) }
+
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { hasPerm = checkPerms() }
+    ) {
+        hasPerm = checkMediaPerms()
+        hasAllFiles = checkAllFilesAccess()
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasPerm = checkMediaPerms()
+                hasAllFiles = checkAllFilesAccess()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val openNativeDocLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -2863,95 +2886,162 @@ private fun FilePickerContent(
     var search by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
-        if (!hasPerm) permLauncher.launch(requiredPerms)
+        if (!hasPerm && !hasAllFiles) permLauncher.launch(requiredPerms)
     }
 
-    LaunchedEffect(hasPerm, selectedTab) {
+    LaunchedEffect(hasPerm, hasAllFiles, selectedTab) {
         files = withContext(Dispatchers.IO) {
             val out = LinkedHashMap<String, LocalFileEntry>()
-            // 1. Descargas públicas / MediaStore Downloads
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                try {
-                    context.contentResolver.query(
-                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                        arrayOf(
-                            MediaStore.Downloads._ID,
-                            MediaStore.Downloads.DISPLAY_NAME,
-                            MediaStore.Downloads.SIZE,
-                            MediaStore.Downloads.DATA
-                        ),
-                        null,
-                        null,
-                        "${MediaStore.Downloads.DATE_MODIFIED} DESC"
-                    )?.use { c ->
-                        val idIdx = c.getColumnIndex(MediaStore.Downloads._ID)
-                        val nameIdx = c.getColumnIndex(MediaStore.Downloads.DISPLAY_NAME)
-                        val sizeIdx = c.getColumnIndex(MediaStore.Downloads.SIZE)
-                        val dataIdx = c.getColumnIndex(MediaStore.Downloads.DATA)
-                        while (c.moveToNext() && out.size < 80) {
-                            val id = if (idIdx >= 0) c.getLong(idIdx) else continue
-                            val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty() else context.getString(ToolsR.string.picker_file_default_name)
-                            val size = if (sizeIdx >= 0) c.getLong(sizeIdx) else 0L
-                            val rawPath = if (dataIdx >= 0) c.getString(dataIdx) else null
-                            val uriStr = if (!rawPath.isNullOrBlank()) "file://$rawPath"
-                            else ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id).toString()
-                            out[uriStr] = LocalFileEntry(name, uriStr, formatFileSize(size, context.getString(ToolsR.string.picker_file_default_name)))
+            val defaultName = context.getString(ToolsR.string.picker_file_default_name)
+
+            fun addCandidate(key: String, entry: LocalFileEntry) {
+                val existing = out[key]
+                if (existing == null || entry.modifiedSec > existing.modifiedSec) {
+                    out[key] = entry
+                }
+            }
+
+            fun collectDirectoryFiles(dir: File?, maxDepth: Int, cap: Int) {
+                if (dir == null || !dir.exists() || !dir.isDirectory) return
+                val queue = ArrayDeque<Pair<File, Int>>()
+                queue.add(dir to 0)
+                var added = 0
+                while (queue.isNotEmpty() && added < cap) {
+                    val (current, depth) = queue.removeFirst()
+                    val children = try {
+                        current.listFiles()
+                    } catch (_: Exception) {
+                        null
+                    } ?: continue
+                    for (child in children) {
+                        val name = child.name
+                        if (name.isBlank() || name.startsWith(".") || name.startsWith(".trashed", ignoreCase = true)) continue
+                        if (child.isDirectory) {
+                            if (depth < maxDepth && !name.equals("Android", ignoreCase = true)) {
+                                queue.add(child to depth + 1)
+                            }
+                        } else if (child.isFile && child.length() > 0L) {
+                            val path = "file://${child.absolutePath}"
+                            addCandidate(
+                                path,
+                                LocalFileEntry(
+                                    name = name,
+                                    pathOrUri = path,
+                                    detail = formatFileSize(child.length(), defaultName),
+                                    modifiedSec = child.lastModified() / 1000L
+                                )
+                            )
+                            added++
+                            if (added >= cap) break
                         }
                     }
-                } catch (_: Exception) {
                 }
             }
 
-            if (selectedTab == FileFilterTab.RECENT && hasPerm) {
-                try {
-                    context.contentResolver.query(
-                        MediaStore.Files.getContentUri("external"),
-                        arrayOf(
-                            MediaStore.Files.FileColumns._ID,
-                            MediaStore.Files.FileColumns.DISPLAY_NAME,
-                            MediaStore.Files.FileColumns.SIZE,
-                            MediaStore.Files.FileColumns.DATA
-                        ),
-                        null,
-                        null,
-                        "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC"
-                    )?.use { c ->
-                        val idIdx = c.getColumnIndex(MediaStore.Files.FileColumns._ID)
-                        val nameIdx = c.getColumnIndex(MediaStore.Files.FileColumns.DISPLAY_NAME)
-                        val sizeIdx = c.getColumnIndex(MediaStore.Files.FileColumns.SIZE)
-                        val dataIdx = c.getColumnIndex(MediaStore.Files.FileColumns.DATA)
-                        while (c.moveToNext() && out.size < 100) {
-                            val id = if (idIdx >= 0) c.getLong(idIdx) else continue
-                            val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty() else continue
-                            if (name.isBlank() || name.startsWith(".") || name.startsWith(".trashed", ignoreCase = true)) continue
-                            val size = if (sizeIdx >= 0) c.getLong(sizeIdx) else 0L
-                            val rawPath = if (dataIdx >= 0) c.getString(dataIdx) else null
-                            if (rawPath != null && (rawPath.contains("/.trashed", ignoreCase = true) || rawPath.contains("/."))) continue
-                            val uriStr = if (!rawPath.isNullOrBlank()) "file://$rawPath"
-                            else ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id).toString()
-                            out.putIfAbsent(uriStr, LocalFileEntry(name, uriStr, formatFileSize(size, context.getString(ToolsR.string.picker_file_default_name))))
+            if (selectedTab == FileFilterTab.DOWNLOADS) {
+                // 1a. MediaStore Downloads (Android Q+)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    try {
+                        context.contentResolver.query(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                            arrayOf(
+                                MediaStore.Downloads._ID,
+                                MediaStore.Downloads.DISPLAY_NAME,
+                                MediaStore.Downloads.SIZE,
+                                MediaStore.Downloads.DATA,
+                                MediaStore.Downloads.DATE_MODIFIED
+                            ),
+                            "${MediaStore.Downloads.SIZE} > 0",
+                            null,
+                            "${MediaStore.Downloads.DATE_MODIFIED} DESC"
+                        )?.use { c ->
+                            val idIdx = c.getColumnIndex(MediaStore.Downloads._ID)
+                            val nameIdx = c.getColumnIndex(MediaStore.Downloads.DISPLAY_NAME)
+                            val sizeIdx = c.getColumnIndex(MediaStore.Downloads.SIZE)
+                            val dataIdx = c.getColumnIndex(MediaStore.Downloads.DATA)
+                            val dateIdx = c.getColumnIndex(MediaStore.Downloads.DATE_MODIFIED)
+                            var count = 0
+                            while (c.moveToNext() && count < 120) {
+                                val id = if (idIdx >= 0) c.getLong(idIdx) else continue
+                                val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty() else defaultName
+                                if (name.isBlank() || name.startsWith(".") || name.startsWith(".trashed", ignoreCase = true)) continue
+                                val size = if (sizeIdx >= 0) c.getLong(sizeIdx) else 0L
+                                val mod = if (dateIdx >= 0) c.getLong(dateIdx) else 0L
+                                val rawPath = if (dataIdx >= 0) c.getString(dataIdx) else null
+                                if (rawPath != null && (rawPath.contains("/.trashed", ignoreCase = true) || rawPath.contains("/."))) continue
+                                val uriStr = if (!rawPath.isNullOrBlank()) "file://$rawPath"
+                                else ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id).toString()
+                                addCandidate(uriStr, LocalFileEntry(name, uriStr, formatFileSize(size, defaultName), mod))
+                                count++
+                            }
                         }
+                    } catch (_: Exception) {
                     }
-                } catch (_: Exception) {
+                }
+                // 1b. Escaneo directo de Descargas (incluye PDF/JSON/etc. con MANAGE_EXTERNAL_STORAGE o Android <= 10)
+                collectDirectoryFiles(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                    maxDepth = 1,
+                    cap = 150
+                )
+            } else {
+                // 2a. MediaStore Files global ordenado por fecha de modificación
+                if (hasPerm || hasAllFiles) {
+                    try {
+                        val selection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            "${MediaStore.Files.FileColumns.SIZE} > 0 AND ${MediaStore.MediaColumns.IS_PENDING} = 0 AND ${MediaStore.MediaColumns.IS_TRASHED} = 0"
+                        } else {
+                            "${MediaStore.Files.FileColumns.SIZE} > 0"
+                        }
+                        context.contentResolver.query(
+                            MediaStore.Files.getContentUri("external"),
+                            arrayOf(
+                                MediaStore.Files.FileColumns._ID,
+                                MediaStore.Files.FileColumns.DISPLAY_NAME,
+                                MediaStore.Files.FileColumns.SIZE,
+                                MediaStore.Files.FileColumns.DATA,
+                                MediaStore.Files.FileColumns.DATE_MODIFIED
+                            ),
+                            selection,
+                            null,
+                            "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC"
+                        )?.use { c ->
+                            val idIdx = c.getColumnIndex(MediaStore.Files.FileColumns._ID)
+                            val nameIdx = c.getColumnIndex(MediaStore.Files.FileColumns.DISPLAY_NAME)
+                            val sizeIdx = c.getColumnIndex(MediaStore.Files.FileColumns.SIZE)
+                            val dataIdx = c.getColumnIndex(MediaStore.Files.FileColumns.DATA)
+                            val dateIdx = c.getColumnIndex(MediaStore.Files.FileColumns.DATE_MODIFIED)
+                            var count = 0
+                            while (c.moveToNext() && count < 150) {
+                                val id = if (idIdx >= 0) c.getLong(idIdx) else continue
+                                val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty() else continue
+                                if (name.isBlank() || name.startsWith(".") || name.startsWith(".trashed", ignoreCase = true)) continue
+                                val size = if (sizeIdx >= 0) c.getLong(sizeIdx) else 0L
+                                if (size <= 0L) continue
+                                val mod = if (dateIdx >= 0) c.getLong(dateIdx) else 0L
+                                val rawPath = if (dataIdx >= 0) c.getString(dataIdx) else null
+                                if (rawPath != null && (rawPath.contains("/.trashed", ignoreCase = true) || rawPath.contains("/.") || rawPath.contains("/Android/", ignoreCase = true))) continue
+                                val uriStr = if (!rawPath.isNullOrBlank()) "file://$rawPath"
+                                else ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id).toString()
+                                addCandidate(uriStr, LocalFileEntry(name, uriStr, formatFileSize(size, defaultName), mod))
+                                count++
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+                // 2b. Carpetas públicas (PDF/JSON/documentos recientes cuando hay acceso completo o Android <= 10)
+                listOf(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
+                ).forEach { dir ->
+                    collectDirectoryFiles(dir, maxDepth = 1, cap = 60)
                 }
             }
 
-            // 2. Fallback directorio público Descargas / Documentos
-            listOf(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
-            ).forEach { dir ->
-                try {
-                    dir?.listFiles()?.filter { it.isFile && !it.name.startsWith(".") && !it.name.startsWith(".trashed", ignoreCase = true) }
-                        ?.sortedByDescending { it.lastModified() }?.take(40)?.forEach { f ->
-                        val path = "file://${f.absolutePath}"
-                        out.putIfAbsent(path, LocalFileEntry(f.name, path, formatFileSize(f.length(), context.getString(ToolsR.string.picker_file_default_name))))
-                    }
-                } catch (_: Exception) {
-                }
-            }
-
-            out.values.toList()
+            out.values.sortedByDescending { it.modifiedSec }
         }
     }
 
@@ -2999,7 +3089,11 @@ private fun FilePickerContent(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             FileFilterTab.entries.forEach { tab ->
                 val selected = selectedTab == tab
                 FilterChip(
@@ -3012,13 +3106,38 @@ private fun FilePickerContent(
                     )
                 )
             }
-            if (!hasPerm) {
+            if (!hasPerm && !hasAllFiles) {
                 OutlinedButton(
                     onClick = { permLauncher.launch(requiredPerms) },
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text(stringResource(ToolsR.string.picker_file_allow))
+                    Text(stringResource(ToolsR.string.picker_file_allow), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasAllFiles) {
+                OutlinedButton(
+                    onClick = {
+                        val pkgIntent = Intent(
+                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            Uri.parse("package:${context.packageName}")
+                        )
+                        try {
+                            context.startActivity(pkgIntent)
+                        } catch (_: Exception) {
+                            try {
+                                context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                            } catch (_: Exception) {
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = stringResource(ToolsR.string.picker_file_all_files_btn),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

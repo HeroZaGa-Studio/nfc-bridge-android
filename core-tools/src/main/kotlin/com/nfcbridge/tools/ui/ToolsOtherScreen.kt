@@ -122,6 +122,7 @@ import com.nfcbridge.tools.ToolsOperationMode
 import com.nfcbridge.tools.ndef.NdefCodec
 import com.nfcbridge.tools.nfc.NfcIoClass
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -600,6 +601,7 @@ fun ToolsOtherScreen(
 
     passwordDialogMode?.let { mode ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        DismissKeyboardOnSheetHide(sheetState)
         ModalBottomSheet(
             onDismissRequest = { passwordDialogMode = null },
             sheetState = sheetState,
@@ -666,7 +668,7 @@ fun ToolsOtherScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp),
+                        .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedButton(
@@ -1428,6 +1430,7 @@ private fun ToolsAdvancedCommandsView(
 
     if (showSaveCustomSheet) {
         val saveSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        DismissKeyboardOnSheetHide(saveSheetState)
         ModalBottomSheet(
             onDismissRequest = { showSaveCustomSheet = false },
             sheetState = saveSheetState,
@@ -1441,7 +1444,7 @@ private fun ToolsAdvancedCommandsView(
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
                     .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1552,7 +1555,7 @@ private fun ToolsAdvancedCommandsView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp),
+                        .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedButton(

@@ -84,6 +84,7 @@ import androidx.compose.ui.util.lerp
 import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.components.OsLogoIcon
 import com.nfcbridge.ui.theme.AmberPause
@@ -413,6 +414,7 @@ fun ComputersBottomSheet(
     val targetForRename = editingProfile
     if (targetForRename != null) {
         val renameSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        DismissKeyboardOnSheetHide(renameSheetState)
         ModalBottomSheet(
             onDismissRequest = { editingProfile = null },
             sheetState = renameSheetState,

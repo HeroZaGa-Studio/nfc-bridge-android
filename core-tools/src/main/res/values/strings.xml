@@ -163,11 +163,11 @@
     <string name="rec_field_sms_body">Message</string>
     <string name="rec_field_emg_lang">Language</string>
     <string name="rec_field_emg_birth">Birth date</string>
-    <string name="rec_field_emg_allergies">Allergies, medications or special conditions</string>
+    <string name="rec_field_emg_allergies">Allergies &amp; conditions</string>
     <string name="rec_field_emg_blood">Blood type</string>
     <string name="rec_field_emg_donor">Organ donor</string>
     <string name="rec_field_emg_notes">Additional information</string>
-    <string name="rec_field_emg_contact_section">Emergency contact person</string>
+    <string name="rec_field_emg_contact_section">Emergency contact</string>
     <string name="rec_field_emg_contact_name">Full name</string>
     <string name="rec_field_emg_contact_tel">Phone</string>
     <string name="rec_field_lat">Latitude</string>
@@ -364,6 +364,7 @@
     <string name="picker_file_open_native">Open native Files app</string>
     <string name="picker_file_open_native_sub">Select any PDF, image, document or file</string>
     <string name="picker_file_allow">Allow access</string>
+    <string name="picker_file_all_files_btn">Show PDF, JSON &amp; all</string>
     <string name="picker_file_filter">Filter files…</string>
     <string name="picker_file_empty">No local files listed here. Use \"Open native Files app\" above to select any document.</string>
     <string name="picker_file_default_name">File</string>
