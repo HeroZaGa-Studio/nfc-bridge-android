@@ -303,6 +303,14 @@ class SettingsRepository(private val context: Context) {
             .putString("mobile_id", updatedState.mobileId)
             .putString("recent_colors", updatedState.recentColors.joinToString(","))
         editor.apply()
+
+        com.nfcbridge.bridge.BridgeActivitySupport.syncSystemAppearance(
+            context = context,
+            themeMode = updatedState.themeMode,
+            dynamicColors = updatedState.dynamicColors,
+            pureBlackBackground = updatedState.pureBlackBackground,
+            activity = context as? android.app.Activity
+        )
     }
 
     fun refreshDeviceName() {

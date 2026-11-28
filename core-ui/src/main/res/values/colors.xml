@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nfc_splash_bg_light">#F8F9FA</color>
+    <color name="nfc_splash_icon_light">#121316</color>
+    <color name="nfc_splash_bg_dark">#121212</color>
+    <color name="nfc_splash_icon_dark">#F3F0EF</color>
+    <color name="nfc_splash_bg_oled">#000000</color>
+    <color name="nfc_splash_bg_light_dynamic">#F8F9FA</color>
+    <color name="nfc_splash_icon_light_dynamic">#121316</color>
+    <color name="nfc_splash_bg_dark_dynamic">#121212</color>
+    <color name="nfc_splash_icon_dark_dynamic">#F3F0EF</color>
+</resources>

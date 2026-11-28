@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nfc_splash_bg_light_dynamic">@android:color/system_neutral1_10</color>
+    <color name="nfc_splash_icon_light_dynamic">@android:color/system_neutral1_900</color>
+    <color name="nfc_splash_bg_dark_dynamic">@android:color/system_neutral1_900</color>
+    <color name="nfc_splash_icon_dark_dynamic">@android:color/system_neutral1_100</color>
+</resources>

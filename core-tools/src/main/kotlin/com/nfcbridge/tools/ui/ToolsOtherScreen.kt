@@ -993,19 +993,19 @@ private fun ToolsAdvancedCommandsView(
                         .onGloballyPositioned { ioMenuWidthPx = it.size.width }
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = NfcTheme.inputShape,
                         color = NfcTheme.colors.surfaceElevated,
                         border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(NfcTheme.inputShape)
                             .clickable { showIoClassMenu = true }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 14.dp),
+                                .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -1028,8 +1028,7 @@ private fun ToolsAdvancedCommandsView(
                     ToolsStyledDropdownMenu(
                         expanded = showIoClassMenu,
                         onDismissRequest = { showIoClassMenu = false },
-                        matchWidthPx = ioMenuWidthPx,
-                        shape = RoundedCornerShape(10.dp)
+                        matchWidthPx = ioMenuWidthPx
                     ) {
                         NfcIoClass.entries.forEach { ioClass ->
                             ToolsStyledDropdownItem(

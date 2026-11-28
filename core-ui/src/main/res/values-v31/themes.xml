@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.NFCBridge.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/nfc_splash_bg_light</item>
+        <item name="android:windowSplashScreenBackground">@color/nfc_splash_bg_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_nfc_light</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+    <style name="Theme.NFCBridge.LightDynamic" parent="Theme.NFCBridge.Light">
+        <item name="android:windowBackground">@color/nfc_splash_bg_light_dynamic</item>
+        <item name="android:windowSplashScreenBackground">@color/nfc_splash_bg_light_dynamic</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_nfc_light_dynamic</item>
+    </style>
+
+    <style name="Theme.NFCBridge.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/nfc_splash_bg_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/nfc_splash_bg_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_nfc_dark</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+    <style name="Theme.NFCBridge.DarkDynamic" parent="Theme.NFCBridge.Dark">
+        <item name="android:windowBackground">@color/nfc_splash_bg_dark_dynamic</item>
+        <item name="android:windowSplashScreenBackground">@color/nfc_splash_bg_dark_dynamic</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_nfc_dark_dynamic</item>
+    </style>
+
+    <style name="Theme.NFCBridge.DarkOled" parent="Theme.NFCBridge.Dark">
+        <item name="android:windowBackground">@color/nfc_splash_bg_oled</item>
+        <item name="android:windowSplashScreenBackground">@color/nfc_splash_bg_oled</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_nfc_dark</item>
+    </style>
+
+    <style name="Theme.NFCBridge.DarkDynamicOled" parent="Theme.NFCBridge.DarkOled">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_nfc_dark_dynamic</item>
+    </style>
+</resources>

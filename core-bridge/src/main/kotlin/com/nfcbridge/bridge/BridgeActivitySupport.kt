@@ -1,38 +1,178 @@
 package com.nfcbridge.bridge
 
 import android.app.Activity
+import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.view.Window
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.graphics.toArgb
 import com.nfcbridge.bridge.service.BridgeForegroundService
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.bridge.ui.parseQrPayload
+import com.nfcbridge.ui.R as UiR
+import com.nfcbridge.ui.settings.AppThemeMode
+import com.nfcbridge.ui.theme.CanvasDark
+import com.nfcbridge.ui.theme.CanvasLight
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
  * Utilidades compartidas entre las `MainActivity` de `app-lite` y `app-tools`
- * para ciclo de vida NFC/USB, idioma, bloqueo de pantalla y acciones de notificación.
+ * para ciclo de vida NFC/USB, idioma, tema de arranque, bloqueo de pantalla y notificaciones.
  */
 object BridgeActivitySupport {
+
+    data class ResolvedAppearance(
+        val themeMode: AppThemeMode,
+        val isDarkTheme: Boolean,
+        val dynamicColors: Boolean,
+        val pureBlackBackground: Boolean,
+        val splashThemeResId: Int
+    )
 
     fun wrapBaseContext(newBase: Context): Context {
         val prefs = newBase.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
         val lang = prefs.getString("language", "en") ?: "en"
         val locale = resolveLocale(lang)
         Locale.setDefault(locale)
+        val themeModeName = prefs.getString("theme_mode", AppThemeMode.SYSTEM.name) ?: AppThemeMode.SYSTEM.name
+        val themeMode = runCatching { AppThemeMode.valueOf(themeModeName) }.getOrDefault(AppThemeMode.SYSTEM)
         val config = Configuration(newBase.resources.configuration)
         config.setLocale(locale)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             config.setLocales(android.os.LocaleList(locale))
         }
+        when (themeMode) {
+            AppThemeMode.LIGHT -> config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_NO
+            AppThemeMode.DARK -> config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
+            AppThemeMode.SYSTEM -> Unit
+        }
         return newBase.createConfigurationContext(config)
+    }
+
+    fun resolveAppearance(context: Context): ResolvedAppearance {
+        val prefs = context.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
+        val themeModeName = prefs.getString("theme_mode", AppThemeMode.SYSTEM.name) ?: AppThemeMode.SYSTEM.name
+        val themeMode = runCatching { AppThemeMode.valueOf(themeModeName) }.getOrDefault(AppThemeMode.SYSTEM)
+        val systemIsDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val isDarkTheme = when (themeMode) {
+            AppThemeMode.SYSTEM -> systemIsDark
+            AppThemeMode.LIGHT -> false
+            AppThemeMode.DARK -> true
+        }
+        val dynamicColors = prefs.getBoolean("dynamic_colors", false) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val pureBlackBackground = prefs.getBoolean("pure_black_background", false)
+        return ResolvedAppearance(
+            themeMode = themeMode,
+            isDarkTheme = isDarkTheme,
+            dynamicColors = dynamicColors,
+            pureBlackBackground = pureBlackBackground,
+            splashThemeResId = resolveSplashThemeResId(isDarkTheme, dynamicColors, pureBlackBackground)
+        )
+    }
+
+    fun resolveSplashThemeResId(
+        isDarkTheme: Boolean,
+        dynamicColors: Boolean,
+        pureBlackBackground: Boolean
+    ): Int {
+        val useDynamic = dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        return when {
+            isDarkTheme && pureBlackBackground && useDynamic -> UiR.style.Theme_NFCBridge_DarkDynamicOled
+            isDarkTheme && pureBlackBackground -> UiR.style.Theme_NFCBridge_DarkOled
+            isDarkTheme && useDynamic -> UiR.style.Theme_NFCBridge_DarkDynamic
+            isDarkTheme -> UiR.style.Theme_NFCBridge_Dark
+            useDynamic -> UiR.style.Theme_NFCBridge_LightDynamic
+            else -> UiR.style.Theme_NFCBridge_Light
+        }
+    }
+
+    fun resolveWindowBackgroundArgb(
+        context: Context,
+        isDarkTheme: Boolean,
+        dynamicColors: Boolean,
+        pureBlackBackground: Boolean
+    ): Int = when {
+        isDarkTheme && pureBlackBackground -> Color.BLACK
+        dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (isDarkTheme) {
+                dynamicDarkColorScheme(context).background.toArgb()
+            } else {
+                dynamicLightColorScheme(context).background.toArgb()
+            }
+        }
+        isDarkTheme -> CanvasDark.toArgb()
+        else -> CanvasLight.toArgb()
+    }
+
+    fun applyWindowBackground(
+        window: Window,
+        context: Context,
+        isDarkTheme: Boolean,
+        dynamicColors: Boolean,
+        pureBlackBackground: Boolean
+    ) {
+        val argb = resolveWindowBackgroundArgb(context, isDarkTheme, dynamicColors, pureBlackBackground)
+        window.setBackgroundDrawable(ColorDrawable(argb))
+    }
+
+    fun syncSystemAppearance(
+        context: Context,
+        themeMode: AppThemeMode,
+        dynamicColors: Boolean,
+        pureBlackBackground: Boolean,
+        activity: Activity? = null
+    ) {
+        try {
+            val systemIsDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            val isDarkTheme = when (themeMode) {
+                AppThemeMode.SYSTEM -> systemIsDark
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK -> true
+            }
+            val prefs = context.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val synced = prefs.getString("synced_os_night_mode", null)
+                if (synced != themeMode.name) {
+                    prefs.edit().putString("synced_os_night_mode", themeMode.name).apply()
+                    val uiModeManager = context.getSystemService(UiModeManager::class.java)
+                    val targetNightMode = when (themeMode) {
+                        AppThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+                        AppThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                        AppThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
+                    }
+                    uiModeManager?.setApplicationNightMode(targetNightMode)
+                }
+            }
+            if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val themeResId = resolveSplashThemeResId(isDarkTheme, dynamicColors, pureBlackBackground)
+                activity.splashScreen.setSplashScreenTheme(themeResId)
+            }
+        } catch (_: Throwable) {
+            // Ignorado en entornos de prueba sin servicios Android completos
+        }
+    }
+
+    fun prepareStartupTheme(activity: Activity): ResolvedAppearance {
+        val appearance = resolveAppearance(activity)
+        activity.setTheme(appearance.splashThemeResId)
+        syncSystemAppearance(
+            context = activity,
+            themeMode = appearance.themeMode,
+            dynamicColors = appearance.dynamicColors,
+            pureBlackBackground = appearance.pureBlackBackground,
+            activity = activity
+        )
+        return appearance
     }
 
     fun resolveLocale(languageCode: String): Locale = when (languageCode) {

@@ -101,8 +101,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val startupAppearance = BridgeActivitySupport.prepareStartupTheme(this)
         super.onCreate(savedInstanceState)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        BridgeActivitySupport.applyWindowSystemBars(
+            window = window,
+            pureBlackBackground = startupAppearance.pureBlackBackground,
+            isDarkTheme = startupAppearance.isDarkTheme
+        )
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         settingsRepository = SettingsRepository(this)
         settingsRepository.updateAppBuildInfo(
@@ -233,11 +238,30 @@ class MainActivity : ComponentActivity() {
                 AppThemeMode.DARK -> true
             }
 
-            LaunchedEffect(settingsState.pureBlackBackground, isDarkTheme) {
+            LaunchedEffect(
+                settingsState.themeMode,
+                settingsState.dynamicColors,
+                settingsState.pureBlackBackground,
+                isDarkTheme
+            ) {
                 BridgeActivitySupport.applyWindowSystemBars(
                     window = this@MainActivity.window,
                     pureBlackBackground = settingsState.pureBlackBackground,
                     isDarkTheme = isDarkTheme
+                )
+                BridgeActivitySupport.applyWindowBackground(
+                    window = this@MainActivity.window,
+                    context = this@MainActivity,
+                    isDarkTheme = isDarkTheme,
+                    dynamicColors = settingsState.dynamicColors,
+                    pureBlackBackground = settingsState.pureBlackBackground
+                )
+                BridgeActivitySupport.syncSystemAppearance(
+                    context = this@MainActivity,
+                    themeMode = settingsState.themeMode,
+                    dynamicColors = settingsState.dynamicColors,
+                    pureBlackBackground = settingsState.pureBlackBackground,
+                    activity = this@MainActivity
                 )
             }
 
