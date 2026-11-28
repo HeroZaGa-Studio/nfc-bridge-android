@@ -818,8 +818,21 @@ object NdefCodec {
     fun hexToBytes(hex: String): ByteArray {
         val clean = hex.replace(" ", "").replace(":", "").replace("-", "").trim()
         if (clean.isEmpty() || clean.length % 2 != 0) return ByteArray(0)
+        if (!clean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return ByteArray(0)
         return ByteArray(clean.length / 2) { i ->
             clean.substring(i * 2, i * 2 + 2).toInt(16).toByte()
         }
+    }
+
+    /**
+     * Analiza una secuencia de comandos hex separados opcionalmente por comas `,`
+     * (por ejemplo `00:A4:04:00...,90:3C:00:00:01:00:00`).
+     * Devuelve lista vacía si no hay comandos válidos o alguno es inválido.
+     */
+    fun parseHexCommandSequence(input: String): List<ByteArray> {
+        val parts = input.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return emptyList()
+        val decoded = parts.map { hexToBytes(it) }
+        return if (decoded.any { it.isEmpty() }) emptyList() else decoded
     }
 }

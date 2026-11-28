@@ -70,4 +70,20 @@ class NdefCodecTest {
         val extracted = NdefCodec.extractNdefFromType2UserMemory(byteArrayOf(0x00, 0x00) + tlv + byteArrayOf(0x00))
         assertThat(extracted).isEqualTo(ndefBytes)
     }
+
+    @Test
+    fun `parseHexCommandSequence handles single and comma separated commands safely`() {
+        val single = NdefCodec.parseHexCommandSequence("30:04")
+        assertThat(single).hasSize(1)
+        assertThat(single[0]).isEqualTo(byteArrayOf(0x30, 0x04))
+
+        val chained = NdefCodec.parseHexCommandSequence("00:A4:04:00:07:D2:76:00:00:85:01:00, 90:3C:00:00:01:00:00")
+        assertThat(chained).hasSize(2)
+        assertThat(NdefCodec.bytesToHex(chained[0])).isEqualTo("00A4040007D2760000850100")
+        assertThat(NdefCodec.bytesToHex(chained[1])).isEqualTo("903C0000010000")
+
+        assertThat(NdefCodec.parseHexCommandSequence("ZZ:00")).isEmpty()
+        assertThat(NdefCodec.parseHexCommandSequence("30:04,123")).isEmpty()
+        assertThat(NdefCodec.parseHexCommandSequence("   ")).isEmpty()
+    }
 }

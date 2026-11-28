@@ -34,21 +34,22 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Streetview
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
@@ -68,7 +69,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -116,6 +119,7 @@ fun ToolsCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = NfcTheme.colors.surfaceCard,
+        contentColor = NfcTheme.colors.textPrimary,
         border = BorderStroke(1.dp, borderColor)
     ) {
         Column(
@@ -533,6 +537,42 @@ fun ToolsOperationBanner(
     }
 }
 
+private object NfcRecordSymbolIcons {
+    val GlobeLocationPin: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "GlobeLocationPin",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            addPath(
+                pathData = PathParser().parsePathString(
+                    "M12 22q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2q1.9 0 3.6.663T18.625 4.5t2.2 2.775t1.1 3.475q-.5-.275-1.05-.45t-1.125-.25q-.475-1.875-1.713-3.3T15 4.6V5q0 .825-.587 1.413T13 7h-2v2q0 .425-.288.713T10 10H8v2h6.5q-.725.8-1.112 1.8T13 15.9q0 1.95.775 3.025t2 2.35q-.9.35-1.85.538T12 22m-1-2.05V18q-.825 0-1.412-.587T9 16v-1l-4.8-4.8q-.075.45-.137.9T4 12q0 3.025 1.988 5.3T11 19.95m9.063-2.887q.437-.438.437-1.063t-.425-1.062t-1.05-.438q-.65 0-1.088.438T17.5 16t.438 1.063T19 17.5t1.063-.437M19 22q-.075 0-.4-.275l-.1-.175q-.55-.95-1.388-1.687T15.676 18.2q-.35-.5-.513-1.088T15 15.9q0-1.65 1.175-2.775T19 12t2.825 1.125T23 15.9q0 .625-.162 1.213t-.513 1.087q-.6.925-1.437 1.663T19.5 21.55l-.1.175q-.05.125-.162.2T19 22"
+                ).toNodes(),
+                fill = SolidColor(Color.Black)
+            )
+        }.build()
+    }
+
+    val MapPinHeart: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "MapPinHeart",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            addPath(
+                pathData = PathParser().parsePathString(
+                    "M12 14.3q1.35-1.25 2.1-2t1.175-1.25q.4-.5.563-.925T16 9.2q0-.9-.65-1.55T13.8 7q-.525 0-1.013.212T12 7.8q-.3-.375-.775-.587T10.2 7q-.9 0-1.55.65T8 9.2q0 .525.15.925t.55.9q.425.5 1.15 1.25T12 14.3m0 7.7q-4.025-3.425-6.012-6.362T4 10.2q0-3.75 2.413-5.975T12 2t5.588 2.225T20 10.2q0 2.5-1.987 5.438T12 22"
+                ).toNodes(),
+                fill = SolidColor(Color.Black)
+            )
+        }.build()
+    }
+}
+
 fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
     // Básicos y Web
     RecordTypeMeta(
@@ -587,7 +627,7 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         type = NdefRecordType.SOCIAL,
         category = NdefRecordCategory.BASICS_WEB,
         title = "Redes sociales",
-        icon = Icons.Default.Share,
+        icon = Icons.Default.Groups,
         fields = listOf(
             RecordFieldDef("network", "Red (instagram/x/youtube/tiktok/github)", "instagram", defaultValue = "instagram"),
             RecordFieldDef("handle", "Usuario o URL", "@usuario")
@@ -597,7 +637,7 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         type = NdefRecordType.VIDEO,
         category = NdefRecordCategory.BASICS_WEB,
         title = "Video",
-        icon = Icons.Default.PlayCircleOutline,
+        icon = Icons.Default.Videocam,
         fields = listOf(RecordFieldDef("url", "Enlace del video", "https://youtu.be/..."))
     ),
     RecordTypeMeta(
@@ -687,7 +727,7 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         type = NdefRecordType.CUSTOM_LOCATION,
         category = NdefRecordCategory.GEOLOCATION,
         title = "Localización personalizada",
-        icon = Icons.Default.Explore,
+        icon = NfcRecordSymbolIcons.GlobeLocationPin,
         fields = listOf(
             RecordFieldDef("lat", "Latitud", "-12.0464"),
             RecordFieldDef("lon", "Longitud", "-77.0428"),
@@ -698,7 +738,7 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         type = NdefRecordType.ADDRESS,
         category = NdefRecordCategory.GEOLOCATION,
         title = "Dirección",
-        icon = Icons.Default.LocationOn,
+        icon = NfcRecordSymbolIcons.MapPinHeart,
         fields = listOf(RecordFieldDef("address", "Dirección postal", "Av. Principal 123, Lima"))
     ),
     RecordTypeMeta(
@@ -712,7 +752,7 @@ fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
         type = NdefRecordType.PROXIMITY_SEARCH,
         category = NdefRecordCategory.GEOLOCATION,
         title = "Búsqueda por proximidad",
-        icon = Icons.Default.Search,
+        icon = Icons.Default.Map,
         fields = listOf(
             RecordFieldDef("query", "Qué buscar", "Cafetería"),
             RecordFieldDef("lat", "Latitud (opcional)", ""),

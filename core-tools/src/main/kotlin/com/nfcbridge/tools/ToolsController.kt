@@ -30,7 +30,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 enum class ToolsOperationMode {
     INSPECT,
@@ -54,12 +57,22 @@ data class PendingPasswordParams(
     val protectFromPage: Int = 4
 )
 
+private val rawEntryIdGen = AtomicLong(1L)
+
 data class RawConsoleEntry(
     val timestampMs: Long,
     val commandHex: String,
     val responseHex: String,
     val isError: Boolean,
-    val ioClassLabel: String = ""
+    val ioClassLabel: String = "",
+    val id: Long = rawEntryIdGen.getAndIncrement()
+)
+
+data class SavedRawCommand(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val hex: String,
+    val ioClass: NfcIoClass = NfcIoClass.NFC_A
 )
 
 /**
@@ -149,6 +162,9 @@ class ToolsController(
 
     private val _rawConsoleHistory = MutableStateFlow<List<RawConsoleEntry>>(emptyList())
     val rawConsoleHistory: StateFlow<List<RawConsoleEntry>> = _rawConsoleHistory.asStateFlow()
+
+    private val _savedRawCommands = MutableStateFlow(loadSavedRawCommands())
+    val savedRawCommands: StateFlow<List<SavedRawCommand>> = _savedRawCommands.asStateFlow()
 
     var onLocalTagScannedForTasks: ((TagScanResult) -> Unit)? = null
 
@@ -241,6 +257,60 @@ class ToolsController(
 
     fun clearRawConsoleHistory() {
         _rawConsoleHistory.value = emptyList()
+    }
+
+    fun saveCustomRawCommand(name: String, hex: String, ioClass: NfcIoClass) {
+        val cleanName = name.trim()
+        val cleanHex = hex.trim()
+        if (cleanName.isEmpty() || cleanHex.isEmpty()) return
+        val newEntry = SavedRawCommand(name = cleanName, hex = cleanHex, ioClass = ioClass)
+        val updated = listOf(newEntry) + _savedRawCommands.value
+        _savedRawCommands.value = updated
+        persistSavedRawCommands(updated)
+    }
+
+    fun deleteCustomRawCommand(id: String) {
+        val updated = _savedRawCommands.value.filterNot { it.id == id }
+        _savedRawCommands.value = updated
+        persistSavedRawCommands(updated)
+    }
+
+    private fun loadSavedRawCommands(): List<SavedRawCommand> {
+        val raw = prefs.getString(KEY_SAVED_RAW_COMMANDS, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val name = o.optString("name").trim()
+                val hex = o.optString("hex").trim()
+                val ioName = o.optString("ioClass")
+                val ioClass = NfcIoClass.entries.firstOrNull { it.name == ioName } ?: NfcIoClass.NFC_A
+                if (name.isEmpty() || hex.isEmpty()) null
+                else SavedRawCommand(
+                    id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
+                    name = name,
+                    hex = hex,
+                    ioClass = ioClass
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun persistSavedRawCommands(commands: List<SavedRawCommand>) {
+        val arr = JSONArray()
+        commands.forEach { cmd ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", cmd.id)
+                    put("name", cmd.name)
+                    put("hex", cmd.hex)
+                    put("ioClass", cmd.ioClass.name)
+                }
+            )
+        }
+        prefs.edit().putString(KEY_SAVED_RAW_COMMANDS, arr.toString()).apply()
     }
 
     fun resetCloneTemplate() {
@@ -498,33 +568,55 @@ class ToolsController(
                 ToolsOperationMode.RAW_COMMAND -> {
                     val hex = _pendingRawCommandHex.value
                     val ioClass = _pendingRawIoClass.value
-                    val cmd = NdefCodec.hexToBytes(hex)
-                    val result = TagLowLevelEngine.sendRawCommand(tag, cmd, ioClass = ioClass)
-                    val entry = result.fold(
-                        onSuccess = { resp ->
-                            RawConsoleEntry(
-                                timestampMs = System.currentTimeMillis(),
-                                commandHex = NdefCodec.bytesToHex(cmd),
-                                responseHex = NdefCodec.bytesToHex(resp),
-                                isError = false,
-                                ioClassLabel = ioClass.label
-                            )
-                        },
-                        onFailure = { err ->
-                            RawConsoleEntry(
-                                timestampMs = System.currentTimeMillis(),
-                                commandHex = hex.trim(),
-                                responseHex = err.message ?: "Error",
-                                isError = true,
-                                ioClassLabel = ioClass.label
+                    val commands = NdefCodec.parseHexCommandSequence(hex)
+                    if (commands.isEmpty()) {
+                        val entry = RawConsoleEntry(
+                            timestampMs = System.currentTimeMillis(),
+                            commandHex = hex.trim(),
+                            responseHex = "Formato hexadecimal inválido",
+                            isError = true,
+                            ioClassLabel = ioClass.label
+                        )
+                        _rawConsoleHistory.value = (listOf(entry) + _rawConsoleHistory.value).take(50)
+                        _lastOperationResult.value = WriteOperationResult(success = false, message = entry.responseHex)
+                    } else {
+                        val now = System.currentTimeMillis()
+                        val stepResults = TagLowLevelEngine.sendRawCommandSequence(tag, commands, ioClass = ioClass)
+                        val batchEntries = stepResults.map { (cmd, res) ->
+                            res.fold(
+                                onSuccess = { resp ->
+                                    RawConsoleEntry(
+                                        timestampMs = now,
+                                        commandHex = NdefCodec.bytesToHex(cmd),
+                                        responseHex = NdefCodec.bytesToHex(resp),
+                                        isError = false,
+                                        ioClassLabel = ioClass.label
+                                    )
+                                },
+                                onFailure = { err ->
+                                    RawConsoleEntry(
+                                        timestampMs = now,
+                                        commandHex = NdefCodec.bytesToHex(cmd),
+                                        responseHex = err.message ?: "Error",
+                                        isError = true,
+                                        ioClassLabel = ioClass.label
+                                    )
+                                }
                             )
                         }
-                    )
-                    _rawConsoleHistory.value = (listOf(entry) + _rawConsoleHistory.value).take(50)
-                    _lastOperationResult.value = WriteOperationResult(
-                        success = !entry.isError,
-                        message = if (entry.isError) entry.responseHex else "RX: ${entry.responseHex}"
-                    )
+                        _rawConsoleHistory.value = (batchEntries + _rawConsoleHistory.value).take(50)
+                        val lastEntry = batchEntries.lastOrNull()
+                        val hasError = batchEntries.any { it.isError }
+                        _lastOperationResult.value = WriteOperationResult(
+                            success = !hasError,
+                            message = when {
+                                lastEntry == null -> "Sin respuesta"
+                                hasError -> lastEntry.responseHex
+                                batchEntries.size > 1 -> "${batchEntries.size} comandos OK • RX: ${lastEntry.responseHex}"
+                                else -> "RX: ${lastEntry.responseHex}"
+                            }
+                        )
+                    }
                     _activeOperation.value = ToolsOperationMode.INSPECT
                 }
             }
@@ -549,5 +641,6 @@ class ToolsController(
         private const val KEY_HISTORY_LIMIT = "tools_history_limit"
         private const val KEY_AUTO_SAVE_VAULT = "tools_auto_save_vault"
         private const val KEY_CONFIRM_DANGEROUS = "tools_confirm_dangerous"
+        private const val KEY_SAVED_RAW_COMMANDS = "tools_saved_raw_commands"
     }
 }

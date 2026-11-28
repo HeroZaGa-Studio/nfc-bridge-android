@@ -2,8 +2,13 @@ package com.nfcbridge.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.ripple.RippleAlpha
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextFieldColors
@@ -21,6 +26,7 @@ import androidx.compose.ui.unit.dp
  * Tema principal de NFC Bridge basado en las especificaciones oficiales de Google Stitch y Material You.
  * Soporta modo Oscuro, modo Claro, Material You dinámico y modo Negro Puro OLED (#000000).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NfcBridgeTheme(
     customAccent: Color? = null,
@@ -144,14 +150,30 @@ fun NfcBridgeTheme(
         )
     }
 
+    val rippleConfig = RippleConfiguration(
+        color = customColors.textPrimary,
+        rippleAlpha = RippleAlpha(
+            draggedAlpha = 0.16f,
+            focusedAlpha = 0.12f,
+            hoveredAlpha = 0.08f,
+            pressedAlpha = 0.12f
+        )
+    )
+
     CompositionLocalProvider(
-        LocalNfcColors provides customColors
+        LocalNfcColors provides customColors,
+        LocalContentColor provides customColors.textPrimary
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = NfcTypography,
-            content = content
-        )
+            typography = NfcTypography
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides customColors.textPrimary,
+                LocalRippleConfiguration provides rippleConfig,
+                content = content
+            )
+        }
     }
 }
 
