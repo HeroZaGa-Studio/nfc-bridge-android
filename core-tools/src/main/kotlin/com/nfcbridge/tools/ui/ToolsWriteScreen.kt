@@ -2,14 +2,19 @@ package com.nfcbridge.tools.ui
 
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -64,6 +70,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -75,6 +83,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -99,9 +108,18 @@ import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import java.util.UUID
 
+private enum class WriteSubView {
+    MAIN,
+    ADD_RECORD,
+    MORE_OPTIONS
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ToolsWriteScreen(controller: ToolsController) {
+fun ToolsWriteScreen(
+    controller: ToolsController,
+    onSubViewHeaderChange: (title: String?, onBack: (() -> Unit)?) -> Unit = { _, _ -> }
+) {
     val context = LocalContext.current
     val records by controller.writeRecords.collectAsState()
     val lastScan by controller.lastScan.collectAsState()
@@ -111,11 +129,29 @@ fun ToolsWriteScreen(controller: ToolsController) {
     val hceServed by NfcBridgeHceRepository.serveCount.collectAsState()
     val hceBytes by NfcBridgeHceRepository.ndefBytes.collectAsState()
 
-    var showAddSheet by remember { mutableStateOf(false) }
-    var showMoreSheet by remember { mutableStateOf(false) }
+    var subView by remember { mutableStateOf(WriteSubView.MAIN) }
     var editingMeta by remember { mutableStateOf<RecordTypeMeta?>(null) }
     var editingIndex by remember { mutableStateOf<Int?>(null) }
     var editingInitialFields by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    val addRecordTitle = stringResource(R.string.tools_write_add_record)
+    val moreOptionsTitle = stringResource(R.string.tools_write_more_options)
+
+    LaunchedEffect(subView, addRecordTitle, moreOptionsTitle) {
+        when (subView) {
+            WriteSubView.ADD_RECORD -> onSubViewHeaderChange(addRecordTitle) { subView = WriteSubView.MAIN }
+            WriteSubView.MORE_OPTIONS -> onSubViewHeaderChange(moreOptionsTitle) { subView = WriteSubView.MAIN }
+            WriteSubView.MAIN -> onSubViewHeaderChange(null, null)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { onSubViewHeaderChange(null, null) }
+    }
+
+    BackHandler(enabled = subView != WriteSubView.MAIN) {
+        subView = WriteSubView.MAIN
+    }
 
     var showSaveProfileDialog by remember { mutableStateOf(false) }
     var showProfilesDialog by remember { mutableStateOf(false) }
@@ -178,7 +214,75 @@ fun ToolsWriteScreen(controller: ToolsController) {
     var draggingOffsetY by remember { mutableFloatStateOf(0f) }
     val latestRecords by rememberUpdatedState(records)
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    AnimatedContent(
+        targetState = subView,
+        transitionSpec = {
+            if (targetState != WriteSubView.MAIN) {
+                (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 8 }) togetherWith
+                    (fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { -it / 8 })
+            } else {
+                (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { -it / 8 }) togetherWith
+                    (fadeOut(tween(180)) + slideOutHorizontally(tween(200)) { it / 8 })
+            }
+        },
+        label = "WriteSubViewTransition"
+    ) { activeView ->
+        when (activeView) {
+            WriteSubView.ADD_RECORD -> {
+                WriteAddRecordView(
+                    onPickMeta = { meta ->
+                        editingMeta = meta
+                        editingIndex = null
+                        editingInitialFields = meta.fields.associate { it.key to it.defaultValue }
+                    }
+                )
+            }
+            WriteSubView.MORE_OPTIONS -> {
+                WriteMoreOptionsView(
+                    profilesCount = profiles.size,
+                    onClearList = {
+                        if (records.isEmpty()) {
+                            Toast.makeText(context, "La lista ya está vacía", Toast.LENGTH_SHORT).show()
+                        } else {
+                            showClearRecordsDialog = true
+                        }
+                    },
+                    onSaveProfile = {
+                        if (records.isEmpty()) {
+                            Toast.makeText(context, "La lista está vacía", Toast.LENGTH_SHORT).show()
+                        } else {
+                            showSaveProfileDialog = true
+                        }
+                    },
+                    onManageProfiles = { showProfilesDialog = true },
+                    onExportProfiles = { exportJsonLauncher.launch("nfc-bridge-profiles.json") },
+                    onImportProfiles = { importJsonLauncher.launch(arrayOf("application/json", "*/*")) },
+                    onImportFromLastTag = {
+                        val specs = lastScan?.ndefRecords?.mapNotNull { it.editableSpec }.orEmpty()
+                        if (specs.isEmpty()) {
+                            Toast.makeText(context, "No hay registros NDEF importables en el último tag", Toast.LENGTH_SHORT).show()
+                        } else {
+                            controller.updateWriteRecords(specs)
+                            subView = WriteSubView.MAIN
+                        }
+                    },
+                    onImportCsv = {
+                        importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*"))
+                    },
+                    onEmulateHce = {
+                        if (records.isEmpty()) {
+                            Toast.makeText(context, "Añade registros NDEF antes de emular", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val bytes = NdefCodec.encodeMessageBytes(records)
+                            val summary = records.joinToString(", ") { summarizeSpec(it) }
+                            NfcBridgeHceRepository.startEmulation(bytes, summary)
+                            subView = WriteSubView.MAIN
+                        }
+                    }
+                )
+            }
+            WriteSubView.MAIN -> {
+                Column(modifier = Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = hceEnabled,
             enter = fadeIn(tween(220)) + expandVertically(tween(240)),
@@ -217,7 +321,7 @@ fun ToolsWriteScreen(controller: ToolsController) {
                     title = stringResource(R.string.tools_write_add_record),
                     subtitle = stringResource(ToolsR.string.tools_write_add_subtitle),
                     accentBadge = true,
-                    onClick = { showAddSheet = true }
+                    onClick = { subView = WriteSubView.ADD_RECORD }
                 )
             }
 
@@ -227,7 +331,7 @@ fun ToolsWriteScreen(controller: ToolsController) {
                     title = stringResource(R.string.tools_write_more_options),
                     subtitle = stringResource(ToolsR.string.tools_write_more_subtitle),
                     accentBadge = false,
-                    onClick = { showMoreSheet = true }
+                    onClick = { subView = WriteSubView.MORE_OPTIONS }
                 )
             }
 
@@ -523,132 +627,7 @@ fun ToolsWriteScreen(controller: ToolsController) {
                 )
             }
         }
-    }
-
-    if (showAddSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showAddSheet = false },
-            containerColor = NfcTheme.colors.surfaceCard
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.tools_write_add_record),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = NfcTheme.colors.textPrimary
-                )
-                val categories = listOf(
-                    NdefRecordCategory.BASICS_WEB to "Básicos y Web",
-                    NdefRecordCategory.COMMUNICATION to "Comunicación",
-                    NdefRecordCategory.GEOLOCATION to "Geolocalización",
-                    NdefRecordCategory.CONNECTIVITY_TECH to "Conectividad y Técnicos"
-                )
-                val all = editableRecordCatalog()
-                categories.forEach { (cat, title) ->
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = NfcTheme.colors.accent,
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
-                    all.filter { it.category == cat }.forEach { meta ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable {
-                                    showAddSheet = false
-                                    editingMeta = meta
-                                    editingIndex = null
-                                    editingInitialFields = meta.fields.associate { it.key to it.defaultValue }
-                                }
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(meta.icon, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(20.dp))
-                            Text(text = meta.title, style = MaterialTheme.typography.bodyLarge, color = NfcTheme.colors.textPrimary)
-                        }
-                    }
                 }
-                Spacer(modifier = Modifier.height(20.dp))
-            }
-        }
-    }
-
-    if (showMoreSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showMoreSheet = false },
-            containerColor = NfcTheme.colors.surfaceCard
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.tools_write_more_options),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = NfcTheme.colors.textPrimary,
-                    modifier = Modifier.padding(bottom = 6.dp)
-                )
-                MoreOptionRow(Icons.Default.DeleteSweep, "Borrar lista de registros") {
-                    controller.updateWriteRecords(emptyList())
-                    showMoreSheet = false
-                }
-                MoreOptionRow(Icons.Default.BookmarkAdd, "Guardar como perfil") {
-                    showMoreSheet = false
-                    if (records.isEmpty()) {
-                        Toast.makeText(context, "La lista está vacía", Toast.LENGTH_SHORT).show()
-                    } else {
-                        showSaveProfileDialog = true
-                    }
-                }
-                MoreOptionRow(Icons.Default.FolderOpen, "Cargar / Gestionar perfiles (${profiles.size})") {
-                    showMoreSheet = false
-                    showProfilesDialog = true
-                }
-                MoreOptionRow(Icons.Default.Download, "Exportar perfiles (JSON)") {
-                    showMoreSheet = false
-                    exportJsonLauncher.launch("nfc-bridge-profiles.json")
-                }
-                MoreOptionRow(Icons.Default.UploadFile, "Importar perfiles (JSON)") {
-                    showMoreSheet = false
-                    importJsonLauncher.launch(arrayOf("application/json", "*/*"))
-                }
-                MoreOptionRow(Icons.Default.Nfc, "Importar desde el último tag leído") {
-                    showMoreSheet = false
-                    val specs = lastScan?.ndefRecords?.mapNotNull { it.editableSpec }.orEmpty()
-                    if (specs.isEmpty()) {
-                        Toast.makeText(context, "No hay registros NDEF importables en el último tag", Toast.LENGTH_SHORT).show()
-                    } else {
-                        controller.updateWriteRecords(specs)
-                    }
-                }
-                MoreOptionRow(Icons.Default.TableChart, "Importar lote desde CSV (grabación en serie)") {
-                    showMoreSheet = false
-                    importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*"))
-                }
-                HorizontalDivider(color = NfcTheme.colors.outlineGhost, modifier = Modifier.padding(vertical = 4.dp))
-                MoreOptionRow(Icons.Default.Contactless, "Emular etiqueta NFC (Beta — HCE)") {
-                    showMoreSheet = false
-                    if (records.isEmpty()) {
-                        Toast.makeText(context, "Añade registros NDEF antes de emular", Toast.LENGTH_SHORT).show()
-                    } else {
-                        val bytes = NdefCodec.encodeMessageBytes(records)
-                        val summary = records.joinToString(", ") { summarizeSpec(it) }
-                        NfcBridgeHceRepository.startEmulation(bytes, summary)
-                    }
-                }
-                Spacer(modifier = Modifier.height(20.dp))
             }
         }
     }
@@ -673,6 +652,7 @@ fun ToolsWriteScreen(controller: ToolsController) {
                 }
                 controller.updateWriteRecords(list)
                 editingMeta = null
+                subView = WriteSubView.MAIN
             }
         )
     }
@@ -700,6 +680,7 @@ fun ToolsWriteScreen(controller: ToolsController) {
                     onClick = {
                         controller.updateWriteRecords(emptyList())
                         showClearRecordsDialog = false
+                        subView = WriteSubView.MAIN
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = NfcTheme.colors.accent,
@@ -866,6 +847,7 @@ fun ToolsWriteScreen(controller: ToolsController) {
                                 .clickable {
                                     controller.updateWriteRecords(prof.records)
                                     showProfilesDialog = false
+                                    subView = WriteSubView.MAIN
                                 }
                         ) {
                             Row(
@@ -891,22 +873,186 @@ fun ToolsWriteScreen(controller: ToolsController) {
 }
 
 @Composable
-private fun MoreOptionRow(
+private fun WriteAddRecordView(
+    onPickMeta: (RecordTypeMeta) -> Unit
+) {
+    val categories = remember {
+        listOf(
+            NdefRecordCategory.BASICS_WEB to "Básicos y Web",
+            NdefRecordCategory.COMMUNICATION to "Comunicación",
+            NdefRecordCategory.GEOLOCATION to "Geolocalización",
+            NdefRecordCategory.CONNECTIVITY_TECH to "Conectividad y Técnicos"
+        )
+    }
+    val all = remember { editableRecordCatalog() }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        categories.forEach { (cat, title) ->
+            val itemsInCat = all.filter { it.category == cat }
+            if (itemsInCat.isNotEmpty()) {
+                item(key = "hdr_${cat.name}") {
+                    WriteSectionLabel(title)
+                }
+                item(key = "card_${cat.name}") {
+                    ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                        itemsInCat.forEachIndexed { idx, meta ->
+                            WriteGroupedRow(
+                                icon = meta.icon,
+                                title = meta.title,
+                                subtitle = meta.fields.joinToString(" · ") { it.label },
+                                onClick = { onPickMeta(meta) }
+                            )
+                            if (idx < itemsInCat.lastIndex) {
+                                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WriteMoreOptionsView(
+    profilesCount: Int,
+    onClearList: () -> Unit,
+    onSaveProfile: () -> Unit,
+    onManageProfiles: () -> Unit,
+    onExportProfiles: () -> Unit,
+    onImportProfiles: () -> Unit,
+    onImportFromLastTag: () -> Unit,
+    onImportCsv: () -> Unit,
+    onEmulateHce: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 0.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            WriteSectionLabel("Lista y perfiles")
+        }
+        item {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                WriteGroupedRow(
+                    icon = Icons.Default.DeleteSweep,
+                    title = "Borrar lista de registros",
+                    subtitle = "Quita todos los registros pendientes de escribir",
+                    onClick = onClearList
+                )
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                WriteGroupedRow(
+                    icon = Icons.Default.BookmarkAdd,
+                    title = "Guardar como perfil",
+                    subtitle = "Guarda la secuencia actual para reutilizarla",
+                    onClick = onSaveProfile
+                )
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                WriteGroupedRow(
+                    icon = Icons.Default.FolderOpen,
+                    title = "Cargar / Gestionar perfiles",
+                    subtitle = if (profilesCount > 0) "$profilesCount perfil(es) guardado(s)" else "Sin perfiles guardados todavía",
+                    onClick = onManageProfiles
+                )
+            }
+        }
+
+        item {
+            WriteSectionLabel("Importar y exportar")
+        }
+        item {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                WriteGroupedRow(
+                    icon = Icons.Default.Download,
+                    title = "Exportar perfiles (JSON)",
+                    subtitle = "Guarda tus perfiles en un archivo JSON",
+                    onClick = onExportProfiles
+                )
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                WriteGroupedRow(
+                    icon = Icons.Default.UploadFile,
+                    title = "Importar perfiles (JSON)",
+                    subtitle = "Carga perfiles desde un archivo JSON",
+                    onClick = onImportProfiles
+                )
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                WriteGroupedRow(
+                    icon = Icons.Default.Nfc,
+                    title = "Importar desde el último tag leído",
+                    subtitle = "Usa los registros NDEF escaneados recientemente",
+                    onClick = onImportFromLastTag
+                )
+                HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                WriteGroupedRow(
+                    icon = Icons.Default.TableChart,
+                    title = "Importar lote desde CSV",
+                    subtitle = "Grabación en serie de múltiples etiquetas",
+                    onClick = onImportCsv
+                )
+            }
+        }
+
+        item {
+            WriteSectionLabel("Emulación")
+        }
+        item {
+            ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
+                WriteGroupedRow(
+                    icon = Icons.Default.Contactless,
+                    title = "Emular etiqueta NFC (Beta — HCE)",
+                    subtitle = "Comparte la lista actual emulando una etiqueta",
+                    onClick = onEmulateHce
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WriteSectionLabel(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = NfcTheme.colors.textPrimary
+    )
+}
+
+@Composable
+private fun WriteGroupedRow(
     icon: ImageVector,
-    label: String,
+    title: String,
+    subtitle: String,
+    tint: Color = NfcTheme.colors.accent,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(20.dp))
-        Text(text = label, style = MaterialTheme.typography.bodyLarge, color = NfcTheme.colors.textPrimary)
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = NfcTheme.colors.textPrimary
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = NfcTheme.colors.textMuted
+            )
+        }
     }
 }
 

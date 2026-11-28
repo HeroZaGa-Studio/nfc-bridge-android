@@ -635,11 +635,7 @@ private fun TasksMoreOptionsView(
                     Switch(
                         checked = masterEnabled,
                         onCheckedChange = onToggleMaster,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = NfcTheme.colors.onAccent,
-                            checkedTrackColor = NfcTheme.colors.accent,
-                            checkedBorderColor = Color.Transparent
-                        )
+                        colors = NfcTheme.switchColors()
                     )
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)

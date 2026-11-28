@@ -249,6 +249,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var selectedTabIndex by rememberSaveable { mutableIntStateOf(ToolsTab.READ.ordinal) }
             var showSettings by rememberSaveable { mutableStateOf(false) }
+            var writeSubHeader by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
             var tasksSubHeader by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
             var otherSubHeader by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
@@ -435,6 +436,7 @@ class MainActivity : ComponentActivity() {
                                 ) {
                                     val currentTab = ToolsTab.entries[selectedTabIndex]
                                     val activeTasksHeader = when (currentTab) {
+                                        ToolsTab.WRITE -> writeSubHeader
                                         ToolsTab.TASKS -> tasksSubHeader
                                         ToolsTab.OTHER -> otherSubHeader
                                         else -> null
@@ -554,7 +556,12 @@ class MainActivity : ComponentActivity() {
                                                             isNfcEnabled = settingsState.isNfcEnabled,
                                                             showEmptyCardInline = false
                                                         )
-                                                        ToolsTab.WRITE -> ToolsWriteScreen(controller = toolsController)
+                                                        ToolsTab.WRITE -> ToolsWriteScreen(
+                                                            controller = toolsController,
+                                                            onSubViewHeaderChange = { title, onBack ->
+                                                                writeSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                            }
+                                                        )
                                                         ToolsTab.OTHER -> ToolsOtherScreen(
                                                             controller = toolsController,
                                                             onSubViewHeaderChange = { title, onBack ->

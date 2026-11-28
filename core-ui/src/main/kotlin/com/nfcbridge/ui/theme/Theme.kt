@@ -4,6 +4,8 @@ import android.os.Build
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -177,4 +179,21 @@ object NfcTheme {
         unfocusedLabelColor = colors.textMuted,
         cursorColor = colors.accent
     )
+
+    @Composable
+    fun switchColors(): SwitchColors {
+        val isLight = MaterialTheme.colorScheme.background.red > 0.5f
+        return if (colors.isDynamic) {
+            SwitchDefaults.colors()
+        } else {
+            SwitchDefaults.colors(
+                checkedThumbColor = colors.onAccent,
+                checkedTrackColor = colors.accent,
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = if (isLight) Color(0xFF747775) else Color(0xFFC4C7C5),
+                uncheckedTrackColor = if (isLight) Color(0xFFE1E3DE) else Color(0xFF353535),
+                uncheckedBorderColor = if (isLight) Color(0xFF747775) else Color(0xFF8E918F)
+            )
+        }
+    }
 }

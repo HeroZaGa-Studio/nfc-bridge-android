@@ -266,18 +266,7 @@ fun SettingsSwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = if (NfcTheme.colors.isDynamic) {
-                SwitchDefaults.colors()
-            } else {
-                SwitchDefaults.colors(
-                    checkedThumbColor = NfcTheme.colors.onAccent,
-                    checkedTrackColor = NfcTheme.colors.accent,
-                    checkedBorderColor = Color.Transparent,
-                    uncheckedThumbColor = if (isLight) Color(0xFF747775) else Color(0xFFC4C7C5),
-                    uncheckedTrackColor = if (isLight) Color(0xFFE1E3DE) else Color(0xFF353535),
-                    uncheckedBorderColor = if (isLight) Color(0xFF747775) else Color(0xFF8E918F)
-                )
-            }
+            colors = NfcTheme.switchColors()
         )
     }
 }
