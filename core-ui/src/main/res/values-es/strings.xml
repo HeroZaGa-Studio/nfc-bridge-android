@@ -526,4 +526,9 @@
     <string name="tools_other_section_memory">Memoria y Dumps (.bin)</string>
     <string name="tools_other_section_security">Seguridad y Contraseñas</string>
     <string name="tools_other_section_console">Consola NFC avanzada</string>
+    <string name="update_error_github">Error al consultar GitHub</string>
+    <string name="update_error_apk">Error descargando APK</string>
+    <string name="diag_log_no_events">(sin eventos aún)</string>
+    <string name="bt_permission_missing">Permiso BLUETOOTH_CONNECT faltante</string>
+    <string name="tcp_udp_broadcast_port">Puerto UDP 45362 (Broadcast)</string>
 </resources>

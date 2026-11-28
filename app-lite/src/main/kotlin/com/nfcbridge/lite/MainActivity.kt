@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         settingsRepository = SettingsRepository(this)
         settingsRepository.updateAppBuildInfo(
@@ -194,10 +195,13 @@ class MainActivity : ComponentActivity() {
             }
 
             val currentLocale = remember(settingsState.language) {
-                BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
                 BridgeActivitySupport.resolveLocale(settingsState.language).also {
                     Locale.setDefault(it)
                 }
+            }
+
+            LaunchedEffect(settingsState.language) {
+                BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
             }
 
             val localizedConfiguration = remember(currentLocale, settingsState.language) {
@@ -214,11 +218,13 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(savedProfiles, settingsState.language) {
-                BridgeShortcutManager.updateLiteShortcuts(
-                    activity = this@MainActivity,
-                    localizedContext = localizedContext,
-                    profiles = savedProfiles
-                )
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    BridgeShortcutManager.updateLiteShortcuts(
+                        activity = this@MainActivity,
+                        localizedContext = localizedContext,
+                        profiles = savedProfiles
+                    )
+                }
             }
 
             val isDarkTheme = when (settingsState.themeMode) {

@@ -13,6 +13,7 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -22,6 +23,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
@@ -210,6 +212,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         settingsRepository = SettingsRepository(this)
         settingsRepository.updateAppBuildInfo(
@@ -334,10 +337,13 @@ class MainActivity : ComponentActivity() {
             }
 
             val currentLocale = remember(settingsState.language) {
-                BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
                 BridgeActivitySupport.resolveLocale(settingsState.language).also {
                     Locale.setDefault(it)
                 }
+            }
+
+            LaunchedEffect(settingsState.language) {
+                BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
             }
 
             val localizedConfiguration = remember(currentLocale, settingsState.language) {
@@ -354,11 +360,13 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(savedProfiles, settingsState.language) {
-                BridgeShortcutManager.updateToolsShortcuts(
-                    activity = this@MainActivity,
-                    localizedContext = localizedContext,
-                    profiles = savedProfiles
-                )
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    BridgeShortcutManager.updateToolsShortcuts(
+                        activity = this@MainActivity,
+                        localizedContext = localizedContext,
+                        profiles = savedProfiles
+                    )
+                }
             }
 
             val isDarkTheme = when (settingsState.themeMode) {
@@ -497,12 +505,17 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
 
+                                    val tabStateHolder = rememberSaveableStateHolder()
                                     if (currentTab != ToolsTab.SYNC) {
-                                        val lastScan by toolsController.lastScan.collectAsState()
-                                        val scanHistory by toolsController.historyRepository.history.collectAsState()
-                                        val isReadEmpty = currentTab == ToolsTab.READ && lastScan == null && scanHistory.isEmpty()
+                                        val isReadEmpty = if (currentTab == ToolsTab.READ) {
+                                            val lastScan by toolsController.lastScan.collectAsState()
+                                            val scanHistory by toolsController.historyRepository.history.collectAsState()
+                                            lastScan == null && scanHistory.isEmpty()
+                                        } else {
+                                            false
+                                        }
 
-                                        Spacer(modifier = Modifier.height(12.dp))
+                                        Spacer(modifier = Modifier.height(16.dp))
                                         Box(
                                             modifier = Modifier
                                                 .weight(1f)
@@ -520,7 +533,7 @@ class MainActivity : ComponentActivity() {
                                             Column(modifier = Modifier.fillMaxSize()) {
                                                 SmoothCollapseSlot(
                                                     visible = isSyncEnabled,
-                                                    collapsedHeight = if (isReadEmpty) 0.dp else 16.dp
+                                                    collapsedHeight = 0.dp
                                                 ) {
                                                     Column {
                                                         ToolsSyncActiveBanner(
@@ -546,35 +559,43 @@ class MainActivity : ComponentActivity() {
                                                         .weight(1f)
                                                         .fillMaxWidth()
                                                 ) {
-                                                    when (currentTab) {
-                                                        ToolsTab.READ -> ToolsReadScreen(
-                                                            controller = toolsController,
-                                                            onEditRecordsInWriteTab = { specs ->
-                                                                toolsController.updateWriteRecords(specs)
-                                                                selectedTabIndex = ToolsTab.WRITE.ordinal
-                                                            },
-                                                            isNfcEnabled = settingsState.isNfcEnabled,
-                                                            showEmptyCardInline = false
-                                                        )
-                                                        ToolsTab.WRITE -> ToolsWriteScreen(
-                                                            controller = toolsController,
-                                                            onSubViewHeaderChange = { title, onBack ->
-                                                                writeSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                    Crossfade(
+                                                        targetState = currentTab,
+                                                        animationSpec = tween(durationMillis = 140),
+                                                        label = "ToolsTabCrossfade"
+                                                    ) { activeTab ->
+                                                        tabStateHolder.SaveableStateProvider(activeTab.name) {
+                                                            when (activeTab) {
+                                                                ToolsTab.READ -> ToolsReadScreen(
+                                                                    controller = toolsController,
+                                                                    onEditRecordsInWriteTab = { specs ->
+                                                                        toolsController.updateWriteRecords(specs)
+                                                                        selectedTabIndex = ToolsTab.WRITE.ordinal
+                                                                    },
+                                                                    isNfcEnabled = settingsState.isNfcEnabled,
+                                                                    showEmptyCardInline = false
+                                                                )
+                                                                ToolsTab.WRITE -> ToolsWriteScreen(
+                                                                    controller = toolsController,
+                                                                    onSubViewHeaderChange = { title, onBack ->
+                                                                        writeSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                                    }
+                                                                )
+                                                                ToolsTab.OTHER -> ToolsOtherScreen(
+                                                                    controller = toolsController,
+                                                                    onSubViewHeaderChange = { title, onBack ->
+                                                                        otherSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                                    }
+                                                                )
+                                                                ToolsTab.TASKS -> ToolsTasksScreen(
+                                                                    controller = toolsController,
+                                                                    onSubViewHeaderChange = { title, onBack ->
+                                                                        tasksSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                                    }
+                                                                )
+                                                                ToolsTab.SYNC -> Unit
                                                             }
-                                                        )
-                                                        ToolsTab.OTHER -> ToolsOtherScreen(
-                                                            controller = toolsController,
-                                                            onSubViewHeaderChange = { title, onBack ->
-                                                                otherSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                            }
-                                                        )
-                                                        ToolsTab.TASKS -> ToolsTasksScreen(
-                                                            controller = toolsController,
-                                                            onSubViewHeaderChange = { title, onBack ->
-                                                                tasksSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                            }
-                                                        )
-                                                        ToolsTab.SYNC -> Unit
+                                                        }
                                                     }
                                                 }
                                             }

@@ -147,7 +147,7 @@ object AppUpdateManager {
                     AppUpdateStatus.UpToDate(localVer)
                 }
             } catch (e: Exception) {
-                AppUpdateStatus.Error(e.message ?: "Error al consultar GitHub")
+                AppUpdateStatus.Error(e.message ?: context.getString(com.nfcbridge.ui.R.string.update_error_github))
             }
         }
 
@@ -213,7 +213,7 @@ object AppUpdateManager {
                 outFile
             } catch (e: Exception) {
                 _state.value = AppUpdateUiState(
-                    status = AppUpdateStatus.Error(e.message ?: "Error descargando APK"),
+                    status = AppUpdateStatus.Error(e.message ?: context.getString(com.nfcbridge.ui.R.string.update_error_apk)),
                     needsInstallPermission = false
                 )
                 return@withContext null

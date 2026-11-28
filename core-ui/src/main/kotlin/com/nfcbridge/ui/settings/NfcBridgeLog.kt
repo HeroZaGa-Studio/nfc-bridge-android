@@ -63,7 +63,7 @@ object NfcBridgeLog {
             appendLine("--- Recent Events (${entries.size}) ---")
             val snapshot = getEntries()
             if (snapshot.isEmpty()) {
-                appendLine("(sin eventos aún)")
+                appendLine(context.getString(com.nfcbridge.ui.R.string.diag_log_no_events))
             } else {
                 snapshot.forEach { appendLine(it) }
             }

@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import com.nfcbridge.tools.R
 import com.nfcbridge.tools.model.TagScanResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -243,7 +244,7 @@ class TasksEngine(
                 }
                 val title = rule.actionParam.ifBlank { rule.name }
                 val body = rule.secondaryParam.ifBlank {
-                    scan?.let { "Tag ${it.chipDisplayName} (${it.uidColonHex})" } ?: "Tarea ejecutada"
+                    scan?.let { "Tag ${it.chipDisplayName} (${it.uidColonHex})" } ?: ctx.getString(R.string.tools_task_res_done)
                 }
                 val notif = NotificationCompat.Builder(ctx, TASK_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.stat_notify_more)
@@ -252,7 +253,7 @@ class TasksEngine(
                     .setAutoCancel(true)
                     .build()
                 mgr.notify((System.currentTimeMillis() % 100000).toInt(), notif)
-                true to "Notificación mostrada"
+                true to ctx.getString(R.string.tools_task_res_notif)
             }
             TaskActionType.SET_VOLUME_MODE -> {
                 val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -260,23 +261,23 @@ class TasksEngine(
                 when (mode) {
                     "SILENT" -> {
                         am.ringerMode = AudioManager.RINGER_MODE_SILENT
-                        true to "Modo silencio"
+                        true to ctx.getString(R.string.tools_task_res_silent)
                     }
                     "VIBRATE" -> {
                         am.ringerMode = AudioManager.RINGER_MODE_VIBRATE
-                        true to "Modo vibración"
+                        true to ctx.getString(R.string.tools_task_res_vibrate)
                     }
                     "NORMAL" -> {
                         am.ringerMode = AudioManager.RINGER_MODE_NORMAL
-                        true to "Modo sonido normal"
+                        true to ctx.getString(R.string.tools_task_res_normal)
                     }
                     else -> {
                         val pct = mode.toIntOrNull()?.coerceIn(0, 100)
-                            ?: return false to "Usa NORMAL, VIBRATE, SILENT o 0..100"
+                            ?: return false to ctx.getString(R.string.tools_task_res_vol_hint)
                         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                         val target = (max * (pct / 100f)).toInt().coerceIn(0, max)
                         am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
-                        true to "Volumen multimedia al $pct%"
+                        true to ctx.getString(R.string.tools_task_res_vol_pct, pct)
                     }
                 }
             }
@@ -287,16 +288,16 @@ class TasksEngine(
                     Settings.ACTION_WIFI_SETTINGS
                 }
                 ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                true to "Panel Wi-Fi abierto"
+                true to ctx.getString(R.string.tools_task_res_wifi)
             }
             TaskActionType.OPEN_BLUETOOTH_SETTINGS -> {
                 ctx.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                true to "Ajustes Bluetooth abiertos"
+                true to ctx.getString(R.string.tools_task_res_bt)
             }
             TaskActionType.TOGGLE_SYNC_MODE -> {
                 val arg = rule.actionParam.ifBlank { "ON" }.uppercase()
                 onToggleSyncRequest(arg)
-                true to "Modo Sync -> $arg"
+                true to ctx.getString(R.string.tools_task_res_sync, arg)
             }
         }
     }

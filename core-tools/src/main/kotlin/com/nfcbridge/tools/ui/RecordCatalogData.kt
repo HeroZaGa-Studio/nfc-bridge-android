@@ -1,21 +1,27 @@
 package com.nfcbridge.tools.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
+import com.nfcbridge.tools.R as ToolsR
 
 internal data class SearchEnginePreset(
     val id: String,
     val name: String,
     val domain: String,
     val isCustom: Boolean = false,
-    val icon: ImageVector
+    val icon: ImageVector,
+    @StringRes val nameRes: Int = 0,
+    @StringRes val subtitleRes: Int = 0
 )
 
 internal data class SocialNetworkPreset(
@@ -24,7 +30,19 @@ internal data class SocialNetworkPreset(
     val subtitle: String,
     val prefixUrl: String,
     val isCustom: Boolean = false,
-    val icon: ImageVector
+    val icon: ImageVector,
+    @StringRes val nameRes: Int = 0,
+    @StringRes val subtitleRes: Int = 0
+)
+
+internal data class PaymentProviderPreset(
+    val id: String,
+    val name: String,
+    val subtitle: String,
+    val isCustom: Boolean = false,
+    val icon: ImageVector,
+    @StringRes val nameRes: Int = 0,
+    @StringRes val subtitleRes: Int = 0
 )
 
 internal data class VideoPlatformPreset(
@@ -33,7 +51,9 @@ internal data class VideoPlatformPreset(
     val subtitle: String,
     val basePrefix: String,
     val isCustom: Boolean = false,
-    val icon: ImageVector
+    val icon: ImageVector,
+    @StringRes val nameRes: Int = 0,
+    @StringRes val subtitleRes: Int = 0
 )
 
 private fun brandVector(name: String, pathData: String): ImageVector =
@@ -228,10 +248,52 @@ internal object BrandLogoVectors {
     val Yandex by lazy {
         brandVector("Yandex", "M7.083 14.8L2.985 24H-.001l4.5-9.834C2.385 13.092.974 11.148.974 7.552C.969 2.518 4.159.001 7.953.001h3.858v24H9.229v-9.2H7.083zM9.23 2.18H7.852c-2.08 0-4.097 1.378-4.097 5.372c0 3.858 1.847 5.1 4.097 5.1H9.23z")
     }
+    val PayPal by lazy {
+        brandVector("PayPal", "M15.607 4.653H8.941L6.645 19.251H1.82L4.862 0h7.995c3.754 0 6.375 2.294 6.473 5.513c-.648-.478-2.105-.86-3.722-.86m6.57 5.546c0 3.41-3.01 6.853-6.958 6.853h-2.493L11.595 24H6.74l1.845-11.538h3.592c4.208 0 7.346-3.634 7.153-6.949a5.24 5.24 0 0 1 2.848 4.686M9.653 5.546h6.408c.907 0 1.942.222 2.363.541c-.195 2.741-2.655 5.483-6.441 5.483H8.714Z")
+    }
+    val Venmo by lazy {
+        brandVector("Venmo", "M21.772 13.119c-.267 0-.381-.251-.38-.655c0-.533.121-1.575.712-1.575c.267 0 .357.243.357.598c0 .533-.13 1.632-.689 1.632m.502-3.377c-1.677 0-2.405 1.285-2.405 2.658c0 1.042.421 1.874 1.693 1.874c1.717 0 2.438-1.406 2.438-2.763c0-1.025-.462-1.769-1.726-1.769m-3.833 0c-.558 0-.964.17-1.393.477c-.154-.275-.462-.477-.932-.477c-.542 0-.947.219-1.247.437l-.04-.364H13.54l-.688 4.354h1.506l.479-3.053c.129-.065.323-.154.518-.154c.145 0 .267.049.267.267c0 .056-.016.145-.024.218l-.429 2.722h1.498l.478-3.053c.138-.073.324-.154.51-.154c.146 0 .268.049.268.267c0 .056-.017.145-.025.218l-.429 2.722h1.499l.461-2.908c.025-.153.049-.388.049-.549c0-.582-.267-.97-1.037-.97m-6.871 0c-.575 0-.98.219-1.287.421l-.017-.348H8.962l-.689 4.354H9.78l.478-3.053c.13-.065.324-.154.518-.154c.147 0 .268.049.268.242c0 .081-.024.227-.032.299l-.422 2.666h1.499l.462-2.908c.024-.153.049-.388.049-.549c0-.582-.268-.97-1.03-.97m-5.631 1.834c.041-.485.413-.824.697-.824c.162 0 .299.097.299.291c0 .404-.713.533-.996.533m.843-1.834c-1.604 0-2.382 1.39-2.382 2.698c0 1.01.478 1.817 1.814 1.817c.527 0 1.07-.113 1.418-.282l.186-1.26c-.494.25-.874.347-1.271.347c-.365 0-.64-.194-.64-.687c.826-.008 2.252-.347 2.252-1.453c0-.687-.494-1.18-1.377-1.18m-4.239.267c.089.186.146.412.146.743c0 .606-.429 1.494-.777 2.06l-.373-2.989L0 9.969l.705 4.2h1.757c.77-1.01 1.718-2.448 1.718-3.554c0-.347-.073-.622-.235-.889z")
+    }
+    val CashApp by lazy {
+        brandVector("CashApp", "M23.59 3.475a5.1 5.1 0 0 0-3.05-3.05c-1.31-.42-2.5-.42-4.92-.42H8.36c-2.4 0-3.61 0-4.9.4a5.1 5.1 0 0 0-3.05 3.06C0 4.765 0 5.965 0 8.365v7.27c0 2.41 0 3.6.4 4.9a5.1 5.1 0 0 0 3.05 3.05c1.3.41 2.5.41 4.9.41h7.28c2.41 0 3.61 0 4.9-.4a5.1 5.1 0 0 0 3.06-3.06c.41-1.3.41-2.5.41-4.9v-7.25c0-2.41 0-3.61-.41-4.91m-6.17 4.63l-.93.93a.5.5 0 0 1-.67.01a5 5 0 0 0-3.22-1.18c-.97 0-1.94.32-1.94 1.21c0 .9 1.04 1.2 2.24 1.65c2.1.7 3.84 1.58 3.84 3.64c0 2.24-1.74 3.78-4.58 3.95l-.26 1.2a.49.49 0 0 1-.48.39H9.63l-.09-.01a.5.5 0 0 1-.38-.59l.28-1.27a6.54 6.54 0 0 1-2.88-1.57v-.01a.48.48 0 0 1 0-.68l1-.97a.49.49 0 0 1 .67 0c.91.86 2.13 1.34 3.39 1.32c1.3 0 2.17-.55 2.17-1.42s-.88-1.1-2.54-1.72c-1.76-.63-3.43-1.52-3.43-3.6c0-2.42 2.01-3.6 4.39-3.71l.25-1.23a.48.48 0 0 1 .48-.38h1.78l.1.01c.26.06.43.31.37.57l-.27 1.37c.9.3 1.75.77 2.48 1.39l.02.02c.19.2.19.5 0 .68")
+    }
+    val Revolut by lazy {
+        brandVector("Revolut", "M20.913 6.957C20.913 3.12 17.79 0 13.95 0H2.424v3.86h10.978c1.738 0 3.177 1.366 3.209 3.044a3.08 3.08 0 0 1-.888 2.232a3.08 3.08 0 0 1-2.214.93H9.232a.276.276 0 0 0-.275.275v3.431q0 .09.052.162L16.265 24h5.311l-7.273-10.094c3.663-.184 6.61-3.261 6.61-6.95M6.894 5.923h-4.47V24h4.47z")
+    }
+    val Wise by lazy {
+        brandVector("Wise", "M6.488 7.469L0 15.05h11.585l1.301-3.576H7.922l3.033-3.507l.01-.092L8.993 4.48h8.873l-6.878 18.925h4.706L24 .595H2.543z")
+    }
+    val Monzo by lazy {
+        brandVector("Monzo", "M4.244 1.174a.44.44 0 0 0-.271.13l-3.97 3.97l-.001.001c3.884 3.882 8.093 8.092 11.748 11.748v-8.57L4.602 1.305a.44.44 0 0 0-.358-.131m15.483 0a.44.44 0 0 0-.329.13L12.25 8.456v8.568L24 5.275c-1.316-1.322-2.647-2.648-3.97-3.97a.44.44 0 0 0-.301-.131zM0 5.979l.002 10.955c0 .294.118.577.326.785l4.973 4.976c.28.282.76.083.758-.314V12.037zm23.998.003l-6.06 6.061v10.338c-.004.399.48.6.76.314l4.974-4.976a1.1 1.1 0 0 0 .326-.785z")
+    }
+    val Kofi by lazy {
+        brandVector("Kofi", "M11.351 2.715c-2.7 0-4.986.025-6.83.26C2.078 3.285 0 5.154 0 8.61c0 3.506.182 6.13 1.585 8.493c1.584 2.701 4.233 4.182 7.662 4.182h.83c4.209 0 6.494-2.234 7.637-4a9.5 9.5 0 0 0 1.091-2.338C21.792 14.688 24 12.22 24 9.208v-.415c0-3.247-2.13-5.507-5.792-5.87c-1.558-.156-2.65-.208-6.857-.208m0 1.947c4.208 0 5.09.052 6.571.182c2.624.311 4.13 1.584 4.13 4v.39c0 2.156-1.792 3.844-3.87 3.844h-.935l-.156.649c-.208 1.013-.597 1.818-1.039 2.546c-.909 1.428-2.545 3.064-5.922 3.064h-.805c-2.571 0-4.831-.883-6.078-3.195c-1.09-2-1.298-4.155-1.298-7.506c0-2.181.857-3.402 3.012-3.714c1.533-.233 3.559-.26 6.39-.26m6.547 2.287c-.416 0-.65.234-.65.546v2.935c0 .311.234.545.65.545c1.324 0 2.051-.754 2.051-2s-.727-2.026-2.052-2.026m-10.39.182c-1.818 0-3.013 1.48-3.013 3.142c0 1.533.858 2.857 1.949 3.897c.727.701 1.87 1.429 2.649 1.896a1.47 1.47 0 0 0 1.507 0c.78-.467 1.922-1.195 2.623-1.896c1.117-1.039 1.974-2.364 1.974-3.897c0-1.662-1.247-3.142-3.039-3.142c-1.065 0-1.792.545-2.338 1.298c-.493-.753-1.246-1.298-2.312-1.298")
+    }
+    val BuyMeACoffee by lazy {
+        brandVector("BuyMeACoffee", "m20.216 6.415l-.132-.666c-.119-.598-.388-1.163-1.001-1.379c-.197-.069-.42-.098-.57-.241c-.152-.143-.196-.366-.231-.572c-.065-.378-.125-.756-.192-1.133c-.057-.325-.102-.69-.25-.987c-.195-.4-.597-.634-.996-.788a6 6 0 0 0-.626-.194c-1-.263-2.05-.36-3.077-.416a26 26 0 0 0-3.7.062c-.915.083-1.88.184-2.75.5c-.318.116-.646.256-.888.501c-.297.302-.393.77-.177 1.146c.154.267.415.456.692.58c.36.162.737.284 1.123.366c1.075.238 2.189.331 3.287.37q1.829.074 3.65-.118q.449-.05.896-.119c.352-.054.578-.513.474-.834c-.124-.383-.457-.531-.834-.473c-.466.074-.96.108-1.382.146q-1.767.12-3.536.006a22 22 0 0 1-1.157-.107c-.086-.01-.18-.025-.258-.036q-.364-.055-.724-.13c-.111-.027-.111-.185 0-.212h.005q.416-.09.838-.147h.002c.131-.009.263-.032.394-.048a25 25 0 0 1 3.426-.12q1.011.029 2.017.144l.228.031q.4.06.798.145c.392.085.895.113 1.07.542c.055.137.08.288.111.431l.319 1.484a.237.237 0 0 1-.199.284h-.003l-.112.015a37 37 0 0 1-4.743.295a37 37 0 0 1-4.699-.304c-.14-.017-.293-.042-.417-.06c-.326-.048-.649-.108-.973-.161c-.393-.065-.768-.032-1.123.161c-.29.16-.527.404-.675.701c-.154.316-.199.66-.267 1c-.069.34-.176.707-.135 1.056c.087.753.613 1.365 1.37 1.502a39.7 39.7 0 0 0 11.343.376a.483.483 0 0 1 .535.53l-.071.697l-1.018 9.907c-.041.41-.047.832-.125 1.237c-.122.637-.553 1.028-1.182 1.171q-.868.197-1.756.205c-.656.004-1.31-.025-1.966-.022c-.699.004-1.556-.06-2.095-.58c-.475-.458-.54-1.174-.605-1.793l-.731-7.013l-.322-3.094c-.037-.351-.286-.695-.678-.678c-.336.015-.718.3-.678.679l.228 2.185l.949 9.112c.147 1.344 1.174 2.068 2.446 2.272c.742.12 1.503.144 2.257.156c.966.016 1.942.053 2.892-.122c1.408-.258 2.465-1.198 2.616-2.657l1.024-9.995l.215-2.087a.48.48 0 0 1 .39-.426c.402-.078.787-.212 1.074-.518c.455-.488.546-1.124.385-1.766zm-1.478.772c-.145.137-.363.201-.578.233c-2.416.359-4.866.54-7.308.46c-1.748-.06-3.477-.254-5.207-.498c-.17-.024-.353-.055-.47-.18c-.22-.236-.111-.71-.054-.995c.052-.26.152-.609.463-.646c.484-.057 1.046.148 1.526.22q.865.132 1.737.212c2.48.226 5.002.19 7.472-.14q.675-.09 1.345-.21c.399-.072.84-.206 1.08.206c.166.281.188.657.162.974a.54.54 0 0 1-.169.364zm-6.159 3.9c-.862.37-1.84.788-3.109.788a6 6 0 0 1-1.569-.217l.877 9.004c.065.78.717 1.38 1.5 1.38c0 0 1.243.065 1.658.065c.447 0 1.786-.065 1.786-.065c.783 0 1.434-.6 1.499-1.38l.94-9.95a4 4 0 0 0-1.322-.238c-.826 0-1.491.284-2.26.613")
+    }
+    val Liberapay by lazy {
+        brandVector("Liberapay", "M2.32 0A2.32 2.32 0 0 0 0 2.32v19.36A2.32 2.32 0 0 0 2.32 24h19.36A2.32 2.32 0 0 0 24 21.68V2.32A2.32 2.32 0 0 0 21.68 0zm9.208 3.98l-2.27 9.405a3 3 0 0 0-.073.539a.85.85 0 0 0 .09.432a.7.7 0 0 0 .334.302q.236.115.661.147l-.49 2.008q-1.159 0-1.82-.3q-.662-.303-.947-.826a2.4 2.4 0 0 1-.278-1.2q.008-.678.188-1.445l2.074-8.67zm3.9 3.888q.915 0 1.576.277q.66.277 1.085.76q.425.48.629 1.126t.204 1.379v.001q0 1.19-.392 2.179a5.2 5.2 0 0 1-1.086 1.706a4.8 4.8 0 0 1-1.665 1.118q-.972.4-2.114.4q-.555 0-1.11-.098l-.735 2.956H9.403l2.71-11.298q.653-.196 1.494-.351a10 10 0 0 1 1.821-.155m-.31 2.041a4.7 4.7 0 0 0-.98.098l-1.143 4.752q.277.066.685.065q.638 0 1.16-.237a2.6 2.6 0 0 0 .89-.661q.366-.424.571-1.02a4 4 0 0 0 .204-1.315q0-.702-.31-1.192t-1.077-.49")
+    }
+    val Patreon by lazy {
+        brandVector("Patreon", "M22.957 7.21c-.004-3.064-2.391-5.576-5.191-6.482c-3.478-1.125-8.064-.962-11.384.604C2.357 3.231 1.093 7.391 1.046 11.54c-.039 3.411.302 12.396 5.369 12.46c3.765.047 4.326-4.804 6.068-7.141c1.24-1.662 2.836-2.132 4.801-2.618c3.376-.836 5.678-3.501 5.673-7.031")
+    }
+    val GitHubSponsors by lazy {
+        brandVector("GitHubSponsors", "M17.625 1.499c-2.32 0-4.354 1.203-5.625 3.03c-1.271-1.827-3.305-3.03-5.625-3.03C3.129 1.499 0 4.253 0 8.249c0 4.275 3.068 7.847 5.828 10.227a33 33 0 0 0 5.616 3.876l.028.017l.008.003l-.001.003c.163.085.342.126.521.125c.179.001.358-.041.521-.125l-.001-.003l.008-.003l.028-.017a33 33 0 0 0 5.616-3.876C20.932 16.096 24 12.524 24 8.249c0-3.996-3.129-6.75-6.375-6.75m-.919 15.275a31 31 0 0 1-4.703 3.316l-.004-.002l-.004.002a31 31 0 0 1-4.703-3.316c-2.677-2.307-5.047-5.298-5.047-8.523c0-2.754 2.121-4.5 4.125-4.5c2.06 0 3.914 1.479 4.544 3.684c.143.495.596.797 1.086.796c.49.001.943-.302 1.085-.796c.63-2.205 2.484-3.684 4.544-3.684c2.004 0 4.125 1.746 4.125 4.5c0 3.225-2.37 6.216-5.048 8.523")
+    }
+    val Bitcoin by lazy {
+        brandVector("Bitcoin", "M23.638 14.904c-1.602 6.43-8.113 10.34-14.542 8.736C2.67 22.05-1.244 15.525.362 9.105C1.962 2.67 8.475-1.243 14.9.358c6.43 1.605 10.342 8.115 8.738 14.548zm-6.35-4.613c.24-1.59-.974-2.45-2.64-3.03l.54-2.153l-1.315-.33l-.525 2.107c-.345-.087-.705-.167-1.064-.25l.526-2.127l-1.32-.33l-.54 2.165q-.428-.1-.84-.2l-1.815-.45l-.35 1.407s.975.225.955.236c.535.136.63.486.615.766l-1.477 5.92c-.075.166-.24.406-.614.314c.015.02-.96-.24-.96-.24l-.66 1.51l1.71.426l.93.242l-.54 2.19l1.32.327l.54-2.17c.36.1.705.19 1.05.273l-.51 2.154l1.32.33l.545-2.19c2.24.427 3.93.257 4.64-1.774c.57-1.637-.03-2.58-1.217-3.196c.854-.193 1.5-.76 1.68-1.93h.01zm-3.01 4.22c-.404 1.64-3.157.75-4.05.53l.72-2.9c.896.23 3.757.67 3.33 2.37m.41-4.24c-.37 1.49-2.662.735-3.405.55l.654-2.64c.744.18 3.137.524 2.75 2.084z")
+    }
+    val Ethereum by lazy {
+        brandVector("Ethereum", "M11.944 17.97L4.58 13.62L11.943 24l7.37-10.38l-7.372 4.35zM12.056 0L4.69 12.223l7.365 4.354l7.365-4.35z")
+    }
+    val Lightning by lazy {
+        brandVector("Lightning", "M11 15H6l7-14v8h5l-7 14z")
+    }
 }
 
 internal fun searchEnginePresets(): List<SearchEnginePreset> = listOf(
-    SearchEnginePreset("custom", "Personalizado", "Ingresa buscador o URL base manualmente", isCustom = true, icon = Icons.Default.Tune),
+    SearchEnginePreset("custom", "Personalizado", "Ingresa buscador o URL base manualmente", isCustom = true, icon = Icons.Default.Tune, nameRes = ToolsR.string.preset_custom_name, subtitleRes = ToolsR.string.preset_custom_search_sub),
     SearchEnginePreset("amazon", "Amazon", "amazon.com", icon = BrandLogoVectors.Amazon),
     SearchEnginePreset("aol", "AOL", "search.aol.com", icon = BrandLogoVectors.Aol),
     SearchEnginePreset("archive", "Archive", "archive.org", icon = BrandLogoVectors.Archive),
@@ -295,21 +357,28 @@ internal val emergencyOrganDonorOptions: List<String> = listOf(
     "No"
 )
 
-internal val paymentProviderOptions: List<String> = listOf(
-    "PayPal",
-    "Cash App",
-    "Venmo",
-    "Ko-fi",
-    "Buy Me a Coffee",
-    "Revolut",
-    "Wise",
-    "Bitcoin",
-    "Ethereum",
-    "Enlace personalizado"
+internal fun paymentProviderPresets(): List<PaymentProviderPreset> = listOf(
+    PaymentProviderPreset("custom", "Personalizado", "Ingresa proveedor o URL manualmente", isCustom = true, icon = Icons.Default.Tune, nameRes = ToolsR.string.preset_custom_name, subtitleRes = ToolsR.string.preset_custom_payment_sub),
+    PaymentProviderPreset("paypal", "PayPal", "paypal.com", icon = BrandLogoVectors.PayPal),
+    PaymentProviderPreset("venmo", "Venmo", "venmo.com", icon = BrandLogoVectors.Venmo),
+    PaymentProviderPreset("cashapp", "Cash App", "cash.app", icon = BrandLogoVectors.CashApp),
+    PaymentProviderPreset("revolut", "Revolut", "revolut.com", icon = BrandLogoVectors.Revolut),
+    PaymentProviderPreset("wise", "Wise", "wise.com", icon = BrandLogoVectors.Wise),
+    PaymentProviderPreset("monzo", "Monzo", "monzo.com", icon = BrandLogoVectors.Monzo),
+    PaymentProviderPreset("lydia", "Lydia", "lydia-app.com", icon = Icons.Default.AccountBalanceWallet),
+    PaymentProviderPreset("kofi", "Ko-fi", "ko-fi.com", icon = BrandLogoVectors.Kofi),
+    PaymentProviderPreset("buymeacoffee", "Buy Me a Coffee", "buymeacoffee.com", icon = BrandLogoVectors.BuyMeACoffee),
+    PaymentProviderPreset("liberapay", "Liberapay", "liberapay.com", icon = BrandLogoVectors.Liberapay),
+    PaymentProviderPreset("patreon", "Patreon", "patreon.com", icon = BrandLogoVectors.Patreon),
+    PaymentProviderPreset("tipeee", "Tipeee", "tipeee.com", icon = Icons.Default.VolunteerActivism),
+    PaymentProviderPreset("github_sponsors", "GitHub Sponsors", "github.com/sponsors", icon = BrandLogoVectors.GitHubSponsors),
+    PaymentProviderPreset("bitcoin", "Bitcoin", "bitcoin:", icon = BrandLogoVectors.Bitcoin),
+    PaymentProviderPreset("ethereum", "Ethereum", "ethereum:", icon = BrandLogoVectors.Ethereum),
+    PaymentProviderPreset("lightning", "Lightning", "lightning:", icon = BrandLogoVectors.Lightning)
 )
 
 internal fun socialNetworkPresets(): List<SocialNetworkPreset> = listOf(
-    SocialNetworkPreset("custom", "Personalizado", "Ingresa red o URL base manualmente", "", isCustom = true, Icons.Default.Tune),
+    SocialNetworkPreset("custom", "Personalizado", "Ingresa red o URL base manualmente", "", isCustom = true, Icons.Default.Tune, nameRes = ToolsR.string.preset_custom_name, subtitleRes = ToolsR.string.preset_custom_social_sub),
     SocialNetworkPreset("bluesky", "Bluesky", "bsky.app", "https://bsky.app/profile/", icon = BrandLogoVectors.Bluesky),
     SocialNetworkPreset("deviantart", "DeviantArt", "deviantart.com", "https://www.deviantart.com/", icon = BrandLogoVectors.DeviantArt),
     SocialNetworkPreset("dribbble", "Dribbble", "dribbble.com", "https://dribbble.com/", icon = BrandLogoVectors.Dribbble),
@@ -343,7 +412,7 @@ internal fun socialNetworkPresets(): List<SocialNetworkPreset> = listOf(
 )
 
 internal fun videoPlatformPresets(): List<VideoPlatformPreset> = listOf(
-    VideoPlatformPreset("custom", "Personalizado", "Enlace completo personalizado", "", isCustom = true, Icons.Default.Tune),
+    VideoPlatformPreset("custom", "Personalizado", "Enlace completo personalizado", "", isCustom = true, Icons.Default.Tune, nameRes = ToolsR.string.preset_custom_name, subtitleRes = ToolsR.string.preset_custom_video_sub),
     VideoPlatformPreset("youtube", "YouTube", "youtube.com", "https://youtu.be/", icon = BrandLogoVectors.YouTube),
     VideoPlatformPreset("vimeo", "Vimeo", "vimeo.com", "vimeo.com/", icon = BrandLogoVectors.Vimeo),
     VideoPlatformPreset("dailymotion", "Dailymotion", "dailymotion.com", "dai.ly/", icon = BrandLogoVectors.Dailymotion)

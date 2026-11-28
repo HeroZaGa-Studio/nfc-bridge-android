@@ -350,7 +350,7 @@ private fun DiscoveryContent(
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "Puerto UDP 45362 (Broadcast)",
+                            text = stringResource(R.string.tcp_udp_broadcast_port),
                             style = MonoSmall,
                             color = NfcTheme.colors.textMuted
                         )

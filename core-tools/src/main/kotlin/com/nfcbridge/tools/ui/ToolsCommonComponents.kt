@@ -1,5 +1,6 @@
 package com.nfcbridge.tools.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Link
@@ -68,6 +70,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import com.nfcbridge.tools.R as ToolsR
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -97,7 +101,9 @@ data class RecordFieldDef(
     val placeholder: String = "",
     val singleLine: Boolean = true,
     val defaultValue: String = "",
-    val options: List<String> = emptyList()
+    val options: List<String> = emptyList(),
+    @StringRes val labelRes: Int = 0,
+    @StringRes val placeholderRes: Int = 0
 )
 
 data class RecordTypeMeta(
@@ -105,8 +111,54 @@ data class RecordTypeMeta(
     val category: NdefRecordCategory,
     val title: String,
     val icon: ImageVector,
-    val fields: List<RecordFieldDef>
+    val fields: List<RecordFieldDef>,
+    val description: String = "",
+    @StringRes val titleRes: Int = 0,
+    @StringRes val descriptionRes: Int = 0
 )
+
+@Composable
+internal fun RecordTypeMeta.localizedTitle(): String =
+    if (titleRes != 0) stringResource(titleRes) else title
+
+@Composable
+internal fun RecordTypeMeta.localizedDescription(): String =
+    if (descriptionRes != 0) stringResource(descriptionRes) else description
+
+@Composable
+internal fun RecordFieldDef.localizedLabel(): String =
+    if (labelRes != 0) stringResource(labelRes) else label
+
+@Composable
+internal fun RecordFieldDef.localizedPlaceholder(): String =
+    if (placeholderRes != 0) stringResource(placeholderRes) else placeholder
+
+@StringRes
+internal fun emergencyOptionLabelRes(option: String): Int = when (option) {
+    "Inglés (recomendado)" -> ToolsR.string.emg_opt_lang_en
+    "Español" -> ToolsR.string.emg_opt_lang_es
+    "Francés" -> ToolsR.string.emg_opt_lang_fr
+    "Alemán" -> ToolsR.string.emg_opt_lang_de
+    "Desconocido" -> ToolsR.string.emg_opt_unknown
+    "No especificado" -> ToolsR.string.emg_opt_unspecified
+    "Sí" -> ToolsR.string.emg_opt_yes
+    "No" -> ToolsR.string.emg_opt_no
+    else -> 0
+}
+
+@Composable
+internal fun localizedOptionLabel(option: String): String {
+    val res = emergencyOptionLabelRes(option)
+    return if (res != 0) stringResource(res) else option
+}
+
+@StringRes
+internal fun categoryLabelRes(category: NdefRecordCategory): Int = when (category) {
+    NdefRecordCategory.BASICS_WEB -> ToolsR.string.rec_cat_basics
+    NdefRecordCategory.COMMUNICATION -> ToolsR.string.rec_cat_comm
+    NdefRecordCategory.GEOLOCATION -> ToolsR.string.rec_cat_geo
+    NdefRecordCategory.CONNECTIVITY_TECH -> ToolsR.string.rec_cat_tech
+}
 
 @Composable
 fun ToolsCard(
@@ -287,44 +339,48 @@ fun ToolsNfcTapDialog(
     val displayDone = completionResult
 
     val modalTitle = when {
-        displayDone != null -> if (displayDone.success) "Operación completada" else "Operación con aviso"
-        activeMode == ToolsOperationMode.WRITE_NDEF -> "Acerca la etiqueta NFC"
-        activeMode == ToolsOperationMode.WRITE_TASKS_TAG -> "Grabar tareas"
-        activeMode == ToolsOperationMode.WRITE_CSV_BATCH -> "Lote CSV (${(csvCursor + 1).coerceAtMost(csvQueue.size)}/${csvQueue.size})"
-        activeMode == ToolsOperationMode.CLONE_ONCE -> if (cloneTemplate.isEmpty()) "Copiar etiqueta (Paso 1/2)" else "Copiar etiqueta (Paso 2/2)"
-        activeMode == ToolsOperationMode.CLONE_LOOP -> if (cloneTemplate.isEmpty()) "Copiar en bucle (Paso 1/2)" else "Copiando etiquetas ($cloneCount)"
-        activeMode == ToolsOperationMode.WIPE -> "Borrar etiqueta"
-        activeMode == ToolsOperationMode.FORMAT -> "Formatear memoria"
-        activeMode == ToolsOperationMode.LOCK -> "Bloquear etiqueta"
-        activeMode == ToolsOperationMode.SET_PASSWORD -> "Establecer contraseña"
-        activeMode == ToolsOperationMode.REMOVE_PASSWORD -> "Eliminar contraseña"
-        activeMode == ToolsOperationMode.DUMP_READ -> "Leer memoria"
-        activeMode == ToolsOperationMode.DUMP_WRITE -> "Escribir Dump (.bin)"
-        activeMode == ToolsOperationMode.RAW_COMMAND -> "Enviar comando NFC"
-        else -> "Acerca la etiqueta NFC"
+        displayDone != null -> if (displayDone.success) stringResource(ToolsR.string.tap_title_done) else stringResource(ToolsR.string.tap_title_warning)
+        activeMode == ToolsOperationMode.WRITE_NDEF -> stringResource(ToolsR.string.tap_title_approach)
+        activeMode == ToolsOperationMode.WRITE_TASKS_TAG -> stringResource(ToolsR.string.tools_tasks_write_tag)
+        activeMode == ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(
+            ToolsR.string.tap_title_csv_batch,
+            (csvCursor + 1).coerceAtMost(csvQueue.size),
+            csvQueue.size
+        )
+        activeMode == ToolsOperationMode.CLONE_ONCE -> if (cloneTemplate.isEmpty()) stringResource(ToolsR.string.tap_title_clone_step1) else stringResource(ToolsR.string.tap_title_clone_step2)
+        activeMode == ToolsOperationMode.CLONE_LOOP -> if (cloneTemplate.isEmpty()) stringResource(ToolsR.string.tap_title_clone_loop_step1) else stringResource(ToolsR.string.tap_title_clone_loop_count, cloneCount)
+        activeMode == ToolsOperationMode.WIPE -> stringResource(ToolsR.string.tap_title_wipe)
+        activeMode == ToolsOperationMode.FORMAT -> stringResource(ToolsR.string.tap_title_format)
+        activeMode == ToolsOperationMode.LOCK -> stringResource(ToolsR.string.tap_title_lock)
+        activeMode == ToolsOperationMode.SET_PASSWORD -> stringResource(ToolsR.string.tap_title_set_pwd)
+        activeMode == ToolsOperationMode.REMOVE_PASSWORD -> stringResource(ToolsR.string.tap_title_remove_pwd)
+        activeMode == ToolsOperationMode.DUMP_READ -> stringResource(ToolsR.string.tap_title_dump_read)
+        activeMode == ToolsOperationMode.DUMP_WRITE -> stringResource(ToolsR.string.tap_title_dump_write)
+        activeMode == ToolsOperationMode.RAW_COMMAND -> stringResource(ToolsR.string.tap_title_raw_cmd)
+        else -> stringResource(ToolsR.string.tap_title_approach)
     }
 
     val modalSubtitle = when {
         displayDone != null -> displayDone.message
-        !isNfcEnabled -> "El sensor NFC está desactivado. Enciende el NFC en tu teléfono para continuar."
-        syncBlocksLocal -> "Apaga o pausa Sync arriba para liberar la antena NFC."
-        isBusy -> "Procesando etiqueta NFC..."
-        activeMode == ToolsOperationMode.WRITE_NDEF -> "Mantén la etiqueta pegada a la antena hasta completar la grabación."
-        activeMode == ToolsOperationMode.WRITE_TASKS_TAG -> "Acerca la etiqueta NFC para grabar el disparador de tareas."
-        activeMode == ToolsOperationMode.WRITE_CSV_BATCH -> "Acerca la siguiente etiqueta para grabar el registro del lote."
-        activeMode == ToolsOperationMode.CLONE_ONCE && cloneTemplate.isEmpty() -> "Acerca primero la etiqueta ORIGEN para leer su contenido."
-        activeMode == ToolsOperationMode.CLONE_ONCE -> "Origen leído (${cloneTemplate.size} reg.). Ahora acerca la etiqueta DESTINO."
-        activeMode == ToolsOperationMode.CLONE_LOOP && cloneTemplate.isEmpty() -> "Acerca primero la etiqueta ORIGEN que quieres replicar."
-        activeMode == ToolsOperationMode.CLONE_LOOP -> "Acerca cada etiqueta destino en secuencia (copiadas: $cloneCount)."
-        activeMode == ToolsOperationMode.WIPE -> "Acerca la etiqueta para borrar su contenido NDEF."
-        activeMode == ToolsOperationMode.FORMAT -> "Acerca la etiqueta para restablecer su formato NDEF de fábrica."
-        activeMode == ToolsOperationMode.LOCK -> "Acerca la etiqueta para bloquearla permanentemente (solo lectura)."
-        activeMode == ToolsOperationMode.SET_PASSWORD -> "Acerca la etiqueta NTAG21x para aplicar la protección por contraseña."
-        activeMode == ToolsOperationMode.REMOVE_PASSWORD -> "Acerca la etiqueta protegida para quitar la contraseña."
-        activeMode == ToolsOperationMode.DUMP_READ -> "Acerca la etiqueta para leer su mapa de memoria página a página."
-        activeMode == ToolsOperationMode.DUMP_WRITE -> "Acerca la etiqueta destino compatible para escribir el binario."
-        activeMode == ToolsOperationMode.RAW_COMMAND -> "Acerca una etiqueta ${pendingIoClass.label} para transmitir el comando."
-        else -> "Acerca la etiqueta NFC al teléfono."
+        !isNfcEnabled -> stringResource(ToolsR.string.tap_sub_nfc_off)
+        syncBlocksLocal -> stringResource(ToolsR.string.tap_sub_sync_active)
+        isBusy -> stringResource(ToolsR.string.tap_sub_processing)
+        activeMode == ToolsOperationMode.WRITE_NDEF -> stringResource(ToolsR.string.tap_sub_write_ndef)
+        activeMode == ToolsOperationMode.WRITE_TASKS_TAG -> stringResource(ToolsR.string.tap_sub_write_tasks)
+        activeMode == ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(ToolsR.string.tap_sub_csv_batch)
+        activeMode == ToolsOperationMode.CLONE_ONCE && cloneTemplate.isEmpty() -> stringResource(ToolsR.string.tap_sub_clone_once_read)
+        activeMode == ToolsOperationMode.CLONE_ONCE -> stringResource(ToolsR.string.tap_sub_clone_once_write, cloneTemplate.size)
+        activeMode == ToolsOperationMode.CLONE_LOOP && cloneTemplate.isEmpty() -> stringResource(ToolsR.string.tap_sub_clone_loop_read)
+        activeMode == ToolsOperationMode.CLONE_LOOP -> stringResource(ToolsR.string.tap_sub_clone_loop_write, cloneCount)
+        activeMode == ToolsOperationMode.WIPE -> stringResource(ToolsR.string.tap_sub_wipe)
+        activeMode == ToolsOperationMode.FORMAT -> stringResource(ToolsR.string.tap_sub_format)
+        activeMode == ToolsOperationMode.LOCK -> stringResource(ToolsR.string.tap_sub_lock)
+        activeMode == ToolsOperationMode.SET_PASSWORD -> stringResource(ToolsR.string.tap_sub_set_pwd)
+        activeMode == ToolsOperationMode.REMOVE_PASSWORD -> stringResource(ToolsR.string.tap_sub_remove_pwd)
+        activeMode == ToolsOperationMode.DUMP_READ -> stringResource(ToolsR.string.tap_sub_dump_read)
+        activeMode == ToolsOperationMode.DUMP_WRITE -> stringResource(ToolsR.string.tap_sub_dump_write)
+        activeMode == ToolsOperationMode.RAW_COMMAND -> stringResource(ToolsR.string.tap_sub_raw_cmd, pendingIoClass.label)
+        else -> stringResource(ToolsR.string.tap_sub_default)
     }
 
     AlertDialog(
@@ -396,7 +452,11 @@ fun ToolsNfcTapDialog(
         confirmButton = {
             TextButton(onClick = dismissAction) {
                 Text(
-                    text = if (displayDone != null || (activeMode == ToolsOperationMode.CLONE_LOOP && cloneCount > 0)) "Cerrar" else "Cancelar",
+                    text = if (displayDone != null || (activeMode == ToolsOperationMode.CLONE_LOOP && cloneCount > 0)) {
+                        stringResource(ToolsR.string.tools_action_close)
+                    } else {
+                        stringResource(ToolsR.string.tools_action_cancel)
+                    },
                     color = NfcTheme.colors.accent
                 )
             }
@@ -481,7 +541,7 @@ fun ToolsOperationBanner(
                     )
                 }
                 Text(
-                    text = "Cancelar",
+                    text = stringResource(ToolsR.string.tools_action_cancel),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = NfcTheme.colors.accent,
@@ -657,313 +717,416 @@ internal object NfcRecordSymbolIcons {
             )
         }.build()
     }
+
+    val DatabaseSearch: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "DatabaseSearch",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            addPath(
+                pathData = PathParser().parsePathString(
+                    "M11.8 21q-1.05-.025-2.562-.238t-2.9-.687t-2.363-1.237T3 17v-2.5q0 .9.713 1.588t1.787 1.15t2.363.75t2.412.412q.225.725.613 1.388T11.8 21m-1.775-5.125q-1.125-.125-2.363-.413T5.389 14.7t-1.713-1.137T3 12V9.5q0 .95.788 1.65t1.95 1.188t2.525.75t2.487.362q-.3.55-.488 1.163t-.237 1.262M12 11q-3.725 0-6.363-1.175T3 7t2.638-2.825T12 3q3.75 0 6.375 1.175T21 7t-2.625 2.825T12 11m9.6 12l-2.7-2.7q-.55.325-1.15.513T16.5 21q-1.875 0-3.187-1.312T12 16.5t1.313-3.187T16.5 12t3.188 1.313T21 16.5q0 .65-.187 1.25T20.3 18.9l2.7 2.7zm-3.325-4.725Q19 17.55 19 16.5t-.725-1.775T16.5 14t-1.775.725T14 16.5t.725 1.775T16.5 19t1.775-.725"
+                ).toNodes(),
+                fill = SolidColor(Color.Black)
+            )
+        }.build()
+    }
 }
 
-fun editableRecordCatalog(): List<RecordTypeMeta> = listOf(
-    // Básicos y Web
-    RecordTypeMeta(
-        type = NdefRecordType.TEXT,
-        category = NdefRecordCategory.BASICS_WEB,
-        title = "Texto",
-        icon = Icons.Default.TextFields,
-        fields = listOf(
-            RecordFieldDef("lang", "Idioma (ISO)", "es", defaultValue = "es"),
-            RecordFieldDef("text", "Contenido de texto", "Hola mundo", singleLine = false)
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.URI,
-        category = NdefRecordCategory.BASICS_WEB,
-        title = "URL / URI",
-        icon = Icons.Default.Link,
-        fields = listOf(RecordFieldDef("url", "URL o URI", "https://ejemplo.com"))
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.CUSTOM_URI,
-        category = NdefRecordCategory.BASICS_WEB,
-        title = "URL personalizada",
-        icon = Icons.Default.Public,
-        fields = listOf(RecordFieldDef("url", "Esquema o enlace", "myapp://open/item"))
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.MULTI_LINK,
-        category = NdefRecordCategory.BASICS_WEB,
-        title = "Enlace múltiple",
-        icon = Icons.Default.Share,
-        fields = listOf(RecordFieldDef("url", "Enlace hub (Unit.Link / Linktree)", "https://linktr.ee/usuario"))
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.SEARCH,
-        category = NdefRecordCategory.BASICS_WEB,
-        title = "Búsqueda",
-        icon = Icons.Default.Search,
-        fields = listOf(
-            RecordFieldDef("engine", "Buscador", "https://... o selecciona con el icono", defaultValue = ""),
-            RecordFieldDef("query", "Término de búsqueda", "NFC Bridge")
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.PAYMENT_LINK,
-        category = NdefRecordCategory.BASICS_WEB,
-        title = "Enlace de pago",
-        icon = Icons.Default.Payment,
-        fields = listOf(
-            RecordFieldDef(
-                key = "provider",
-                label = "Proveedor",
-                defaultValue = "PayPal",
-                options = paymentProviderOptions
-            ),
-            RecordFieldDef("recipient", "Destinatario", "usuario / correo / dirección"),
-            RecordFieldDef("amount", "Monto", "0.00"),
-            RecordFieldDef("currency", "Moneda", "USD")
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.SOCIAL,
-        category = NdefRecordCategory.BASICS_WEB,
-        title = "Redes sociales",
-        icon = Icons.Default.Groups,
-        fields = listOf(
-            RecordFieldDef("network", "Red", "https://...", defaultValue = ""),
-            RecordFieldDef("handle", "Usuario", "@usuario")
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.VIDEO,
-        category = NdefRecordCategory.BASICS_WEB,
-        title = "Video",
-        icon = Icons.Default.Videocam,
-        fields = listOf(RecordFieldDef("url", "Enlace del video", "https://youtu.be/..."))
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.FILE_LINK,
-        category = NdefRecordCategory.BASICS_WEB,
-        title = "Archivo",
-        icon = Icons.Default.FolderOpen,
-        fields = listOf(RecordFieldDef("url", "Ruta / URI del archivo", "https://.../documento.pdf"))
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.APPLICATION,
-        category = NdefRecordCategory.BASICS_WEB,
-        title = "Aplicación (AAR)",
-        icon = Icons.Default.Apps,
-        fields = listOf(RecordFieldDef("package", "Package ID Android", "com.nfcbridge.lite"))
-    ),
+private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
+    listOf(
+        // Básicos y Web
+        RecordTypeMeta(
+            type = NdefRecordType.TEXT,
+            category = NdefRecordCategory.BASICS_WEB,
+            title = "Texto",
+            description = "Guarda texto plano con código de idioma",
+            titleRes = ToolsR.string.rec_title_text,
+            descriptionRes = ToolsR.string.rec_desc_text,
+            icon = Icons.Default.TextFields,
+            fields = listOf(
+                RecordFieldDef("lang", "Idioma (ISO)", "es", defaultValue = "es", labelRes = ToolsR.string.rec_field_lang_iso),
+                RecordFieldDef("text", "Contenido de texto", "Hola mundo", singleLine = false, labelRes = ToolsR.string.rec_field_text_body, placeholderRes = ToolsR.string.rec_ph_hello)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.URI,
+            category = NdefRecordCategory.BASICS_WEB,
+            title = "URL / URI",
+            description = "Abre un enlace web o URI estándar",
+            titleRes = ToolsR.string.rec_title_uri,
+            descriptionRes = ToolsR.string.rec_desc_uri,
+            icon = Icons.Default.Link,
+            fields = listOf(RecordFieldDef("url", "URL o URI", "https://ejemplo.com", labelRes = ToolsR.string.rec_field_url))
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.CUSTOM_URI,
+            category = NdefRecordCategory.BASICS_WEB,
+            title = "URL personalizada",
+            description = "Enlace con esquema propio o deep link",
+            titleRes = ToolsR.string.rec_title_custom_uri,
+            descriptionRes = ToolsR.string.rec_desc_custom_uri,
+            icon = Icons.Default.Public,
+            fields = listOf(RecordFieldDef("url", "Esquema o enlace", "myapp://open/item", labelRes = ToolsR.string.rec_field_scheme))
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.MULTI_LINK,
+            category = NdefRecordCategory.BASICS_WEB,
+            title = "Enlace múltiple",
+            description = "Comparte una página con varios enlaces",
+            titleRes = ToolsR.string.rec_title_multi_link,
+            descriptionRes = ToolsR.string.rec_desc_multi_link,
+            icon = Icons.Default.Share,
+            fields = listOf(RecordFieldDef("url", "Enlace hub (Unit.Link / Linktree)", "https://linktr.ee/usuario", labelRes = ToolsR.string.rec_field_hub_url))
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.SEARCH,
+            category = NdefRecordCategory.BASICS_WEB,
+            title = "Búsqueda",
+            description = "Lanza una búsqueda en el motor elegido",
+            titleRes = ToolsR.string.rec_title_search,
+            descriptionRes = ToolsR.string.rec_desc_search,
+            icon = Icons.Default.Search,
+            fields = listOf(
+                RecordFieldDef("engine", "Buscador", "https://... o selecciona con el icono", defaultValue = "", labelRes = ToolsR.string.rec_field_search_engine, placeholderRes = ToolsR.string.rec_ph_engine),
+                RecordFieldDef("query", "Término de búsqueda", "NFC Bridge", labelRes = ToolsR.string.rec_field_search_query)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.PAYMENT_LINK,
+            category = NdefRecordCategory.BASICS_WEB,
+            title = "Enlace de pago",
+            description = "Solicita un pago por proveedor o enlace",
+            titleRes = ToolsR.string.rec_title_payment,
+            descriptionRes = ToolsR.string.rec_desc_payment,
+            icon = Icons.Default.Payment,
+            fields = listOf(
+                RecordFieldDef("provider", "Proveedor", "PayPal o URL personalizada", defaultValue = "PayPal", labelRes = ToolsR.string.rec_field_payment_provider, placeholderRes = ToolsR.string.rec_ph_provider),
+                RecordFieldDef("recipient", "Destinatario", "usuario / correo / dirección", labelRes = ToolsR.string.rec_field_payment_recipient, placeholderRes = ToolsR.string.rec_ph_recipient),
+                RecordFieldDef("amount", "Monto", "0.00", labelRes = ToolsR.string.rec_field_payment_amount),
+                RecordFieldDef("currency", "Moneda", "USD", labelRes = ToolsR.string.rec_field_payment_currency)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.SOCIAL,
+            category = NdefRecordCategory.BASICS_WEB,
+            title = "Redes sociales",
+            description = "Vincula un perfil o usuario social",
+            titleRes = ToolsR.string.rec_title_social,
+            descriptionRes = ToolsR.string.rec_desc_social,
+            icon = Icons.Default.Groups,
+            fields = listOf(
+                RecordFieldDef("network", "Red", "https://...", defaultValue = "", labelRes = ToolsR.string.rec_field_social_network),
+                RecordFieldDef("handle", "Usuario", "@usuario", labelRes = ToolsR.string.rec_field_social_handle, placeholderRes = ToolsR.string.rec_ph_user)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.VIDEO,
+            category = NdefRecordCategory.BASICS_WEB,
+            title = "Video",
+            description = "Abre un video en YouTube, Vimeo o URL",
+            titleRes = ToolsR.string.rec_title_video,
+            descriptionRes = ToolsR.string.rec_desc_video,
+            icon = Icons.Default.Videocam,
+            fields = listOf(RecordFieldDef("url", "Enlace del video", "https://youtu.be/...", labelRes = ToolsR.string.rec_field_video_url))
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.FILE_LINK,
+            category = NdefRecordCategory.BASICS_WEB,
+            title = "Archivo",
+            description = "Apunta a un documento o archivo local",
+            titleRes = ToolsR.string.rec_title_file,
+            descriptionRes = ToolsR.string.rec_desc_file,
+            icon = Icons.Default.FolderOpen,
+            fields = listOf(RecordFieldDef("url", "Ruta / URI del archivo", "https://.../documento.pdf", labelRes = ToolsR.string.rec_field_file_uri))
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.APPLICATION,
+            category = NdefRecordCategory.BASICS_WEB,
+            title = "Aplicación (AAR)",
+            description = "Inicia una aplicación Android instalada",
+            titleRes = ToolsR.string.rec_title_app,
+            descriptionRes = ToolsR.string.rec_desc_app,
+            icon = Icons.Default.Apps,
+            fields = listOf(RecordFieldDef("package", "Package ID Android", "com.nfcbridge.lite", labelRes = ToolsR.string.rec_field_app_pkg))
+        ),
 
-    // Comunicación
-    RecordTypeMeta(
-        type = NdefRecordType.EMAIL,
-        category = NdefRecordCategory.COMMUNICATION,
-        title = "E-mail",
-        icon = Icons.Default.AlternateEmail,
-        fields = listOf(
-            RecordFieldDef("to", "Destinatario", "correo@dominio.com"),
-            RecordFieldDef("subject", "Asunto", "Contacto NFC"),
-            RecordFieldDef("body", "Mensaje", "", singleLine = false)
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.VCARD,
-        category = NdefRecordCategory.COMMUNICATION,
-        title = "Contacto (vCard)",
-        icon = Icons.Default.Contacts,
-        fields = listOf(
-            RecordFieldDef("name", "Nombre completo", "Ana Pérez"),
-            RecordFieldDef("org", "Empresa / Organización", ""),
-            RecordFieldDef("phone", "Teléfono", "+51 999 000 111"),
-            RecordFieldDef("email", "Correo", "ana@ejemplo.com"),
-            RecordFieldDef("address", "Dirección", ""),
-            RecordFieldDef("website", "Web", "")
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.PHONE,
-        category = NdefRecordCategory.COMMUNICATION,
-        title = "Número de teléfono",
-        icon = Icons.Default.Phone,
-        fields = listOf(RecordFieldDef("phone", "Teléfono", "+51999000111"))
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.SMS,
-        category = NdefRecordCategory.COMMUNICATION,
-        title = "SMS",
-        icon = Icons.Default.Sms,
-        fields = listOf(
-            RecordFieldDef("phone", "Teléfono", "+51999000111"),
-            RecordFieldDef("message", "Mensaje", "Hola desde NFC", singleLine = false)
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.EMERGENCY,
-        category = NdefRecordCategory.COMMUNICATION,
-        title = "Información de emergencia",
-        icon = Icons.Default.MedicalServices,
-        fields = listOf(
-            RecordFieldDef(
-                key = "lang",
-                label = "Idioma",
-                defaultValue = "Inglés (recomendado)",
-                options = emergencyLanguageOptions
-            ),
-            RecordFieldDef("name", "Nombre completo", ""),
-            RecordFieldDef("birthDate", "Fecha de nacimiento", "dd/mm/aaaa"),
-            RecordFieldDef("address", "Dirección", ""),
-            RecordFieldDef("allergies", "Alergias, medicamentos o condiciones especiales", "", singleLine = false),
-            RecordFieldDef(
-                key = "bloodType",
-                label = "Grupo sanguíneo",
-                defaultValue = "Desconocido",
-                options = emergencyBloodTypeOptions
-            ),
-            RecordFieldDef(
-                key = "organDonor",
-                label = "Donante de órganos",
-                defaultValue = "No especificado",
-                options = emergencyOrganDonorOptions
-            ),
-            RecordFieldDef("notes", "Informaciones adicionales", "", singleLine = false),
-            RecordFieldDef("contactName", "Nombre", ""),
-            RecordFieldDef("contactPhone", "Tel", "")
-        )
-    ),
+        // Comunicación
+        RecordTypeMeta(
+            type = NdefRecordType.EMAIL,
+            category = NdefRecordCategory.COMMUNICATION,
+            title = "E-mail",
+            description = "Prepara un correo con asunto y mensaje",
+            titleRes = ToolsR.string.rec_title_email,
+            descriptionRes = ToolsR.string.rec_desc_email,
+            icon = Icons.Default.AlternateEmail,
+            fields = listOf(
+                RecordFieldDef("to", "Destinatario", "correo@dominio.com", labelRes = ToolsR.string.rec_field_email_to),
+                RecordFieldDef("subject", "Asunto", "Contacto NFC", labelRes = ToolsR.string.rec_field_email_subject, placeholderRes = ToolsR.string.rec_ph_email_subj),
+                RecordFieldDef("body", "Mensaje", "", singleLine = false, labelRes = ToolsR.string.rec_field_email_body)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.VCARD,
+            category = NdefRecordCategory.COMMUNICATION,
+            title = "Contacto (vCard)",
+            description = "Comparte una tarjeta de contacto completa",
+            titleRes = ToolsR.string.rec_title_vcard,
+            descriptionRes = ToolsR.string.rec_desc_vcard,
+            icon = Icons.Default.Contacts,
+            fields = listOf(
+                RecordFieldDef("name", "Nombre completo", "Ana Pérez", labelRes = ToolsR.string.rec_field_full_name),
+                RecordFieldDef("org", "Empresa / Organización", "", labelRes = ToolsR.string.rec_field_org),
+                RecordFieldDef("phone", "Teléfono", "+51 999 000 111", labelRes = ToolsR.string.rec_field_phone),
+                RecordFieldDef("email", "Correo", "ana@ejemplo.com", labelRes = ToolsR.string.rec_field_email),
+                RecordFieldDef("address", "Dirección", "", labelRes = ToolsR.string.rec_field_address),
+                RecordFieldDef("website", "Web", "", labelRes = ToolsR.string.rec_field_website)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.PHONE,
+            category = NdefRecordCategory.COMMUNICATION,
+            title = "Número de teléfono",
+            description = "Marca un número telefónico al escanear",
+            titleRes = ToolsR.string.rec_title_phone,
+            descriptionRes = ToolsR.string.rec_desc_phone,
+            icon = Icons.Default.Phone,
+            fields = listOf(RecordFieldDef("phone", "Teléfono", "+51999000111", labelRes = ToolsR.string.rec_field_phone))
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.SMS,
+            category = NdefRecordCategory.COMMUNICATION,
+            title = "SMS",
+            description = "Redacta un mensaje SMS prellenado",
+            titleRes = ToolsR.string.rec_title_sms,
+            descriptionRes = ToolsR.string.rec_desc_sms,
+            icon = Icons.Default.Sms,
+            fields = listOf(
+                RecordFieldDef("phone", "Teléfono", "+51999000111", labelRes = ToolsR.string.rec_field_phone),
+                RecordFieldDef("message", "Mensaje", "Hola desde NFC", singleLine = false, labelRes = ToolsR.string.rec_field_sms_body, placeholderRes = ToolsR.string.rec_ph_sms_hello)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.EMERGENCY,
+            category = NdefRecordCategory.COMMUNICATION,
+            title = "Información de emergencia",
+            description = "Muestra ficha médica y contacto ICE",
+            titleRes = ToolsR.string.rec_title_emergency,
+            descriptionRes = ToolsR.string.rec_desc_emergency,
+            icon = Icons.Default.MedicalServices,
+            fields = listOf(
+                RecordFieldDef(
+                    key = "lang",
+                    label = "Idioma",
+                    defaultValue = "Inglés (recomendado)",
+                    options = emergencyLanguageOptions,
+                    labelRes = ToolsR.string.rec_field_emg_lang
+                ),
+                RecordFieldDef("name", "Nombre completo", "", labelRes = ToolsR.string.rec_field_full_name),
+                RecordFieldDef("birthDate", "Fecha de nacimiento", "dd/mm/aaaa", labelRes = ToolsR.string.rec_field_emg_birth, placeholderRes = ToolsR.string.rec_ph_date),
+                RecordFieldDef("address", "Dirección", "", labelRes = ToolsR.string.rec_field_address),
+                RecordFieldDef("allergies", "Alergias, medicamentos o condiciones especiales", "", singleLine = false, labelRes = ToolsR.string.rec_field_emg_allergies),
+                RecordFieldDef(
+                    key = "bloodType",
+                    label = "Grupo sanguíneo",
+                    defaultValue = "Desconocido",
+                    options = emergencyBloodTypeOptions,
+                    labelRes = ToolsR.string.rec_field_emg_blood
+                ),
+                RecordFieldDef(
+                    key = "organDonor",
+                    label = "Donante de órganos",
+                    defaultValue = "No especificado",
+                    options = emergencyOrganDonorOptions,
+                    labelRes = ToolsR.string.rec_field_emg_donor
+                ),
+                RecordFieldDef("notes", "Informaciones adicionales", "", singleLine = false, labelRes = ToolsR.string.rec_field_emg_notes),
+                RecordFieldDef("contactName", "Nombre", "", labelRes = ToolsR.string.rec_field_emg_contact_name),
+                RecordFieldDef("contactPhone", "Tel", "", labelRes = ToolsR.string.rec_field_emg_contact_tel)
+            )
+        ),
 
-    // Geolocalización
-    RecordTypeMeta(
-        type = NdefRecordType.LOCATION,
-        category = NdefRecordCategory.GEOLOCATION,
-        title = "Ubicación",
-        icon = Icons.Default.LocationOn,
-        fields = listOf(
-            RecordFieldDef("lat", "Latitud", "-12.0464"),
-            RecordFieldDef("lon", "Longitud", "-77.0428")
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.CUSTOM_LOCATION,
-        category = NdefRecordCategory.GEOLOCATION,
-        title = "Localización personalizada",
-        icon = NfcRecordSymbolIcons.GlobeLocationPin,
-        fields = listOf(
-            RecordFieldDef("label", "Nombre de la ubicación", ""),
-            RecordFieldDef("lat", "Latitud", "-12.0464"),
-            RecordFieldDef("lon", "Longitud", "-77.0428")
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.ADDRESS,
-        category = NdefRecordCategory.GEOLOCATION,
-        title = "Dirección",
-        icon = NfcRecordSymbolIcons.MapPinHeart,
-        fields = listOf(RecordFieldDef("address", "Dirección postal", "Av. Principal 123, Lima"))
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.DESTINATION_ADDRESS,
-        category = NdefRecordCategory.GEOLOCATION,
-        title = "Dirección de destino (Maps)",
-        icon = Icons.Default.Directions,
-        fields = listOf(RecordFieldDef("address", "Destino o coordenadas", "Aeropuerto Jorge Chávez"))
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.PROXIMITY_SEARCH,
-        category = NdefRecordCategory.GEOLOCATION,
-        title = "Búsqueda por proximidad",
-        icon = Icons.Default.Map,
-        fields = listOf(
-            RecordFieldDef("query", "Qué buscar", "Cafetería"),
-            RecordFieldDef("lat", "Latitud (opcional)", ""),
-            RecordFieldDef("lon", "Longitud (opcional)", "")
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.STREET_VIEW,
-        category = NdefRecordCategory.GEOLOCATION,
-        title = "Street View",
-        icon = Icons.Default.Streetview,
-        fields = listOf(
-            RecordFieldDef("lat", "Latitud", "-12.0464"),
-            RecordFieldDef("lon", "Longitud", "-77.0428")
-        )
-    ),
+        // Geolocalización
+        RecordTypeMeta(
+            type = NdefRecordType.LOCATION,
+            category = NdefRecordCategory.GEOLOCATION,
+            title = "Ubicación",
+            description = "Abre unas coordenadas GPS en el mapa",
+            titleRes = ToolsR.string.rec_title_location,
+            descriptionRes = ToolsR.string.rec_desc_location,
+            icon = Icons.Default.LocationOn,
+            fields = listOf(
+                RecordFieldDef("lat", "Latitud", "-12.0464", labelRes = ToolsR.string.rec_field_lat),
+                RecordFieldDef("lon", "Longitud", "-77.0428", labelRes = ToolsR.string.rec_field_lon)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.CUSTOM_LOCATION,
+            category = NdefRecordCategory.GEOLOCATION,
+            title = "Localización personalizada",
+            description = "Coordenadas GPS con etiqueta personalizada",
+            titleRes = ToolsR.string.rec_title_custom_location,
+            descriptionRes = ToolsR.string.rec_desc_custom_location,
+            icon = NfcRecordSymbolIcons.GlobeLocationPin,
+            fields = listOf(
+                RecordFieldDef("label", "Nombre de la ubicación", "", labelRes = ToolsR.string.rec_field_loc_label),
+                RecordFieldDef("lat", "Latitud", "-12.0464", labelRes = ToolsR.string.rec_field_lat),
+                RecordFieldDef("lon", "Longitud", "-77.0428", labelRes = ToolsR.string.rec_field_lon)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.ADDRESS,
+            category = NdefRecordCategory.GEOLOCATION,
+            title = "Dirección",
+            description = "Busca una dirección postal en mapas",
+            titleRes = ToolsR.string.rec_title_address,
+            descriptionRes = ToolsR.string.rec_desc_address,
+            icon = Icons.Default.Flag,
+            fields = listOf(RecordFieldDef("address", "Dirección postal", "Av. Principal 123, Lima", labelRes = ToolsR.string.rec_field_postal_addr))
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.DESTINATION_ADDRESS,
+            category = NdefRecordCategory.GEOLOCATION,
+            title = "Dirección de destino (Maps)",
+            description = "Inicia navegación GPS hacia un destino",
+            titleRes = ToolsR.string.rec_title_destination,
+            descriptionRes = ToolsR.string.rec_desc_destination,
+            icon = Icons.Default.Directions,
+            fields = listOf(RecordFieldDef("address", "Destino o coordenadas", "Aeropuerto Jorge Chávez", labelRes = ToolsR.string.rec_field_dest_addr))
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.PROXIMITY_SEARCH,
+            category = NdefRecordCategory.GEOLOCATION,
+            title = "Búsqueda por proximidad",
+            description = "Busca lugares cercanos desde unas coordenadas",
+            titleRes = ToolsR.string.rec_title_proximity,
+            descriptionRes = ToolsR.string.rec_desc_proximity,
+            icon = Icons.Default.Map,
+            fields = listOf(
+                RecordFieldDef("query", "Qué buscar", "Cafetería", labelRes = ToolsR.string.rec_field_prox_query, placeholderRes = ToolsR.string.rec_ph_prox_coffee),
+                RecordFieldDef("lat", "Latitud (opcional)", "", labelRes = ToolsR.string.rec_field_lat_opt),
+                RecordFieldDef("lon", "Longitud (opcional)", "", labelRes = ToolsR.string.rec_field_lon_opt)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.STREET_VIEW,
+            category = NdefRecordCategory.GEOLOCATION,
+            title = "Street View",
+            description = "Abre la vista de calle en Google Street View",
+            titleRes = ToolsR.string.rec_title_street_view,
+            descriptionRes = ToolsR.string.rec_desc_street_view,
+            icon = Icons.Default.Streetview,
+            fields = listOf(
+                RecordFieldDef("lat", "Latitud", "-12.0464", labelRes = ToolsR.string.rec_field_lat),
+                RecordFieldDef("lon", "Longitud", "-77.0428", labelRes = ToolsR.string.rec_field_lon)
+            )
+        ),
 
-    // Conectividad y Técnicos
-    RecordTypeMeta(
-        type = NdefRecordType.BLUETOOTH_OOB,
-        category = NdefRecordCategory.CONNECTIVITY_TECH,
-        title = "Bluetooth (OOB)",
-        icon = Icons.Default.Bluetooth,
-        fields = listOf(
-            RecordFieldDef("mac", "Dirección MAC", "AA:BB:CC:DD:EE:FF"),
-            RecordFieldDef("name", "Nombre del dispositivo", "Altavoz NFC")
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.WIFI_WSC,
-        category = NdefRecordCategory.CONNECTIVITY_TECH,
-        title = "Red Wi-Fi (WSC)",
-        icon = Icons.Default.Wifi,
-        fields = listOf(
-            RecordFieldDef(
-                key = "auth",
-                label = "Autenticación",
-                defaultValue = "WPA/WPA2-Personal",
-                options = listOf(
-                    "Open",
-                    "WPA-Personal",
-                    "Shared",
-                    "WPA-Enterprise",
-                    "WPA2-Enterprise",
-                    "WPA2-Personal",
-                    "WPA/WPA2-Personal"
-                )
-            ),
-            RecordFieldDef(
-                key = "enc",
-                label = "Encriptación",
-                defaultValue = "AES/TKIP",
-                options = listOf("None", "WEP", "TKIP", "AES", "AES/TKIP")
-            ),
-            RecordFieldDef("ssid", "SSID", "MiWiFi"),
-            RecordFieldDef("password", "Contraseña", "")
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.PRINT_3D_FILAMENT,
-        category = NdefRecordCategory.CONNECTIVITY_TECH,
-        title = "Impresión 3D (Filamento)",
-        icon = Icons.Default.ViewInAr,
-        fields = listOf(
-            RecordFieldDef("brand", "Marca", "Generic"),
-            RecordFieldDef("material", "Material", "PLA+"),
-            RecordFieldDef("colorHex", "Color Hex", "#3B82F6"),
-            RecordFieldDef("nozzleTemp", "Boquilla (°C)", "210"),
-            RecordFieldDef("bedTemp", "Cama (°C)", "60")
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.MIME_CUSTOM,
-        category = NdefRecordCategory.CONNECTIVITY_TECH,
-        title = "Datos MIME personalizados",
-        icon = Icons.Default.Description,
-        fields = listOf(
-            RecordFieldDef("mime", "Tipo MIME", "application/json", defaultValue = "text/plain"),
-            RecordFieldDef("data", "Contenido", "", singleLine = false)
-        )
-    ),
-    RecordTypeMeta(
-        type = NdefRecordType.EXTERNAL_TYPE,
-        category = NdefRecordCategory.CONNECTIVITY_TECH,
-        title = "Tipo externo (TNF 4)",
-        icon = Icons.Default.Code,
-        fields = listOf(
-            RecordFieldDef("domainType", "Dominio:tipo", "nfcbridge.com:tag", defaultValue = "nfcbridge.com:tag"),
-            RecordFieldDef("data", "Payload", "", singleLine = false)
+        // Conectividad y Técnicos
+        RecordTypeMeta(
+            type = NdefRecordType.BLUETOOTH_OOB,
+            category = NdefRecordCategory.CONNECTIVITY_TECH,
+            title = "Bluetooth (OOB)",
+            description = "Emparejamiento rápido Bluetooth por MAC",
+            titleRes = ToolsR.string.rec_title_bluetooth,
+            descriptionRes = ToolsR.string.rec_desc_bluetooth,
+            icon = Icons.Default.Bluetooth,
+            fields = listOf(
+                RecordFieldDef("mac", "Dirección MAC", "AA:BB:CC:DD:EE:FF", labelRes = ToolsR.string.rec_field_bt_mac),
+                RecordFieldDef("name", "Nombre del dispositivo", "Altavoz NFC", labelRes = ToolsR.string.rec_field_device_name, placeholderRes = ToolsR.string.rec_ph_bt_speaker)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.WIFI_WSC,
+            category = NdefRecordCategory.CONNECTIVITY_TECH,
+            title = "Red Wi-Fi (WSC)",
+            description = "Comparte credenciales para conectarse al Wi-Fi",
+            titleRes = ToolsR.string.rec_title_wifi,
+            descriptionRes = ToolsR.string.rec_desc_wifi,
+            icon = Icons.Default.Wifi,
+            fields = listOf(
+                RecordFieldDef(
+                    key = "auth",
+                    label = "Autenticación",
+                    defaultValue = "WPA/WPA2-Personal",
+                    options = listOf(
+                        "Open",
+                        "WPA-Personal",
+                        "Shared",
+                        "WPA-Enterprise",
+                        "WPA2-Enterprise",
+                        "WPA2-Personal",
+                        "WPA/WPA2-Personal"
+                    ),
+                    labelRes = ToolsR.string.rec_field_wifi_auth
+                ),
+                RecordFieldDef(
+                    key = "enc",
+                    label = "Encriptación",
+                    defaultValue = "AES/TKIP",
+                    options = listOf("None", "WEP", "TKIP", "AES", "AES/TKIP"),
+                    labelRes = ToolsR.string.rec_field_wifi_enc
+                ),
+                RecordFieldDef("ssid", "SSID", "MiWiFi", labelRes = ToolsR.string.rec_field_wifi_ssid),
+                RecordFieldDef("password", "Contraseña", "", labelRes = ToolsR.string.rec_field_wifi_pwd)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.PRINT_3D_FILAMENT,
+            category = NdefRecordCategory.CONNECTIVITY_TECH,
+            title = "Impresión 3D (Filamento)",
+            description = "Perfil OpenTag de filamento y temperaturas",
+            titleRes = ToolsR.string.rec_title_print3d,
+            descriptionRes = ToolsR.string.rec_desc_print3d,
+            icon = Icons.Default.ViewInAr,
+            fields = listOf(
+                RecordFieldDef("brand", "Marca", "Generic", labelRes = ToolsR.string.rec_field_3d_brand),
+                RecordFieldDef("material", "Material", "PLA+", labelRes = ToolsR.string.rec_field_3d_material),
+                RecordFieldDef("colorHex", "Color Hex", "#3B82F6", labelRes = ToolsR.string.rec_field_3d_color),
+                RecordFieldDef("nozzleTemp", "Boquilla (°C)", "210", labelRes = ToolsR.string.rec_field_3d_nozzle),
+                RecordFieldDef("bedTemp", "Cama (°C)", "60", labelRes = ToolsR.string.rec_field_3d_bed)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.MIME_CUSTOM,
+            category = NdefRecordCategory.CONNECTIVITY_TECH,
+            title = "Datos MIME personalizados",
+            description = "Carga datos arbitrarios con tipo MIME",
+            titleRes = ToolsR.string.rec_title_mime,
+            descriptionRes = ToolsR.string.rec_desc_mime,
+            icon = Icons.Default.Description,
+            fields = listOf(
+                RecordFieldDef("mime", "Tipo MIME", "application/json", defaultValue = "text/plain", labelRes = ToolsR.string.rec_field_mime_type),
+                RecordFieldDef("data", "Contenido", "", singleLine = false, labelRes = ToolsR.string.rec_field_mime_data)
+            )
+        ),
+        RecordTypeMeta(
+            type = NdefRecordType.EXTERNAL_TYPE,
+            category = NdefRecordCategory.CONNECTIVITY_TECH,
+            title = "Tipo externo (TNF 4)",
+            description = "Payload personalizado de dominio externo",
+            titleRes = ToolsR.string.rec_title_external,
+            descriptionRes = ToolsR.string.rec_desc_external,
+            icon = Icons.Default.Code,
+            fields = listOf(
+                RecordFieldDef("domainType", "Dominio:tipo", "nfcbridge.com:tag", defaultValue = "nfcbridge.com:tag", labelRes = ToolsR.string.rec_field_ext_domain),
+                RecordFieldDef("data", "Payload", "", singleLine = false, labelRes = ToolsR.string.rec_field_ext_payload)
+            )
         )
     )
-)
+}
+
+private val cachedMetaByType: Map<NdefRecordType, RecordTypeMeta> by lazy {
+    cachedEditableRecordCatalog.associateBy { it.type }
+}
+
+fun editableRecordCatalog(): List<RecordTypeMeta> = cachedEditableRecordCatalog
 
 fun metaForRecordType(type: NdefRecordType): RecordTypeMeta =
-    editableRecordCatalog().firstOrNull { it.type == type } ?: editableRecordCatalog().first()
+    cachedMetaByType[type] ?: cachedEditableRecordCatalog.first()
 
 fun summarizeSpec(spec: NdefRecordSpec): String {
     val f = spec.fields

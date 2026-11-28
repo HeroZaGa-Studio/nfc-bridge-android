@@ -398,13 +398,13 @@ class ToolsController(
 
             when (mode) {
                 ToolsOperationMode.INSPECT -> {
-                    val scan = ChipInspector.inspectTag(tag)
+                    val scan = ChipInspector.inspectTag(tag, context = context)
                     _lastScan.value = scan
                     historyRepository.addScan(scan)
                     onLocalTagScannedForTasks?.invoke(scan)
                 }
                 ToolsOperationMode.WRITE_NDEF -> {
-                    val scan = ChipInspector.inspectTag(tag)
+                    val scan = ChipInspector.inspectTag(tag, context = context)
                     val vaultPwd = passwordVault.findByUid(scan.uidHex)?.let { NdefCodec.hexToBytes(it.passwordHex) }
                     val res = TagLowLevelEngine.writeNdefMessage(
                         tag = tag,
@@ -413,7 +413,7 @@ class ToolsController(
                         password4Bytes = vaultPwd
                     )
                     _lastOperationResult.value = if (res.success && vaultPwd != null) {
-                        res.copy(message = "${res.message} (desbloqueada con Bóveda)")
+                        res.copy(message = context.getString(R.string.tools_ctrl_unlocked_vault, res.message))
                     } else {
                         res
                     }
@@ -437,7 +437,7 @@ class ToolsController(
                     }
                 }
                 ToolsOperationMode.WRITE_TASKS_TAG -> {
-                    val scan = ChipInspector.inspectTag(tag)
+                    val scan = ChipInspector.inspectTag(tag, context = context)
                     val vaultPwd = passwordVault.findByUid(scan.uidHex)?.let { NdefCodec.hexToBytes(it.passwordHex) }
                     val res = TagLowLevelEngine.writeNdefMessage(
                         tag = tag,
@@ -451,19 +451,19 @@ class ToolsController(
                 ToolsOperationMode.CLONE_ONCE, ToolsOperationMode.CLONE_LOOP -> {
                     val template = _cloneTemplateRecords.value
                     if (template.isEmpty()) {
-                        val scan = ChipInspector.inspectTag(tag)
+                        val scan = ChipInspector.inspectTag(tag, context = context)
                         _lastScan.value = scan
                         val specs = scan.ndefRecords.mapNotNull { it.editableSpec }
                         if (specs.isEmpty()) {
                             _lastOperationResult.value = WriteOperationResult(
                                 success = false,
-                                message = "La etiqueta origen no contiene registros NDEF clonables"
+                                message = context.getString(R.string.tools_ctrl_clone_empty)
                             )
                         } else {
                             _cloneTemplateRecords.value = specs
                             _lastOperationResult.value = WriteOperationResult(
                                 success = true,
-                                message = "Origen capturado (${specs.size} registros). Ahora acerca la etiqueta destino."
+                                message = context.getString(R.string.tools_ctrl_clone_captured, specs.size)
                             )
                         }
                     } else {
@@ -494,10 +494,10 @@ class ToolsController(
                     if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
                 }
                 ToolsOperationMode.SET_PASSWORD -> {
-                    val scan = ChipInspector.inspectTag(tag)
+                    val scan = ChipInspector.inspectTag(tag, context = context)
                     val pwdBytes = parsePassword4Bytes(_pendingPassword.value.pwdHexOrAscii)
                     val res = if (pwdBytes == null) {
-                        WriteOperationResult(success = false, message = "Ingresa 4 caracteres o 8 dígitos hex (4 bytes)")
+                        WriteOperationResult(success = false, message = context.getString(R.string.tools_ctrl_pwd_4b_hint))
                     } else {
                         val writeRes = TagLowLevelEngine.setNtagPassword(
                             tag = tag,
@@ -512,7 +512,7 @@ class ToolsController(
                                 chipName = scan.chipDisplayName,
                                 passwordHex = NdefCodec.bytesToHex(pwdBytes)
                             )
-                            writeRes.copy(message = "${writeRes.message} y guardada en Bóveda cifrada")
+                            writeRes.copy(message = context.getString(R.string.tools_ctrl_pwd_saved_vault, writeRes.message))
                         } else {
                             writeRes
                         }
@@ -521,12 +521,12 @@ class ToolsController(
                     if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
                 }
                 ToolsOperationMode.REMOVE_PASSWORD -> {
-                    val scan = ChipInspector.inspectTag(tag)
+                    val scan = ChipInspector.inspectTag(tag, context = context)
                     val manualBytes = parsePassword4Bytes(_pendingPassword.value.pwdHexOrAscii)
                     val vaultBytes = passwordVault.findByUid(scan.uidHex)?.let { NdefCodec.hexToBytes(it.passwordHex) }
                     val pwdBytes = manualBytes ?: vaultBytes
                     val res = if (pwdBytes == null) {
-                        WriteOperationResult(success = false, message = "Ingresa la contraseña actual de 4 bytes")
+                        WriteOperationResult(success = false, message = context.getString(R.string.tools_ctrl_pwd_current_hint))
                     } else {
                         val remRes = TagLowLevelEngine.removeNtagPassword(tag, scan.chipFamily, pwdBytes)
                         if (remRes.success) {
@@ -538,7 +538,7 @@ class ToolsController(
                     if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
                 }
                 ToolsOperationMode.DUMP_READ -> {
-                    val scan = ChipInspector.inspectTag(tag)
+                    val scan = ChipInspector.inspectTag(tag, context = context)
                     val vaultPwd = passwordVault.findByUid(scan.uidHex)?.let { NdefCodec.hexToBytes(it.passwordHex) }
                     val dump = TagLowLevelEngine.readMemoryDump(tag, unlockPwd4Bytes = vaultPwd)
                     _lastDump.value = dump
@@ -546,19 +546,19 @@ class ToolsController(
                         success = dump.success,
                         bytesWritten = dump.rawDump.size,
                         message = if (dump.success) {
-                            "Memoria leída: ${dump.pages.size} páginas (${dump.rawDump.size} B)"
+                            context.getString(R.string.tools_ctrl_dump_read_ok, dump.pages.size, dump.rawDump.size)
                         } else {
-                            dump.error ?: "Error leyendo memoria"
+                            dump.error ?: context.getString(R.string.tools_ctrl_dump_read_err)
                         }
                     )
                     _activeOperation.value = ToolsOperationMode.INSPECT
                 }
                 ToolsOperationMode.DUMP_WRITE -> {
-                    val scan = ChipInspector.inspectTag(tag)
+                    val scan = ChipInspector.inspectTag(tag, context = context)
                     val vaultPwd = passwordVault.findByUid(scan.uidHex)?.let { NdefCodec.hexToBytes(it.passwordHex) }
                     val bin = _pendingDumpToWrite.value
                     val res = if (bin == null) {
-                        WriteOperationResult(success = false, message = "No hay archivo .bin seleccionado")
+                        WriteOperationResult(success = false, message = context.getString(R.string.tools_ctrl_no_bin))
                     } else {
                         TagLowLevelEngine.writeMemoryDump(tag, bin, unlockPwd4Bytes = vaultPwd, verifyAfterWrite = verify)
                     }
@@ -573,7 +573,7 @@ class ToolsController(
                         val entry = RawConsoleEntry(
                             timestampMs = System.currentTimeMillis(),
                             commandHex = hex.trim(),
-                            responseHex = "Formato hexadecimal inválido",
+                            responseHex = context.getString(R.string.tools_ctrl_hex_invalid),
                             isError = true,
                             ioClassLabel = ioClass.label
                         )

@@ -252,7 +252,7 @@ object NdefCodec {
                 val target = if (recipient.isNotEmpty()) recipient else legacyUrl
                 val url = when {
                     target.isEmpty() -> ""
-                    target.contains("://") || target.startsWith("bitcoin:", true) || target.startsWith("ethereum:", true) -> target
+                    target.contains("://") || target.startsWith("bitcoin:", true) || target.startsWith("ethereum:", true) || target.startsWith("lightning:", true) -> target
                     provider.equals("PayPal", ignoreCase = true) -> {
                         val base = "https://www.paypal.com/paypalme/${target.trimStart('@', '/')}"
                         if (amount.isNotEmpty()) "$base/${amount}${currency.uppercase()}" else base
@@ -265,16 +265,23 @@ object NdefCodec {
                         val handle = target.trimStart('@', '/')
                         if (amount.isNotEmpty()) "https://venmo.com/$handle?txn=pay&amount=${urlEncodeSpaceSafe(amount)}" else "https://venmo.com/$handle"
                     }
-                    provider.equals("Ko-fi", ignoreCase = true) -> "https://ko-fi.com/${target.trimStart('@', '/')}"
-                    provider.equals("Buy Me a Coffee", ignoreCase = true) -> "https://www.buymeacoffee.com/${target.trimStart('@', '/')}"
                     provider.equals("Revolut", ignoreCase = true) -> "https://revolut.me/${target.trimStart('@', '/')}"
                     provider.equals("Wise", ignoreCase = true) -> "https://wise.com/pay/me/${target.trimStart('@', '/')}"
+                    provider.equals("Monzo", ignoreCase = true) -> "https://monzo.me/${target.trimStart('@', '/')}"
+                    provider.equals("Lydia", ignoreCase = true) -> "https://lydia-app.com/collect/${target.trimStart('@', '/')}"
+                    provider.equals("Ko-fi", ignoreCase = true) -> "https://ko-fi.com/${target.trimStart('@', '/')}"
+                    provider.equals("Buy Me a Coffee", ignoreCase = true) -> "https://www.buymeacoffee.com/${target.trimStart('@', '/')}"
+                    provider.equals("Liberapay", ignoreCase = true) -> "https://liberapay.com/${target.trimStart('@', '/')}"
+                    provider.equals("Patreon", ignoreCase = true) -> "https://www.patreon.com/${target.trimStart('@', '/')}"
+                    provider.equals("Tipeee", ignoreCase = true) -> "https://en.tipeee.com/${target.trimStart('@', '/')}"
+                    provider.equals("GitHub Sponsors", ignoreCase = true) -> "https://github.com/sponsors/${target.trimStart('@', '/')}"
                     provider.equals("Bitcoin", ignoreCase = true) -> {
                         if (amount.isNotEmpty()) "bitcoin:$target?amount=${urlEncodeSpaceSafe(amount)}" else "bitcoin:$target"
                     }
                     provider.equals("Ethereum", ignoreCase = true) -> {
                         if (amount.isNotEmpty()) "ethereum:$target?value=${urlEncodeSpaceSafe(amount)}" else "ethereum:$target"
                     }
+                    provider.equals("Lightning", ignoreCase = true) -> "lightning:$target"
                     else -> "https://$target"
                 }
                 buildUriRawRecord(url)

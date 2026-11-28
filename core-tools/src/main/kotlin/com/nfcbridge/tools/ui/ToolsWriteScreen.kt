@@ -1,5 +1,6 @@
 package com.nfcbridge.tools.ui
 
+import androidx.annotation.StringRes
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -97,7 +98,11 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -150,6 +155,7 @@ fun ToolsWriteScreen(
     onSubViewHeaderChange: (title: String?, onBack: (() -> Unit)?) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val records by controller.writeRecords.collectAsState()
     val lastScan by controller.lastScan.collectAsState()
     val verifyAfterWrite by controller.verifyAfterWrite.collectAsState()
@@ -194,13 +200,18 @@ fun ToolsWriteScreen(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(controller.profilesRepository.exportProfilesJson().toByteArray())
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val bytes = controller.profilesRepository.exportProfilesJson().toByteArray()
+                    context.contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_profiles_exported), Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_export_error, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+                    }
                 }
-                Toast.makeText(context, "Perfiles exportados correctamente", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, "Error exportando: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -209,12 +220,18 @@ fun ToolsWriteScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-                val imported = controller.profilesRepository.importProfilesJson(raw)
-                Toast.makeText(context, "$imported perfil(es) importado(s)", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, "JSON inválido: ${e.message}", Toast.LENGTH_LONG).show()
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                    val imported = controller.profilesRepository.importProfilesJson(raw)
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_profiles_imported, imported), Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_invalid_json, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+                    }
+                }
             }
         }
     }
@@ -223,17 +240,23 @@ fun ToolsWriteScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-                val batches = WriteProfilesRepository.parseCsvToBatches(raw)
-                if (batches.isEmpty()) {
-                    Toast.makeText(context, "El CSV no contiene filas válidas", Toast.LENGTH_SHORT).show()
-                } else {
-                    controller.loadCsvBatches(batches)
-                    Toast.makeText(context, "${batches.size} etiquetas cargadas en lote CSV", Toast.LENGTH_SHORT).show()
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                    val batches = WriteProfilesRepository.parseCsvToBatches(raw)
+                    withContext(Dispatchers.Main) {
+                        if (batches.isEmpty()) {
+                            Toast.makeText(context, context.getString(ToolsR.string.tools_write_csv_empty), Toast.LENGTH_SHORT).show()
+                        } else {
+                            controller.loadCsvBatches(batches)
+                            Toast.makeText(context, context.getString(ToolsR.string.tools_write_csv_loaded, batches.size), Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_csv_error, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+                    }
                 }
-            } catch (e: Exception) {
-                Toast.makeText(context, "Error leyendo CSV: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -271,14 +294,14 @@ fun ToolsWriteScreen(
                     profilesCount = profiles.size,
                     onClearList = {
                         if (records.isEmpty()) {
-                            Toast.makeText(context, "La lista ya está vacía", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(ToolsR.string.tools_write_list_already_empty), Toast.LENGTH_SHORT).show()
                         } else {
                             showClearRecordsDialog = true
                         }
                     },
                     onSaveProfile = {
                         if (records.isEmpty()) {
-                            Toast.makeText(context, "La lista está vacía", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(ToolsR.string.tools_write_list_empty), Toast.LENGTH_SHORT).show()
                         } else {
                             showSaveProfileDialog = true
                         }
@@ -289,7 +312,7 @@ fun ToolsWriteScreen(
                     onImportFromLastTag = {
                         val specs = lastScan?.ndefRecords?.mapNotNull { it.editableSpec }.orEmpty()
                         if (specs.isEmpty()) {
-                            Toast.makeText(context, "No hay registros NDEF importables en el último tag", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(ToolsR.string.tools_write_no_last_ndef), Toast.LENGTH_SHORT).show()
                         } else {
                             controller.updateWriteRecords(specs)
                             subView = WriteSubView.MAIN
@@ -300,7 +323,7 @@ fun ToolsWriteScreen(
                     },
                     onEmulateHce = {
                         if (records.isEmpty()) {
-                            Toast.makeText(context, "Añade registros NDEF antes de emular", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(ToolsR.string.tools_write_add_before_hce), Toast.LENGTH_SHORT).show()
                         } else {
                             val bytes = NdefCodec.encodeMessageBytes(records)
                             val summary = records.joinToString(", ") { summarizeSpec(it) }
@@ -404,7 +427,11 @@ fun ToolsWriteScreen(
                     }
                 }
             } else {
-                itemsIndexed(records, key = { idx, item -> item.id.ifBlank { "${idx}_${item.type}" } }) { idx, spec ->
+                itemsIndexed(
+                    items = records,
+                    key = { idx, item -> item.id.ifBlank { "${idx}_${item.type}" } },
+                    contentType = { _, _ -> "write_record_row" }
+                ) { idx, spec ->
                     val meta = metaForRecordType(spec.type)
                     val bytes = remember(spec) { NdefCodec.specToRawRecord(spec).serializedLength() }
                     val itemKey = remember(spec.id, idx, spec.type) { spec.id.ifBlank { "${idx}_${spec.type}" } }
@@ -414,6 +441,7 @@ fun ToolsWriteScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .animateItem()
                             .zIndex(if (isDragging) 1f else 0f)
                             .graphicsLayer {
                                 translationY = if (isDragging) draggingOffsetY else 0f
@@ -545,14 +573,15 @@ fun ToolsWriteScreen(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "${meta.title} • $bytes B",
+                                    text = "${meta.localizedTitle()} • $bytes B",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = NfcTheme.colors.textMuted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                val rawSummary = summarizeSpec(spec)
                                 Text(
-                                    text = summarizeSpec(spec),
+                                    text = if (rawSummary == meta.title) meta.localizedTitle() else rawSummary,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
                                     color = NfcTheme.colors.textPrimary,
@@ -589,7 +618,7 @@ fun ToolsWriteScreen(
             Button(
                 onClick = {
                     if (records.isEmpty()) {
-                        Toast.makeText(context, "Añade al menos un registro primero", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_add_at_least_one), Toast.LENGTH_SHORT).show()
                     } else {
                         controller.setOperationMode(ToolsOperationMode.WRITE_NDEF)
                     }
@@ -693,14 +722,14 @@ fun ToolsWriteScreen(
             tonalElevation = 0.dp,
             title = {
                 Text(
-                    text = "¿Limpiar registros?",
+                    text = stringResource(ToolsR.string.tools_write_clear_title),
                     fontWeight = FontWeight.SemiBold,
                     color = NfcTheme.colors.textPrimary
                 )
             },
             text = {
                 Text(
-                    text = "Se quitarán todos los registros de la lista actual para escribir.",
+                    text = stringResource(ToolsR.string.tools_write_clear_msg),
                     color = NfcTheme.colors.textMuted
                 )
             },
@@ -717,12 +746,12 @@ fun ToolsWriteScreen(
                     ),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Limpiar")
+                    Text(stringResource(ToolsR.string.tools_action_clear))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearRecordsDialog = false }) {
-                    Text("Cancelar", color = NfcTheme.colors.textMuted)
+                    Text(stringResource(ToolsR.string.tools_action_cancel), color = NfcTheme.colors.textMuted)
                 }
             }
         )
@@ -761,7 +790,7 @@ fun ToolsWriteScreen(
                         )
                     }
                     Text(
-                        text = "Guardar perfil",
+                        text = stringResource(ToolsR.string.tools_write_save_profile_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = NfcTheme.colors.textPrimary
@@ -771,7 +800,7 @@ fun ToolsWriteScreen(
                 OutlinedTextField(
                     value = profileName,
                     onValueChange = { profileName = it },
-                    label = { Text("Nombre del perfil") },
+                    label = { Text(stringResource(ToolsR.string.tools_write_profile_name_label)) },
                     singleLine = true,
                     shape = NfcTheme.inputShape,
                     colors = NfcTheme.outlinedTextFieldColors(),
@@ -791,13 +820,13 @@ fun ToolsWriteScreen(
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Cancelar")
+                        Text(stringResource(ToolsR.string.tools_action_cancel))
                     }
                     Button(
                         onClick = {
                             controller.profilesRepository.saveProfile(profileName, records)
                             showSaveProfileDialog = false
-                            Toast.makeText(context, "Perfil guardado", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(ToolsR.string.tools_write_profile_saved), Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier
                             .weight(1f)
@@ -808,7 +837,7 @@ fun ToolsWriteScreen(
                             contentColor = NfcTheme.colors.onAccent
                         )
                     ) {
-                        Text("Guardar", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(ToolsR.string.tools_action_save), fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
@@ -849,7 +878,7 @@ fun ToolsWriteScreen(
                         )
                     }
                     Text(
-                        text = "Perfiles guardados",
+                        text = stringResource(ToolsR.string.tools_write_saved_profiles_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = NfcTheme.colors.textPrimary
@@ -858,7 +887,7 @@ fun ToolsWriteScreen(
 
                 if (profiles.isEmpty()) {
                     Text(
-                        text = "No tienes perfiles guardados todavía.",
+                        text = stringResource(ToolsR.string.tools_write_no_saved_profiles),
                         style = MaterialTheme.typography.bodyMedium,
                         color = NfcTheme.colors.textMuted,
                         modifier = Modifier.padding(vertical = 12.dp)
@@ -885,7 +914,11 @@ fun ToolsWriteScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(prof.name, fontWeight = FontWeight.SemiBold, color = NfcTheme.colors.textPrimary)
-                                    Text("${prof.records.size} registro(s)", style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                                    Text(
+                                        stringResource(ToolsR.string.tools_write_profile_record_count, prof.records.size),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NfcTheme.colors.textMuted
+                                    )
                                 }
                                 IconButton(onClick = { controller.profilesRepository.deleteProfile(prof.id) }) {
                                     Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted)
@@ -904,27 +937,23 @@ fun ToolsWriteScreen(
 private fun WriteAddRecordView(
     onPickMeta: (RecordTypeMeta) -> Unit
 ) {
-    val categories = remember {
-        listOf(
-            NdefRecordCategory.BASICS_WEB to "Básicos y Web",
-            NdefRecordCategory.COMMUNICATION to "Comunicación",
-            NdefRecordCategory.GEOLOCATION to "Geolocalización",
-            NdefRecordCategory.CONNECTIVITY_TECH to "Conectividad y Técnicos"
-        )
-    }
+    val context = LocalContext.current
     val all = remember { editableRecordCatalog() }
     var searchQuery by remember { mutableStateOf("") }
     val normalizedQuery = searchQuery.trim()
-    val filteredByCat = remember(normalizedQuery, all) {
-        categories.mapNotNull { (cat, title) ->
+    val filteredByCat = remember(normalizedQuery, all, context.resources.configuration) {
+        NdefRecordCategory.entries.mapNotNull { cat ->
+            val catTitle = context.getString(categoryLabelRes(cat))
             val itemsInCat = all.filter { meta ->
-                meta.category == cat && (
-                    normalizedQuery.isEmpty() ||
-                        meta.title.contains(normalizedQuery, ignoreCase = true) ||
-                        meta.fields.any { it.label.contains(normalizedQuery, ignoreCase = true) }
-                    )
+                if (meta.category != cat) return@filter false
+                if (normalizedQuery.isEmpty()) return@filter true
+                val locTitle = if (meta.titleRes != 0) context.getString(meta.titleRes) else meta.title
+                val locDesc = if (meta.descriptionRes != 0) context.getString(meta.descriptionRes) else meta.description
+                locTitle.contains(normalizedQuery, ignoreCase = true) ||
+                    locDesc.contains(normalizedQuery, ignoreCase = true) ||
+                    meta.title.contains(normalizedQuery, ignoreCase = true)
             }
-            if (itemsInCat.isEmpty()) null else Triple(cat, title, itemsInCat)
+            if (itemsInCat.isEmpty()) null else Triple(cat, catTitle, itemsInCat)
         }
     }
     val searchFieldColors = NfcTheme.outlinedTextFieldColors()
@@ -935,12 +964,12 @@ private fun WriteAddRecordView(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Buscar tipo de registro...") },
+            placeholder = { Text(stringResource(ToolsR.string.tools_write_search_records)) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     IconButton(onClick = { searchQuery = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = "Limpiar")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(ToolsR.string.tools_action_clear))
                     }
                 }
             },
@@ -960,7 +989,7 @@ private fun WriteAddRecordView(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "No se encontraron tipos de registro.",
+                    text = stringResource(ToolsR.string.tools_write_search_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NfcTheme.colors.textMuted
                 )
@@ -1031,8 +1060,8 @@ private fun WriteAddRecordView(
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 WriteGroupedRow(
                                     icon = meta.icon,
-                                    title = meta.title,
-                                    subtitle = meta.fields.joinToString(" · ") { it.label },
+                                    title = meta.localizedTitle(),
+                                    subtitle = meta.localizedDescription(),
                                     onClick = { onPickMeta(meta) }
                                 )
                                 if (!isLast) {
@@ -1065,77 +1094,81 @@ private fun WriteMoreOptionsView(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            WriteSectionLabel("Lista y perfiles")
+            WriteSectionLabel(stringResource(ToolsR.string.tools_write_section_list))
         }
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 WriteGroupedRow(
                     icon = Icons.Default.DeleteSweep,
-                    title = "Borrar lista de registros",
-                    subtitle = "Quita todos los registros pendientes de escribir",
+                    title = stringResource(ToolsR.string.tools_write_opt_clear),
+                    subtitle = stringResource(ToolsR.string.tools_write_opt_clear_sub),
                     onClick = onClearList
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 WriteGroupedRow(
                     icon = Icons.Default.BookmarkAdd,
-                    title = "Guardar como perfil",
-                    subtitle = "Guarda la secuencia actual para reutilizarla",
+                    title = stringResource(ToolsR.string.tools_write_opt_save_profile),
+                    subtitle = stringResource(ToolsR.string.tools_write_opt_save_profile_sub),
                     onClick = onSaveProfile
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 WriteGroupedRow(
                     icon = Icons.Default.FolderOpen,
-                    title = "Cargar / Gestionar perfiles",
-                    subtitle = if (profilesCount > 0) "$profilesCount perfil(es) guardado(s)" else "Sin perfiles guardados todavía",
+                    title = stringResource(ToolsR.string.tools_write_opt_manage_profiles),
+                    subtitle = if (profilesCount > 0) {
+                        stringResource(ToolsR.string.tools_write_opt_manage_profiles_sub, profilesCount)
+                    } else {
+                        stringResource(ToolsR.string.tools_write_no_saved_profiles)
+                    },
                     onClick = onManageProfiles
                 )
             }
         }
 
         item {
-            WriteSectionLabel("Importar y exportar")
+            WriteSectionLabel(stringResource(ToolsR.string.tools_write_section_io))
         }
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 WriteGroupedRow(
                     icon = Icons.Default.Download,
-                    title = "Exportar perfiles (JSON)",
-                    subtitle = "Guarda tus perfiles en un archivo JSON",
+                    title = stringResource(ToolsR.string.tools_write_opt_export_json),
+                    subtitle = stringResource(ToolsR.string.tools_write_opt_export_json_sub),
                     onClick = onExportProfiles
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 WriteGroupedRow(
                     icon = Icons.Default.UploadFile,
-                    title = "Importar perfiles (JSON)",
-                    subtitle = "Carga perfiles desde un archivo JSON",
+                    title = stringResource(ToolsR.string.tools_write_opt_import_json),
+                    subtitle = stringResource(ToolsR.string.tools_write_opt_import_json_sub),
                     onClick = onImportProfiles
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 WriteGroupedRow(
                     icon = Icons.Default.Nfc,
-                    title = "Importar desde el último tag leído",
-                    subtitle = "Usa los registros NDEF escaneados recientemente",
+                    title = stringResource(ToolsR.string.tools_write_opt_import_tag),
+                    subtitle = stringResource(ToolsR.string.tools_write_opt_import_tag_sub),
                     onClick = onImportFromLastTag
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 WriteGroupedRow(
                     icon = Icons.Default.TableChart,
-                    title = "Importar lote desde CSV",
-                    subtitle = "Grabación en serie de múltiples etiquetas",
+                    title = stringResource(ToolsR.string.tools_write_opt_import_csv),
+                    subtitle = stringResource(ToolsR.string.tools_write_opt_import_csv_sub),
                     onClick = onImportCsv
                 )
             }
         }
 
         item {
-            WriteSectionLabel("Emulación")
+            WriteSectionLabel(stringResource(ToolsR.string.tools_write_section_emulation))
         }
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 WriteGroupedRow(
                     icon = Icons.Default.Contactless,
-                    title = "Emular etiqueta NFC (Beta — HCE)",
-                    subtitle = "Comparte la lista actual emulando una etiqueta",
+                    title = stringResource(ToolsR.string.tools_write_opt_emulate_hce),
+                    subtitle = stringResource(ToolsR.string.tools_write_opt_emulate_hce_sub),
                     onClick = onEmulateHce
                 )
             }
@@ -1189,7 +1222,7 @@ private fun WriteGroupedRow(
 private data class RecordFormPickerSpec(
     val mode: RecordPickerMode,
     val icon: ImageVector,
-    val contentDescription: String
+    @StringRes val contentDescriptionRes: Int
 )
 
 private fun pickerSpecForRecordType(type: NdefRecordType): RecordFormPickerSpec? = when (type) {
@@ -1199,58 +1232,63 @@ private fun pickerSpecForRecordType(type: NdefRecordType): RecordFormPickerSpec?
     NdefRecordType.STREET_VIEW -> RecordFormPickerSpec(
         mode = RecordPickerMode.LOCATION,
         icon = Icons.Default.MyLocation,
-        contentDescription = "Obtener ubicación"
+        contentDescriptionRes = ToolsR.string.tools_write_cd_location
     )
     NdefRecordType.WIFI_WSC -> RecordFormPickerSpec(
         mode = RecordPickerMode.WIFI,
         icon = NfcRecordSymbolIcons.WifiFind,
-        contentDescription = "Buscar redes Wi-Fi"
+        contentDescriptionRes = ToolsR.string.tools_write_cd_wifi
     )
     NdefRecordType.BLUETOOTH_OOB -> RecordFormPickerSpec(
         mode = RecordPickerMode.BLUETOOTH,
         icon = Icons.AutoMirrored.Filled.BluetoothSearching,
-        contentDescription = "Buscar dispositivos Bluetooth"
+        contentDescriptionRes = ToolsR.string.tools_write_cd_bt
     )
     NdefRecordType.APPLICATION -> RecordFormPickerSpec(
         mode = RecordPickerMode.APP,
         icon = Icons.Default.Search,
-        contentDescription = "Buscar aplicación instalada"
+        contentDescriptionRes = ToolsR.string.tools_write_cd_app
     )
     NdefRecordType.PHONE,
     NdefRecordType.SMS -> RecordFormPickerSpec(
         mode = RecordPickerMode.PHONE_CONTACT,
         icon = Icons.Default.PersonSearch,
-        contentDescription = "Seleccionar número de contacto"
+        contentDescriptionRes = ToolsR.string.tools_write_cd_phone
     )
     NdefRecordType.VCARD -> RecordFormPickerSpec(
         mode = RecordPickerMode.VCARD_CONTACT,
         icon = Icons.Default.PersonSearch,
-        contentDescription = "Importar contacto"
+        contentDescriptionRes = ToolsR.string.tools_write_cd_vcard
     )
     NdefRecordType.EMERGENCY -> RecordFormPickerSpec(
         mode = RecordPickerMode.EMERGENCY_CONTACT,
         icon = Icons.Default.PersonSearch,
-        contentDescription = "Seleccionar contacto de emergencia"
+        contentDescriptionRes = ToolsR.string.tools_write_cd_emergency
     )
     NdefRecordType.FILE_LINK -> RecordFormPickerSpec(
         mode = RecordPickerMode.FILE,
         icon = NfcRecordSymbolIcons.DocumentSearch,
-        contentDescription = "Buscar archivo"
+        contentDescriptionRes = ToolsR.string.tools_write_cd_file
     )
     NdefRecordType.SEARCH -> RecordFormPickerSpec(
         mode = RecordPickerMode.SEARCH_ENGINE,
         icon = NfcRecordSymbolIcons.TravelExplore,
-        contentDescription = "Seleccionar motor de búsqueda"
+        contentDescriptionRes = ToolsR.string.tools_write_cd_search
     )
     NdefRecordType.SOCIAL -> RecordFormPickerSpec(
         mode = RecordPickerMode.SOCIAL_NETWORK,
         icon = NfcRecordSymbolIcons.GroupSearch,
-        contentDescription = "Seleccionar red social"
+        contentDescriptionRes = ToolsR.string.tools_write_cd_social
     )
     NdefRecordType.VIDEO -> RecordFormPickerSpec(
         mode = RecordPickerMode.VIDEO_PLATFORM,
         icon = NfcRecordSymbolIcons.VideoSearch,
-        contentDescription = "Seleccionar plataforma de video"
+        contentDescriptionRes = ToolsR.string.tools_write_cd_video
+    )
+    NdefRecordType.PAYMENT_LINK -> RecordFormPickerSpec(
+        mode = RecordPickerMode.PAYMENT_PROVIDER,
+        icon = NfcRecordSymbolIcons.DatabaseSearch,
+        contentDescriptionRes = ToolsR.string.tools_write_cd_payment
     )
     else -> null
 }
@@ -1294,6 +1332,12 @@ private fun RecordFormDialog(
                         it.name.equals(initEngine, ignoreCase = true)
                     )
             }
+        mutableStateOf(matchesPreset)
+    }
+    var isPaymentPresetLocked by remember(meta, initialFields) {
+        val initProv = (initialFields["provider"] ?: if (meta.type == NdefRecordType.PAYMENT_LINK) "PayPal" else "").trim()
+        val matchesPreset = meta.type == NdefRecordType.PAYMENT_LINK &&
+            paymentProviderPresets().any { !it.isCustom && (it.name.equals(initProv, ignoreCase = true) || it.id.equals(initProv, ignoreCase = true)) }
         mutableStateOf(matchesPreset)
     }
     var showEmergencyDatePicker by remember(meta) { mutableStateOf(false) }
@@ -1367,7 +1411,7 @@ private fun RecordFormDialog(
                         )
                     }
                     Text(
-                        text = meta.title,
+                        text = meta.localizedTitle(),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = NfcTheme.colors.textPrimary,
@@ -1381,7 +1425,7 @@ private fun RecordFormDialog(
                     ) {
                         Icon(
                             imageVector = pickerSpec.icon,
-                            contentDescription = pickerSpec.contentDescription,
+                            contentDescription = stringResource(pickerSpec.contentDescriptionRes),
                             tint = NfcTheme.colors.textPrimary,
                             modifier = Modifier.size(24.dp)
                         )
@@ -1394,7 +1438,7 @@ private fun RecordFormDialog(
                     value = videoBasePrefix,
                     onValueChange = {},
                     enabled = false,
-                    label = { Text("Plataforma") },
+                    label = { Text(stringResource(ToolsR.string.rec_field_video_platform)) },
                     trailingIcon = {
                         Icon(
                             imageVector = Icons.Default.Lock,
@@ -1411,8 +1455,8 @@ private fun RecordFormDialog(
                 OutlinedTextField(
                     value = videoSuffix,
                     onValueChange = { videoSuffix = it },
-                    label = { Text("Enlace del video") },
-                    placeholder = { Text("ID del video") },
+                    label = { Text(stringResource(ToolsR.string.rec_field_video_url)) },
+                    placeholder = { Text(stringResource(ToolsR.string.rec_field_video_id)) },
                     singleLine = true,
                     shape = NfcTheme.inputShape,
                     colors = standardFieldColors,
@@ -1429,7 +1473,7 @@ private fun RecordFormDialog(
                         ) {
                             HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                             Text(
-                                text = "Persona de contacto en caso de emergencia",
+                                text = stringResource(ToolsR.string.rec_field_emg_contact_section),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = NfcTheme.colors.accent
@@ -1458,12 +1502,12 @@ private fun RecordFormDialog(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = def.label,
+                                            text = def.localizedLabel(),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = NfcTheme.colors.textMuted
                                         )
                                         Text(
-                                            text = currentOpt,
+                                            text = localizedOptionLabel(currentOpt),
                                             style = MaterialTheme.typography.bodyLarge,
                                             color = NfcTheme.colors.textPrimary,
                                             maxLines = 1,
@@ -1486,7 +1530,7 @@ private fun RecordFormDialog(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = option,
+                                                text = localizedOptionLabel(option),
                                                 color = if (option == currentOpt) NfcTheme.colors.accent else NfcTheme.colors.textPrimary,
                                                 fontWeight = if (option == currentOpt) FontWeight.SemiBold else FontWeight.Normal
                                             )
@@ -1504,15 +1548,18 @@ private fun RecordFormDialog(
                             meta.type == NdefRecordType.SOCIAL && def.key == "network" && isSocialPresetLocked
                         val isLockedSearchEngine =
                             meta.type == NdefRecordType.SEARCH && def.key == "engine" && isSearchPresetLocked
-                        val isLockedField = isLockedSocialNetwork || isLockedSearchEngine
+                        val isLockedPaymentProvider =
+                            meta.type == NdefRecordType.PAYMENT_LINK && def.key == "provider" && isPaymentPresetLocked
+                        val isLockedField = isLockedSocialNetwork || isLockedSearchEngine || isLockedPaymentProvider
                         val isEmergencyBirthDate =
                             meta.type == NdefRecordType.EMERGENCY && def.key == "birthDate"
+                        val phText = def.localizedPlaceholder()
                         OutlinedTextField(
                             value = fieldState[def.key].orEmpty(),
                             onValueChange = { if (!isLockedField) fieldState[def.key] = it },
                             enabled = !isLockedField,
-                            label = { Text(def.label) },
-                            placeholder = { if (def.placeholder.isNotEmpty()) Text(def.placeholder) },
+                            label = { Text(def.localizedLabel()) },
+                            placeholder = { if (phText.isNotEmpty()) Text(phText) },
                             trailingIcon = when {
                                 isLockedField -> {
                                     {
@@ -1529,7 +1576,7 @@ private fun RecordFormDialog(
                                         IconButton(onClick = { showEmergencyDatePicker = true }) {
                                             Icon(
                                                 imageVector = Icons.Default.CalendarMonth,
-                                                contentDescription = "Elegir fecha",
+                                                contentDescription = stringResource(ToolsR.string.tools_write_pick_date),
                                                 tint = NfcTheme.colors.textMuted,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -1560,7 +1607,7 @@ private fun RecordFormDialog(
                         .height(48.dp),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(stringResource(ToolsR.string.tools_action_cancel))
                 }
                 Button(
                     onClick = {
@@ -1579,7 +1626,7 @@ private fun RecordFormDialog(
                         contentColor = NfcTheme.colors.onAccent
                     )
                 ) {
-                    Text("Aceptar", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(ToolsR.string.tools_action_accept), fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
@@ -1603,12 +1650,12 @@ private fun RecordFormDialog(
                         showEmergencyDatePicker = false
                     }
                 ) {
-                    Text("Aceptar")
+                    Text(stringResource(ToolsR.string.tools_action_accept))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEmergencyDatePicker = false }) {
-                    Text("Cancelar")
+                    Text(stringResource(ToolsR.string.tools_action_cancel))
                 }
             }
         ) {
@@ -1637,6 +1684,15 @@ private fun RecordFormDialog(
                         fieldState["engine"] = updates["engine"].orEmpty()
                     } else if (wasLocked) {
                         fieldState["engine"] = ""
+                    }
+                } else if (updates.containsKey("__payment_custom")) {
+                    val wasLocked = isPaymentPresetLocked
+                    val custom = updates["__payment_custom"] == "true"
+                    isPaymentPresetLocked = !custom
+                    if (!custom) {
+                        fieldState["provider"] = updates["provider"].orEmpty()
+                    } else if (wasLocked) {
+                        fieldState["provider"] = ""
                     }
                 } else if (updates.containsKey("__video_base")) {
                     val newBase = updates["__video_base"].orEmpty()

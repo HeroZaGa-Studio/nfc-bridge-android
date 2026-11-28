@@ -236,7 +236,7 @@ fun BridgeScreenContent(
             } else if (!granted && pending != null) {
                 Toast.makeText(
                     context,
-                    "Permiso BLUETOOTH_CONNECT faltante",
+                    context.getString(R.string.bt_permission_missing),
                     Toast.LENGTH_LONG
                 ).show()
             }

@@ -182,6 +182,7 @@ fun ToolsReadScreen(
             }
 
             if (!isEmpty) {
+                val recentHistory = remember(history) { history.take(25) }
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
@@ -236,7 +237,15 @@ fun ToolsReadScreen(
                     }
                 }
             } else if (displayedScan.ndefRecords.isNotEmpty()) {
-                items(displayedScan.ndefRecords, key = { "${displayedScan.id}_${it.index}" }) { rec ->
+                items(
+                    items = displayedScan.ndefRecords,
+                    key = { "${displayedScan.id}_${it.index}" },
+                    contentType = { "ndef_record_card" }
+                ) { rec ->
+                    val hexPreview = remember(rec.rawPayloadHex) {
+                        if (rec.rawPayloadHex.isEmpty()) ""
+                        else rec.rawPayloadHex.take(64).chunked(2).joinToString(" ").take(96)
+                    }
                     ToolsCard {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -274,9 +283,9 @@ fun ToolsReadScreen(
                                 color = NfcTheme.colors.textMuted
                             )
                         }
-                        if (rec.rawPayloadHex.isNotEmpty()) {
+                        if (hexPreview.isNotEmpty()) {
                             Text(
-                                text = "HEX: ${rec.rawPayloadHex.chunked(2).joinToString(" ").take(96)}",
+                                text = "HEX: $hexPreview",
                                 style = MonoSmall,
                                 color = NfcTheme.colors.textMuted
                             )
@@ -329,7 +338,11 @@ fun ToolsReadScreen(
                 }
             }
 
-            items(history.take(25), key = { it.id }) { item ->
+            items(
+                items = recentHistory,
+                key = { it.id },
+                contentType = { "history_item" }
+            ) { item ->
                 val isSelected = displayedScan?.id == item.id
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -358,7 +371,7 @@ fun ToolsReadScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            val firstSummary = item.ndefRecords.firstOrNull()?.summary ?: "Sin NDEF"
+                            val firstSummary = item.ndefRecords.firstOrNull()?.summary ?: stringResource(ToolsR.string.tools_read_no_ndef)
                             Text(
                                 text = "${formatTime(item.timestampMs)} • $firstSummary",
                                 style = MaterialTheme.typography.bodySmall,
@@ -392,11 +405,13 @@ private fun TagTechnicalCard(
     onCopyToWrite: () -> Unit
 ) {
     val protectionLabel = when (scan.protection) {
-        TagMemoryProtection.NONE -> "Sin bloqueo (Grabable)"
-        TagMemoryProtection.PASSWORD_PROTECTED -> "Protegida por contraseña"
-        TagMemoryProtection.READ_ONLY_LOCKED -> "Bloqueada permanente (Solo lectura)"
-        TagMemoryProtection.PARTIAL_LOCKED -> "Bloqueo parcial de páginas"
-        TagMemoryProtection.UNKNOWN -> if (scan.isWritable) "Grabable" else "Solo lectura"
+        TagMemoryProtection.NONE -> stringResource(ToolsR.string.tools_read_lock_none)
+        TagMemoryProtection.PASSWORD_PROTECTED -> stringResource(ToolsR.string.tools_read_lock_pwd)
+        TagMemoryProtection.READ_ONLY_LOCKED -> stringResource(ToolsR.string.tools_read_lock_perm)
+        TagMemoryProtection.PARTIAL_LOCKED -> stringResource(ToolsR.string.tools_read_lock_partial)
+        TagMemoryProtection.UNKNOWN -> stringResource(
+            if (scan.isWritable) ToolsR.string.tools_read_writable else ToolsR.string.tools_read_readonly
+        )
     }
     val protectionColor = when (scan.protection) {
         TagMemoryProtection.NONE -> LedGreen
@@ -461,17 +476,23 @@ private fun TagTechnicalCard(
             )
         }
         if (scan.historicalHex.isNotEmpty()) {
-            val histLabel = if (scan.technologies.any { it.contains("IsoDep", ignoreCase = true) }) "ATS" else "Histórico"
+            val histLabel = if (scan.technologies.any { it.contains("IsoDep", ignoreCase = true) }) {
+                "ATS"
+            } else {
+                stringResource(ToolsR.string.tools_read_historical)
+            }
             ToolsKvRow(histLabel, "0x${scan.historicalHex}", mono = true)
         }
         if (hasMemoryLayout) {
-            val unitLabel = if (scan.pageSizeBytes == 16) "bloques" else "pág."
+            val unitLabel = stringResource(
+                if (scan.pageSizeBytes == 16) ToolsR.string.tools_read_unit_blocks else ToolsR.string.tools_read_unit_pages
+            )
             ToolsKvRow(
                 stringResource(R.string.tools_capacity_label),
                 "${scan.usedNdefBytes} / $capMax B" + if (scan.totalPages > 0) " (${scan.totalPages} $unitLabel)" else ""
             )
             if (scan.memorySummary.isNotBlank()) {
-                ToolsKvRow("Memoria", scan.memorySummary)
+                ToolsKvRow(stringResource(ToolsR.string.tools_read_memory), scan.memorySummary)
             }
             if (capMax > 0) {
                 val pct = (scan.usedNdefBytes.toFloat() / capMax.toFloat()).coerceIn(0f, 1f)
@@ -531,8 +552,12 @@ private fun TagTechnicalCard(
 private fun copyTextToClipboard(context: Context, label: String, value: String) {
     val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     cb.setPrimaryClip(ClipData.newPlainText(label, value))
-    Toast.makeText(context, "$label copiado: $value", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(ToolsR.string.tools_read_copied, label, value), Toast.LENGTH_SHORT).show()
+}
+
+private val readDateFormatter = ThreadLocal.withInitial {
+    SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault())
 }
 
 private fun formatTime(ts: Long): String =
-    SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(ts))
+    readDateFormatter.get()?.format(Date(ts)).orEmpty()

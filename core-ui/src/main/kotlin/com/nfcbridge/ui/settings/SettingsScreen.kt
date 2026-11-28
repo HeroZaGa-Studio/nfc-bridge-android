@@ -11,6 +11,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -133,7 +135,7 @@ fun ParallaxSettingsHost(
             val underJob = launch {
                 underPushAnim.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
                 )
             }
             panelJob.join()
@@ -257,7 +259,15 @@ fun SettingsScreen(
     ) {
         AnimatedContent(
             targetState = currentSection,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = {
+                if (targetState != SettingsSection.MAIN) {
+                    (fadeIn(tween(200)) + slideInHorizontally(tween(220)) { it / 6 }) togetherWith
+                        (fadeOut(tween(150)) + slideOutHorizontally(tween(180)) { -it / 6 })
+                } else {
+                    (fadeIn(tween(200)) + slideInHorizontally(tween(220)) { -it / 6 }) togetherWith
+                        (fadeOut(tween(150)) + slideOutHorizontally(tween(180)) { it / 6 })
+                }
+            },
             label = "SettingsSectionTransition"
         ) { targetSection ->
             when (targetSection) {

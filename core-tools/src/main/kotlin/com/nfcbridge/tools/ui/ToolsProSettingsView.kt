@@ -63,7 +63,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,6 +93,7 @@ fun ToolsProSettingsView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val verifyAfterWrite by controller.verifyAfterWrite.collectAsState()
     val historyLimit by controller.historyLimit.collectAsState()
     val autoSaveVault by controller.autoSaveToVault.collectAsState()
@@ -104,13 +109,18 @@ fun ToolsProSettingsView(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                context.contentResolver.openOutputStream(uri)?.use {
-                    it.write(controller.profilesRepository.exportProfilesJson().toByteArray())
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val bytes = controller.profilesRepository.exportProfilesJson().toByteArray()
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_pro_profiles_exported), Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_LONG).show()
+                    }
                 }
-                Toast.makeText(context, "Perfiles exportados", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -119,13 +129,18 @@ fun ToolsProSettingsView(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                context.contentResolver.openOutputStream(uri)?.use {
-                    it.write(controller.historyRepository.exportJson().toByteArray())
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val bytes = controller.historyRepository.exportJson().toByteArray()
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_pro_hist_exported), Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_LONG).show()
+                    }
                 }
-                Toast.makeText(context, "Historial exportado", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -134,12 +149,18 @@ fun ToolsProSettingsView(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-                val n = controller.profilesRepository.importProfilesJson(raw)
-                Toast.makeText(context, "$n perfil(es) restaurado(s)", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_LONG).show()
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                    val n = controller.profilesRepository.importProfilesJson(raw)
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_pro_profiles_restored, n), Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_LONG).show()
+                    }
+                }
             }
         }
     }
@@ -160,7 +181,7 @@ fun ToolsProSettingsView(
 
         // 1. Preferencias de lectura, escritura e historial
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Escritura, seguridad e historial")
+            SettingsSectionHeader(title = stringResource(ToolsR.string.tools_pro_sec_rw))
             Surface(
                 color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
@@ -169,15 +190,15 @@ fun ToolsProSettingsView(
             ) {
                 Column {
                     SettingsSwitchRow(
-                        title = "Verificación post-escritura",
-                        description = "Re-lee automáticamente tras escribir o clonar para detectar grabaciones incompletas",
+                        title = stringResource(ToolsR.string.tools_pro_verify_title),
+                        description = stringResource(ToolsR.string.tools_pro_verify_desc),
                         checked = verifyAfterWrite,
                         onCheckedChange = { controller.setVerifyAfterWrite(it) }
                     )
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsSwitchRow(
-                        title = "Confirmaciones de seguridad",
-                        description = "Exige doble confirmación antes de bloquear tags de forma irreversible",
+                        title = stringResource(ToolsR.string.tools_pro_confirm_title),
+                        description = stringResource(ToolsR.string.tools_pro_confirm_desc),
                         checked = confirmDangerous,
                         onCheckedChange = { controller.setConfirmDangerousOps(it) }
                     )
@@ -196,13 +217,13 @@ fun ToolsProSettingsView(
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
-                                text = "Límite del historial",
+                                text = stringResource(ToolsR.string.tools_pro_hist_limit),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = NfcTheme.colors.textPrimary,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Máximo de lecturas recientes guardadas localmente",
+                                text = stringResource(ToolsR.string.tools_pro_hist_limit_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = NfcTheme.colors.textMuted,
                                 lineHeight = 18.sp
@@ -244,7 +265,7 @@ fun ToolsProSettingsView(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = "$limit lecturas",
+                                                text = stringResource(ToolsR.string.tools_pro_hist_limit_val, limit),
                                                 fontWeight = if (historyLimit == limit) FontWeight.SemiBold else FontWeight.Normal,
                                                 color = if (historyLimit == limit) NfcTheme.colors.accent else NfcTheme.colors.textPrimary
                                             )
@@ -274,7 +295,7 @@ fun ToolsProSettingsView(
 
         // 2. Bóveda cifrada de contraseñas NFC
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Bóveda cifrada de contraseñas NFC")
+            SettingsSectionHeader(title = stringResource(ToolsR.string.tools_pro_sec_vault))
             Surface(
                 color = NfcTheme.colors.surfaceCard,
                 shape = RoundedCornerShape(16.dp),
@@ -283,8 +304,8 @@ fun ToolsProSettingsView(
             ) {
                 Column {
                     SettingsSwitchRow(
-                        title = "Guardar claves automáticamente",
-                        description = "Al proteger un tag NTAG21x en la pestaña Otros, cifra su UID y clave con Android Keystore",
+                        title = stringResource(ToolsR.string.tools_pro_vault_auto),
+                        description = stringResource(ToolsR.string.tools_pro_vault_auto_desc),
                         checked = autoSaveVault,
                         onCheckedChange = { controller.setAutoSaveToVault(it) }
                     )
@@ -299,7 +320,7 @@ fun ToolsProSettingsView(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Llaves guardadas (${vaultEntries.size})",
+                                text = stringResource(ToolsR.string.tools_pro_vault_saved, vaultEntries.size),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = NfcTheme.colors.textPrimary
                             )
@@ -309,12 +330,12 @@ fun ToolsProSettingsView(
                             }) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Agregar", color = NfcTheme.colors.accent)
+                                Text(stringResource(ToolsR.string.tools_action_add), color = NfcTheme.colors.accent)
                             }
                         }
                         if (vaultEntries.isEmpty()) {
                             Text(
-                                text = "Aún no hay contraseñas guardadas en la bóveda cifrada.",
+                                text = stringResource(ToolsR.string.tools_pro_vault_empty),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = NfcTheme.colors.textMuted
                             )
@@ -362,7 +383,7 @@ fun ToolsProSettingsView(
                                                 onClick = {
                                                     val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                                     cb?.setPrimaryClip(ClipData.newPlainText("NFC PWD", entry.passwordHex))
-                                                    Toast.makeText(context, "Clave copiada", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(ToolsR.string.tools_pro_vault_copied), Toast.LENGTH_SHORT).show()
                                                 },
                                                 modifier = Modifier.size(36.dp)
                                             ) {
@@ -410,7 +431,7 @@ fun ToolsProSettingsView(
 
         // 3. Backups y contrato SYNC_DATA
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsSectionHeader(title = "Respaldos y sincronización")
+            SettingsSectionHeader(title = stringResource(ToolsR.string.tools_pro_sec_backups))
             ToolsCard {
                 OutlinedButton(
                     onClick = { exportProfilesLauncher.launch("nfc-bridge-tools-profiles.json") },
@@ -419,7 +440,7 @@ fun ToolsProSettingsView(
                 ) {
                     Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Respaldar perfiles (JSON)")
+                    Text(stringResource(ToolsR.string.tools_pro_backup_export))
                 }
                 OutlinedButton(
                     onClick = { importProfilesLauncher.launch(arrayOf("application/json", "*/*")) },
@@ -428,7 +449,7 @@ fun ToolsProSettingsView(
                 ) {
                     Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Restaurar perfiles (JSON)")
+                    Text(stringResource(ToolsR.string.tools_pro_backup_restore))
                 }
                 OutlinedButton(
                     onClick = { exportHistoryLauncher.launch("nfc-bridge-history.json") },
@@ -437,7 +458,7 @@ fun ToolsProSettingsView(
                 ) {
                     Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Exportar historial completo (JSON)")
+                    Text(stringResource(ToolsR.string.tools_pro_backup_history))
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -446,7 +467,7 @@ fun ToolsProSettingsView(
                 ) {
                     Icon(Icons.Default.Key, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(16.dp))
                     Text(
-                        text = "Protocolo SYNC_DATA (0x50) listo para sincronización PC ↔ Móvil con Windows Tools.",
+                        text = stringResource(ToolsR.string.tools_pro_backup_sync_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = NfcTheme.colors.textMuted
                     )
@@ -496,7 +517,9 @@ fun ToolsProSettingsView(
                         )
                     }
                     Text(
-                        text = if (currentEntry != null) "Editar clave de Bóveda" else "Agregar clave a Bóveda",
+                        text = stringResource(
+                            if (currentEntry != null) ToolsR.string.tools_pro_vault_edit_title else ToolsR.string.tools_pro_vault_add_title
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = NfcTheme.colors.textPrimary
@@ -506,7 +529,7 @@ fun ToolsProSettingsView(
                 OutlinedTextField(
                     value = uid,
                     onValueChange = { uid = it },
-                    label = { Text("UID del tag (hex)") },
+                    label = { Text(stringResource(ToolsR.string.tools_pro_vault_uid_label)) },
                     singleLine = true,
                     shape = NfcTheme.inputShape,
                     colors = NfcTheme.outlinedTextFieldColors(),
@@ -515,7 +538,7 @@ fun ToolsProSettingsView(
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it },
-                    label = { Text("Etiqueta (ej. Puerta Casa)") },
+                    label = { Text(stringResource(ToolsR.string.tools_pro_vault_label)) },
                     singleLine = true,
                     shape = NfcTheme.inputShape,
                     colors = NfcTheme.outlinedTextFieldColors(),
@@ -524,7 +547,7 @@ fun ToolsProSettingsView(
                 OutlinedTextField(
                     value = pwd,
                     onValueChange = { pwd = it },
-                    label = { Text("Contraseña (4 chars o 8 hex)") },
+                    label = { Text(stringResource(ToolsR.string.tools_pro_vault_pwd_label)) },
                     singleLine = true,
                     shape = NfcTheme.inputShape,
                     colors = NfcTheme.outlinedTextFieldColors(),
@@ -547,13 +570,13 @@ fun ToolsProSettingsView(
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Cancelar")
+                        Text(stringResource(ToolsR.string.tools_action_cancel))
                     }
                     Button(
                         onClick = {
                             val parsed = controller.parsePassword4Bytes(pwd)
                             if (uid.trim().isEmpty() || parsed == null) {
-                                Toast.makeText(context, "UID y contraseña válidos requeridos", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(ToolsR.string.tools_pro_vault_invalid), Toast.LENGTH_SHORT).show()
                             } else {
                                 controller.passwordVault.savePassword(
                                     uidHex = uid,
@@ -576,7 +599,7 @@ fun ToolsProSettingsView(
                             contentColor = NfcTheme.colors.onAccent
                         )
                     ) {
-                        Text("Guardar", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(ToolsR.string.tools_action_save), fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))

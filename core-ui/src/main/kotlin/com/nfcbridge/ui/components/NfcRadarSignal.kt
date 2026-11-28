@@ -82,9 +82,11 @@ fun NfcRadarSignal(
     )
 
     val isPulsing = isActive && !isPaused
-    val pulseScale1 = if (isPulsing) {
+    val pulseScale1: androidx.compose.runtime.State<Float>
+    val pulseScale2: androidx.compose.runtime.State<Float>
+    if (isPulsing) {
         val infiniteTransition = rememberInfiniteTransition(label = "RadarPulseTransition")
-        infiniteTransition.animateFloat(
+        pulseScale1 = infiniteTransition.animateFloat(
             initialValue = 1.0f,
             targetValue = 1.25f,
             animationSpec = infiniteRepeatable(
@@ -93,13 +95,7 @@ fun NfcRadarSignal(
             ),
             label = "RingPulse1"
         )
-    } else {
-        remember { mutableFloatStateOf(1.0f) }
-    }
-
-    val pulseScale2 = if (isPulsing) {
-        val infiniteTransition2 = rememberInfiniteTransition(label = "RadarPulseTransition2")
-        infiniteTransition2.animateFloat(
+        pulseScale2 = infiniteTransition.animateFloat(
             initialValue = 1.15f,
             targetValue = 1.45f,
             animationSpec = infiniteRepeatable(
@@ -109,7 +105,8 @@ fun NfcRadarSignal(
             label = "RingPulse2"
         )
     } else {
-        remember { mutableFloatStateOf(1.15f) }
+        pulseScale1 = remember { mutableFloatStateOf(1.0f) }
+        pulseScale2 = remember { mutableFloatStateOf(1.15f) }
     }
 
     Column(

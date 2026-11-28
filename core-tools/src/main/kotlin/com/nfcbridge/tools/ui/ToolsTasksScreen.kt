@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -103,6 +104,11 @@ import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -119,6 +125,7 @@ fun ToolsTasksScreen(
     onSubViewHeaderChange: (title: String?, onBack: (() -> Unit)?) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val engine = controller.tasksEngine
     val masterEnabled by engine.tasksMasterEnabled.collectAsState()
     val rules by engine.rules.collectAsState()
@@ -150,13 +157,18 @@ fun ToolsTasksScreen(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(engine.exportRulesJson().toByteArray())
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val bytes = engine.exportRulesJson().toByteArray()
+                    context.contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_exported), Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
                 }
-                Toast.makeText(context, "Perfiles de tareas exportados", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -165,12 +177,18 @@ fun ToolsTasksScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-                val count = engine.importRulesJson(raw)
-                Toast.makeText(context, "$count tarea(s) importada(s)", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, "JSON inválido: ${e.message}", Toast.LENGTH_LONG).show()
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                    val count = engine.importRulesJson(raw)
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_imported, count), Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_invalid_json, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+                    }
+                }
             }
         }
     }
@@ -192,7 +210,7 @@ fun ToolsTasksScreen(
             TasksSubView.ADD_TASK -> {
                 TasksAddCategoryView(
                     onCategoryClick = { label ->
-                        Toast.makeText(context, "$label — próximamente", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_coming_soon, label), Toast.LENGTH_SHORT).show()
                     }
                 )
             }
@@ -204,16 +222,17 @@ fun ToolsTasksScreen(
                     onExportProfiles = { exportTasksLauncher.launch("nfc_bridge_tasks.json") },
                     onImportProfiles = { importTasksLauncher.launch(arrayOf("application/json", "*/*")) },
                     onImportFromTag = {
-                        Toast.makeText(context, "Importar desde etiqueta — próximamente", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_import_tag_soon), Toast.LENGTH_SHORT).show()
                     },
                     logsCount = logs.size,
                     onClearLogs = {
                         engine.clearLogs()
-                        Toast.makeText(context, "Registro de ejecuciones limpiado", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_logs_cleared), Toast.LENGTH_SHORT).show()
                     }
                 )
             }
             TasksSubView.MAIN -> {
+                val recentLogs = remember(logs) { logs.take(10) }
                 Column(modifier = Modifier.fillMaxSize()) {
                     LazyColumn(
                         modifier = Modifier
@@ -284,8 +303,11 @@ fun ToolsTasksScreen(
                                 }
                             }
                         } else {
-                            items(rules, key = { it.id }) { rule ->
-                                val idx = rules.indexOfFirst { it.id == rule.id }
+                            itemsIndexed(
+                                items = rules,
+                                key = { _, it -> it.id },
+                                contentType = { _, _ -> "task_rule" }
+                            ) { idx, rule ->
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(14.dp),
@@ -331,7 +353,7 @@ fun ToolsTasksScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                text = "${triggerLabel(rule)} • ${actionLabel(rule)}",
+                                                text = "${triggerLabel(context, rule)} • ${actionLabel(context, rule)}",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = NfcTheme.colors.textMuted,
                                                 maxLines = 1,
@@ -383,17 +405,21 @@ fun ToolsTasksScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Ejecuciones recientes",
+                                        text = stringResource(ToolsR.string.tools_tasks_recent_runs),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = NfcTheme.colors.textPrimary
                                     )
                                     TextButton(onClick = { engine.clearLogs() }) {
-                                        Text("Limpiar", color = NfcTheme.colors.accent)
+                                        Text(stringResource(ToolsR.string.tools_action_clear), color = NfcTheme.colors.accent)
                                     }
                                 }
                             }
-                            items(logs.take(10), key = { "${it.timestampMs}_${it.ruleName}" }) { log ->
+                            itemsIndexed(
+                                items = recentLogs,
+                                key = { idx, it -> "${idx}_${it.timestampMs}_${it.ruleName}" },
+                                contentType = { _, _ -> "task_log" }
+                            ) { _, log ->
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = NfcTheme.colors.surfaceCard,
@@ -432,7 +458,7 @@ fun ToolsTasksScreen(
                     Button(
                         onClick = {
                             if (rules.none { it.enabled }) {
-                                Toast.makeText(context, "Activa o agrega al menos una tarea primero", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_enable_one), Toast.LENGTH_SHORT).show()
                             } else {
                                 controller.setOperationMode(ToolsOperationMode.WRITE_TASKS_TAG)
                             }
@@ -467,7 +493,7 @@ fun ToolsTasksScreen(
             onConfirm = {
                 engine.clearRules()
                 showClearTasksDialog = false
-                Toast.makeText(context, "Lista de tareas borrada", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_list_cleared), Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -484,14 +510,14 @@ private fun ClearTasksConfirmDialog(
         tonalElevation = 0.dp,
         title = {
             Text(
-                text = "¿Limpiar secuencia de tareas?",
+                text = stringResource(ToolsR.string.tools_tasks_clear_dialog_title),
                 fontWeight = FontWeight.SemiBold,
                 color = NfcTheme.colors.textPrimary
             )
         },
         text = {
             Text(
-                text = "Se eliminarán todas las tareas configuradas de la lista actual.",
+                text = stringResource(ToolsR.string.tools_tasks_clear_dialog_msg),
                 color = NfcTheme.colors.textMuted
             )
         },
@@ -504,12 +530,12 @@ private fun ClearTasksConfirmDialog(
                 ),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Limpiar")
+                Text(stringResource(ToolsR.string.tools_action_clear))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = NfcTheme.colors.textMuted)
+                Text(stringResource(ToolsR.string.tools_action_cancel), color = NfcTheme.colors.textMuted)
             }
         }
     )
@@ -526,64 +552,74 @@ private fun TasksAddCategoryView(
     ) {
         // 1. Conectividad y Puente
         item {
-            TasksSectionLabel("Conectividad y Redes")
+            TasksSectionLabel(stringResource(ToolsR.string.tools_tasks_sec_net))
         }
         item {
+            val catNet = stringResource(ToolsR.string.tools_tasks_cat_net)
+            val catBridge = stringResource(ToolsR.string.tools_tasks_cat_bridge)
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                TaskGroupedRow(Icons.Default.Bolt, "Redes", "Administre sus redes Wi-Fi y Bluetooth") {
-                    onCategoryClick("Redes")
+                TaskGroupedRow(Icons.Default.Bolt, catNet, stringResource(ToolsR.string.tools_tasks_cat_net_sub)) {
+                    onCategoryClick(catNet)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Sync, "Puente PC (NFC Bridge)", "Activar Sync, pausar o entrar en Modo Reposo") {
-                    onCategoryClick("Puente PC")
+                TaskGroupedRow(Icons.Default.Sync, catBridge, stringResource(ToolsR.string.tools_tasks_cat_bridge_sub)) {
+                    onCategoryClick(catBridge)
                 }
             }
         }
 
         // 2. Sonido, Pantalla y Configuración
         item {
-            TasksSectionLabel("Sistema y Dispositivo")
+            TasksSectionLabel(stringResource(ToolsR.string.tools_tasks_sec_sys))
         }
         item {
+            val catSound = stringResource(ToolsR.string.tools_tasks_cat_sound)
+            val catDisplay = stringResource(ToolsR.string.tools_tasks_cat_display)
+            val catSettings = stringResource(ToolsR.string.tools_tasks_cat_settings)
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                TaskGroupedRow(Icons.AutoMirrored.Filled.VolumeUp, "Sonido y medios de comunicación", "Controles de sonido y volumen") {
-                    onCategoryClick("Sonido y medios")
+                TaskGroupedRow(Icons.AutoMirrored.Filled.VolumeUp, catSound, stringResource(ToolsR.string.tools_tasks_cat_sound_sub)) {
+                    onCategoryClick(catSound)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Brightness6, "Visualización", "Configurar los ajustes de la pantalla") {
-                    onCategoryClick("Visualización")
+                TaskGroupedRow(Icons.Default.Brightness6, catDisplay, stringResource(ToolsR.string.tools_tasks_cat_display_sub)) {
+                    onCategoryClick(catDisplay)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Settings, "Configuración", "Administrar la configuración de su dispositivo") {
-                    onCategoryClick("Configuración")
+                TaskGroupedRow(Icons.Default.Settings, catSettings, stringResource(ToolsR.string.tools_tasks_cat_settings_sub)) {
+                    onCategoryClick(catSettings)
                 }
             }
         }
 
         // 3. Aplicaciones, Archivos y Lógica
         item {
-            TasksSectionLabel("Aplicaciones y Automatización")
+            TasksSectionLabel(stringResource(ToolsR.string.tools_tasks_sec_app))
         }
         item {
+            val catApps = stringResource(ToolsR.string.tools_tasks_cat_apps)
+            val catPhone = stringResource(ToolsR.string.tools_tasks_cat_phone)
+            val catFiles = stringResource(ToolsR.string.tools_tasks_cat_files)
+            val catMisc = stringResource(ToolsR.string.tools_tasks_cat_misc)
+            val catCond = stringResource(ToolsR.string.tools_tasks_cat_cond)
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                TaskGroupedRow(Icons.Default.Apps, "Aplicaciones", "Tareas ligadas a las aplicaciones") {
-                    onCategoryClick("Aplicaciones")
+                TaskGroupedRow(Icons.Default.Apps, catApps, stringResource(ToolsR.string.tools_tasks_cat_apps_sub)) {
+                    onCategoryClick(catApps)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Phone, "Teléfono y alertas", "Funciones telefónicas y notificaciones") {
-                    onCategoryClick("Teléfono y alertas")
+                TaskGroupedRow(Icons.Default.Phone, catPhone, stringResource(ToolsR.string.tools_tasks_cat_phone_sub)) {
+                    onCategoryClick(catPhone)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.FolderOpen, "Operaciones en los archivos", "Gestión de archivos, carpetas y webhooks") {
-                    onCategoryClick("Operaciones en archivos")
+                TaskGroupedRow(Icons.Default.FolderOpen, catFiles, stringResource(ToolsR.string.tools_tasks_cat_files_sub)) {
+                    onCategoryClick(catFiles)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Extension, "Diverso", "Otras tareas generales") {
-                    onCategoryClick("Diverso")
+                TaskGroupedRow(Icons.Default.Extension, catMisc, stringResource(ToolsR.string.tools_tasks_cat_misc_sub)) {
+                    onCategoryClick(catMisc)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Code, "Bloques condicionales", "Incluya sus tareas con condiciones") {
-                    onCategoryClick("Bloques condicionales")
+                TaskGroupedRow(Icons.Default.Code, catCond, stringResource(ToolsR.string.tools_tasks_cat_cond_sub)) {
+                    onCategoryClick(catCond)
                 }
             }
         }
@@ -607,7 +643,7 @@ private fun TasksMoreOptionsView(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            TasksSectionLabel("Lista y ejecución")
+            TasksSectionLabel(stringResource(ToolsR.string.tools_tasks_more_sec_list))
         }
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
@@ -639,27 +675,51 @@ private fun TasksMoreOptionsView(
                     )
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.DeleteSweep, "Borrar lista", "Borra la lista actual de tareas", onClick = onClearList)
+                TaskGroupedRow(
+                    Icons.Default.DeleteSweep,
+                    stringResource(ToolsR.string.tools_tasks_more_clear_list),
+                    stringResource(ToolsR.string.tools_tasks_more_clear_list_sub),
+                    onClick = onClearList
+                )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 TaskGroupedRow(
                     Icons.Default.History,
-                    "Limpiar historial de ejecuciones",
-                    if (logsCount > 0) "$logsCount registro(s) recientes" else "Sin registros recientes",
+                    stringResource(ToolsR.string.tools_tasks_more_clear_hist),
+                    if (logsCount > 0) {
+                        stringResource(ToolsR.string.tools_tasks_more_clear_hist_recent, logsCount)
+                    } else {
+                        stringResource(ToolsR.string.tools_tasks_more_clear_hist_empty)
+                    },
                     onClick = onClearLogs
                 )
             }
         }
 
         item {
-            TasksSectionLabel("Perfiles y etiquetas")
+            TasksSectionLabel(stringResource(ToolsR.string.tools_tasks_more_sec_profiles))
         }
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                TaskGroupedRow(Icons.Default.Download, "Exportar perfiles de tareas", "Exporta tus tareas en formato JSON", onClick = onExportProfiles)
+                TaskGroupedRow(
+                    Icons.Default.Download,
+                    stringResource(ToolsR.string.tools_tasks_more_export),
+                    stringResource(ToolsR.string.tools_tasks_more_export_sub),
+                    onClick = onExportProfiles
+                )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.UploadFile, "Importar perfiles de tareas", "Importa tareas desde un archivo JSON", onClick = onImportProfiles)
+                TaskGroupedRow(
+                    Icons.Default.UploadFile,
+                    stringResource(ToolsR.string.tools_tasks_more_import),
+                    stringResource(ToolsR.string.tools_tasks_more_import_sub),
+                    onClick = onImportProfiles
+                )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Nfc, "Importar tareas desde una etiqueta", "Añadir tareas desde una etiqueta existente", onClick = onImportFromTag)
+                TaskGroupedRow(
+                    Icons.Default.Nfc,
+                    stringResource(ToolsR.string.tools_tasks_more_import_tag),
+                    stringResource(ToolsR.string.tools_tasks_more_import_tag_sub),
+                    onClick = onImportFromTag
+                )
             }
         }
     }
@@ -751,26 +811,30 @@ private fun actionIcon(type: TaskActionType): ImageVector = when (type) {
     TaskActionType.TOGGLE_SYNC_MODE -> Icons.Default.Sync
 }
 
-private fun actionTitle(type: TaskActionType): String = when (type) {
-    TaskActionType.OPEN_URL -> "Abrir URL"
-    TaskActionType.OPEN_APP -> "Abrir aplicación (package)"
+private fun actionTitle(context: android.content.Context, type: TaskActionType): String = when (type) {
+    TaskActionType.OPEN_URL -> context.getString(ToolsR.string.tools_tasks_act_url)
+    TaskActionType.OPEN_APP -> context.getString(ToolsR.string.tools_tasks_act_app)
     TaskActionType.WEBHOOK_HTTP -> "Webhook HTTP (GET/POST)"
-    TaskActionType.SHOW_NOTIFICATION -> "Mostrar notificación"
-    TaskActionType.SET_VOLUME_MODE -> "Sonido / Volumen"
-    TaskActionType.OPEN_WIFI_SETTINGS -> "Abrir panel Wi-Fi"
-    TaskActionType.OPEN_BLUETOOTH_SETTINGS -> "Abrir Bluetooth"
-    TaskActionType.TOGGLE_SYNC_MODE -> "Cambiar modo Sync"
+    TaskActionType.SHOW_NOTIFICATION -> context.getString(ToolsR.string.tools_tasks_act_notif)
+    TaskActionType.SET_VOLUME_MODE -> context.getString(ToolsR.string.tools_tasks_act_vol)
+    TaskActionType.OPEN_WIFI_SETTINGS -> context.getString(ToolsR.string.tools_tasks_act_wifi)
+    TaskActionType.OPEN_BLUETOOTH_SETTINGS -> context.getString(ToolsR.string.tools_tasks_act_bt)
+    TaskActionType.TOGGLE_SYNC_MODE -> context.getString(ToolsR.string.tools_tasks_act_sync)
 }
 
-private fun triggerLabel(rule: TagTaskRule): String = when (rule.triggerType) {
-    TaskTriggerType.ANY_TAG -> "Cualquier tag"
+private fun triggerLabel(context: android.content.Context, rule: TagTaskRule): String = when (rule.triggerType) {
+    TaskTriggerType.ANY_TAG -> context.getString(ToolsR.string.tools_tasks_trig_any)
     TaskTriggerType.BY_UID -> "UID ${rule.triggerFilter}"
-    TaskTriggerType.BY_NDEF_CONTAINS -> "NDEF contiene '${rule.triggerFilter}'"
+    TaskTriggerType.BY_NDEF_CONTAINS -> context.getString(ToolsR.string.tools_tasks_trig_ndef, rule.triggerFilter)
 }
 
-private fun actionLabel(rule: TagTaskRule): String =
-    if (rule.actionParam.isNotBlank()) "${actionTitle(rule.actionType)} (${rule.actionParam})"
-    else actionTitle(rule.actionType)
+private fun actionLabel(context: android.content.Context, rule: TagTaskRule): String =
+    if (rule.actionParam.isNotBlank()) "${actionTitle(context, rule.actionType)} (${rule.actionParam})"
+    else actionTitle(context, rule.actionType)
+
+private val taskDateFormatter = ThreadLocal.withInitial {
+    SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+}
 
 private fun formatTaskTime(ts: Long): String =
-    SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(ts))
+    taskDateFormatter.get()?.format(Date(ts)).orEmpty()

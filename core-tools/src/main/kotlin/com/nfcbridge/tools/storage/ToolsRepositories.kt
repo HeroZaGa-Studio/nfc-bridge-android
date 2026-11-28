@@ -1,6 +1,7 @@
 package com.nfcbridge.tools.storage
 
 import android.content.Context
+import com.nfcbridge.tools.R
 import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.NdefRecordType
 import com.nfcbridge.tools.model.TagProfile
@@ -78,6 +79,7 @@ class TagHistoryRepository(
  * Repositorio persistente de perfiles de escritura NDEF + importación/exportación JSON y CSV por lotes.
  */
 class WriteProfilesRepository(context: Context) {
+    private val appContext = context.applicationContext ?: context
     private val file = File(context.filesDir, "tools_write_profiles.json")
     private val lock = Any()
 
@@ -89,9 +91,11 @@ class WriteProfilesRepository(context: Context) {
             val now = System.currentTimeMillis()
             val cur = _profiles.value.toMutableList()
             val prev = existingId?.let { id -> cur.find { it.id == id } }
+            val defaultName = runCatching { appContext.getString(R.string.tools_profile_default_name) }
+                .getOrDefault("NFC Profile")
             val saved = TagProfile(
                 id = prev?.id ?: UUID.randomUUID().toString(),
-                name = name.trim().ifBlank { "Perfil NFC" },
+                name = name.trim().ifBlank { defaultName },
                 notes = notes.trim(),
                 createdAtMs = prev?.createdAtMs ?: now,
                 updatedAtMs = now,

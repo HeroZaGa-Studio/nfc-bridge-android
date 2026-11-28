@@ -18,6 +18,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -150,15 +151,17 @@ fun NfcBridgeTheme(
         )
     }
 
-    val rippleConfig = RippleConfiguration(
-        color = customColors.textPrimary,
-        rippleAlpha = RippleAlpha(
-            draggedAlpha = 0.16f,
-            focusedAlpha = 0.12f,
-            hoveredAlpha = 0.08f,
-            pressedAlpha = 0.12f
+    val rippleConfig = remember(customColors.textPrimary) {
+        RippleConfiguration(
+            color = customColors.textPrimary,
+            rippleAlpha = RippleAlpha(
+                draggedAlpha = 0.16f,
+                focusedAlpha = 0.12f,
+                hoveredAlpha = 0.08f,
+                pressedAlpha = 0.12f
+            )
         )
-    )
+    }
 
     CompositionLocalProvider(
         LocalNfcColors provides customColors,

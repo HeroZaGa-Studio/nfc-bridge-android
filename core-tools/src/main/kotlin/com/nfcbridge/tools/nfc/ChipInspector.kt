@@ -1,5 +1,6 @@
 package com.nfcbridge.tools.nfc
 
+import android.content.Context
 import android.nfc.Tag
 import android.nfc.tech.IsoDep
 import android.nfc.tech.MifareClassic
@@ -10,6 +11,7 @@ import android.nfc.tech.NfcA
 import android.nfc.tech.NfcB
 import android.nfc.tech.NfcF
 import android.nfc.tech.NfcV
+import com.nfcbridge.tools.R
 import com.nfcbridge.tools.model.ChipFamily
 import com.nfcbridge.tools.model.ParsedNdefRecord
 import com.nfcbridge.tools.model.TagMemoryProtection
@@ -115,24 +117,32 @@ object ChipInspector {
         family: ChipFamily,
         totalPages: Int,
         pageSizeBytes: Int,
-        userBytes: Int
+        userBytes: Int,
+        context: Context? = null
     ): String = when (family) {
-        ChipFamily.MIFARE_CLASSIC_1K -> "1 kB : 16 sectores × 4 bloques (16 B/bloque)"
-        ChipFamily.MIFARE_CLASSIC_4K -> "4 kB : 40 sectores (16 B/bloque)"
+        ChipFamily.MIFARE_CLASSIC_1K -> context?.getString(R.string.tools_chip_mem_1k)
+            ?: "1 kB : 16 sectores × 4 bloques (16 B/bloque)"
+        ChipFamily.MIFARE_CLASSIC_4K -> context?.getString(R.string.tools_chip_mem_4k)
+            ?: "4 kB : 40 sectores (16 B/bloque)"
         ChipFamily.NTAG_213,
         ChipFamily.NTAG_215,
         ChipFamily.NTAG_216,
         ChipFamily.NTAG_21X_UNKNOWN,
         ChipFamily.MIFARE_ULTRALIGHT,
         ChipFamily.MIFARE_ULTRALIGHT_C ->
-            if (totalPages > 0) "$userBytes B útiles : $totalPages páginas ($pageSizeBytes B/pág.)" else ""
+            if (totalPages > 0) {
+                context?.getString(R.string.tools_chip_mem_pages, userBytes, totalPages, pageSizeBytes)
+                    ?: "$userBytes B útiles : $totalPages páginas ($pageSizeBytes B/pág.)"
+            } else ""
         ChipFamily.MIFARE_DESFIRE,
         ChipFamily.ISO_DEP,
         ChipFamily.FELICA -> if (userBytes > 0) "$userBytes B NDEF" else ""
-        else -> if (userBytes > 0) "$userBytes bytes útiles" else ""
+        else -> if (userBytes > 0) {
+            context?.getString(R.string.tools_chip_mem_bytes, userBytes) ?: "$userBytes bytes útiles"
+        } else ""
     }
 
-    fun inspectTag(tag: Tag, nowMs: Long = System.currentTimeMillis()): TagScanResult {
+    fun inspectTag(tag: Tag, nowMs: Long = System.currentTimeMillis(), context: Context? = null): TagScanResult {
         val uidBytes = tag.id ?: ByteArray(0)
         val uidHex = NdefCodec.bytesToHex(uidBytes)
         val uidColon = uidBytes.joinToString(":") { "%02X".format(it) }
@@ -283,7 +293,8 @@ object ChipInspector {
             family = chipFamily,
             totalPages = totalPages,
             pageSizeBytes = pageSizeBytes,
-            userBytes = finalUserBytes
+            userBytes = finalUserBytes,
+            context = context
         )
 
         return TagScanResult(

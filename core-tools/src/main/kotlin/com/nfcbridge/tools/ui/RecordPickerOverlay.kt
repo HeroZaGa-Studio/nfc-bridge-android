@@ -13,8 +13,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas as AndroidCanvas
+import android.graphics.drawable.ColorDrawable
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
@@ -27,29 +27,33 @@ import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -99,6 +103,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -111,34 +116,33 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -147,18 +151,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.asinh
-import kotlin.math.atan
-import kotlin.math.cos
-import kotlin.math.floor
-import kotlin.math.pow
-import kotlin.math.roundToInt
-import kotlin.math.sinh
-import kotlin.math.tan
 
 enum class RecordPickerMode {
     LOCATION,
@@ -171,7 +164,8 @@ enum class RecordPickerMode {
     FILE,
     SEARCH_ENGINE,
     SOCIAL_NETWORK,
-    VIDEO_PLATFORM
+    VIDEO_PLATFORM,
+    PAYMENT_PROVIDER
 }
 
 private object PickerDataCache {
@@ -285,20 +279,32 @@ fun RecordPickerOverlayDialog(
     }
 
     val title = when (mode) {
-        RecordPickerMode.LOCATION -> "Obtener una ubicación"
-        RecordPickerMode.WIFI -> "Redes Wi-Fi disponibles"
-        RecordPickerMode.BLUETOOTH -> "Dispositivos Bluetooth"
-        RecordPickerMode.APP -> "Aplicaciones instaladas"
-        RecordPickerMode.PHONE_CONTACT -> "Seleccionar número"
-        RecordPickerMode.VCARD_CONTACT -> "Seleccionar contacto"
-        RecordPickerMode.EMERGENCY_CONTACT -> "Contacto de emergencia"
-        RecordPickerMode.FILE -> "Seleccionar archivo"
-        RecordPickerMode.SEARCH_ENGINE -> "Motores de búsqueda"
-        RecordPickerMode.SOCIAL_NETWORK -> "Redes sociales"
-        RecordPickerMode.VIDEO_PLATFORM -> "Plataformas de video"
+        RecordPickerMode.LOCATION -> stringResource(ToolsR.string.picker_title_location)
+        RecordPickerMode.WIFI -> stringResource(ToolsR.string.picker_title_wifi)
+        RecordPickerMode.BLUETOOTH -> stringResource(ToolsR.string.picker_title_bt)
+        RecordPickerMode.APP -> stringResource(ToolsR.string.picker_title_app)
+        RecordPickerMode.PHONE_CONTACT -> stringResource(ToolsR.string.picker_title_phone)
+        RecordPickerMode.VCARD_CONTACT -> stringResource(ToolsR.string.picker_title_vcard)
+        RecordPickerMode.EMERGENCY_CONTACT -> stringResource(ToolsR.string.picker_title_emergency)
+        RecordPickerMode.FILE -> stringResource(ToolsR.string.picker_title_file)
+        RecordPickerMode.SEARCH_ENGINE -> stringResource(ToolsR.string.picker_title_search)
+        RecordPickerMode.SOCIAL_NETWORK -> stringResource(ToolsR.string.picker_title_social)
+        RecordPickerMode.VIDEO_PLATFORM -> stringResource(ToolsR.string.picker_title_video)
+        RecordPickerMode.PAYMENT_PROVIDER -> stringResource(ToolsR.string.picker_title_payment)
     }
 
     val isLight = MaterialTheme.colorScheme.background.red > 0.5f
+    val hostContext = LocalContext.current
+    val density = LocalDensity.current
+    val hostNavBottomDp = remember(hostContext) {
+        val decor = (hostContext as? Activity)?.window?.decorView
+        val bottomPx = decor?.let {
+            ViewCompat.getRootWindowInsets(it)?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom
+        } ?: 0
+        with(density) { bottomPx.toDp() }
+    }
+    val dialogNavBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val effectiveBottomPadding = maxOf(hostNavBottomDp, dialogNavBottomDp)
 
     Dialog(
         onDismissRequest = { animateClose() },
@@ -314,7 +320,13 @@ fun RecordPickerOverlayDialog(
             val window = (view.parent as? DialogWindowProvider)?.window
             if (window != null) {
                 window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+                @Suppress("DEPRECATION")
+                window.clearFlags(
+                    WindowManager.LayoutParams.FLAG_DIM_BEHIND or
+                        WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
+                        WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
+                )
                 window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     val attrs = window.attributes
@@ -322,6 +334,10 @@ fun RecordPickerOverlayDialog(
                         attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                         window.attributes = attrs
                     }
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.isStatusBarContrastEnforced = false
+                    window.isNavigationBarContrastEnforced = false
                 }
                 @Suppress("DEPRECATION")
                 window.statusBarColor = android.graphics.Color.TRANSPARENT
@@ -340,16 +356,7 @@ fun RecordPickerOverlayDialog(
             animateClose()
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val p = panelAnim.value
-                    if (p > 0.001f) {
-                        drawRect(color = Color.Black, alpha = 0.28f * p)
-                    }
-                }
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             Surface(
                 color = NfcTheme.colors.canvasDark,
                 contentColor = NfcTheme.colors.textPrimary,
@@ -363,7 +370,7 @@ fun RecordPickerOverlayDialog(
                     modifier = Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.statusBars)
-                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(bottom = effectiveBottomPadding + 20.dp)
                         .padding(horizontal = 20.dp)
                         .padding(top = 16.dp)
                 ) {
@@ -395,12 +402,10 @@ fun RecordPickerOverlayDialog(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = 12.dp)
+                        modifier = Modifier.fillMaxSize()
                     ) {
                         when (mode) {
                             RecordPickerMode.LOCATION -> LocationPickerContent(
@@ -492,6 +497,20 @@ fun RecordPickerOverlayDialog(
                                     applyAndClose(mapOf("__video_base" to preset.basePrefix))
                                 }
                             )
+                            RecordPickerMode.PAYMENT_PROVIDER -> PaymentProviderPickerContent(
+                                onSelect = { preset ->
+                                    if (preset.isCustom) {
+                                        applyAndClose(mapOf("__payment_custom" to "true"))
+                                    } else {
+                                        applyAndClose(
+                                            mapOf(
+                                                "__payment_custom" to "false",
+                                                "provider" to preset.name
+                                            )
+                                        )
+                                    }
+                                }
+                            )
                         }
                     }
                 }
@@ -547,10 +566,130 @@ private fun PickerSearchBar(
 }
 
 // =============================================================================
-// 1. Selector interactivo de Ubicación (Mapa OSM + GPS + Geocoder)
+// 1. Selector interactivo de Ubicación (Mapa Vectorial MapLibre GL + GPS + Geocoder)
 // =============================================================================
 
-@SuppressLint("MissingPermission")
+private class LocationMapJsBridge(
+    private val onPin: (Double, Double) -> Unit,
+    private val onReady: () -> Unit
+) {
+    @JavascriptInterface
+    fun onPinMoved(lat: Double, lon: Double) {
+        onPin(lat, lon)
+    }
+
+    @JavascriptInterface
+    fun onMapReady() {
+        onReady()
+    }
+}
+
+private fun buildVectorMapHtml(
+    initLat: Double,
+    initLon: Double,
+    isLight: Boolean,
+    accentHex: String
+): String {
+    val primaryStyle = if (isLight) {
+        "https://tiles.openfreemap.org/styles/liberty"
+    } else {
+        "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
+    }
+    val fallbackBg = if (isLight) "#F3F4F6" else "#1A1D24"
+    val rasterUrls = "['https://mt0.google.com/vt/lyrs=m&scale=2&x={x}&y={y}&z={z}','https://mt1.google.com/vt/lyrs=m&scale=2&x={x}&y={y}&z={z}','https://mt2.google.com/vt/lyrs=m&scale=2&x={x}&y={y}&z={z}','https://mt3.google.com/vt/lyrs=m&scale=2&x={x}&y={y}&z={z}']"
+    return """
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
+<style>
+  html,body,#map{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:$fallbackBg;touch-action:none;}
+  .pin-wrap{width:28px;height:28px;border-radius:50%;background:rgba(239,68,68,0.26);display:flex;align-items:center;justify-content:center;pointer-events:none;}
+  .pin-dot{width:14px;height:14px;border-radius:50%;background:#EF4444;border:3px solid #FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,0.4);}
+  .gps-wrap{width:26px;height:26px;border-radius:50%;background:rgba(59,130,246,0.24);display:flex;align-items:center;justify-content:center;pointer-events:none;}
+  .gps-dot{width:10px;height:10px;border-radius:50%;background:$accentHex;border:2.5px solid #FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,0.35);}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js';s.onload=initMap;document.head.appendChild(s);"></script>
+<script>
+  var map=null, pinMarker=null, gpsMarker=null, fallbackUsed=false;
+  var curPinLat=$initLat, curPinLon=$initLon, curGps=null;
+  var rasterStyle={version:8,sources:{g:{type:'raster',tiles:$rasterUrls,tileSize:256}},layers:[{id:'g',type:'raster',source:'g'}]};
+
+  function makePinEl(){
+    var w=document.createElement('div');w.className='pin-wrap';
+    var d=document.createElement('div');d.className='pin-dot';w.appendChild(d);return w;
+  }
+  function makeGpsEl(){
+    var w=document.createElement('div');w.className='gps-wrap';
+    var d=document.createElement('div');d.className='gps-dot';w.appendChild(d);return w;
+  }
+  function syncPin(lat,lon){
+    curPinLat=lat;curPinLon=lon;
+    if(map && window.maplibregl){
+      if(!pinMarker) pinMarker=new maplibregl.Marker({element:makePinEl(),anchor:'center'}).setLngLat([lon,lat]).addTo(map);
+      else pinMarker.setLngLat([lon,lat]);
+    }
+  }
+  window.setGps=function(lat,lon,fly){
+    curGps=[lon,lat];
+    if(!map || !window.maplibregl) return;
+    if(!gpsMarker) gpsMarker=new maplibregl.Marker({element:makeGpsEl(),anchor:'center'}).setLngLat([lon,lat]).addTo(map);
+    else gpsMarker.setLngLat([lon,lat]);
+    if(fly){
+      syncPin(lat,lon);
+      map.easeTo({center:[lon,lat],zoom:Math.max(map.getZoom(),15),duration:360});
+    }
+  };
+  window.goTo=function(lat,lon,z){
+    syncPin(lat,lon);
+    if(map) map.easeTo({center:[lon,lat],zoom:z||15,duration:380});
+  };
+  window.zoomBy=function(delta){
+    if(map) map.easeTo({zoom:Math.min(19,Math.max(2,map.getZoom()+delta)),duration:200});
+  };
+  function initMap(){
+    if(map || !window.maplibregl) return;
+    try{
+      map=new maplibregl.Map({
+        container:'map',
+        style:'$primaryStyle',
+        center:[$initLon,$initLat],
+        zoom:15,
+        attributionControl:false,
+        dragRotate:false,
+        pitchWithRotate:false
+      });
+      map.on('error',function(){
+        if(!fallbackUsed){fallbackUsed=true;try{map.setStyle(rasterStyle);}catch(e){}}
+      });
+      map.on('load',function(){
+        syncPin(curPinLat,curPinLon);
+        if(curGps) window.setGps(curGps[1],curGps[0],false);
+        if(window.AndroidBridge) AndroidBridge.onMapReady();
+      });
+      map.on('click',function(e){
+        var lat=e.lngLat.lat, lon=e.lngLat.lng;
+        syncPin(lat,lon);
+        if(window.AndroidBridge) AndroidBridge.onPinMoved(lat,lon);
+      });
+    }catch(e){
+      fallbackUsed=true;
+    }
+  }
+  if(window.maplibregl) initMap();
+  else window.addEventListener('load', initMap);
+</script>
+</body>
+</html>
+    """.trimIndent()
+}
+
+@SuppressLint("MissingPermission", "SetJavaScriptEnabled")
 @Composable
 private fun LocationPickerContent(
     initialLat: Double?,
@@ -560,15 +699,17 @@ private fun LocationPickerContent(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val hasInitialCoords = initialLat != null && initialLon != null
-    var centerLat by remember { mutableDoubleStateOf(initialLat ?: -12.0464) }
-    var centerLon by remember { mutableDoubleStateOf(initialLon ?: -77.0428) }
-    var pinLat by remember { mutableDoubleStateOf(initialLat ?: -12.0464) }
-    var pinLon by remember { mutableDoubleStateOf(initialLon ?: -77.0428) }
+    val startLat = initialLat ?: -12.0464
+    val startLon = initialLon ?: -77.0428
+    var pinLat by remember { mutableDoubleStateOf(startLat) }
+    var pinLon by remember { mutableDoubleStateOf(startLon) }
     var gpsLat by remember { mutableStateOf<Double?>(null) }
     var gpsLon by remember { mutableStateOf<Double?>(null) }
-    var zoomFloat by remember { mutableFloatStateOf(15f) }
     var searchQuery by remember { mutableStateOf("") }
+    var isSearching by remember { mutableStateOf(false) }
     var hasAutoCentered by remember { mutableStateOf(hasInitialCoords) }
+    var mapReady by remember { mutableStateOf(false) }
+    var mapLoading by remember { mutableStateOf(true) }
 
     fun hasLocationPermission(): Boolean {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -592,6 +733,60 @@ private fun LocationPickerContent(
                     Manifest.permission.ACCESS_COARSE_LOCATION
                 )
             )
+        }
+    }
+
+    val isLight = MaterialTheme.colorScheme.background.red > 0.5f
+    val accentHex = String.format(Locale.US, "#%06X", 0xFFFFFF and NfcTheme.colors.accent.toArgb())
+    val surfaceBgArgb = NfcTheme.colors.surfaceCard.toArgb()
+
+    val webView = remember {
+        WebView(context).apply {
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            setBackgroundColor(surfaceBgArgb)
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    mapLoading = false
+                }
+            }
+            addJavascriptInterface(
+                LocationMapJsBridge(
+                    onPin = { lat, lon ->
+                        post {
+                            pinLat = lat
+                            pinLon = lon
+                        }
+                    },
+                    onReady = {
+                        post {
+                            mapReady = true
+                            mapLoading = false
+                        }
+                    }
+                ),
+                "AndroidBridge"
+            )
+            loadDataWithBaseURL(
+                "https://nfcbridge.local/",
+                buildVectorMapHtml(startLat, startLon, isLight, accentHex),
+                "text/html",
+                "utf-8",
+                null
+            )
+        }
+    }
+
+    DisposableEffect(webView) {
+        onDispose {
+            webView.stopLoading()
+            webView.destroy()
         }
     }
 
@@ -620,8 +815,6 @@ private fun LocationPickerContent(
                 gpsLat = bestLast.latitude
                 gpsLon = bestLast.longitude
                 if (!hasAutoCentered) {
-                    centerLat = bestLast.latitude
-                    centerLon = bestLast.longitude
                     pinLat = bestLast.latitude
                     pinLon = bestLast.longitude
                     hasAutoCentered = true
@@ -632,12 +825,17 @@ private fun LocationPickerContent(
                 override fun onLocationChanged(location: Location) {
                     gpsLat = location.latitude
                     gpsLon = location.longitude
-                    if (!hasAutoCentered) {
-                        centerLat = location.latitude
-                        centerLon = location.longitude
+                    val shouldFly = !hasAutoCentered
+                    if (shouldFly) {
                         pinLat = location.latitude
                         pinLon = location.longitude
                         hasAutoCentered = true
+                    }
+                    if (mapReady) {
+                        webView.evaluateJavascript(
+                            "window.setGps(${location.latitude}, ${location.longitude}, $shouldFly);",
+                            null
+                        )
                     }
                 }
             }
@@ -660,28 +858,19 @@ private fun LocationPickerContent(
         }
     }
 
-    val tileCache = remember { mutableStateMapOf<String, ImageBitmap>() }
-    val requestedTiles = remember { mutableSetOf<String>() }
-    val isLight = MaterialTheme.colorScheme.background.red > 0.5f
-    val darkTileFilter = remember(isLight) {
-        if (isLight) null
-        else ColorFilter.colorMatrix(
-            ColorMatrix(
-                floatArrayOf(
-                    -0.78f, 0f, 0f, 0f, 225f,
-                    0f, -0.76f, 0f, 0f, 228f,
-                    0f, 0f, -0.68f, 0f, 238f,
-                    0f, 0f, 0f, 1f, 0f
-                )
-            )
-        )
+    LaunchedEffect(mapReady, gpsLat, gpsLon) {
+        val glat = gpsLat
+        val glon = gpsLon
+        if (mapReady && glat != null && glon != null) {
+            val flyToStart = !hasInitialCoords
+            webView.evaluateJavascript("window.setGps($glat, $glon, $flyToStart);", null)
+        }
     }
 
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Cabecera estilo "Utilizar los datos siguientes" (img 8)
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = NfcTheme.colors.surfaceCard,
@@ -707,7 +896,7 @@ private fun LocationPickerContent(
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
-                        text = "Utilizar los datos siguientes",
+                        text = stringResource(ToolsR.string.picker_loc_use_data),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = NfcTheme.colors.textPrimary
@@ -747,8 +936,8 @@ private fun LocationPickerContent(
 
         if (!permissionGranted) {
             PickerPermissionCard(
-                message = "Activa el permiso de ubicación para centrar el mapa en tu posición actual.",
-                buttonLabel = "Permitir ubicación",
+                message = stringResource(ToolsR.string.picker_loc_perm_msg),
+                buttonLabel = stringResource(ToolsR.string.picker_loc_perm_btn),
                 onRequest = {
                     permLauncher.launch(
                         arrayOf(
@@ -768,7 +957,7 @@ private fun LocationPickerContent(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Buscar dirección o lugar...") },
+                placeholder = { Text(stringResource(ToolsR.string.picker_loc_search_hint)) },
                 singleLine = true,
                 shape = NfcTheme.inputShape,
                 colors = NfcTheme.outlinedTextFieldColors(),
@@ -781,9 +970,10 @@ private fun LocationPickerContent(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(NfcTheme.inputShape)
-                    .clickable {
+                    .clickable(enabled = !isSearching) {
                         val q = searchQuery.trim()
                         if (q.isNotEmpty()) {
+                            isSearching = true
                             scope.launch(Dispatchers.IO) {
                                 try {
                                     @Suppress("DEPRECATION")
@@ -791,25 +981,35 @@ private fun LocationPickerContent(
                                     val hit = results?.firstOrNull()
                                     if (hit != null) {
                                         withContext(Dispatchers.Main) {
-                                            centerLat = hit.latitude
-                                            centerLon = hit.longitude
                                             pinLat = hit.latitude
                                             pinLon = hit.longitude
+                                            webView.evaluateJavascript("window.goTo(${hit.latitude}, ${hit.longitude}, 16);", null)
                                         }
                                     }
                                 } catch (_: Exception) {
+                                } finally {
+                                    withContext(Dispatchers.Main) {
+                                        isSearching = false
+                                    }
                                 }
                             }
                         }
                     }
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Search, contentDescription = "Buscar", tint = NfcTheme.colors.accent)
+                    if (isSearching) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp,
+                            color = NfcTheme.colors.accent
+                        )
+                    } else {
+                        Icon(Icons.Default.Search, contentDescription = stringResource(ToolsR.string.tools_action_search), tint = NfcTheme.colors.accent)
+                    }
                 }
             }
         }
 
-        // Lienzo interactivo del mapa OSM
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = NfcTheme.colors.surfaceCard,
@@ -818,128 +1018,23 @@ private fun LocationPickerContent(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            BoxWithConstraints(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clipToBounds()
+                    .clip(RoundedCornerShape(16.dp))
             ) {
-                val density = LocalDensity.current
-                val baseTilePx = with(density) { 256.dp.toPx() }
-                val baseZoom = floor(zoomFloat).toInt().coerceIn(3, 19)
-                val tilePx = baseTilePx * 2f.pow(zoomFloat - baseZoom)
-                val widthPx = with(density) { maxWidth.toPx() }
-                val heightPx = with(density) { maxHeight.toPx() }
+                AndroidView(
+                    factory = { webView },
+                    modifier = Modifier.fillMaxSize()
+                )
 
-                val centerWorldX = lonToWorldX(centerLon, zoomFloat, baseTilePx)
-                val centerWorldY = latToWorldY(centerLat, zoomFloat, baseTilePx)
-                val topLeftWorldX = centerWorldX - widthPx / 2.0
-                val topLeftWorldY = centerWorldY - heightPx / 2.0
-
-                val maxTileIdx = (1 shl baseZoom) - 1
-                val minTx = floor(topLeftWorldX / tilePx).toInt().coerceIn(0, maxTileIdx)
-                val maxTx = floor((topLeftWorldX + widthPx) / tilePx).toInt().coerceIn(0, maxTileIdx)
-                val minTy = floor(topLeftWorldY / tilePx).toInt().coerceIn(0, maxTileIdx)
-                val maxTy = floor((topLeftWorldY + heightPx) / tilePx).toInt().coerceIn(0, maxTileIdx)
-
-                LaunchedEffect(baseZoom, minTx, maxTx, minTy, maxTy) {
-                    for (tx in minTx..maxTx) {
-                        for (ty in minTy..maxTy) {
-                            val key = "$baseZoom/$tx/$ty"
-                            if (!tileCache.containsKey(key) && requestedTiles.add(key)) {
-                                launch(Dispatchers.IO) {
-                                    val bmp = fetchOsmTile(baseZoom, tx, ty)
-                                    if (bmp != null) {
-                                        withContext(Dispatchers.Main) {
-                                            if (tileCache.size > 120) {
-                                                tileCache.keys.firstOrNull()?.let { tileCache.remove(it) }
-                                            }
-                                            tileCache[key] = bmp
-                                        }
-                                    } else {
-                                        requestedTiles.remove(key)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                if (mapLoading) {
+                    CircularProgressIndicator(
+                        color = NfcTheme.colors.accent,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
                 }
 
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(widthPx, heightPx) {
-                            detectTapGestures { offset ->
-                                val z = zoomFloat
-                                val wx = (lonToWorldX(centerLon, z, baseTilePx) - widthPx / 2.0) + offset.x
-                                val wy = (latToWorldY(centerLat, z, baseTilePx) - heightPx / 2.0) + offset.y
-                                pinLon = worldXToLon(wx, z, baseTilePx).coerceIn(-180.0, 180.0)
-                                pinLat = worldYToLat(wy, z, baseTilePx).coerceIn(-85.0, 85.0)
-                            }
-                        }
-                        .pointerInput(widthPx, heightPx) {
-                            detectTransformGestures { centroid, pan, gestureZoom, _ ->
-                                val curZoom = zoomFloat
-                                val deltaZ = if (gestureZoom > 0f && gestureZoom != 1f) {
-                                    (kotlin.math.ln(gestureZoom.toDouble()) / kotlin.math.ln(2.0)).toFloat()
-                                } else 0f
-                                val newZoom = (curZoom + deltaZ).coerceIn(3f, 19f)
-                                val oldWorldSize = 2.0.pow(curZoom.toDouble()) * baseTilePx
-                                val newWorldSize = 2.0.pow(newZoom.toDouble()) * baseTilePx
-                                val topLeftOldX = ((centerLon + 180.0) / 360.0) * oldWorldSize - widthPx / 2.0
-                                val topLeftOldY = latToNormY(centerLat) * oldWorldSize - heightPx / 2.0
-                                val focusNormX = (topLeftOldX + centroid.x - pan.x) / oldWorldSize
-                                val focusNormY = (topLeftOldY + centroid.y - pan.y) / oldWorldSize
-                                val newTopLeftX = focusNormX * newWorldSize - centroid.x
-                                val newTopLeftY = focusNormY * newWorldSize - centroid.y
-                                val newCenterNormX = (newTopLeftX + widthPx / 2.0) / newWorldSize
-                                val newCenterNormY = (newTopLeftY + heightPx / 2.0) / newWorldSize
-                                centerLon = (newCenterNormX * 360.0 - 180.0).coerceIn(-180.0, 180.0)
-                                centerLat = normYToLat(newCenterNormY).coerceIn(-85.0, 85.0)
-                                zoomFloat = newZoom
-                            }
-                        }
-                ) {
-                    val gridColor = Color(0xFF475569).copy(alpha = 0.25f)
-                    val tileSizeInt = tilePx.roundToInt() + 1
-                    for (tx in minTx..maxTx) {
-                        for (ty in minTy..maxTy) {
-                            val drawX = (tx * tilePx - topLeftWorldX).roundToInt()
-                            val drawY = (ty * tilePx - topLeftWorldY).roundToInt()
-                            val bmp = tileCache["$baseZoom/$tx/$ty"]
-                            if (bmp != null) {
-                                drawImage(
-                                    image = bmp,
-                                    dstOffset = IntOffset(drawX, drawY),
-                                    dstSize = IntSize(tileSizeInt, tileSizeInt),
-                                    colorFilter = darkTileFilter
-                                )
-                            } else {
-                                drawLine(gridColor, Offset(drawX.toFloat(), 0f), Offset(drawX.toFloat(), size.height))
-                                drawLine(gridColor, Offset(0f, drawY.toFloat()), Offset(size.width, drawY.toFloat()))
-                            }
-                        }
-                    }
-
-                    // Punto GPS actual
-                    val curGpsLat = gpsLat
-                    val curGpsLon = gpsLon
-                    if (curGpsLat != null && curGpsLon != null) {
-                        val gx = (lonToWorldX(curGpsLon, zoomFloat, baseTilePx) - topLeftWorldX).toFloat()
-                        val gy = (latToWorldY(curGpsLat, zoomFloat, baseTilePx) - topLeftWorldY).toFloat()
-                        drawCircle(Color(0xFF3B82F6).copy(alpha = 0.25f), radius = 18.dp.toPx(), center = Offset(gx, gy))
-                        drawCircle(Color.White, radius = 7.dp.toPx(), center = Offset(gx, gy))
-                        drawCircle(Color(0xFF3B82F6), radius = 5.dp.toPx(), center = Offset(gx, gy))
-                    }
-
-                    // Marcador del punto seleccionado
-                    val px = (lonToWorldX(pinLon, zoomFloat, baseTilePx) - topLeftWorldX).toFloat()
-                    val py = (latToWorldY(pinLat, zoomFloat, baseTilePx) - topLeftWorldY).toFloat()
-                    drawCircle(Color(0xFFEF4444).copy(alpha = 0.28f), radius = 16.dp.toPx(), center = Offset(px, py))
-                    drawCircle(Color(0xFFEF4444), radius = 8.dp.toPx(), center = Offset(px, py))
-                    drawCircle(Color.White, radius = 3.dp.toPx(), center = Offset(px, py))
-                }
-
-                // Indicador discreto de interacción
                 Surface(
                     color = NfcTheme.colors.surfaceCard.copy(alpha = 0.88f),
                     shape = RoundedCornerShape(10.dp),
@@ -948,14 +1043,13 @@ private fun LocationPickerContent(
                         .padding(10.dp)
                 ) {
                     Text(
-                        text = "Toca para mover pin · Pellizca para zoom",
+                        text = stringResource(ToolsR.string.picker_loc_tap_pin),
                         style = MaterialTheme.typography.labelSmall,
                         color = NfcTheme.colors.textMuted,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
 
-                // Controles de zoom + mi ubicación
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -981,16 +1075,15 @@ private fun LocationPickerContent(
                                     val glat = gpsLat
                                     val glon = gpsLon
                                     if (glat != null && glon != null) {
-                                        centerLat = glat
-                                        centerLon = glon
                                         pinLat = glat
                                         pinLon = glon
+                                        webView.evaluateJavascript("window.goTo($glat, $glon, 16);", null)
                                     }
                                 }
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.MyLocation, contentDescription = "Mi ubicación", tint = NfcTheme.colors.accent)
+                            Icon(Icons.Default.MyLocation, contentDescription = stringResource(ToolsR.string.picker_loc_my_loc), tint = NfcTheme.colors.accent)
                         }
                     }
                     Surface(
@@ -1000,17 +1093,17 @@ private fun LocationPickerContent(
                     ) {
                         Column {
                             IconButton(
-                                onClick = { zoomFloat = (zoomFloat + 1f).roundToInt().toFloat().coerceIn(3f, 19f) },
+                                onClick = { webView.evaluateJavascript("window.zoomBy(1);", null) },
                                 modifier = Modifier.size(42.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = "Acercar", tint = NfcTheme.colors.textPrimary)
+                                Icon(Icons.Default.Add, contentDescription = stringResource(ToolsR.string.picker_loc_zoom_in), tint = NfcTheme.colors.textPrimary)
                             }
                             HorizontalDivider(color = NfcTheme.colors.outlineGhost, modifier = Modifier.width(42.dp))
                             IconButton(
-                                onClick = { zoomFloat = (zoomFloat - 1f).roundToInt().toFloat().coerceIn(3f, 19f) },
+                                onClick = { webView.evaluateJavascript("window.zoomBy(-1);", null) },
                                 modifier = Modifier.size(42.dp)
                             ) {
-                                Icon(Icons.Default.Remove, contentDescription = "Alejar", tint = NfcTheme.colors.textPrimary)
+                                Icon(Icons.Default.Remove, contentDescription = stringResource(ToolsR.string.picker_loc_zoom_out), tint = NfcTheme.colors.textPrimary)
                             }
                         }
                     }
@@ -1018,60 +1111,6 @@ private fun LocationPickerContent(
             }
         }
     }
-}
-
-private fun latToNormY(lat: Double): Double {
-    val rad = Math.toRadians(lat.coerceIn(-85.0511, 85.0511))
-    return (1.0 - asinh(tan(rad)) / PI) / 2.0
-}
-
-private fun normYToLat(normY: Double): Double {
-    val n = PI - 2.0 * PI * normY
-    return Math.toDegrees(atan(sinh(n)))
-}
-
-private fun lonToWorldX(lon: Double, zoom: Float, tileSizePx: Float): Double =
-    ((lon + 180.0) / 360.0) * 2.0.pow(zoom.toDouble()) * tileSizePx
-
-private fun latToWorldY(lat: Double, zoom: Float, tileSizePx: Float): Double =
-    latToNormY(lat) * 2.0.pow(zoom.toDouble()) * tileSizePx
-
-private fun worldXToLon(worldX: Double, zoom: Float, tileSizePx: Float): Double =
-    (worldX / (2.0.pow(zoom.toDouble()) * tileSizePx)) * 360.0 - 180.0
-
-private fun worldYToLat(worldY: Double, zoom: Float, tileSizePx: Float): Double =
-    normYToLat(worldY / (2.0.pow(zoom.toDouble()) * tileSizePx))
-
-private fun fetchOsmTile(z: Int, x: Int, y: Int): ImageBitmap? {
-    val lang = Locale.getDefault().language.ifBlank { "es" }
-    val shard = ((x + y) and 3)
-    val urls = listOf(
-        "https://mt$shard.google.com/vt/lyrs=m&scale=2&hl=$lang&x=$x&y=$y&z=$z",
-        "https://mt$shard.google.com/vt/lyrs=m&hl=$lang&x=$x&y=$y&z=$z",
-        "https://tile.openstreetmap.org/$z/$x/$y.png"
-    )
-    for (urlStr in urls) {
-        try {
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Android) NFCBridgeTools/0.16")
-                connectTimeout = 4500
-                readTimeout = 4500
-            }
-            if (conn.responseCode == 200) {
-                val bytes = conn.inputStream.use { it.readBytes() }
-                conn.disconnect()
-                val opts = BitmapFactory.Options().apply {
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                }
-                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
-                if (bmp != null) return bmp
-            } else {
-                conn.disconnect()
-            }
-        } catch (_: Exception) {
-        }
-    }
-    return null
 }
 
 // =============================================================================
@@ -1224,8 +1263,8 @@ private fun WifiPickerContent(
     ) {
         if (!hasPerm) {
             PickerPermissionCard(
-                message = "Se necesita permiso de ubicación / dispositivos cercanos para listar redes Wi-Fi.",
-                buttonLabel = "Conceder permiso",
+                message = stringResource(ToolsR.string.picker_wifi_perm_msg),
+                buttonLabel = stringResource(ToolsR.string.picker_perm_grant),
                 onRequest = { permLauncher.launch(requiredPerms) }
             )
         }
@@ -1235,7 +1274,7 @@ private fun WifiPickerContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(modifier = Modifier.weight(1f)) {
-                PickerSearchBar(search, { search = it }, "Filtrar por nombre SSID...")
+                PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_wifi_filter))
             }
             Surface(
                 shape = NfcTheme.inputShape,
@@ -1256,7 +1295,7 @@ private fun WifiPickerContent(
                     } else {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Actualizar",
+                            contentDescription = stringResource(ToolsR.string.picker_wifi_refresh),
                             tint = NfcTheme.colors.accent
                         )
                     }
@@ -1267,7 +1306,7 @@ private fun WifiPickerContent(
         if (filtered.isEmpty()) {
             ToolsCard {
                 Text(
-                    text = if (scanning) "Buscando redes Wi-Fi..." else "No se detectaron redes Wi-Fi disponibles.",
+                    text = if (scanning) stringResource(ToolsR.string.picker_wifi_scanning) else stringResource(ToolsR.string.picker_wifi_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NfcTheme.colors.textMuted
                 )
@@ -1282,7 +1321,7 @@ private fun WifiPickerContent(
                 groupedPickerItems(
                     items = filtered,
                     keyPrefix = "wifi",
-                    keySelector = { idx, net -> "${idx}_${net.ssid}" },
+                    keySelector = { _, net -> System.identityHashCode(net) },
                     cardColor = cardColor,
                     outlineColor = outlineColor
                 ) { net ->
@@ -1302,7 +1341,7 @@ private fun WifiPickerContent(
                                     append(net.authMode)
                                     append(" · ")
                                     append("${net.levelDbm} dBm")
-                                    if (net.isCurrent) append(" · Conectada")
+                                    if (net.isCurrent) append(" · ${context.getString(ToolsR.string.picker_wifi_connected)}")
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = NfcTheme.colors.textMuted
@@ -1419,10 +1458,12 @@ private fun BluetoothPickerContent(
         }
     }
 
-    val list = remember(devices.values.toList(), search) {
-        val all = devices.values.sortedWith(compareByDescending<BtDeviceEntry> { it.bonded }.thenBy { it.name.ifBlank { it.address } })
-        val q = search.trim()
-        if (q.isEmpty()) all else all.filter { it.name.contains(q, ignoreCase = true) || it.address.contains(q, ignoreCase = true) }
+    val list by remember(search) {
+        derivedStateOf {
+            val all = devices.values.sortedWith(compareByDescending<BtDeviceEntry> { it.bonded }.thenBy { it.name.ifBlank { it.address } })
+            val q = search.trim()
+            if (q.isEmpty()) all else all.filter { it.name.contains(q, ignoreCase = true) || it.address.contains(q, ignoreCase = true) }
+        }
     }
 
     Column(
@@ -1431,8 +1472,8 @@ private fun BluetoothPickerContent(
     ) {
         if (!hasPerm) {
             PickerPermissionCard(
-                message = "Se necesitan permisos de Bluetooth para mostrar dispositivos emparejados y buscar periféricos.",
-                buttonLabel = "Conceder permiso",
+                message = stringResource(ToolsR.string.picker_bt_perm_msg),
+                buttonLabel = stringResource(ToolsR.string.picker_perm_grant),
                 onRequest = { permLauncher.launch(requiredPerms) }
             )
         }
@@ -1442,7 +1483,7 @@ private fun BluetoothPickerContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(modifier = Modifier.weight(1f)) {
-                PickerSearchBar(search, { search = it }, "Buscar dispositivo o MAC...")
+                PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_bt_filter))
             }
             Surface(
                 shape = NfcTheme.inputShape,
@@ -1463,7 +1504,7 @@ private fun BluetoothPickerContent(
                     } else {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Buscar",
+                            contentDescription = stringResource(ToolsR.string.tools_action_search),
                             tint = NfcTheme.colors.accent
                         )
                     }
@@ -1474,7 +1515,7 @@ private fun BluetoothPickerContent(
         if (list.isEmpty()) {
             ToolsCard {
                 Text(
-                    text = if (isScanning) "Buscando dispositivos Bluetooth cercanos..." else "No se encontraron dispositivos Bluetooth.",
+                    text = if (isScanning) stringResource(ToolsR.string.picker_bt_scanning) else stringResource(ToolsR.string.picker_bt_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NfcTheme.colors.textMuted
                 )
@@ -1489,7 +1530,7 @@ private fun BluetoothPickerContent(
                 groupedPickerItems(
                     items = list,
                     keyPrefix = "bt",
-                    keySelector = { idx, dev -> "${idx}_${dev.address}" },
+                    keySelector = { _, dev -> dev.address },
                     cardColor = cardColor,
                     outlineColor = outlineColor
                 ) { dev ->
@@ -1504,13 +1545,13 @@ private fun BluetoothPickerContent(
                         Icon(Icons.Default.Bluetooth, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = dev.name.ifBlank { "Dispositivo Bluetooth" },
+                                text = dev.name.ifBlank { stringResource(ToolsR.string.picker_bt_unnamed) },
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium,
                                 color = NfcTheme.colors.textPrimary
                             )
                             Text(
-                                text = "${dev.address} · ${if (dev.bonded) "Emparejado" else "Detectado"}",
+                                text = "${dev.address} · ${stringResource(if (dev.bonded) ToolsR.string.picker_bt_paired else ToolsR.string.picker_bt_detected)}",
                                 style = MonoSmall,
                                 color = NfcTheme.colors.textMuted
                             )
@@ -1575,7 +1616,7 @@ private fun AppPickerContent(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        PickerSearchBar(search, { search = it }, "Buscar aplicación o package...")
+        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_app_filter))
 
         if (loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1583,7 +1624,7 @@ private fun AppPickerContent(
             }
         } else if (filtered.isEmpty()) {
             ToolsCard {
-                Text("No hay aplicaciones que coincidan.", color = NfcTheme.colors.textMuted)
+                Text(stringResource(ToolsR.string.picker_app_empty), color = NfcTheme.colors.textMuted)
             }
         } else {
             val cardColor = NfcTheme.colors.surfaceCard
@@ -1654,15 +1695,16 @@ private data class ContactPhoneEntry(
     val label: String
 )
 
-private fun fastPhoneTypeLabel(type: Int, customLabel: String?): String = when (type) {
-    ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE -> "Móvil"
-    ContactsContract.CommonDataKinds.Phone.TYPE_HOME -> "Casa"
-    ContactsContract.CommonDataKinds.Phone.TYPE_WORK -> "Trabajo"
-    ContactsContract.CommonDataKinds.Phone.TYPE_MAIN -> "Principal"
-    ContactsContract.CommonDataKinds.Phone.TYPE_FAX_WORK -> "Fax trabajo"
-    ContactsContract.CommonDataKinds.Phone.TYPE_FAX_HOME -> "Fax casa"
-    ContactsContract.CommonDataKinds.Phone.TYPE_CUSTOM -> customLabel?.takeIf { it.isNotBlank() } ?: "Personalizado"
-    else -> "Otro"
+private fun fastPhoneTypeLabel(context: Context, type: Int, customLabel: String?): String = when (type) {
+    ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE -> context.getString(ToolsR.string.picker_phone_type_mobile)
+    ContactsContract.CommonDataKinds.Phone.TYPE_HOME -> context.getString(ToolsR.string.picker_phone_type_home)
+    ContactsContract.CommonDataKinds.Phone.TYPE_WORK -> context.getString(ToolsR.string.picker_phone_type_work)
+    ContactsContract.CommonDataKinds.Phone.TYPE_MAIN -> context.getString(ToolsR.string.picker_phone_type_main)
+    ContactsContract.CommonDataKinds.Phone.TYPE_FAX_WORK -> context.getString(ToolsR.string.picker_phone_type_fax_work)
+    ContactsContract.CommonDataKinds.Phone.TYPE_FAX_HOME -> context.getString(ToolsR.string.picker_phone_type_fax_home)
+    ContactsContract.CommonDataKinds.Phone.TYPE_CUSTOM -> customLabel?.takeIf { it.isNotBlank() }
+        ?: context.getString(ToolsR.string.preset_custom_name)
+    else -> context.getString(ToolsR.string.picker_phone_type_other)
 }
 
 private suspend fun loadCachedPhoneEntries(context: Context): List<ContactPhoneEntry> {
@@ -1696,7 +1738,7 @@ private suspend fun loadCachedPhoneEntries(context: Context): List<ContactPhoneE
                 val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty().ifBlank { number } else number
                 val typeInt = if (typeIdx >= 0) c.getInt(typeIdx) else ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
                 val customLbl = if (lblIdx >= 0) c.getString(lblIdx) else null
-                val typeLabel = fastPhoneTypeLabel(typeInt, customLbl)
+                val typeLabel = fastPhoneTypeLabel(context, typeInt, customLbl)
                 res += ContactPhoneEntry(id = "${id}_$number", name = name, number = number, label = typeLabel)
             }
         }
@@ -1710,7 +1752,7 @@ private fun PhoneContactPickerContent(
     onSelect: (phone: String) -> Unit
 ) {
     PhoneOrEmergencyContactPickerContent(
-        permissionMessage = "Permite el acceso a tus contactos para elegir un número directamente desde aquí.",
+        permissionMessage = stringResource(ToolsR.string.picker_phone_perm_msg),
         onSelectEntry = { entry -> onSelect(entry.number) }
     )
 }
@@ -1720,7 +1762,7 @@ private fun EmergencyContactPickerContent(
     onSelect: (name: String, phone: String) -> Unit
 ) {
     PhoneOrEmergencyContactPickerContent(
-        permissionMessage = "Permite el acceso a tus contactos para elegir el contacto de emergencia.",
+        permissionMessage = stringResource(ToolsR.string.picker_emergency_perm_msg),
         onSelectEntry = { entry -> onSelect(entry.name, entry.number) }
     )
 }
@@ -1772,13 +1814,13 @@ private fun PhoneOrEmergencyContactPickerContent(
         if (!hasPerm) {
             PickerPermissionCard(
                 message = permissionMessage,
-                buttonLabel = "Permitir contactos",
+                buttonLabel = stringResource(ToolsR.string.picker_contacts_allow),
                 onRequest = { permLauncher.launch(Manifest.permission.READ_CONTACTS) }
             )
             return@Column
         }
 
-        PickerSearchBar(search, { search = it }, "Buscar contacto o número...")
+        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_phone_filter))
 
         if (loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1786,7 +1828,7 @@ private fun PhoneOrEmergencyContactPickerContent(
             }
         } else if (filtered.isEmpty()) {
             ToolsCard {
-                Text("No se encontraron números de teléfono.", color = NfcTheme.colors.textMuted)
+                Text(stringResource(ToolsR.string.picker_phone_empty), color = NfcTheme.colors.textMuted)
             }
         } else {
             val cardColor = NfcTheme.colors.surfaceCard
@@ -1798,7 +1840,7 @@ private fun PhoneOrEmergencyContactPickerContent(
                 groupedPickerItems(
                     items = filtered,
                     keyPrefix = "phone",
-                    keySelector = { idx, entry -> "${idx}_${entry.id}" },
+                    keySelector = { _, entry -> System.identityHashCode(entry) },
                     cardColor = cardColor,
                     outlineColor = outlineColor
                 ) { entry ->
@@ -1901,7 +1943,7 @@ private fun VcardContactPickerContent(
                         val id = if (idIdx >= 0) c.getLong(idIdx) else continue
                         val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty().trim() else ""
                         if (name.isEmpty()) continue
-                        val sub = phoneMap[id] ?: "Toca para importar datos"
+                        val sub = phoneMap[id] ?: context.getString(ToolsR.string.picker_vcard_tap_import)
                         list += VcardContactSummary(id, name, sub)
                     }
                 }
@@ -1927,14 +1969,14 @@ private fun VcardContactPickerContent(
     ) {
         if (!hasPerm) {
             PickerPermissionCard(
-                message = "Permite el acceso a tus contactos para autorrellenar la tarjeta vCard.",
-                buttonLabel = "Permitir contactos",
+                message = stringResource(ToolsR.string.picker_vcard_perm_msg),
+                buttonLabel = stringResource(ToolsR.string.picker_contacts_allow),
                 onRequest = { permLauncher.launch(Manifest.permission.READ_CONTACTS) }
             )
             return@Column
         }
 
-        PickerSearchBar(search, { search = it }, "Buscar contacto...")
+        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_vcard_filter))
 
         if (loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1942,7 +1984,7 @@ private fun VcardContactPickerContent(
             }
         } else if (filtered.isEmpty()) {
             ToolsCard {
-                Text("No se encontraron contactos.", color = NfcTheme.colors.textMuted)
+                Text(stringResource(ToolsR.string.picker_vcard_empty), color = NfcTheme.colors.textMuted)
             }
         } else {
             val cardColor = NfcTheme.colors.surfaceCard
@@ -2075,9 +2117,9 @@ private data class LocalFileEntry(
     val detail: String
 )
 
-private enum class FileFilterTab(val label: String) {
-    DOWNLOADS("Descargas"),
-    RECENT("Recientes")
+private enum class FileFilterTab(@StringRes val labelRes: Int) {
+    DOWNLOADS(ToolsR.string.picker_file_tab_downloads),
+    RECENT(ToolsR.string.picker_file_tab_recent)
 }
 
 @Composable
@@ -2146,12 +2188,12 @@ private fun FilePickerContent(
                         val dataIdx = c.getColumnIndex(MediaStore.Downloads.DATA)
                         while (c.moveToNext() && out.size < 80) {
                             val id = if (idIdx >= 0) c.getLong(idIdx) else continue
-                            val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty() else "archivo"
+                            val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty() else context.getString(ToolsR.string.picker_file_default_name)
                             val size = if (sizeIdx >= 0) c.getLong(sizeIdx) else 0L
                             val rawPath = if (dataIdx >= 0) c.getString(dataIdx) else null
                             val uriStr = if (!rawPath.isNullOrBlank()) "file://$rawPath"
                             else ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id).toString()
-                            out[uriStr] = LocalFileEntry(name, uriStr, formatFileSize(size))
+                            out[uriStr] = LocalFileEntry(name, uriStr, formatFileSize(size, context.getString(ToolsR.string.picker_file_default_name)))
                         }
                     }
                 } catch (_: Exception) {
@@ -2185,7 +2227,7 @@ private fun FilePickerContent(
                             if (rawPath != null && (rawPath.contains("/.trashed", ignoreCase = true) || rawPath.contains("/."))) continue
                             val uriStr = if (!rawPath.isNullOrBlank()) "file://$rawPath"
                             else ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id).toString()
-                            out.putIfAbsent(uriStr, LocalFileEntry(name, uriStr, formatFileSize(size)))
+                            out.putIfAbsent(uriStr, LocalFileEntry(name, uriStr, formatFileSize(size, context.getString(ToolsR.string.picker_file_default_name))))
                         }
                     }
                 } catch (_: Exception) {
@@ -2201,7 +2243,7 @@ private fun FilePickerContent(
                     dir?.listFiles()?.filter { it.isFile && !it.name.startsWith(".") && !it.name.startsWith(".trashed", ignoreCase = true) }
                         ?.sortedByDescending { it.lastModified() }?.take(40)?.forEach { f ->
                         val path = "file://${f.absolutePath}"
-                        out.putIfAbsent(path, LocalFileEntry(f.name, path, formatFileSize(f.length())))
+                        out.putIfAbsent(path, LocalFileEntry(f.name, path, formatFileSize(f.length(), context.getString(ToolsR.string.picker_file_default_name))))
                     }
                 } catch (_: Exception) {
                 }
@@ -2241,13 +2283,13 @@ private fun FilePickerContent(
                 Icon(Icons.Default.FolderOpen, contentDescription = null, tint = NfcTheme.colors.accent)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Abrir app nativa de Archivos",
+                        text = stringResource(ToolsR.string.picker_file_open_native),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = NfcTheme.colors.textPrimary
                     )
                     Text(
-                        text = "Selecciona cualquier PDF, imagen, documento o archivo",
+                        text = stringResource(ToolsR.string.picker_file_open_native_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = NfcTheme.colors.textMuted
                     )
@@ -2261,7 +2303,7 @@ private fun FilePickerContent(
                 FilterChip(
                     selected = selected,
                     onClick = { selectedTab = tab },
-                    label = { Text(tab.label) },
+                    label = { Text(stringResource(tab.labelRes)) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = NfcTheme.colors.accentSoft,
                         selectedLabelColor = NfcTheme.colors.accent
@@ -2274,17 +2316,17 @@ private fun FilePickerContent(
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text("Permitir acceso")
+                    Text(stringResource(ToolsR.string.picker_file_allow))
                 }
             }
         }
 
-        PickerSearchBar(search, { search = it }, "Filtrar archivos...")
+        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_file_filter))
 
         if (filtered.isEmpty()) {
             ToolsCard {
                 Text(
-                    text = "No se listaron archivos locales aquí. Usa \"Abrir app nativa de Archivos\" arriba para elegir cualquier documento.",
+                    text = stringResource(ToolsR.string.picker_file_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NfcTheme.colors.textMuted
                 )
@@ -2299,7 +2341,7 @@ private fun FilePickerContent(
                 groupedPickerItems(
                     items = filtered,
                     keyPrefix = "file",
-                    keySelector = { idx, file -> "${idx}_${file.pathOrUri}" },
+                    keySelector = { _, file -> file.pathOrUri },
                     cardColor = cardColor,
                     outlineColor = outlineColor
                 ) { file ->
@@ -2346,8 +2388,8 @@ private fun resolveSelectedDocumentPath(context: Context, uri: Uri): String {
     return uri.toString()
 }
 
-private fun formatFileSize(bytes: Long): String = when {
-    bytes <= 0L -> "Archivo"
+private fun formatFileSize(bytes: Long, defaultLabel: String = "Archivo"): String = when {
+    bytes <= 0L -> defaultLabel
     bytes < 1024L -> "$bytes B"
     bytes < 1024L * 1024L -> "${bytes / 1024L} KB"
     else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
@@ -2375,7 +2417,7 @@ private fun SearchEnginePickerContent(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        PickerSearchBar(search, { search = it }, "Buscar motor de búsqueda...")
+        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_search_filter))
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 16.dp)
@@ -2410,8 +2452,17 @@ private fun SearchEnginePickerContent(
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(item.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
-                        Text(item.domain, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                        Text(
+                            text = if (item.nameRes != 0) stringResource(item.nameRes) else item.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = NfcTheme.colors.textPrimary
+                        )
+                        Text(
+                            text = if (item.subtitleRes != 0) stringResource(item.subtitleRes) else item.domain,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NfcTheme.colors.textMuted
+                        )
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
                 }
@@ -2442,7 +2493,7 @@ private fun SocialNetworkPickerContent(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        PickerSearchBar(search, { search = it }, "Buscar red social...")
+        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_social_filter))
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 16.dp)
@@ -2477,8 +2528,17 @@ private fun SocialNetworkPickerContent(
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(net.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
-                        Text(net.subtitle, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                        Text(
+                            text = if (net.nameRes != 0) stringResource(net.nameRes) else net.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = NfcTheme.colors.textPrimary
+                        )
+                        Text(
+                            text = if (net.subtitleRes != 0) stringResource(net.subtitleRes) else net.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NfcTheme.colors.textMuted
+                        )
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
                 }
@@ -2509,7 +2569,7 @@ private fun VideoPlatformPickerContent(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        PickerSearchBar(search, { search = it }, "Buscar plataforma de video...")
+        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_video_filter))
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 16.dp)
@@ -2544,8 +2604,93 @@ private fun VideoPlatformPickerContent(
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(item.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
-                        Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted)
+                        Text(
+                            text = if (item.nameRes != 0) stringResource(item.nameRes) else item.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = NfcTheme.colors.textPrimary
+                        )
+                        Text(
+                            text = if (item.subtitleRes != 0) stringResource(item.subtitleRes) else item.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NfcTheme.colors.textMuted
+                        )
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// 11. Selector de Proveedores de Pago
+// =============================================================================
+
+@Composable
+private fun PaymentProviderPickerContent(
+    onSelect: (PaymentProviderPreset) -> Unit
+) {
+    val providers = remember { paymentProviderPresets() }
+    var search by remember { mutableStateOf("") }
+    val filtered = remember(providers, search) {
+        val q = search.trim()
+        if (q.isEmpty()) providers
+        else providers.filter { it.isCustom || it.name.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true) }
+    }
+    val cardColor = NfcTheme.colors.surfaceCard
+    val outlineColor = NfcTheme.colors.outlineGhost
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_payment_filter))
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 16.dp)
+        ) {
+            groupedPickerItems(
+                items = filtered,
+                keyPrefix = "payment",
+                keySelector = { _, item -> item.id },
+                cardColor = cardColor,
+                outlineColor = outlineColor
+            ) { item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(item) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFF3F4F6),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = null,
+                                tint = Color(0xFF1E1E1E),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (item.nameRes != 0) stringResource(item.nameRes) else item.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = NfcTheme.colors.textPrimary
+                        )
+                        Text(
+                            text = if (item.subtitleRes != 0) stringResource(item.subtitleRes) else item.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NfcTheme.colors.textMuted
+                        )
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
                 }
