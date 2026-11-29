@@ -20,7 +20,8 @@
     <string name="tools_tasks_add_subtitle">Networks, sound, apps, webhooks &amp; PC Bridge</string>
     <string name="tools_tasks_more_subtitle">Enable runner, history &amp; profiles</string>
     <string name="tools_tasks_seq_header">Task sequence (%1$d)</string>
-    <string name="tools_tasks_write_tag">Write tasks</string>
+    <string name="tools_tasks_write_tag">Program / %1$d bytes</string>
+    <string name="tools_tasks_tap_title">Program tasks</string>
 
     <!-- Common Actions -->
     <string name="tools_action_cancel">Cancel</string>

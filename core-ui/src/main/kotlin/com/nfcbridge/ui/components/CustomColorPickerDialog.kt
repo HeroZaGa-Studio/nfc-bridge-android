@@ -85,9 +85,9 @@ fun CustomColorPickerDialog(
         hsv
     }
 
-    var hue by remember { mutableFloatStateOf(if (initialHsv[0] == 0f && initialHsv[1] == 0f) 217f else initialHsv[0]) }
-    var saturation by remember { mutableFloatStateOf(initialHsv[1].coerceIn(0.1f, 1f)) }
-    var value by remember { mutableFloatStateOf(initialHsv[2].coerceIn(0.2f, 1f)) }
+    var hue by remember(initialColor) { mutableFloatStateOf(if (initialHsv[0] == 0f && initialHsv[1] == 0f) 217f else initialHsv[0]) }
+    var saturation by remember(initialColor) { mutableFloatStateOf(initialHsv[1].coerceIn(0f, 1f)) }
+    var value by remember(initialColor) { mutableFloatStateOf(initialHsv[2].coerceIn(0f, 1f)) }
 
     val currentColor = remember(hue, saturation, value) {
         Color.hsv(hue, saturation, value)

@@ -421,7 +421,7 @@ fun ToolsNfcTapDialog(
         !isNfcHardwareAvailable -> stringResource(R.string.nfc_unsupported_title)
         !isNfcEnabled -> stringResource(R.string.nfc_disabled_title)
         activeMode == ToolsOperationMode.WRITE_NDEF -> stringResource(ToolsR.string.tap_title_approach)
-        activeMode == ToolsOperationMode.WRITE_TASKS_TAG -> stringResource(ToolsR.string.tools_tasks_write_tag)
+        activeMode == ToolsOperationMode.WRITE_TASKS_TAG -> stringResource(ToolsR.string.tools_tasks_tap_title)
         activeMode == ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(
             ToolsR.string.tap_title_csv_batch,
             (csvCursor + 1).coerceAtMost(csvQueue.size),

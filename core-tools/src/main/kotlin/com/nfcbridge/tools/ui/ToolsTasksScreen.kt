@@ -569,7 +569,7 @@ fun ToolsTasksScreen(
                             Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = stringResource(ToolsR.string.tools_tasks_write_tag),
+                                text = stringResource(ToolsR.string.tools_tasks_write_tag, taskBytes),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )

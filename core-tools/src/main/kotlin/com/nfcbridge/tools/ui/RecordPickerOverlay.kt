@@ -41,6 +41,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -1641,6 +1642,24 @@ private fun LocationPickerContent(
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val isAtMyLocation = remember(gpsLat, gpsLon, pinLat, pinLon, centerLat, centerLon) {
+                        val glat = gpsLat
+                        val glon = gpsLon
+                        if (glat == null || glon == null) {
+                            false
+                        } else {
+                            val pinDist = FloatArray(1)
+                            val camDist = FloatArray(1)
+                            Location.distanceBetween(glat, glon, pinLat, pinLon, pinDist)
+                            Location.distanceBetween(glat, glon, centerLat, centerLon, camDist)
+                            pinDist[0] <= 25f && camDist[0] <= 25f
+                        }
+                    }
+                    val myLocIconTint by animateColorAsState(
+                        targetValue = if (isAtMyLocation) NfcTheme.colors.textPrimary else NfcTheme.colors.accent,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "MyLocationIconTint"
+                    )
                     Surface(
                         shape = CircleShape,
                         color = NfcTheme.colors.surfaceCard,
@@ -1668,7 +1687,11 @@ private fun LocationPickerContent(
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.MyLocation, contentDescription = stringResource(ToolsR.string.picker_loc_my_loc), tint = NfcTheme.colors.accent)
+                            Icon(
+                                imageVector = Icons.Default.MyLocation,
+                                contentDescription = stringResource(ToolsR.string.picker_loc_my_loc),
+                                tint = myLocIconTint
+                            )
                         }
                     }
                     Surface(

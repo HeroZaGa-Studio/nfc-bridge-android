@@ -19,6 +19,7 @@ import com.nfcbridge.bridge.service.BridgeForegroundService
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.bridge.ui.parseQrPayload
 import com.nfcbridge.ui.R as UiR
+import com.nfcbridge.ui.settings.AppLocaleHelper
 import com.nfcbridge.ui.settings.AppThemeMode
 import com.nfcbridge.ui.theme.CanvasDark
 import com.nfcbridge.ui.theme.CanvasLight
@@ -41,8 +42,8 @@ object BridgeActivitySupport {
 
     fun wrapBaseContext(newBase: Context): Context {
         val prefs = newBase.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
-        val lang = prefs.getString("language", "en") ?: "en"
-        val locale = resolveLocale(lang)
+        val lang = prefs.getString("language", "system") ?: "system"
+        val locale = resolveLocale(lang, newBase)
         Locale.setDefault(locale)
         val config = Configuration(newBase.resources.configuration)
         config.setLocale(locale)
@@ -52,11 +53,35 @@ object BridgeActivitySupport {
         return newBase.createConfigurationContext(config)
     }
 
+    fun resolveIsDarkTheme(
+        context: Context,
+        themeMode: AppThemeMode,
+        composeSystemIsDark: Boolean
+    ): Boolean = when (themeMode) {
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.DARK -> true
+        AppThemeMode.SYSTEM -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                composeSystemIsDark
+            } else {
+                try {
+                    (android.content.res.Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                } catch (_: Throwable) {
+                    composeSystemIsDark
+                }
+            }
+        }
+    }
+
     fun resolveAppearance(context: Context): ResolvedAppearance {
         val prefs = context.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
         val themeModeName = prefs.getString("theme_mode", AppThemeMode.SYSTEM.name) ?: AppThemeMode.SYSTEM.name
         val themeMode = runCatching { AppThemeMode.valueOf(themeModeName) }.getOrDefault(AppThemeMode.SYSTEM)
-        val systemIsDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val systemIsDark = try {
+            (android.content.res.Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        } catch (_: Throwable) {
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
         val isDarkTheme = when (themeMode) {
             AppThemeMode.SYSTEM -> systemIsDark
             AppThemeMode.LIGHT -> false
@@ -142,6 +167,15 @@ object BridgeActivitySupport {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         try {
             val prefs = context.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val synced = prefs.getString("synced_os_night_mode", null)
+                if (synced != "AUTO_V33") {
+                    prefs.edit().putString("synced_os_night_mode", "AUTO_V33").apply()
+                    context.getSystemService(UiModeManager::class.java)
+                        ?.setApplicationNightMode(UiModeManager.MODE_NIGHT_AUTO)
+                }
+                return
+            }
             val synced = prefs.getString("synced_os_night_mode", null)
             if (synced != themeMode.name) {
                 prefs.edit().putString("synced_os_night_mode", themeMode.name).apply()
@@ -161,6 +195,9 @@ object BridgeActivitySupport {
     fun prepareStartupTheme(activity: Activity): ResolvedAppearance {
         val appearance = resolveAppearance(activity)
         activity.setTheme(appearance.splashThemeResId)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            syncApplicationNightMode(activity, appearance.themeMode)
+        }
         syncSplashScreenTheme(
             activity = activity,
             isDarkTheme = appearance.isDarkTheme,
@@ -170,21 +207,11 @@ object BridgeActivitySupport {
         return appearance
     }
 
-    fun resolveLocale(languageCode: String): Locale = when (languageCode) {
-        "es" -> Locale("es")
-        "en" -> Locale("en")
-        else -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                android.content.res.Resources.getSystem().configuration.locales[0]
-            } else {
-                @Suppress("DEPRECATION")
-                android.content.res.Resources.getSystem().configuration.locale
-            }
-        }
-    }
+    fun resolveLocale(languageCode: String, context: Context? = null): Locale =
+        AppLocaleHelper.resolveLocale(languageCode, context)
 
     fun updateLocaleConfiguration(activity: Activity, languageCode: String) {
-        val locale = resolveLocale(languageCode)
+        val locale = resolveLocale(languageCode, activity)
         Locale.setDefault(locale)
         val config = Configuration(activity.resources.configuration)
         config.setLocale(locale)

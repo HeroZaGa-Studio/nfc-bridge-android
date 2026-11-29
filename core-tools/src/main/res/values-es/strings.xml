@@ -20,7 +20,8 @@
     <string name="tools_tasks_add_subtitle">Redes, sonido, apps, webhooks y Puente PC</string>
     <string name="tools_tasks_more_subtitle">Activar ejecución, historial y perfiles</string>
     <string name="tools_tasks_seq_header">Secuencia de tareas (%1$d)</string>
-    <string name="tools_tasks_write_tag">Grabar tareas</string>
+    <string name="tools_tasks_write_tag">Programar / %1$d bytes</string>
+    <string name="tools_tasks_tap_title">Programar tareas</string>
 
     <!-- Acciones Comunes -->
     <string name="tools_action_cancel">Cancelar</string>

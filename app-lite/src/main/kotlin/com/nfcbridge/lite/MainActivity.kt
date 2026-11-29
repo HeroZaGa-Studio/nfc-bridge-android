@@ -171,10 +171,6 @@ class MainActivity : ComponentActivity() {
                 syncNfcReaderMode()
             }
 
-            LaunchedEffect(settingsState.language) {
-                BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
-            }
-
             LaunchedEffect(settingsState.autoReconnect) {
                 if (settingsState.autoReconnect) {
                     val active = bridgeEngine.profileRepository.activeProfile.value
@@ -200,7 +196,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val currentLocale = remember(settingsState.language) {
-                BridgeActivitySupport.resolveLocale(settingsState.language).also {
+                BridgeActivitySupport.resolveLocale(settingsState.language, this@MainActivity).also {
                     Locale.setDefault(it)
                 }
             }
@@ -219,7 +215,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val localizedContext = remember(currentLocale, settingsState.language) {
+            val localizedContext = remember(localizedConfiguration, currentLocale, settingsState.language) {
                 createConfigurationContext(localizedConfiguration)
             }
 
@@ -233,11 +229,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val isDarkTheme = when (settingsState.themeMode) {
-                AppThemeMode.SYSTEM -> isSystemInDarkTheme()
-                AppThemeMode.LIGHT -> false
-                AppThemeMode.DARK -> true
-            }
+            val composeSystemIsDark = isSystemInDarkTheme()
+            val isDarkTheme = BridgeActivitySupport.resolveIsDarkTheme(
+                context = this@MainActivity,
+                themeMode = settingsState.themeMode,
+                composeSystemIsDark = composeSystemIsDark
+            )
 
             LaunchedEffect(
                 settingsState.themeMode,

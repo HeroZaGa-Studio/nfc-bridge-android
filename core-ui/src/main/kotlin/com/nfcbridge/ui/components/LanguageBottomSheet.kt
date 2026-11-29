@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.settings.AppLocaleHelper
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.OutlineGhost
 import com.nfcbridge.ui.theme.SurfaceCard
@@ -77,18 +78,7 @@ fun LanguageBottomSheet(
         val baseContext = LocalContext.current
         val baseConfig = LocalConfiguration.current
         val sheetLocalizedContext = androidx.compose.runtime.remember(currentLanguageCode, baseContext, baseConfig) {
-            val targetLocale = when (currentLanguageCode) {
-                "es" -> java.util.Locale("es")
-                "en" -> java.util.Locale("en")
-                else -> {
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                        android.content.res.Resources.getSystem().configuration.locales[0]
-                    } else {
-                        @Suppress("DEPRECATION")
-                        android.content.res.Resources.getSystem().configuration.locale
-                    }
-                }
-            }
+            val targetLocale = AppLocaleHelper.resolveLocale(currentLanguageCode, baseContext)
             val cfg = android.content.res.Configuration(baseConfig).apply {
                 setLocale(targetLocale)
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
