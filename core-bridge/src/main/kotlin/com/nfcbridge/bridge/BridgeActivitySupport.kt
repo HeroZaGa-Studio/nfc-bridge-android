@@ -44,17 +44,10 @@ object BridgeActivitySupport {
         val lang = prefs.getString("language", "en") ?: "en"
         val locale = resolveLocale(lang)
         Locale.setDefault(locale)
-        val themeModeName = prefs.getString("theme_mode", AppThemeMode.SYSTEM.name) ?: AppThemeMode.SYSTEM.name
-        val themeMode = runCatching { AppThemeMode.valueOf(themeModeName) }.getOrDefault(AppThemeMode.SYSTEM)
         val config = Configuration(newBase.resources.configuration)
         config.setLocale(locale)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             config.setLocales(android.os.LocaleList(locale))
-        }
-        when (themeMode) {
-            AppThemeMode.LIGHT -> config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_NO
-            AppThemeMode.DARK -> config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
-            AppThemeMode.SYSTEM -> Unit
         }
         return newBase.createConfigurationContext(config)
     }
@@ -125,37 +118,40 @@ object BridgeActivitySupport {
         window.setBackgroundDrawable(ColorDrawable(argb))
     }
 
-    fun syncSystemAppearance(
-        context: Context,
-        themeMode: AppThemeMode,
+    fun syncSplashScreenTheme(
+        activity: Activity,
+        isDarkTheme: Boolean,
         dynamicColors: Boolean,
-        pureBlackBackground: Boolean,
-        activity: Activity? = null
+        pureBlackBackground: Boolean
     ) {
-        try {
-            val systemIsDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-            val isDarkTheme = when (themeMode) {
-                AppThemeMode.SYSTEM -> systemIsDark
-                AppThemeMode.LIGHT -> false
-                AppThemeMode.DARK -> true
-            }
-            val prefs = context.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val synced = prefs.getString("synced_os_night_mode", null)
-                if (synced != themeMode.name) {
-                    prefs.edit().putString("synced_os_night_mode", themeMode.name).apply()
-                    val uiModeManager = context.getSystemService(UiModeManager::class.java)
-                    val targetNightMode = when (themeMode) {
-                        AppThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
-                        AppThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
-                        AppThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
-                    }
-                    uiModeManager?.setApplicationNightMode(targetNightMode)
-                }
-            }
-            if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
                 val themeResId = resolveSplashThemeResId(isDarkTheme, dynamicColors, pureBlackBackground)
                 activity.splashScreen.setSplashScreenTheme(themeResId)
+            } catch (_: Throwable) {
+                // Ignorado en entornos de prueba
+            }
+        }
+    }
+
+    /**
+     * Sincroniza el modo nocturno persistido a nivel de sistema (API 31+) en segundo plano
+     * al salir de la app (`onStop`), evitando recreaciones o parpadeos en vivo al tocar botones de tema.
+     */
+    fun syncApplicationNightMode(context: Context, themeMode: AppThemeMode) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        try {
+            val prefs = context.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
+            val synced = prefs.getString("synced_os_night_mode", null)
+            if (synced != themeMode.name) {
+                prefs.edit().putString("synced_os_night_mode", themeMode.name).apply()
+                val uiModeManager = context.getSystemService(UiModeManager::class.java)
+                val targetNightMode = when (themeMode) {
+                    AppThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+                    AppThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                    AppThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
+                }
+                uiModeManager?.setApplicationNightMode(targetNightMode)
             }
         } catch (_: Throwable) {
             // Ignorado en entornos de prueba sin servicios Android completos
@@ -165,12 +161,11 @@ object BridgeActivitySupport {
     fun prepareStartupTheme(activity: Activity): ResolvedAppearance {
         val appearance = resolveAppearance(activity)
         activity.setTheme(appearance.splashThemeResId)
-        syncSystemAppearance(
-            context = activity,
-            themeMode = appearance.themeMode,
+        syncSplashScreenTheme(
+            activity = activity,
+            isDarkTheme = appearance.isDarkTheme,
             dynamicColors = appearance.dynamicColors,
-            pureBlackBackground = appearance.pureBlackBackground,
-            activity = activity
+            pureBlackBackground = appearance.pureBlackBackground
         )
         return appearance
     }

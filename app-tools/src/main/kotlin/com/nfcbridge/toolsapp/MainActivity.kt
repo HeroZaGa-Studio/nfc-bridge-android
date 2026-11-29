@@ -361,8 +361,9 @@ class MainActivity : ComponentActivity() {
                 BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
             }
 
-            val localizedConfiguration = remember(currentLocale, settingsState.language) {
-                Configuration(resources.configuration).apply {
+            val currentConfiguration = LocalConfiguration.current
+            val localizedConfiguration = remember(currentLocale, settingsState.language, currentConfiguration.uiMode) {
+                Configuration(currentConfiguration).apply {
                     setLocale(currentLocale)
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
                         setLocales(android.os.LocaleList(currentLocale))
@@ -408,12 +409,11 @@ class MainActivity : ComponentActivity() {
                     dynamicColors = settingsState.dynamicColors,
                     pureBlackBackground = settingsState.pureBlackBackground
                 )
-                BridgeActivitySupport.syncSystemAppearance(
-                    context = this@MainActivity,
-                    themeMode = settingsState.themeMode,
+                BridgeActivitySupport.syncSplashScreenTheme(
+                    activity = this@MainActivity,
+                    isDarkTheme = isDarkTheme,
                     dynamicColors = settingsState.dynamicColors,
-                    pureBlackBackground = settingsState.pureBlackBackground,
-                    activity = this@MainActivity
+                    pureBlackBackground = settingsState.pureBlackBackground
                 )
             }
 
@@ -777,6 +777,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         isForeground = false
         syncNfcReaderMode()
+        BridgeActivitySupport.syncApplicationNightMode(this, settingsRepository.settingsState.value.themeMode)
     }
 
     override fun onDestroy() {
