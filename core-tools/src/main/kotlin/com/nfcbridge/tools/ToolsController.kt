@@ -7,7 +7,10 @@ import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.nfc.NfcTagEvent
 import com.nfcbridge.bridge.sensor.HapticFeedbackHelper
 import com.nfcbridge.bridge.settings.SettingsRepository
+import com.nfcbridge.bridge.transport.ConnectionState
 import com.nfcbridge.bridge.transport.TransportType
+import com.nfcbridge.ui.settings.NfcBridgeLog
+import kotlinx.coroutines.CoroutineExceptionHandler
 import com.nfcbridge.protocol.model.SyncDataKind
 import com.nfcbridge.protocol.model.SyncDataPacket
 import com.nfcbridge.tools.model.NdefRecordSpec
@@ -86,7 +89,11 @@ class ToolsController(
     private val context: Context,
     private val bridgeEngine: BridgeEngine,
     private val settingsRepository: SettingsRepository,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope: CoroutineScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, t ->
+            NfcBridgeLog.logError("ToolsScope", "Uncaught coroutine error", t)
+        }
+    )
 ) {
     private val prefs = context.getSharedPreferences("nfc_tools_prefs", Context.MODE_PRIVATE)
     private val haptics = HapticFeedbackHelper(context)
@@ -188,6 +195,7 @@ class ToolsController(
     fun setSyncModeEnabled(enabled: Boolean) {
         val targetEnabled = enabled && hasNfcHardware()
         if (_isSyncModeEnabled.value == targetEnabled) return
+        NfcBridgeLog.log("ToolsSync", "setSyncModeEnabled -> $targetEnabled")
         _isSyncModeEnabled.value = targetEnabled
         if (hasNfcHardware()) {
             prefs.edit().putBoolean(KEY_SYNC_ENABLED, targetEnabled).apply()
@@ -373,12 +381,26 @@ class ToolsController(
     }
 
     private fun applySyncSuspension(syncEnabled: Boolean, triggerReconnect: Boolean) {
+        val connState = bridgeEngine.connectionState.value
+        NfcBridgeLog.log(
+            "ToolsSync",
+            "applySyncSuspension syncEnabled=$syncEnabled triggerReconnect=$triggerReconnect conn=${connState::class.simpleName}"
+        )
         bridgeEngine.suspendForLocalTools(!syncEnabled)
         if (syncEnabled && triggerReconnect && settingsRepository.settingsState.value.autoReconnect) {
-            scope.launch(Dispatchers.IO) {
-                val active = bridgeEngine.profileRepository.activeProfile.value
-                if (active != null && active.transportType != TransportType.USB) {
-                    bridgeEngine.connectToProfile(active)
+            val alreadyActive = connState is ConnectionState.Connected || connState is ConnectionState.Connecting
+            if (!alreadyActive) {
+                scope.launch(Dispatchers.IO) {
+                    val active = bridgeEngine.profileRepository.activeProfile.value
+                    val liveConn = bridgeEngine.connectionState.value
+                    if (active != null &&
+                        active.transportType != TransportType.USB &&
+                        liveConn !is ConnectionState.Connected &&
+                        liveConn !is ConnectionState.Connecting
+                    ) {
+                        NfcBridgeLog.log("ToolsSync", "Triggering reconnect for ${active.name} (${active.transportType.name})")
+                        bridgeEngine.connectToProfile(active)
+                    }
                 }
             }
         }
@@ -405,6 +427,7 @@ class ToolsController(
 
             val mode = _activeOperation.value
             val verify = _verifyAfterWrite.value
+            NfcBridgeLog.log("ToolsNfc", "handleLocalTag mode=${mode.name} techs=${tag.techList.size}")
 
             when (mode) {
                 ToolsOperationMode.INSPECT -> {
@@ -630,6 +653,12 @@ class ToolsController(
                     _activeOperation.value = ToolsOperationMode.INSPECT
                 }
             }
+        } catch (t: Throwable) {
+            NfcBridgeLog.logError("ToolsNfc", "handleLocalTag error", t)
+            _lastOperationResult.value = WriteOperationResult(
+                success = false,
+                message = t.message ?: "NFC operation failed"
+            )
         } finally {
             _isBusy.value = false
         }

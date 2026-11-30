@@ -98,6 +98,7 @@ import com.nfcbridge.bridge.BridgeShortcutManager
 import com.nfcbridge.bridge.LedStatus
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.settings.SettingsRepository
+import com.nfcbridge.bridge.transport.ConnectionState
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.ui.BridgeScreenContent
 import com.nfcbridge.bridge.ui.BridgeTopHeader
@@ -111,6 +112,7 @@ import com.nfcbridge.tools.ui.ToolsTasksScreen
 import com.nfcbridge.tools.ui.ToolsWriteScreen
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.settings.AppThemeMode
+import com.nfcbridge.ui.settings.NfcBridgeLog
 import com.nfcbridge.ui.settings.ParallaxSettingsHost
 import com.nfcbridge.ui.settings.SettingsScreen
 import com.nfcbridge.ui.settings.SmoothCollapseSlot
@@ -229,6 +231,7 @@ class MainActivity : ComponentActivity() {
             versionCode = BuildConfig.VERSION_CODE,
             buildId = BuildConfig.BUILD_ID
         )
+        NfcBridgeLog.init(applicationContext)
         bridgeEngine = BridgeSessionHolder.getOrCreateEngine(this)
         nfcManager = bridgeEngine.nfcManager
         toolsController = ToolsController(applicationContext, bridgeEngine, settingsRepository)
@@ -327,11 +330,19 @@ class MainActivity : ComponentActivity() {
                 syncNfcReaderMode()
             }
 
+            LaunchedEffect(selectedTabIndex) {
+                NfcBridgeLog.log("Nav", "Tools tab -> ${ToolsTab.entries.getOrNull(selectedTabIndex)?.name ?: selectedTabIndex}")
+            }
+
             LaunchedEffect(settingsState.autoReconnect, isSyncEnabled) {
                 if (isSyncEnabled && settingsState.autoReconnect) {
-                    val active = bridgeEngine.profileRepository.activeProfile.value
-                    if (active != null && active.transportType != TransportType.USB) {
-                        bridgeEngine.connectToProfile(active)
+                    val conn = bridgeEngine.connectionState.value
+                    if (conn !is ConnectionState.Connected && conn !is ConnectionState.Connecting) {
+                        val active = bridgeEngine.profileRepository.activeProfile.value
+                        if (active != null && active.transportType != TransportType.USB) {
+                            NfcBridgeLog.log("ToolsSync", "Startup/Effect reconnect -> ${active.name} (${active.transportType.name})")
+                            bridgeEngine.connectToProfile(active)
+                        }
                     }
                 }
             }

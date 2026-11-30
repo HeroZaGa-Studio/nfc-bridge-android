@@ -26,6 +26,7 @@ fun ConnectionSettingsView(
     onAutoReconnectChange: (Boolean) -> Unit,
     onAutoUsbPriorityChange: (Boolean) -> Unit,
     onAutoAcceptSyncSwitchChange: (Boolean) -> Unit = {},
+    onExpandedNotificationChange: (Boolean) -> Unit = {},
     onDeviceNameClick: () -> Unit,
     onQuickTileClick: () -> Unit,
     onBatteryOptimizationClick: () -> Unit,
@@ -106,6 +107,13 @@ fun ConnectionSettingsView(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.conn_expanded_notification),
+                        description = stringResource(R.string.conn_expanded_notification_desc),
+                        checked = state.expandedNotification,
+                        onCheckedChange = onExpandedNotificationChange
+                    )
+                    HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(
                         title = stringResource(R.string.conn_quick_tile),
                         subtitle = stringResource(R.string.conn_quick_tile_desc),

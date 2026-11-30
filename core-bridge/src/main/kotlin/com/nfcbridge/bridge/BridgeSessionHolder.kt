@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 object BridgeSessionHolder {
 
     private val scopeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
-        NfcBridgeLog.log("Scope", "Excepción no capturada en corrutina: ${throwable.javaClass.simpleName}: ${throwable.message}")
+        NfcBridgeLog.logError("Scope", "Excepción no capturada en corrutina", throwable)
     }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + scopeExceptionHandler)

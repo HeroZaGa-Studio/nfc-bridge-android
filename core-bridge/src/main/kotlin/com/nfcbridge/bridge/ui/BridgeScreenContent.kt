@@ -514,13 +514,16 @@ fun BridgeScreenContent(
         val currentAccentArgb = NfcTheme.colors.accent.toArgb()
         androidx.compose.runtime.LaunchedEffect(
             connectionState,
+            activeProfile?.id,
             activeProfile?.name,
+            activeProfile?.osType,
             activeProfile?.transportType,
             activeProfile?.lastUsedEndpoint,
             activeProfile?.lastPort,
             isPaused,
             pauseReason,
             currentAccentArgb,
+            settingsState.expandedNotification,
             hasNotificationPermission
         ) {
             val currentProfile = activeProfile
@@ -546,7 +549,10 @@ fun BridgeScreenContent(
                     pauseReason = pauseReason,
                     transportType = currentProfile.transportType,
                     endpoint = endpointSummary,
-                    accentColor = currentAccentArgb
+                    accentColor = currentAccentArgb,
+                    osType = currentProfile.osType,
+                    profileId = currentProfile.id,
+                    expandedNotification = settingsState.expandedNotification
                 )
             } else {
                 com.nfcbridge.bridge.service.BridgeForegroundService.stopService(context)

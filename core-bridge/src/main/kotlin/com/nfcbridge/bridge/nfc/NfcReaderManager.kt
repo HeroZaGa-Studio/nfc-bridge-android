@@ -108,8 +108,10 @@ class NfcReaderManager(
                     scope.launch { onTagDiscovered(tag) }
                 }
             }, readerFlags, options)
-        } catch (_: Exception) {
+            com.nfcbridge.ui.settings.NfcBridgeLog.log("NFC", "enableReaderMode passiveIgnore=$passiveIgnore local=$localDirectMode")
+        } catch (e: Exception) {
             isReaderActive = false
+            com.nfcbridge.ui.settings.NfcBridgeLog.logError("NFC", "enableReaderMode failed", e)
         }
     }
 

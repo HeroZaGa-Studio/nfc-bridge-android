@@ -68,7 +68,7 @@ class BridgeEngine(
     val context: android.content.Context? = null,
     val scope: CoroutineScope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, t ->
-            com.nfcbridge.ui.settings.NfcBridgeLog.log("BridgeEngine", "Uncaught coroutine error: ${t.message}")
+            com.nfcbridge.ui.settings.NfcBridgeLog.logError("BridgeEngine", "Uncaught coroutine error", t)
         }
     ),
     val discoveryService: LanDiscoveryService = LanDiscoveryService(context, scope)
@@ -243,6 +243,10 @@ class BridgeEngine(
 
     fun connectToProfile(profile: PcProfile) {
         val epoch = connectionEpoch.incrementAndGet()
+        com.nfcbridge.ui.settings.NfcBridgeLog.log(
+            "BridgeEngine",
+            "connectToProfile name=${profile.name} transport=${profile.transportType.name} endpoint=${profile.lastUsedEndpoint}:${profile.lastPort}"
+        )
         scope.launch {
             try {
                 if (connectionEpoch.get() != epoch) return@launch
@@ -274,6 +278,7 @@ class BridgeEngine(
                             profile
                         }
                         switchTransport(bluetoothTransport)
+                        if (connectionEpoch.get() != epoch) return@launch
                         profileRepository.addOrUpdateProfile(targetProfile)
                         profileRepository.selectProfile(targetProfile.id)
                         bluetoothTransport.connect(targetProfile.lastUsedEndpoint, 0)
@@ -293,6 +298,7 @@ class BridgeEngine(
                             profile
                         }
                         switchTransport(tcpTransport)
+                        if (connectionEpoch.get() != epoch) return@launch
                         profileRepository.addOrUpdateProfile(targetProfile)
                         profileRepository.selectProfile(targetProfile.id)
                         val expectedCert = PairingTokenCodec.extractCertSha256(targetProfile.tokenPin)
@@ -302,6 +308,7 @@ class BridgeEngine(
                         }
                     }
                     TransportType.USB -> {
+                        if (connectionEpoch.get() != epoch) return@launch
                         context?.let { connectUsbAoa(it) }
                     }
                     TransportType.WIFI_DIRECT -> {
@@ -321,6 +328,7 @@ class BridgeEngine(
                             profile
                         }
                         switchTransport(wifiDirectTransport)
+                        if (connectionEpoch.get() != epoch) return@launch
                         profileRepository.addOrUpdateProfile(targetProfile)
                         profileRepository.selectProfile(targetProfile.id)
                         wifiDirectTransport.connectProfile(targetProfile) { fp ->
@@ -346,13 +354,14 @@ class BridgeEngine(
                             profile
                         }
                         switchTransport(relayTransport)
+                        if (connectionEpoch.get() != epoch) return@launch
                         profileRepository.addOrUpdateProfile(targetProfile)
                         profileRepository.selectProfile(targetProfile.id)
                         relayTransport.connectProfile(targetProfile)
                     }
                 }
             } catch (t: Throwable) {
-                com.nfcbridge.ui.settings.NfcBridgeLog.log("BridgeEngine", "connectToProfile failed: ${t.message}")
+                com.nfcbridge.ui.settings.NfcBridgeLog.logError("BridgeEngine", "connectToProfile failed", t)
                 _connectionState.value = ConnectionState.Error(t.message ?: "Error al conectar perfil")
                 _ledStatus.value = LedStatus.RED
                 profileRepository.updateActiveStatus(LedState.DISCONNECTED)
@@ -422,6 +431,7 @@ class BridgeEngine(
                 _connectionState.value = state
                 when (state) {
                     is ConnectionState.Connected -> {
+                        com.nfcbridge.ui.settings.NfcBridgeLog.log("Transport", "Connected via ${transport.transportType.name}")
                         cleanDisconnectRequested = false
                         // El socket está abierto, pero esperamos HELLO_ACK para confirmar enlace 100%
                         _ledStatus.value = LedStatus.AMBER
@@ -429,11 +439,13 @@ class BridgeEngine(
                         sendHello()
                     }
                     is ConnectionState.Connecting -> {
+                        com.nfcbridge.ui.settings.NfcBridgeLog.log("Transport", "Connecting via ${transport.transportType.name}")
                         cleanDisconnectRequested = false
                         _ledStatus.value = LedStatus.AMBER
                         profileRepository.updateActiveStatus(LedState.PAUSED)
                     }
                     is ConnectionState.Disconnected -> {
+                        com.nfcbridge.ui.settings.NfcBridgeLog.log("Transport", "Disconnected (${transport.transportType.name})")
                         stopLatencyProbe()
                         cleanDisconnectRequested = false
                         resetPauseStateLocked()
@@ -446,6 +458,7 @@ class BridgeEngine(
                         }
                     }
                     is ConnectionState.Error -> {
+                        com.nfcbridge.ui.settings.NfcBridgeLog.logError("Transport", "Connection error (${transport.transportType.name}): ${state.message}")
                         stopLatencyProbe()
                         _ledStatus.value = LedStatus.RED
                         profileRepository.updateActiveStatus(LedState.DISCONNECTED)
@@ -514,6 +527,7 @@ class BridgeEngine(
     }
 
     fun suspendForLocalTools(suspended: Boolean) {
+        com.nfcbridge.ui.settings.NfcBridgeLog.log("BridgeEngine", "suspendForLocalTools suspended=$suspended")
         isBridgeSuspendedForLocalTools = suspended
         nfcManager.localDirectMode = suspended
         if (suspended) {

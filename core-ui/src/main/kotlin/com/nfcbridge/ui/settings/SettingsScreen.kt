@@ -82,10 +82,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.DeviceNameBottomSheet
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
+import com.nfcbridge.ui.theme.RedDisconnect
 import com.nfcbridge.ui.update.AppUpdateManager
 import com.nfcbridge.ui.update.AppUpdateUiState
 import kotlinx.coroutines.delay
@@ -356,6 +358,9 @@ fun SettingsScreen(
                         onAutoAcceptSyncSwitchChange = {
                             onSettingsChanged(settingsState.copy(autoAcceptSyncSwitch = it))
                         },
+                        onExpandedNotificationChange = {
+                            onSettingsChanged(settingsState.copy(expandedNotification = it))
+                        },
                         onDeviceNameClick = {
                             editedDeviceName = settingsState.deviceName
                             showDeviceNameDialog = true
@@ -405,19 +410,8 @@ fun SettingsScreen(
                         onLogsClick = { showLogsDialog = true },
                         onExportReportClick = {
                             try {
-                                val report = buildString {
-                                    appendLine("=== NFC Bridge Diagnostic Report ===")
-                                    appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
-                                    appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
-                                    appendLine("Mobile ID: ${settingsState.mobileId}")
-                                    appendLine("Device Name: ${settingsState.deviceName}")
-                                    appendLine("NFC Hardware Available: ${settingsState.isNfcHardwareAvailable}")
-                                    appendLine("NFC Hardware Enabled: ${settingsState.isNfcEnabled}")
-                                    appendLine("Theme Mode: ${settingsState.themeMode.name}")
-                                    appendLine("Dynamic Colors: ${settingsState.dynamicColors}")
-                                    appendLine("Language: ${settingsState.language}")
-                                    appendLine("=====================================")
-                                }
+                                NfcBridgeLog.log("Diagnostics", "Exported diagnostic report")
+                                val report = NfcBridgeLog.buildDiagnosticText(context, settingsState)
                                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_SUBJECT, "NFC Bridge Diagnostic Report")
@@ -429,6 +423,7 @@ fun SettingsScreen(
                                 }
                                 context.startActivity(chooser)
                             } catch (e: Exception) {
+                                NfcBridgeLog.logError("Diagnostics", "Failed to export diagnostic report", e)
                                 Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_SHORT).show()
                             }
                         },
@@ -661,42 +656,158 @@ fun SettingsScreen(
 
         // Diálogo de logs de actividad
         if (showLogsDialog) {
-            val reportText = remember(showLogsDialog, settingsState) {
-                NfcBridgeLog.buildDiagnosticText(context, settingsState)
+            var errorsOnly by rememberSaveable { mutableStateOf(false) }
+            var logRevision by remember { mutableIntStateOf(0) }
+            val totalLogs = remember(showLogsDialog, logRevision) { NfcBridgeLog.totalCount() }
+            val errorLogs = remember(showLogsDialog, logRevision) { NfcBridgeLog.errorCount() }
+            val hasCrash = remember(showLogsDialog, logRevision) { NfcBridgeLog.hasRecordedCrash() }
+            val reportText = remember(showLogsDialog, settingsState, errorsOnly, logRevision) {
+                NfcBridgeLog.buildDiagnosticText(context, settingsState, errorsOnly = errorsOnly)
+            }
+            val logsScrollState = rememberScrollState()
+            LaunchedEffect(showLogsDialog, errorsOnly, logRevision) {
+                logsScrollState.scrollTo(logsScrollState.maxValue)
             }
             AlertDialog(
                 onDismissRequest = { showLogsDialog = false },
-                title = { Text(text = stringResource(R.string.logs_dialog_title), color = NfcTheme.colors.textPrimary) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.logs_dialog_title),
+                        color = NfcTheme.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
                 text = {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 420.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = reportText,
-                            style = MonoSmall,
-                            color = NfcTheme.colors.textPrimary
-                        )
+                        if (hasCrash) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = RedDisconnect.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, RedDisconnect.copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.logs_crash_detected_banner),
+                                    color = RedDisconnect,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (!errorsOnly) NfcTheme.colors.accent.copy(alpha = 0.16f) else NfcTheme.colors.surfaceElevated,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (!errorsOnly) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { errorsOnly = false }
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.logs_filter_all, totalLogs),
+                                    color = if (!errorsOnly) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (errorsOnly) RedDisconnect.copy(alpha = 0.16f) else NfcTheme.colors.surfaceElevated,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (errorsOnly) RedDisconnect else NfcTheme.colors.outlineGhost
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { errorsOnly = true }
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.logs_filter_errors, errorLogs),
+                                    color = if (errorsOnly) RedDisconnect else NfcTheme.colors.textMuted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 360.dp)
+                                .verticalScroll(logsScrollState),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = reportText,
+                                style = MonoSmall,
+                                color = NfcTheme.colors.textPrimary
+                            )
+                        }
                     }
                 },
                 dismissButton = {
-                    TextButton(
-                        onClick = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                            val clip = android.content.ClipData.newPlainText("NFC Bridge Logs", reportText)
-                            clipboard?.setPrimaryClip(clip)
-                            Toast.makeText(context, context.getString(R.string.diag_debug_copied), Toast.LENGTH_SHORT).show()
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(
+                            onClick = {
+                                NfcBridgeLog.clear(context)
+                                logRevision++
+                                Toast.makeText(context, context.getString(R.string.logs_cleared_toast), Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Text(stringResource(R.string.logs_clear_action), color = RedDisconnect)
                         }
-                    ) {
-                        Text(stringResource(R.string.diag_debug_copy_all), color = NfcTheme.colors.accent)
+                        TextButton(
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                val clip = android.content.ClipData.newPlainText("NFC Bridge Logs", reportText)
+                                clipboard?.setPrimaryClip(clip)
+                                Toast.makeText(context, context.getString(R.string.diag_debug_copied), Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Text(stringResource(R.string.diag_debug_copy_all), color = NfcTheme.colors.accent)
+                        }
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showLogsDialog = false }) {
-                        Text(stringResource(R.string.action_close), color = NfcTheme.colors.accent)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(
+                            onClick = {
+                                try {
+                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, "NFC Bridge Logs")
+                                        putExtra(Intent.EXTRA_TEXT, reportText)
+                                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                    }
+                                    val chooser = Intent.createChooser(sendIntent, context.getString(R.string.logs_share_action)).apply {
+                                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                    }
+                                    context.startActivity(chooser)
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        ) {
+                            Text(stringResource(R.string.logs_share_action), color = NfcTheme.colors.accent)
+                        }
+                        TextButton(onClick = { showLogsDialog = false }) {
+                            Text(stringResource(R.string.action_close), color = NfcTheme.colors.accent)
+                        }
                     }
                 },
                 containerColor = NfcTheme.colors.surfaceCard,

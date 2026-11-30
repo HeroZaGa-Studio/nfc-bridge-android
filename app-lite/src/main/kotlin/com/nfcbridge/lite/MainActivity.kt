@@ -115,6 +115,7 @@ class MainActivity : ComponentActivity() {
             versionCode = BuildConfig.VERSION_CODE,
             buildId = BuildConfig.BUILD_ID
         )
+        NfcBridgeLog.init(applicationContext)
         bridgeEngine = BridgeSessionHolder.getOrCreateEngine(this)
         nfcManager = bridgeEngine.nfcManager
 

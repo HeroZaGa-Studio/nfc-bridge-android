@@ -333,6 +333,8 @@
     <string name="conn_device_model_desc">Modelo comercial de hardware</string>
     <string name="conn_mobile_id_prefix">ID móvil: %1$s</string>
     <string name="conn_section_android">Integración con Android</string>
+    <string name="conn_expanded_notification">Notificación enriquecida expandida</string>
+    <string name="conn_expanded_notification_desc">Tarjeta grande estilo multimedia con iconos de sistema y conexión más controles para pausar, reconectar y desconectar</string>
     <string name="conn_quick_tile">Botón en Centro de Notificaciones</string>
     <string name="conn_quick_tile_desc">Añadir acceso rápido (Quick Tile) al panel de ajustes rápidos de Android</string>
     <string name="quick_tile_dialog_title">Acceso rápido en Notificaciones</string>
@@ -459,8 +461,15 @@
     <string name="notification_state_paused_minimized">En pausa: app minimizada</string>
     <string name="notification_state_paused_locked">En pausa: pantalla bloqueada</string>
     <string name="notification_state_paused_nfc">En pausa: NFC desactivado</string>
+    <string name="notification_state_reconnecting">Reconectando…</string>
     <string name="notification_subtext_foreground">Mantén la app abierta para leer tarjetas NFC</string>
     <string name="action_sleep_mode">Modo Reposo</string>
+    <string name="logs_filter_all">Todo (%1$d)</string>
+    <string name="logs_filter_errors">Errores y crashes (%1$d)</string>
+    <string name="logs_clear_action">Limpiar</string>
+    <string name="logs_share_action">Compartir</string>
+    <string name="logs_cleared_toast">Registro de actividad limpiado</string>
+    <string name="logs_crash_detected_banner">Se detectaron errores o cierres inesperados previos en el historial</string>
     <string name="tile_paused">En pausa</string>
     <string name="tile_paused_minimized">Pausa (minimizada)</string>
     <string name="tile_paused_locked">Pausa (bloqueada)</string>

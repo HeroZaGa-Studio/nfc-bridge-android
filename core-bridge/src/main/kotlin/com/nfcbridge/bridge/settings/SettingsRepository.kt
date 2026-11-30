@@ -237,6 +237,7 @@ class SettingsRepository(private val context: Context) {
             autoReconnect = prefs.getBoolean("auto_reconnect", true),
             autoUsbPriority = prefs.getBoolean("auto_usb_priority", true),
             autoAcceptSyncSwitch = prefs.getBoolean("auto_accept_sync_switch", false),
+            expandedNotification = prefs.getBoolean("expanded_notification", false),
             deviceName = deviceName,
             deviceModel = deviceModel,
             mobileId = resolveOrCreateMobileId()
@@ -281,8 +282,11 @@ class SettingsRepository(private val context: Context) {
             detected
         }
 
+        val previous = _settingsState.value
         val updatedState = newSettings.copy(deviceName = finalDeviceName)
         _settingsState.value = updatedState
+
+        logSettingDiff(previous, updatedState)
 
         val editor = prefs.edit()
             .putString("theme_mode", updatedState.themeMode.name)
@@ -300,9 +304,28 @@ class SettingsRepository(private val context: Context) {
             .putBoolean("auto_reconnect", updatedState.autoReconnect)
             .putBoolean("auto_usb_priority", updatedState.autoUsbPriority)
             .putBoolean("auto_accept_sync_switch", updatedState.autoAcceptSyncSwitch)
+            .putBoolean("expanded_notification", updatedState.expandedNotification)
             .putString("mobile_id", updatedState.mobileId)
             .putString("recent_colors", updatedState.recentColors.joinToString(","))
         editor.apply()
+    }
+
+    private fun logSettingDiff(prev: AppSettingsState, next: AppSettingsState) {
+        val changes = mutableListOf<String>()
+        if (prev.themeMode != next.themeMode) changes += "theme=${next.themeMode.name}"
+        if (prev.dynamicColors != next.dynamicColors) changes += "dynamicColors=${next.dynamicColors}"
+        if (prev.accentHex != next.accentHex) changes += "accent=${next.accentHex}"
+        if (prev.pureBlackBackground != next.pureBlackBackground) changes += "pureBlack=${next.pureBlackBackground}"
+        if (prev.language != next.language) changes += "language=${next.language}"
+        if (prev.readOnlyMode != next.readOnlyMode) changes += "readOnly=${next.readOnlyMode}"
+        if (prev.autoReconnect != next.autoReconnect) changes += "autoReconnect=${next.autoReconnect}"
+        if (prev.autoUsbPriority != next.autoUsbPriority) changes += "autoUsbPriority=${next.autoUsbPriority}"
+        if (prev.autoAcceptSyncSwitch != next.autoAcceptSyncSwitch) changes += "autoAcceptSyncSwitch=${next.autoAcceptSyncSwitch}"
+        if (prev.expandedNotification != next.expandedNotification) changes += "expandedNotification=${next.expandedNotification}"
+        if (prev.deviceName != next.deviceName) changes += "deviceName=${next.deviceName}"
+        if (changes.isNotEmpty()) {
+            com.nfcbridge.ui.settings.NfcBridgeLog.log("Settings", "Updated: ${changes.joinToString(", ")}")
+        }
     }
 
     fun refreshDeviceName() {
