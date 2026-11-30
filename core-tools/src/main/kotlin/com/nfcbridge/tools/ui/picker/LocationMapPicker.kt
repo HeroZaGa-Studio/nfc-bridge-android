@@ -83,29 +83,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ContactPage
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.FolderZip
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VideoFile
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -715,11 +692,11 @@ internal fun LocationPickerContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
+                    com.nfcbridge.ui.components.SymbolIcon(
+                        symbol = com.nfcbridge.ui.components.Symbols.CHECK_CIRCLE,
                         contentDescription = null,
                         tint = NfcTheme.colors.accentContent,
-                        modifier = Modifier.size(22.dp)
+                        size = 22.dp
                     )
                     Text(
                         text = stringResource(ToolsR.string.picker_loc_use_data),
@@ -828,7 +805,7 @@ internal fun LocationPickerContent(
                             color = NfcTheme.colors.accentContent
                         )
                     } else {
-                        Icon(Icons.Default.Search, contentDescription = stringResource(ToolsR.string.tools_action_search), tint = NfcTheme.colors.accentContent)
+                        com.nfcbridge.ui.components.SymbolIcon(symbol = com.nfcbridge.ui.components.Symbols.SEARCH, contentDescription = stringResource(ToolsR.string.tools_action_search), tint = NfcTheme.colors.accentContent, size = 24.dp)
                     }
                 }
             }
@@ -1127,10 +1104,11 @@ internal fun LocationPickerContent(
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.MyLocation,
+                            com.nfcbridge.ui.components.SymbolIcon(
+                                symbol = com.nfcbridge.ui.components.Symbols.MY_LOCATION,
                                 contentDescription = stringResource(ToolsR.string.picker_loc_my_loc),
-                                tint = myLocIconTint
+                                tint = myLocIconTint,
+                                size = 24.dp
                             )
                         }
                     }
@@ -1147,7 +1125,7 @@ internal fun LocationPickerContent(
                                 },
                                 modifier = Modifier.size(42.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = stringResource(ToolsR.string.picker_loc_zoom_in), tint = NfcTheme.colors.textPrimary)
+                                com.nfcbridge.ui.components.SymbolIcon(symbol = com.nfcbridge.ui.components.Symbols.ADD, contentDescription = stringResource(ToolsR.string.picker_loc_zoom_in), tint = NfcTheme.colors.textPrimary, size = 24.dp)
                             }
                             HorizontalDivider(color = NfcTheme.colors.outlineGhost, modifier = Modifier.width(42.dp))
                             IconButton(
@@ -1157,7 +1135,7 @@ internal fun LocationPickerContent(
                                 },
                                 modifier = Modifier.size(42.dp)
                             ) {
-                                Icon(Icons.Default.Remove, contentDescription = stringResource(ToolsR.string.picker_loc_zoom_out), tint = NfcTheme.colors.textPrimary)
+                                com.nfcbridge.ui.components.SymbolIcon(symbol = com.nfcbridge.ui.components.Symbols.REMOVE, contentDescription = stringResource(ToolsR.string.picker_loc_zoom_out), tint = NfcTheme.colors.textPrimary, size = 24.dp)
                             }
                         }
                     }

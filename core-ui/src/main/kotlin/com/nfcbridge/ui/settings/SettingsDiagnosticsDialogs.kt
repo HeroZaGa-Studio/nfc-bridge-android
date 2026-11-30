@@ -24,13 +24,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,13 +47,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
@@ -124,11 +121,11 @@ internal fun AntennaProbeDialog(
             ) {
                 when {
                     !isNfcReady -> {
-                        Icon(
-                            imageVector = Icons.Default.Nfc,
+                        SymbolIcon(
+                            symbol = Symbols.NFC,
                             contentDescription = null,
                             tint = NfcTheme.colors.textMuted,
-                            modifier = Modifier.size(36.dp)
+                            size = 36.dp
                         )
                         Text(
                             text = stringResource(
@@ -141,11 +138,11 @@ internal fun AntennaProbeDialog(
                         )
                     }
                     detectedUid != null -> {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
+                        SymbolIcon(
+                            symbol = Symbols.CHECK_CIRCLE,
                             contentDescription = null,
                             tint = NfcTheme.colors.ledGreen,
-                            modifier = Modifier.size(40.dp)
+                            size = 40.dp
                         )
                         Text(
                             text = stringResource(R.string.antenna_wizard_detected_title),
@@ -162,11 +159,11 @@ internal fun AntennaProbeDialog(
                         )
                     }
                     secondsLeft <= 0 -> {
-                        Icon(
-                            imageVector = Icons.Default.Nfc,
+                        SymbolIcon(
+                            symbol = Symbols.NFC,
                             contentDescription = null,
                             tint = NfcTheme.colors.textMuted,
-                            modifier = Modifier.size(36.dp)
+                            size = 36.dp
                         )
                         Text(
                             text = stringResource(R.string.antenna_wizard_timeout_title),
@@ -183,11 +180,11 @@ internal fun AntennaProbeDialog(
                         )
                     }
                     else -> {
-                        Icon(
-                            imageVector = Icons.Default.Nfc,
+                        SymbolIcon(
+                            symbol = Symbols.NFC,
                             contentDescription = null,
                             tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(40.dp)
+                            size = 40.dp
                         )
                         Text(
                             text = stringResource(R.string.antenna_wizard_subtitle),
@@ -507,11 +504,11 @@ internal fun QuickTileInfoDialog(onDismiss: () -> Unit) {
                                 .background(NfcTheme.colors.accentSoft, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_symbols_nfc),
+                            SymbolIcon(
+                                symbol = Symbols.NFC,
                                 contentDescription = null,
                                 tint = NfcTheme.colors.accentContent,
-                                modifier = Modifier.size(22.dp)
+                                size = 22.dp
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

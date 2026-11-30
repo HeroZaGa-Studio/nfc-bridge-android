@@ -28,20 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Money
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.PersonSearch
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sell
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,7 +36,6 @@ import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -73,7 +58,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -85,6 +69,8 @@ import com.nfcbridge.tools.model.NdefRecordType
 import com.nfcbridge.ui.components.CustomColorPickerDialog
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.NfcModalBottomSheet
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.theme.NfcTheme
@@ -101,7 +87,7 @@ import kotlinx.coroutines.withContext
 
 private data class RecordFormPickerSpec(
     val mode: RecordPickerMode,
-    val icon: ImageVector,
+    val symbol: Char,
     @StringRes val contentDescriptionRes: Int
 )
 
@@ -111,63 +97,63 @@ private fun pickerSpecForRecordType(type: NdefRecordType): RecordFormPickerSpec?
     NdefRecordType.PROXIMITY_SEARCH,
     NdefRecordType.STREET_VIEW -> RecordFormPickerSpec(
         mode = RecordPickerMode.LOCATION,
-        icon = Icons.Default.MyLocation,
+        symbol = Symbols.MY_LOCATION,
         contentDescriptionRes = ToolsR.string.tools_write_cd_location
     )
     NdefRecordType.WIFI_WSC -> RecordFormPickerSpec(
         mode = RecordPickerMode.WIFI,
-        icon = NfcRecordSymbolIcons.WifiFind,
+        symbol = Symbols.WIFI_FIND,
         contentDescriptionRes = ToolsR.string.tools_write_cd_wifi
     )
     NdefRecordType.BLUETOOTH_OOB -> RecordFormPickerSpec(
         mode = RecordPickerMode.BLUETOOTH,
-        icon = Icons.AutoMirrored.Filled.BluetoothSearching,
+        symbol = Symbols.BLUETOOTH_SEARCHING,
         contentDescriptionRes = ToolsR.string.tools_write_cd_bt
     )
     NdefRecordType.APPLICATION -> RecordFormPickerSpec(
         mode = RecordPickerMode.APP,
-        icon = Icons.Default.Search,
+        symbol = Symbols.SEARCH,
         contentDescriptionRes = ToolsR.string.tools_write_cd_app
     )
     NdefRecordType.PHONE,
     NdefRecordType.SMS -> RecordFormPickerSpec(
         mode = RecordPickerMode.PHONE_CONTACT,
-        icon = Icons.Default.PersonSearch,
+        symbol = Symbols.PERSON_SEARCH,
         contentDescriptionRes = ToolsR.string.tools_write_cd_phone
     )
     NdefRecordType.VCARD -> RecordFormPickerSpec(
         mode = RecordPickerMode.VCARD_CONTACT,
-        icon = Icons.Default.PersonSearch,
+        symbol = Symbols.PERSON_SEARCH,
         contentDescriptionRes = ToolsR.string.tools_write_cd_vcard
     )
     NdefRecordType.EMERGENCY -> RecordFormPickerSpec(
         mode = RecordPickerMode.EMERGENCY_CONTACT,
-        icon = Icons.Default.PersonSearch,
+        symbol = Symbols.PERSON_SEARCH,
         contentDescriptionRes = ToolsR.string.tools_write_cd_emergency
     )
     NdefRecordType.FILE_LINK -> RecordFormPickerSpec(
         mode = RecordPickerMode.FILE,
-        icon = NfcRecordSymbolIcons.DocumentSearch,
+        symbol = Symbols.DOCUMENT_SEARCH,
         contentDescriptionRes = ToolsR.string.tools_write_cd_file
     )
     NdefRecordType.SEARCH -> RecordFormPickerSpec(
         mode = RecordPickerMode.SEARCH_ENGINE,
-        icon = NfcRecordSymbolIcons.TravelExplore,
+        symbol = Symbols.TRAVEL_EXPLORE,
         contentDescriptionRes = ToolsR.string.tools_write_cd_search
     )
     NdefRecordType.SOCIAL -> RecordFormPickerSpec(
         mode = RecordPickerMode.SOCIAL_NETWORK,
-        icon = NfcRecordSymbolIcons.GroupSearch,
+        symbol = Symbols.GROUP_SEARCH,
         contentDescriptionRes = ToolsR.string.tools_write_cd_social
     )
     NdefRecordType.VIDEO -> RecordFormPickerSpec(
         mode = RecordPickerMode.VIDEO_PLATFORM,
-        icon = NfcRecordSymbolIcons.VideoSearch,
+        symbol = Symbols.VIDEO_SEARCH,
         contentDescriptionRes = ToolsR.string.tools_write_cd_video
     )
     NdefRecordType.PAYMENT_LINK -> RecordFormPickerSpec(
         mode = RecordPickerMode.PAYMENT_PROVIDER,
-        icon = NfcRecordSymbolIcons.DatabaseSearch,
+        symbol = Symbols.DATABASE_SEARCH,
         contentDescriptionRes = ToolsR.string.tools_write_cd_payment
     )
     else -> null
@@ -304,11 +290,11 @@ internal fun RecordFormDialog(
                             .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = meta.icon,
+                        SymbolIcon(
+                            symbol = meta.symbol,
                             contentDescription = null,
                             tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(20.dp)
+                            size = 20.dp
                         )
                     }
                     Text(
@@ -324,11 +310,11 @@ internal fun RecordFormDialog(
                     IconButton(
                         onClick = { activePicker = pickerSpec.mode }
                     ) {
-                        Icon(
-                            imageVector = pickerSpec.icon,
+                        SymbolIcon(
+                            symbol = pickerSpec.symbol,
                             contentDescription = stringResource(pickerSpec.contentDescriptionRes),
                             tint = NfcTheme.colors.textPrimary,
-                            modifier = Modifier.size(24.dp)
+                            size = 24.dp
                         )
                     }
                 }
@@ -341,11 +327,11 @@ internal fun RecordFormDialog(
                     enabled = false,
                     label = { Text(stringResource(ToolsR.string.rec_field_video_platform)) },
                     trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
+                        SymbolIcon(
+                            symbol = Symbols.LOCK,
                             contentDescription = null,
                             tint = NfcTheme.colors.textMuted,
-                            modifier = Modifier.size(18.dp)
+                            size = 18.dp
                         )
                     },
                     singleLine = true,
@@ -388,11 +374,11 @@ internal fun RecordFormDialog(
                                     fontWeight = FontWeight.Medium
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = if (showAdvanced3dFields) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                SymbolIcon(
+                                    symbol = if (showAdvanced3dFields) Symbols.KEYBOARD_ARROW_UP else Symbols.KEYBOARD_ARROW_DOWN,
                                     contentDescription = null,
                                     tint = NfcTheme.colors.textMuted,
-                                    modifier = Modifier.size(18.dp)
+                                    size = 18.dp
                                 )
                             }
                         }
@@ -408,7 +394,7 @@ internal fun RecordFormDialog(
                         FilamentFormSectionHeader(
                             title = stringResource(ToolsR.string.rec_field_emg_contact_section),
                             emphasizeTitle = true,
-                            actionIcon = pickerSpec?.icon ?: Icons.Default.PersonSearch,
+                            actionSymbol = pickerSpec?.symbol ?: Symbols.PERSON_SEARCH,
                             actionContentDescription = pickerSpec?.let { stringResource(it.contentDescriptionRes) },
                             onActionClick = { activePicker = RecordPickerMode.EMERGENCY_CONTACT }
                         )
@@ -488,11 +474,11 @@ internal fun RecordFormDialog(
                                             color = NfcTheme.colors.accentContent
                                         )
                                     } else {
-                                        Icon(
-                                            imageVector = Icons.Default.Search,
+                                        SymbolIcon(
+                                            symbol = Symbols.SEARCH,
                                             contentDescription = stringResource(ToolsR.string.rec_app_link_search_cd),
                                             tint = NfcTheme.colors.accentContent,
-                                            modifier = Modifier.size(24.dp)
+                                            size = 24.dp
                                         )
                                     }
                                 }
@@ -548,11 +534,11 @@ internal fun RecordFormDialog(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowDropDown,
+                                    SymbolIcon(
+                                        symbol = Symbols.ARROW_DROP_DOWN,
                                         contentDescription = null,
                                         tint = NfcTheme.colors.textMuted,
-                                        modifier = Modifier.size(22.dp)
+                                        size = 22.dp
                                     )
                                 }
                             }
@@ -599,11 +585,11 @@ internal fun RecordFormDialog(
                                 placeholder = { if (phText.isNotEmpty()) Text(phText) },
                                 trailingIcon = if (isCurrencyPresetLocked) {
                                     {
-                                        Icon(
-                                            imageVector = Icons.Default.Lock,
+                                        SymbolIcon(
+                                            symbol = Symbols.LOCK,
                                             contentDescription = null,
                                             tint = NfcTheme.colors.textMuted,
-                                            modifier = Modifier.size(18.dp)
+                                            size = 18.dp
                                         )
                                     }
                                 } else null,
@@ -623,11 +609,11 @@ internal fun RecordFormDialog(
                                     .clickable { activePicker = RecordPickerMode.CURRENCY }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.Money,
+                                    SymbolIcon(
+                                        symbol = Symbols.MONEY,
                                         contentDescription = stringResource(ToolsR.string.tools_write_cd_currency),
                                         tint = NfcTheme.colors.accentContent,
-                                        modifier = Modifier.size(24.dp)
+                                        size = 24.dp
                                     )
                                 }
                             }
@@ -638,7 +624,7 @@ internal fun RecordFormDialog(
                             summaryText = fieldState[def.key].orEmpty().ifBlank {
                                 stringResource(ToolsR.string.rec_opt_none)
                             },
-                            icon = if (is3dTagsField) Icons.Default.Sell else Icons.Default.Verified,
+                            symbol = if (is3dTagsField) Symbols.SELL else Symbols.VERIFIED,
                             onClick = {
                                 activePicker = if (is3dTagsField) {
                                     RecordPickerMode.FILAMENT_TAGS
@@ -682,22 +668,22 @@ internal fun RecordFormDialog(
                             trailingIcon = when {
                                 isLockedField -> {
                                     {
-                                        Icon(
-                                            imageVector = Icons.Default.Lock,
+                                        SymbolIcon(
+                                            symbol = Symbols.LOCK,
                                             contentDescription = null,
                                             tint = NfcTheme.colors.textMuted,
-                                            modifier = Modifier.size(18.dp)
+                                            size = 18.dp
                                         )
                                     }
                                 }
                                 isDatePickerField -> {
                                     {
                                         IconButton(onClick = { activeDatePickerKey = def.key }) {
-                                            Icon(
-                                                imageVector = Icons.Default.CalendarMonth,
+                                            SymbolIcon(
+                                                symbol = Symbols.CALENDAR_MONTH,
                                                 contentDescription = stringResource(ToolsR.string.tools_write_pick_date),
                                                 tint = NfcTheme.colors.textMuted,
-                                                modifier = Modifier.size(20.dp)
+                                                size = 20.dp
                                             )
                                         }
                                     }
@@ -918,7 +904,7 @@ private fun parseHexColorOrNull(raw: String): Color? {
 private fun FilamentFormSectionHeader(
     title: String,
     emphasizeTitle: Boolean = false,
-    actionIcon: ImageVector? = null,
+    actionSymbol: Char? = null,
     actionContentDescription: String? = null,
     onActionClick: (() -> Unit)? = null
 ) {
@@ -944,16 +930,16 @@ private fun FilamentFormSectionHeader(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            if (actionIcon != null && onActionClick != null) {
+            if (actionSymbol != null && onActionClick != null) {
                 IconButton(
                     onClick = onActionClick,
                     modifier = Modifier.size(36.dp)
                 ) {
-                    Icon(
-                        imageVector = actionIcon,
+                    SymbolIcon(
+                        symbol = actionSymbol,
                         contentDescription = actionContentDescription,
                         tint = NfcTheme.colors.textPrimary,
-                        modifier = Modifier.size(22.dp)
+                        size = 22.dp
                     )
                 }
             }
@@ -1008,11 +994,11 @@ private fun FilamentHexColorFieldRow(
                 .clickable(onClick = onOpenColorPicker),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Colorize,
+            SymbolIcon(
+                symbol = Symbols.COLORIZE,
                 contentDescription = stringResource(ToolsR.string.tools_write_pick_color),
                 tint = iconTint,
-                modifier = Modifier.size(20.dp)
+                size = 20.dp
             )
         }
     }
@@ -1022,7 +1008,7 @@ private fun FilamentHexColorFieldRow(
 private fun FilamentPickerActionRow(
     label: String,
     summaryText: String,
-    icon: ImageVector,
+    symbol: Char,
     onClick: () -> Unit
 ) {
     Surface(
@@ -1061,11 +1047,11 @@ private fun FilamentPickerActionRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Icon(
-                imageVector = icon,
+            SymbolIcon(
+                symbol = symbol,
                 contentDescription = label,
                 tint = NfcTheme.colors.accentContent,
-                modifier = Modifier.size(22.dp)
+                size = 22.dp
             )
         }
     }

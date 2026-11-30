@@ -16,12 +16,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -41,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -200,11 +199,11 @@ fun DiagnosticsSettingsView(
                                     .clickable(onClick = onCopyMobileId),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.ContentCopy,
+                                SymbolIcon(
+                                    symbol = Symbols.CONTENT_COPY,
                                     contentDescription = stringResource(R.string.diag_copy_mobile_id_desc),
                                     tint = NfcTheme.colors.textMuted,
-                                    modifier = Modifier.size(16.dp)
+                                    size = 16.dp
                                 )
                             }
                         }

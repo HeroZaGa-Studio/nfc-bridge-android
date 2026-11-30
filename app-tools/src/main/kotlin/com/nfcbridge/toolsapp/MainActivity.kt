@@ -48,16 +48,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.flow.distinctUntilChanged
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.TaskAlt
-import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -81,13 +72,10 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.annotation.DrawableRes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -114,6 +102,8 @@ import com.nfcbridge.tools.ui.ToolsReadScreen
 import com.nfcbridge.tools.ui.ToolsTasksScreen
 import com.nfcbridge.tools.ui.ToolsWriteScreen
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.settings.AppSettingsState
 import com.nfcbridge.ui.settings.NfcBridgeLog
 import com.nfcbridge.ui.settings.ParallaxSettingsHost
@@ -128,14 +118,13 @@ import java.util.Locale
 
 enum class ToolsTab(
     val titleRes: Int,
-    @DrawableRes val iconRes: Int? = null,
-    val fallbackIcon: ImageVector? = null
+    val symbol: Char
 ) {
-    READ(ToolsR.string.nav_tab_read, iconRes = R.drawable.ic_symbols_nfc),
-    WRITE(ToolsR.string.nav_tab_write, iconRes = com.nfcbridge.toolsapp.R.drawable.ic_symbols_edit),
-    OTHER(ToolsR.string.nav_tab_other, fallbackIcon = Icons.Default.Build),
-    TASKS(ToolsR.string.nav_tab_tasks, fallbackIcon = Icons.Default.TaskAlt),
-    SYNC(ToolsR.string.nav_tab_sync, iconRes = R.drawable.ic_symbols_sync)
+    READ(ToolsR.string.nav_tab_read, symbol = Symbols.NFC),
+    WRITE(ToolsR.string.nav_tab_write, symbol = Symbols.EDIT),
+    OTHER(ToolsR.string.nav_tab_other, symbol = Symbols.BUILD),
+    TASKS(ToolsR.string.nav_tab_tasks, symbol = Symbols.TASK_ALT),
+    SYNC(ToolsR.string.nav_tab_sync, symbol = Symbols.SYNC)
 }
 
 class MainActivity : com.nfcbridge.bridge.BaseBridgeActivity() {
@@ -418,10 +407,11 @@ class MainActivity : com.nfcbridge.bridge.BaseBridgeActivity() {
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
                                                 IconButton(onClick = subHeader.second, modifier = Modifier.size(40.dp)) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                                    SymbolIcon(
+                                                        symbol = Symbols.ARROW_BACK,
                                                         contentDescription = stringResource(R.string.action_back),
-                                                        tint = NfcTheme.colors.textPrimary
+                                                        tint = NfcTheme.colors.textPrimary,
+                                                        size = 24.dp
                                                     )
                                                 }
                                                 Text(
@@ -748,13 +738,11 @@ private fun ToolsSyncHeaderIcon(
         onClick = onClick,
         enabled = isNfcHardwareAvailable
     ) {
-        Icon(
-            painter = painterResource(
-                if (isNfcHardwareAvailable && isSyncEnabled) R.drawable.ic_symbols_sync else R.drawable.ic_symbols_sync_disabled
-            ),
+        SymbolIcon(
+            symbol = if (isNfcHardwareAvailable && isSyncEnabled) Symbols.SYNC else Symbols.SYNC_DISABLED,
             contentDescription = stringResource(ToolsR.string.tools_sync_toggle_cd),
             tint = tint,
-            modifier = Modifier.size(24.dp)
+            size = 24.dp
         )
     }
 }
@@ -819,21 +807,21 @@ private fun ToolsSyncActiveBanner(
             ) {
                 if (isConnected) {
                     IconButton(onClick = onSleepClick, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            imageVector = Icons.Outlined.Bedtime,
+                        SymbolIcon(
+                            symbol = Symbols.BEDTIME,
                             contentDescription = stringResource(ToolsR.string.tools_sync_banner_sleep),
                             tint = NfcTheme.colors.textMuted,
-                            modifier = Modifier.size(18.dp)
+                            size = 18.dp
                         )
                     }
                     IconButton(onClick = onTogglePauseClick, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                        SymbolIcon(
+                            symbol = if (isPaused) Symbols.PLAY_ARROW else Symbols.PAUSE,
                             contentDescription = stringResource(
                                 if (isPaused) R.string.action_resume else R.string.action_pause
                             ),
                             tint = if (isPaused) AmberPause else NfcTheme.colors.textMuted,
-                            modifier = Modifier.size(18.dp)
+                            size = 18.dp
                         )
                     }
                 }
@@ -845,11 +833,11 @@ private fun ToolsSyncActiveBanner(
                         .clickable(onClick = onTurnOffClick)
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PowerSettingsNew,
+                    SymbolIcon(
+                        symbol = Symbols.POWER_SETTINGS_NEW,
                         contentDescription = null,
                         tint = NfcTheme.colors.accentContent,
-                        modifier = Modifier.size(15.dp)
+                        size = 15.dp
                     )
                     Text(
                         text = stringResource(ToolsR.string.tools_sync_banner_off),
@@ -939,22 +927,12 @@ private fun ToolsSlidingNavigationBar(
                             modifier = Modifier.size(width = pillWidth, height = pillHeight),
                             contentAlignment = Alignment.Center
                         ) {
-                            val iconRes = tab.iconRes
-                            if (iconRes != null) {
-                                Icon(
-                                    painter = painterResource(iconRes),
-                                    contentDescription = stringResource(tab.titleRes),
-                                    tint = tintColor,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            } else if (tab.fallbackIcon != null) {
-                                Icon(
-                                    imageVector = tab.fallbackIcon,
-                                    contentDescription = stringResource(tab.titleRes),
-                                    tint = tintColor,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
+                            SymbolIcon(
+                                symbol = tab.symbol,
+                                contentDescription = stringResource(tab.titleRes),
+                                tint = tintColor,
+                                size = 24.dp
+                            )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -1004,11 +982,11 @@ private fun ToolsSyncDisabledScreen(
                         .background(NfcTheme.colors.surfaceElevated),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_symbols_sync_disabled),
+                    SymbolIcon(
+                        symbol = Symbols.SYNC_DISABLED,
                         contentDescription = null,
                         tint = NfcTheme.colors.textMuted,
-                        modifier = Modifier.size(30.dp)
+                        size = 30.dp
                     )
                 }
 
@@ -1049,10 +1027,10 @@ private fun ToolsSyncDisabledScreen(
                         .fillMaxWidth()
                         .height(48.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_symbols_sync),
+                    SymbolIcon(
+                        symbol = Symbols.SYNC,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        size = 18.dp
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(

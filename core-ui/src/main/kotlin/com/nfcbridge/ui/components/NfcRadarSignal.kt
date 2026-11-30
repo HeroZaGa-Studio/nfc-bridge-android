@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +30,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -154,19 +152,16 @@ fun NfcRadarSignal(
                 },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                painter = painterResource(
-                    if (!isNfcReady) R.drawable.ic_symbols_nfc_off else R.drawable.ic_symbols_nfc
-                ),
+            SymbolIcon(
+                symbol = if (!isNfcReady) Symbols.NFC_OFF else Symbols.NFC,
                 contentDescription = null,
                 tint = activeColor,
-                modifier = Modifier
-                    .size(baseSize * 0.45f)
-                    .graphicsLayer {
-                        val s = tagPulseScale.value
-                        scaleX = s
-                        scaleY = s
-                    }
+                size = baseSize * 0.45f,
+                modifier = Modifier.graphicsLayer {
+                    val s = tagPulseScale.value
+                    scaleX = s
+                    scaleY = s
+                }
             )
         }
 

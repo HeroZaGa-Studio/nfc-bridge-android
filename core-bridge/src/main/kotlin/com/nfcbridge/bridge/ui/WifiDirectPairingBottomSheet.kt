@@ -29,15 +29,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.WifiTethering
-import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -58,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -295,10 +289,10 @@ fun WifiDirectPairingBottomSheet(
                                 .fillMaxWidth()
                                 .height(50.dp)
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_symbols_refresh),
+                            com.nfcbridge.ui.components.SymbolIcon(
+                                symbol = com.nfcbridge.ui.components.Symbols.REFRESH,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                size = 18.dp
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
@@ -317,11 +311,11 @@ fun WifiDirectPairingBottomSheet(
                             .fillMaxWidth()
                             .height(48.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.WifiTethering,
+                        com.nfcbridge.ui.components.SymbolIcon(
+                            symbol = com.nfcbridge.ui.components.Symbols.WIFI_TETHERING,
                             contentDescription = null,
                             tint = NfcTheme.colors.textPrimary,
-                            modifier = Modifier.size(18.dp)
+                            size = 18.dp
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -458,11 +452,11 @@ private fun WifiDirectPeerCard(
                     .background(NfcTheme.colors.accentSoft),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (peer.isComputer) Icons.Outlined.Computer else Icons.Default.WifiTethering,
+                com.nfcbridge.ui.components.SymbolIcon(
+                    symbol = if (peer.isComputer) com.nfcbridge.ui.components.Symbols.COMPUTER else com.nfcbridge.ui.components.Symbols.WIFI_TETHERING,
                     contentDescription = null,
                     tint = NfcTheme.colors.accentContent,
-                    modifier = Modifier.size(20.dp)
+                    size = 20.dp
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -479,11 +473,11 @@ private fun WifiDirectPeerCard(
                     color = NfcTheme.colors.textMuted
                 )
             }
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
+            com.nfcbridge.ui.components.SymbolIcon(
+                symbol = com.nfcbridge.ui.components.Symbols.CHEVRON_RIGHT,
                 contentDescription = null,
                 tint = NfcTheme.colors.textMuted,
-                modifier = Modifier.size(20.dp)
+                size = 20.dp
             )
         }
     }

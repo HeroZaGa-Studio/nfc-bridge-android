@@ -47,30 +47,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AllInclusive
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.KeyOff
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -91,11 +71,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,6 +89,8 @@ import com.nfcbridge.tools.nfc.NfcIoClass
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.NfcModalBottomSheet
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.components.guardSheetLazyScroll
 import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
@@ -256,30 +235,30 @@ fun ToolsOtherScreen(
         }
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                OtherActionRow(Icons.Default.ContentCopy, stringResource(ToolsR.string.tools_other_clone_once), stringResource(ToolsR.string.tools_other_clone_once_sub)) {
+                OtherActionRow(Symbols.CONTENT_COPY, stringResource(ToolsR.string.tools_other_clone_once), stringResource(ToolsR.string.tools_other_clone_once_sub)) {
                     controller.resetCloneTemplate()
                     controller.setOperationMode(ToolsOperationMode.CLONE_ONCE)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                OtherActionRow(Icons.Default.AllInclusive, stringResource(ToolsR.string.tools_other_clone_loop), stringResource(ToolsR.string.tools_other_clone_loop_sub)) {
+                OtherActionRow(Symbols.ALL_INCLUSIVE, stringResource(ToolsR.string.tools_other_clone_loop), stringResource(ToolsR.string.tools_other_clone_loop_sub)) {
                     controller.resetCloneTemplate()
                     controller.setOperationMode(ToolsOperationMode.CLONE_LOOP)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 OtherActionRow(
-                    painter = painterResource(ToolsR.drawable.ic_symbols_ink_eraser),
+                    symbol = Symbols.INK_ERASER,
                     title = stringResource(ToolsR.string.tools_other_wipe),
                     subtitle = stringResource(ToolsR.string.tools_other_wipe_sub)
                 ) {
                     controller.requestDangerousConfirmation(DangerousOperationKind.WIPE)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                OtherActionRow(Icons.Default.CleaningServices, stringResource(ToolsR.string.tools_other_format), stringResource(ToolsR.string.tools_other_format_sub)) {
+                OtherActionRow(Symbols.CLEANING_SERVICES, stringResource(ToolsR.string.tools_other_format), stringResource(ToolsR.string.tools_other_format_sub)) {
                     controller.requestDangerousConfirmation(DangerousOperationKind.FORMAT)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 OtherActionRow(
-                    icon = Icons.Default.Lock,
+                    symbol = Symbols.LOCK,
                     title = stringResource(ToolsR.string.tools_other_lock),
                     subtitle = stringResource(ToolsR.string.tools_other_lock_sub)
                 ) {
@@ -299,12 +278,12 @@ fun ToolsOtherScreen(
         }
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                OtherActionRow(Icons.Default.Memory, stringResource(ToolsR.string.tools_other_dump_read), stringResource(ToolsR.string.tools_other_dump_read_sub)) {
+                OtherActionRow(Symbols.MEMORY, stringResource(ToolsR.string.tools_other_dump_read), stringResource(ToolsR.string.tools_other_dump_read_sub)) {
                     controller.setOperationMode(ToolsOperationMode.DUMP_READ)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 OtherActionRow(
-                    painter = painterResource(ToolsR.drawable.ic_symbols_file_export),
+                    symbol = Symbols.FILE_EXPORT,
                     title = stringResource(ToolsR.string.tools_other_dump_write),
                     subtitle = stringResource(ToolsR.string.tools_other_dump_write_sub)
                 ) {
@@ -322,7 +301,7 @@ fun ToolsOtherScreen(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            SymbolIcon(symbol = Symbols.DOWNLOAD, contentDescription = null, size = 18.dp)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(stringResource(ToolsR.string.tools_other_dump_save, dump.rawDump.size))
                         }
@@ -379,13 +358,13 @@ fun ToolsOtherScreen(
         }
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                OtherActionRow(Icons.Default.Key, stringResource(ToolsR.string.tools_other_set_pwd), stringResource(ToolsR.string.tools_other_set_pwd_sub)) {
+                OtherActionRow(Symbols.KEY, stringResource(ToolsR.string.tools_other_set_pwd), stringResource(ToolsR.string.tools_other_set_pwd_sub)) {
                     pwdInput = ""
                     pwdStartPage = "4"
                     passwordDialogMode = ToolsOperationMode.SET_PASSWORD
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                OtherActionRow(Icons.Default.KeyOff, stringResource(ToolsR.string.tools_other_remove_pwd), stringResource(ToolsR.string.tools_other_remove_pwd_sub)) {
+                OtherActionRow(Symbols.KEY_OFF, stringResource(ToolsR.string.tools_other_remove_pwd), stringResource(ToolsR.string.tools_other_remove_pwd_sub)) {
                     pwdInput = ""
                     passwordDialogMode = ToolsOperationMode.REMOVE_PASSWORD
                 }
@@ -404,7 +383,7 @@ fun ToolsOtherScreen(
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 OtherActionRow(
-                    painter = painterResource(R.drawable.ic_symbols_sync),
+                    symbol = Symbols.SYNC,
                     title = stringResource(ToolsR.string.tools_other_pc_sync_title),
                     subtitle = stringResource(ToolsR.string.tools_other_pc_sync_desc)
                 ) {
@@ -425,7 +404,7 @@ fun ToolsOtherScreen(
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 OtherActionRow(
-                    icon = Icons.Default.Terminal,
+                    symbol = Symbols.TERMINAL,
                     title = stringResource(ToolsR.string.tools_other_adv_cmds),
                     subtitle = stringResource(ToolsR.string.tools_other_adv_cmds_sub),
                     showChevron = true
@@ -446,11 +425,11 @@ fun ToolsOtherScreen(
             containerColor = NfcTheme.colors.surfaceCard,
             tonalElevation = 0.dp,
             icon = {
-                Icon(
-                    imageVector = Icons.Default.Warning,
+                SymbolIcon(
+                    symbol = Symbols.WARNING,
                     contentDescription = null,
                     tint = RedDisconnect,
-                    modifier = Modifier.size(28.dp)
+                    size = 28.dp
                 )
             },
             title = {
@@ -516,11 +495,11 @@ fun ToolsOtherScreen(
                             .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = if (mode == ToolsOperationMode.SET_PASSWORD) Icons.Default.Key else Icons.Default.KeyOff,
+                        SymbolIcon(
+                            symbol = if (mode == ToolsOperationMode.SET_PASSWORD) Symbols.KEY else Symbols.KEY_OFF,
                             contentDescription = null,
                             tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(20.dp)
+                            size = 20.dp
                         )
                     }
                     Text(
@@ -626,11 +605,11 @@ fun ToolsOtherScreen(
                             .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_symbols_sync),
+                        SymbolIcon(
+                            symbol = Symbols.SYNC,
                             contentDescription = null,
                             tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(20.dp)
+                            size = 20.dp
                         )
                     }
                     Text(
@@ -718,18 +697,16 @@ fun ToolsOtherScreen(
 
 @Composable
 private fun OtherActionRow(
-    icon: ImageVector? = null,
+    symbol: Char? = null,
     title: String,
     subtitle: String,
     tint: Color = NfcTheme.colors.accentContent,
     showChevron: Boolean = false,
-    painter: Painter? = null,
     onClick: () -> Unit
 ) = ToolsGroupedActionRow(
     title = title,
     subtitle = subtitle,
-    icon = icon,
-    painter = painter,
+    symbol = symbol,
     tint = tint,
     showChevron = showChevron,
     onClick = onClick

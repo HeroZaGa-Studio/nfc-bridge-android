@@ -34,18 +34,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.outlined.Computer
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material.icons.outlined.WifiFind
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -69,7 +61,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -304,15 +295,14 @@ private fun DiscoveryContent(
                     .clip(CircleShape)
                     .background(NfcTheme.colors.surfaceElevated)
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_symbols_refresh),
+                com.nfcbridge.ui.components.SymbolIcon(
+                    symbol = com.nfcbridge.ui.components.Symbols.REFRESH,
                     contentDescription = stringResource(R.string.tcp_discovery_refresh),
                     tint = NfcTheme.colors.accentContent,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .graphicsLayer {
-                            rotationZ = if (isSearching) rotationState.value else 0f
-                        }
+                    size = 20.dp,
+                    modifier = Modifier.graphicsLayer {
+                        rotationZ = if (isSearching) rotationState.value else 0f
+                    }
                 )
             }
         }
@@ -413,11 +403,11 @@ private fun DiscoveryContent(
                             .background(NfcTheme.colors.surfaceElevated),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.WifiFind,
+                        com.nfcbridge.ui.components.SymbolIcon(
+                            symbol = com.nfcbridge.ui.components.Symbols.WIFI_FIND,
                             contentDescription = null,
                             tint = NfcTheme.colors.textMuted,
-                            modifier = Modifier.size(24.dp)
+                            size = 24.dp
                         )
                     }
 
@@ -470,10 +460,10 @@ private fun DiscoveryContent(
             border = NfcTheme.filledButtonBorder(),
             colors = NfcTheme.filledButtonColors()
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Edit,
+            com.nfcbridge.ui.components.SymbolIcon(
+                symbol = com.nfcbridge.ui.components.Symbols.EDIT,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp),
+                size = 18.dp,
                 tint = NfcTheme.colors.onAccent
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -568,11 +558,11 @@ private fun DiscoveredPcCard(
                 }
             }
 
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
+            com.nfcbridge.ui.components.SymbolIcon(
+                symbol = com.nfcbridge.ui.components.Symbols.CHEVRON_RIGHT,
                 contentDescription = null,
                 tint = NfcTheme.colors.textMuted,
-                modifier = Modifier.size(20.dp)
+                size = 20.dp
             )
         }
     }
@@ -615,11 +605,11 @@ private fun SavedPcCard(
                         .background(NfcTheme.colors.surfaceCard),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Computer,
+                    com.nfcbridge.ui.components.SymbolIcon(
+                        symbol = com.nfcbridge.ui.components.Symbols.COMPUTER,
                         contentDescription = null,
                         tint = NfcTheme.colors.textMuted,
-                        modifier = Modifier.size(18.dp)
+                        size = 18.dp
                     )
                 }
 
@@ -639,11 +629,11 @@ private fun SavedPcCard(
                 }
             }
 
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
+            com.nfcbridge.ui.components.SymbolIcon(
+                symbol = com.nfcbridge.ui.components.Symbols.CHEVRON_RIGHT,
                 contentDescription = null,
                 tint = NfcTheme.colors.textMuted,
-                modifier = Modifier.size(20.dp)
+                size = 20.dp
             )
         }
     }
@@ -678,11 +668,11 @@ private fun ManualContent(
                 onClick = onBackToDiscovery,
                 modifier = Modifier.size(40.dp)
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                com.nfcbridge.ui.components.SymbolIcon(
+                    symbol = com.nfcbridge.ui.components.Symbols.ARROW_BACK,
                     contentDescription = stringResource(R.string.tcp_discovery_back_to_search),
                     tint = NfcTheme.colors.textPrimary,
-                    modifier = Modifier.size(24.dp)
+                    size = 24.dp
                 )
             }
 

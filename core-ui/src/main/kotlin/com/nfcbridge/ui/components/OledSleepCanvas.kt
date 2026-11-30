@@ -30,12 +30,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Nfc
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -274,11 +268,11 @@ fun OledSleepCanvas(
                         },
                         label = "NfcToUnlockIcon"
                     ) { unlocking ->
-                        Icon(
-                            imageVector = if (unlocking) Icons.Default.LockOpen else Icons.Default.Nfc,
+                        SymbolIcon(
+                            symbol = if (unlocking) Symbols.LOCK_OPEN else Symbols.NFC,
                             contentDescription = stringResource(R.string.nfc_reader_ready_hint),
                             tint = targetIconTint,
-                            modifier = Modifier.size(30.dp)
+                            size = 30.dp
                         )
                     }
                 }
@@ -292,15 +286,14 @@ fun OledSleepCanvas(
                     .padding(bottom = 16.dp)
                     .zIndex(2f)
             ) {
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowUp,
+                SymbolIcon(
+                    symbol = Symbols.KEYBOARD_ARROW_UP,
                     contentDescription = null,
                     tint = Color(0xFF616161),
-                    modifier = Modifier
-                        .size(20.dp)
-                        .graphicsLayer {
-                            alpha = (1f - dragProgress * 2f).coerceIn(0f, 0.7f)
-                        }
+                    size = 20.dp,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = (1f - dragProgress * 2f).coerceIn(0f, 0.7f)
+                    }
                 )
 
                 // Contenedor estacionario para medir la posición de reposo exacta sin que cambie al arrastrar
@@ -397,11 +390,11 @@ fun OledSleepCanvas(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
+                        SymbolIcon(
+                            symbol = Symbols.LOCK,
                             contentDescription = stringResource(R.string.sleep_swipe_unlock),
                             tint = if (isPressed || isDragging) Color.White else Color(0xFFB0B0B0),
-                            modifier = Modifier.size(22.dp)
+                            size = 22.dp
                         )
                     }
                 }

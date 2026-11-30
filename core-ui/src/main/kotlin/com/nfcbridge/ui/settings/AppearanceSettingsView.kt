@@ -25,18 +25,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Nfc
-import androidx.compose.material.icons.outlined.BrightnessAuto
-import androidx.compose.material.icons.outlined.Colorize
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -58,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.LanguageBottomSheet
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.theme.AccentContrastUtils
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -156,10 +149,10 @@ fun AppearanceSettingsView(
                             border = NfcTheme.filledButtonBorder(),
                             colors = NfcTheme.filledButtonColors()
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Nfc,
+                            SymbolIcon(
+                                symbol = Symbols.NFC,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                size = 18.dp
                             )
                             Spacer(modifier = Modifier.size(6.dp))
                             Text(stringResource(R.string.appearance_preview_button), fontSize = 13.sp)
@@ -198,21 +191,21 @@ fun AppearanceSettingsView(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 ThemeOptionButton(
-                    icon = Icons.Outlined.BrightnessAuto,
+                    symbol = Symbols.BRIGHTNESS_AUTO,
                     label = stringResource(R.string.theme_system),
                     selected = state.themeMode == AppThemeMode.SYSTEM,
                     onClick = { onThemeModeChange(AppThemeMode.SYSTEM) },
                     modifier = Modifier.weight(1f)
                 )
                 ThemeOptionButton(
-                    icon = Icons.Outlined.LightMode,
+                    symbol = Symbols.LIGHT_MODE,
                     label = stringResource(R.string.theme_light),
                     selected = state.themeMode == AppThemeMode.LIGHT,
                     onClick = { onThemeModeChange(AppThemeMode.LIGHT) },
                     modifier = Modifier.weight(1f)
                 )
                 ThemeOptionButton(
-                    icon = Icons.Outlined.DarkMode,
+                    symbol = Symbols.DARK_MODE,
                     label = stringResource(R.string.theme_dark),
                     selected = state.themeMode == AppThemeMode.DARK,
                     onClick = { onThemeModeChange(AppThemeMode.DARK) },
@@ -361,11 +354,11 @@ fun AppearanceSettingsView(
                                                 .clickable(onClick = onOpenCustomColorPicker),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Colorize,
+                                            SymbolIcon(
+                                                symbol = Symbols.COLORIZE,
                                                 contentDescription = stringResource(R.string.custom_color_title),
                                                 tint = if (isCustomSelected) onCustomColor else NfcTheme.colors.textPrimary,
-                                                modifier = Modifier.size(20.dp)
+                                                size = 20.dp
                                             )
                                         }
                                     }
@@ -419,11 +412,11 @@ fun AppearanceSettingsView(
                                 .background(NfcTheme.colors.surfaceElevated),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Translate,
+                            SymbolIcon(
+                                symbol = Symbols.TRANSLATE,
                                 contentDescription = null,
                                 tint = NfcTheme.colors.textPrimary,
-                                modifier = Modifier.size(20.dp)
+                                size = 20.dp
                             )
                         }
 
@@ -472,7 +465,7 @@ fun AppearanceSettingsView(
 
 @Composable
 private fun ThemeOptionButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    symbol: Char,
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -494,11 +487,11 @@ private fun ThemeOptionButton(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = icon,
+            SymbolIcon(
+                symbol = symbol,
                 contentDescription = null,
                 tint = if (selected) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
-                modifier = Modifier.size(24.dp)
+                size = 24.dp
             )
             Text(
                 text = label,
@@ -542,11 +535,11 @@ private fun ColorSwatchCircle(
         contentAlignment = Alignment.Center
     ) {
         if (selected) {
-            Icon(
-                imageVector = Icons.Default.Check,
+            SymbolIcon(
+                symbol = Symbols.CHECK,
                 contentDescription = null,
                 tint = swatchOnColor,
-                modifier = Modifier.size(20.dp)
+                size = 20.dp
             )
         }
     }

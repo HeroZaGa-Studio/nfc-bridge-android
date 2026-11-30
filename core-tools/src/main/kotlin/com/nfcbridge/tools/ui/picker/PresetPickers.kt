@@ -83,29 +83,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ContactPage
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.FolderZip
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VideoFile
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -142,7 +119,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -231,6 +207,7 @@ internal fun SearchEnginePickerContent(
         keySelector = { it.id },
         searchPlaceholder = stringResource(ToolsR.string.picker_search_filter),
         iconSelector = { it.icon },
+        symbolSelector = { it.symbol },
         titleSelector = { if (it.nameRes != 0) stringResource(it.nameRes) else it.name },
         subtitleSelector = { if (it.subtitleRes != 0) stringResource(it.subtitleRes) else it.domain },
         matchesQuery = { item, q -> item.isCustom || normalizedContains(item.name, q) || normalizedContains(item.domain, q) },
@@ -253,6 +230,7 @@ internal fun SocialNetworkPickerContent(
         keySelector = { it.id },
         searchPlaceholder = stringResource(ToolsR.string.picker_social_filter),
         iconSelector = { it.icon },
+        symbolSelector = { it.symbol },
         titleSelector = { if (it.nameRes != 0) stringResource(it.nameRes) else it.name },
         subtitleSelector = { if (it.subtitleRes != 0) stringResource(it.subtitleRes) else it.subtitle },
         matchesQuery = { net, q -> net.isCustom || normalizedContains(net.name, q) || normalizedContains(net.subtitle, q) },
@@ -275,6 +253,7 @@ internal fun VideoPlatformPickerContent(
         keySelector = { it.id },
         searchPlaceholder = stringResource(ToolsR.string.picker_video_filter),
         iconSelector = { it.icon },
+        symbolSelector = { it.symbol },
         titleSelector = { if (it.nameRes != 0) stringResource(it.nameRes) else it.name },
         subtitleSelector = { if (it.subtitleRes != 0) stringResource(it.subtitleRes) else it.subtitle },
         matchesQuery = { item, q -> item.isCustom || normalizedContains(item.name, q) || normalizedContains(item.subtitle, q) },
@@ -297,6 +276,7 @@ internal fun PaymentProviderPickerContent(
         keySelector = { it.id },
         searchPlaceholder = stringResource(ToolsR.string.picker_payment_filter),
         iconSelector = { it.icon },
+        symbolSelector = { it.symbol },
         titleSelector = { if (it.nameRes != 0) stringResource(it.nameRes) else it.name },
         subtitleSelector = { if (it.subtitleRes != 0) stringResource(it.subtitleRes) else it.subtitle },
         matchesQuery = { item, q -> item.isCustom || normalizedContains(item.name, q) || normalizedContains(item.subtitle, q) },
@@ -414,11 +394,11 @@ internal fun CurrencyPickerContent(
                             modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Tune,
+                                com.nfcbridge.ui.components.SymbolIcon(
+                                    symbol = com.nfcbridge.ui.components.Symbols.TUNE,
                                     contentDescription = null,
                                     tint = Color(0xFF1E1E1E),
-                                    modifier = Modifier.size(22.dp)
+                                    size = 22.dp
                                 )
                             }
                         }
@@ -454,11 +434,11 @@ internal fun CurrencyPickerContent(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Icon(
-                        Icons.Default.ChevronRight,
+                    com.nfcbridge.ui.components.SymbolIcon(
+                        symbol = com.nfcbridge.ui.components.Symbols.CHEVRON_RIGHT,
                         contentDescription = null,
                         tint = NfcTheme.colors.textMuted,
-                        modifier = Modifier.size(20.dp)
+                        size = 20.dp
                     )
                 }
             }
@@ -585,11 +565,11 @@ internal fun FilamentTagsPickerContent(
                                         }
                                     }
                                 }
-                                Icon(
-                                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                com.nfcbridge.ui.components.SymbolIcon(
+                                    symbol = if (isExpanded) com.nfcbridge.ui.components.Symbols.KEYBOARD_ARROW_UP else com.nfcbridge.ui.components.Symbols.KEYBOARD_ARROW_DOWN,
                                     contentDescription = null,
                                     tint = NfcTheme.colors.textMuted,
-                                    modifier = Modifier.size(22.dp)
+                                    size = 22.dp
                                 )
                             }
 

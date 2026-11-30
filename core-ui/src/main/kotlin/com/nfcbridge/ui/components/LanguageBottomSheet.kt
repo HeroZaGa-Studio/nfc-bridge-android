@@ -16,11 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -45,7 +40,7 @@ data class LanguageOption(
     val code: String,
     val title: String,
     val subtitle: String,
-    val iconVector: ImageVector? = null,
+    val symbol: Char? = null,
     val textBadge: String? = null
 )
 
@@ -99,7 +94,7 @@ fun LanguageBottomSheet(
                         code = "system",
                         title = res.getString(R.string.language_system),
                         subtitle = res.getString(R.string.language_system_desc),
-                        iconVector = Icons.Outlined.Settings
+                        symbol = Symbols.SETTINGS
                     ),
                     LanguageOption(
                         code = "en",
@@ -179,12 +174,12 @@ fun LanguageBottomSheet(
                                         .background(if (isSelected) NfcTheme.colors.accentSoft else NfcTheme.colors.surfaceElevated),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (option.iconVector != null) {
-                                        Icon(
-                                            imageVector = option.iconVector,
+                                    if (option.symbol != null) {
+                                        SymbolIcon(
+                                            symbol = option.symbol,
                                             contentDescription = null,
                                             tint = if (isSelected) NfcTheme.colors.accentContent else NfcTheme.colors.textPrimary,
-                                            modifier = Modifier.size(20.dp)
+                                            size = 20.dp
                                         )
                                     } else if (!option.textBadge.isNullOrBlank()) {
                                         Text(
@@ -227,11 +222,11 @@ fun LanguageBottomSheet(
                                         .background(NfcTheme.colors.accent),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
+                                    SymbolIcon(
+                                        symbol = Symbols.CHECK,
                                         contentDescription = stringResource(R.string.selected_label),
                                         tint = NfcTheme.colors.onAccent,
-                                        modifier = Modifier.size(16.dp)
+                                        size = 16.dp
                                     )
                                 }
                             }

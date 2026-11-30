@@ -24,14 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -112,13 +104,11 @@ fun ToolsReadEmptyCard(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    painter = painterResource(
-                        if (isNfcReady) R.drawable.ic_symbols_nfc else R.drawable.ic_symbols_nfc_off
-                    ),
+                com.nfcbridge.ui.components.SymbolIcon(
+                    symbol = if (isNfcReady) com.nfcbridge.ui.components.Symbols.NFC else com.nfcbridge.ui.components.Symbols.NFC_OFF,
                     contentDescription = null,
                     tint = statusTint,
-                    modifier = Modifier.size(32.dp)
+                    size = 32.dp
                 )
             }
             Text(
@@ -327,11 +317,11 @@ fun ToolsReadScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.History,
+                        com.nfcbridge.ui.components.SymbolIcon(
+                            symbol = com.nfcbridge.ui.components.Symbols.HISTORY,
                             contentDescription = null,
                             tint = NfcTheme.colors.textMuted,
-                            modifier = Modifier.size(18.dp)
+                            size = 18.dp
                         )
                         Text(
                             text = stringResource(ToolsR.string.tools_read_history_title),
@@ -399,11 +389,11 @@ fun ToolsReadScreen(
                             )
                         }
                         IconButton(onClick = { controller.historyRepository.removeScan(item.id) }) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteOutline,
+                            com.nfcbridge.ui.components.SymbolIcon(
+                                symbol = com.nfcbridge.ui.components.Symbols.DELETE,
                                 contentDescription = null,
                                 tint = NfcTheme.colors.textMuted,
-                                modifier = Modifier.size(18.dp)
+                                size = 18.dp
                             )
                         }
                     }
@@ -541,7 +531,7 @@ private fun TagTechnicalCard(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(10.dp)
             ) {
-                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                com.nfcbridge.ui.components.SymbolIcon(symbol = com.nfcbridge.ui.components.Symbols.CONTENT_COPY, contentDescription = null, size = 16.dp)
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(text = "UID", maxLines = 1)
             }
@@ -553,7 +543,7 @@ private fun TagTechnicalCard(
                     border = NfcTheme.filledButtonBorder(),
                     colors = NfcTheme.filledButtonColors()
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    com.nfcbridge.ui.components.SymbolIcon(symbol = com.nfcbridge.ui.components.Symbols.EDIT, contentDescription = null, size = 16.dp)
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(ToolsR.string.tools_read_copy_records_to_write),

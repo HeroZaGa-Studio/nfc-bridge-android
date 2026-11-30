@@ -35,21 +35,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -81,6 +69,8 @@ import com.nfcbridge.tools.nfc.NfcIoClass
 import com.nfcbridge.tools.storage.AccordionCategoryPrefs
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.NfcModalBottomSheet
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.components.guardSheetLazyScroll
 import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.theme.LedGreen
@@ -185,11 +175,11 @@ internal fun ToolsAdvancedCommandsView(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            Icon(
-                                imageVector = Icons.Default.ArrowDropDown,
+                            SymbolIcon(
+                                symbol = Symbols.ARROW_DROP_DOWN,
                                 contentDescription = null,
                                 tint = NfcTheme.colors.textMuted,
-                                modifier = Modifier.size(20.dp)
+                                size = 20.dp
                             )
                         }
                     }
@@ -235,10 +225,11 @@ internal fun ToolsAdvancedCommandsView(
                                     showSaveCustomSheet = true
                                 }
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.BookmarkAdd,
+                                SymbolIcon(
+                                    symbol = Symbols.BOOKMARK_ADD,
                                     contentDescription = stringResource(ToolsR.string.tools_other_save_custom_cd),
-                                    tint = NfcTheme.colors.accentContent
+                                    tint = NfcTheme.colors.accentContent,
+                                    size = 24.dp
                                 )
                             }
                         }
@@ -258,11 +249,11 @@ internal fun ToolsAdvancedCommandsView(
                         .clickable { showPresetsSheet = true }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
+                        SymbolIcon(
+                            symbol = Symbols.SEARCH,
                             contentDescription = stringResource(ToolsR.string.tools_other_freq_cmds),
                             tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(22.dp)
+                            size = 22.dp
                         )
                     }
                 }
@@ -286,7 +277,7 @@ internal fun ToolsAdvancedCommandsView(
                 border = NfcTheme.filledButtonBorder(),
                 colors = NfcTheme.filledButtonColors()
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                SymbolIcon(symbol = Symbols.PLAY_ARROW, contentDescription = null, size = 18.dp)
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(stringResource(ToolsR.string.tools_other_send_cmd), fontWeight = FontWeight.SemiBold)
             }
@@ -422,11 +413,11 @@ internal fun ToolsAdvancedCommandsView(
                                 .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Terminal,
+                            SymbolIcon(
+                                symbol = Symbols.TERMINAL,
                                 contentDescription = null,
                                 tint = NfcTheme.colors.accentContent,
-                                modifier = Modifier.size(20.dp)
+                                size = 20.dp
                             )
                         }
                         Text(
@@ -444,10 +435,11 @@ internal fun ToolsAdvancedCommandsView(
                             showSaveCustomSheet = true
                         }
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
+                        SymbolIcon(
+                            symbol = Symbols.ADD,
                             contentDescription = stringResource(ToolsR.string.tools_other_save_cmd_title),
-                            tint = NfcTheme.colors.accentContent
+                            tint = NfcTheme.colors.accentContent,
+                            size = 24.dp
                         )
                     }
                 }
@@ -503,11 +495,11 @@ internal fun ToolsAdvancedCommandsView(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    Icon(
-                                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                    SymbolIcon(
+                                        symbol = if (isExpanded) Symbols.KEYBOARD_ARROW_UP else Symbols.KEYBOARD_ARROW_DOWN,
                                         contentDescription = null,
                                         tint = NfcTheme.colors.textMuted,
-                                        modifier = Modifier.size(22.dp)
+                                        size = 22.dp
                                     )
                                 }
 
@@ -531,11 +523,11 @@ internal fun ToolsAdvancedCommandsView(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Memory,
+                                                SymbolIcon(
+                                                    symbol = Symbols.MEMORY,
                                                     contentDescription = null,
                                                     tint = NfcTheme.colors.textMuted,
-                                                    modifier = Modifier.size(22.dp)
+                                                    size = 22.dp
                                                 )
                                                 Column(
                                                     modifier = Modifier.weight(1f),
@@ -580,11 +572,11 @@ internal fun ToolsAdvancedCommandsView(
                                                         onClick = { controller.deleteCustomRawCommand(preset.savedId) },
                                                         modifier = Modifier.size(32.dp)
                                                     ) {
-                                                        Icon(
-                                                            imageVector = Icons.Default.DeleteOutline,
+                                                        SymbolIcon(
+                                                            symbol = Symbols.DELETE,
                                                             contentDescription = stringResource(ToolsR.string.tools_other_del_saved_cmd),
                                                             tint = NfcTheme.colors.textMuted,
-                                                            modifier = Modifier.size(18.dp)
+                                                            size = 18.dp
                                                         )
                                                     }
                                                 }
@@ -628,11 +620,11 @@ internal fun ToolsAdvancedCommandsView(
                             .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.BookmarkAdd,
+                        SymbolIcon(
+                            symbol = Symbols.BOOKMARK_ADD,
                             contentDescription = null,
                             tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(20.dp)
+                            size = 20.dp
                         )
                     }
                     Text(
@@ -698,11 +690,11 @@ internal fun ToolsAdvancedCommandsView(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            Icon(
-                                imageVector = Icons.Default.ArrowDropDown,
+                            SymbolIcon(
+                                symbol = Symbols.ARROW_DROP_DOWN,
                                 contentDescription = null,
                                 tint = NfcTheme.colors.textMuted,
-                                modifier = Modifier.size(20.dp)
+                                size = 20.dp
                             )
                         }
                     }

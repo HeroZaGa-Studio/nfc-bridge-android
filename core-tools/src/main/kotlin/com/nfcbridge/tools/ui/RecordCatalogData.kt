@@ -2,25 +2,21 @@ package com.nfcbridge.tools.ui
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.AllInclusive
-import androidx.compose.material.icons.filled.LocalFlorist
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.tools.R as ToolsR
+import com.nfcbridge.ui.components.Symbols
 
 internal data class SearchEnginePreset(
     val id: String,
     val name: String,
     val domain: String,
     val isCustom: Boolean = false,
-    val icon: ImageVector,
+    val icon: ImageVector? = null,
+    val symbol: Char? = null,
     @StringRes val nameRes: Int = 0,
     @StringRes val subtitleRes: Int = 0
 )
@@ -31,7 +27,8 @@ internal data class SocialNetworkPreset(
     val subtitle: String,
     val prefixUrl: String,
     val isCustom: Boolean = false,
-    val icon: ImageVector,
+    val icon: ImageVector? = null,
+    val symbol: Char? = null,
     @StringRes val nameRes: Int = 0,
     @StringRes val subtitleRes: Int = 0
 )
@@ -41,7 +38,8 @@ internal data class PaymentProviderPreset(
     val name: String,
     val subtitle: String,
     val isCustom: Boolean = false,
-    val icon: ImageVector,
+    val icon: ImageVector? = null,
+    val symbol: Char? = null,
     @StringRes val nameRes: Int = 0,
     @StringRes val subtitleRes: Int = 0
 )
@@ -52,7 +50,8 @@ internal data class VideoPlatformPreset(
     val subtitle: String,
     val basePrefix: String,
     val isCustom: Boolean = false,
-    val icon: ImageVector,
+    val icon: ImageVector? = null,
+    val symbol: Char? = null,
     @StringRes val nameRes: Int = 0,
     @StringRes val subtitleRes: Int = 0
 )
@@ -302,7 +301,7 @@ internal object BrandLogoVectors {
 
 private val cachedSearchEnginePresets: List<SearchEnginePreset> by lazy {
     listOf(
-        SearchEnginePreset("custom", "Personalizado", "Ingresa buscador o URL base manualmente", isCustom = true, icon = Icons.Default.Tune, nameRes = ToolsR.string.preset_custom_name, subtitleRes = ToolsR.string.preset_custom_search_sub),
+        SearchEnginePreset("custom", "Personalizado", "Ingresa buscador o URL base manualmente", isCustom = true, symbol = Symbols.TUNE, nameRes = ToolsR.string.preset_custom_name, subtitleRes = ToolsR.string.preset_custom_search_sub),
         SearchEnginePreset("amazon", "Amazon", "amazon.com", icon = BrandLogoVectors.Amazon),
         SearchEnginePreset("aol", "AOL", "search.aol.com", icon = BrandLogoVectors.Aol),
         SearchEnginePreset("archive", "Archive", "archive.org", icon = BrandLogoVectors.Archive),
@@ -371,19 +370,19 @@ internal val emergencyOrganDonorOptions: List<String> = listOf(
 
 private val cachedPaymentProviderPresets: List<PaymentProviderPreset> by lazy {
     listOf(
-        PaymentProviderPreset("custom", "Personalizado", "Ingresa proveedor o URL manualmente", isCustom = true, icon = Icons.Default.Tune, nameRes = ToolsR.string.preset_custom_name, subtitleRes = ToolsR.string.preset_custom_payment_sub),
+        PaymentProviderPreset("custom", "Personalizado", "Ingresa proveedor o URL manualmente", isCustom = true, symbol = Symbols.TUNE, nameRes = ToolsR.string.preset_custom_name, subtitleRes = ToolsR.string.preset_custom_payment_sub),
         PaymentProviderPreset("paypal", "PayPal", "paypal.com", icon = BrandLogoVectors.PayPal),
         PaymentProviderPreset("venmo", "Venmo", "venmo.com", icon = BrandLogoVectors.Venmo),
         PaymentProviderPreset("cashapp", "Cash App", "cash.app", icon = BrandLogoVectors.CashApp),
         PaymentProviderPreset("revolut", "Revolut", "revolut.com", icon = BrandLogoVectors.Revolut),
         PaymentProviderPreset("wise", "Wise", "wise.com", icon = BrandLogoVectors.Wise),
         PaymentProviderPreset("monzo", "Monzo", "monzo.com", icon = BrandLogoVectors.Monzo),
-        PaymentProviderPreset("lydia", "Lydia", "lydia-app.com", icon = Icons.Default.AccountBalanceWallet),
+        PaymentProviderPreset("lydia", "Lydia", "lydia-app.com", symbol = Symbols.ACCOUNT_BALANCE_WALLET),
         PaymentProviderPreset("kofi", "Ko-fi", "ko-fi.com", icon = BrandLogoVectors.Kofi),
         PaymentProviderPreset("buymeacoffee", "Buy Me a Coffee", "buymeacoffee.com", icon = BrandLogoVectors.BuyMeACoffee),
         PaymentProviderPreset("liberapay", "Liberapay", "liberapay.com", icon = BrandLogoVectors.Liberapay),
         PaymentProviderPreset("patreon", "Patreon", "patreon.com", icon = BrandLogoVectors.Patreon),
-        PaymentProviderPreset("tipeee", "Tipeee", "tipeee.com", icon = Icons.Default.VolunteerActivism),
+        PaymentProviderPreset("tipeee", "Tipeee", "tipeee.com", symbol = Symbols.VOLUNTEER_ACTIVISM),
         PaymentProviderPreset("github_sponsors", "GitHub Sponsors", "github.com/sponsors", icon = BrandLogoVectors.GitHubSponsors),
         PaymentProviderPreset("bitcoin", "Bitcoin", "bitcoin:", icon = BrandLogoVectors.Bitcoin),
         PaymentProviderPreset("ethereum", "Ethereum", "ethereum:", icon = BrandLogoVectors.Ethereum),
@@ -395,14 +394,14 @@ internal fun paymentProviderPresets(): List<PaymentProviderPreset> = cachedPayme
 
 private val cachedSocialNetworkPresets: List<SocialNetworkPreset> by lazy {
     listOf(
-        SocialNetworkPreset("custom", "Personalizado", "Ingresa red o URL base manualmente", "", isCustom = true, Icons.Default.Tune, nameRes = ToolsR.string.preset_custom_name, subtitleRes = ToolsR.string.preset_custom_social_sub),
+        SocialNetworkPreset("custom", "Personalizado", "Ingresa red o URL base manualmente", "", isCustom = true, symbol = Symbols.TUNE, nameRes = ToolsR.string.preset_custom_name, subtitleRes = ToolsR.string.preset_custom_social_sub),
         SocialNetworkPreset("bluesky", "Bluesky", "bsky.app", "https://bsky.app/profile/", icon = BrandLogoVectors.Bluesky),
         SocialNetworkPreset("deviantart", "DeviantArt", "deviantart.com", "https://www.deviantart.com/", icon = BrandLogoVectors.DeviantArt),
         SocialNetworkPreset("dribbble", "Dribbble", "dribbble.com", "https://dribbble.com/", icon = BrandLogoVectors.Dribbble),
         SocialNetworkPreset("facebook", "Facebook", "facebook.com", "https://www.facebook.com/", icon = BrandLogoVectors.Facebook),
         SocialNetworkPreset("flickr", "Flickr", "flickr.com", "https://www.flickr.com/people/", icon = BrandLogoVectors.Flickr),
         SocialNetworkPreset("github", "GitHub", "github.com", "https://github.com/", icon = BrandLogoVectors.GitHub),
-        SocialNetworkPreset("icq", "ICQ", "icq.com", "https://icq.com/people/", icon = Icons.Default.LocalFlorist),
+        SocialNetworkPreset("icq", "ICQ", "icq.com", "https://icq.com/people/", symbol = Symbols.LOCAL_FLORIST),
         SocialNetworkPreset("instagram", "Instagram", "instagram.com", "https://www.instagram.com/", icon = BrandLogoVectors.Instagram),
         SocialNetworkPreset("line", "Line", "line.me", "https://line.me/R/ti/p/", icon = BrandLogoVectors.Line),
         SocialNetworkPreset("linkedin", "Linkedin", "linkedin.com", "https://www.linkedin.com/in/", icon = BrandLogoVectors.LinkedIn),
@@ -420,7 +419,7 @@ private val cachedSocialNetworkPresets: List<SocialNetworkPreset> by lazy {
         SocialNetworkPreset("tiktok", "TikTok", "tiktok.com", "https://www.tiktok.com/@", icon = BrandLogoVectors.TikTok),
         SocialNetworkPreset("tumblr", "Tumblr", "tumblr.com", "https://www.tumblr.com/", icon = BrandLogoVectors.Tumblr),
         SocialNetworkPreset("twitch", "Twitch", "twitch.tv", "https://www.twitch.tv/", icon = BrandLogoVectors.Twitch),
-        SocialNetworkPreset("unitlink", "Unit.Link", "unit.link", "https://unit.link/", icon = Icons.Default.AllInclusive),
+        SocialNetworkPreset("unitlink", "Unit.Link", "unit.link", "https://unit.link/", symbol = Symbols.ALL_INCLUSIVE),
         SocialNetworkPreset("vk", "Vk", "vk.com", "https://vk.com/", icon = BrandLogoVectors.Vk),
         SocialNetworkPreset("wechat", "WeChat", "wechat.com", "https://wechat.com/", icon = BrandLogoVectors.WeChat),
         SocialNetworkPreset("whatsapp", "WhatsApp", "whatsapp.com", "https://wa.me/", icon = BrandLogoVectors.WhatsApp),
@@ -433,7 +432,7 @@ internal fun socialNetworkPresets(): List<SocialNetworkPreset> = cachedSocialNet
 
 private val cachedVideoPlatformPresets: List<VideoPlatformPreset> by lazy {
     listOf(
-        VideoPlatformPreset("custom", "Personalizado", "Enlace completo personalizado", "", isCustom = true, Icons.Default.Tune, nameRes = ToolsR.string.preset_custom_name, subtitleRes = ToolsR.string.preset_custom_video_sub),
+        VideoPlatformPreset("custom", "Personalizado", "Enlace completo personalizado", "", isCustom = true, symbol = Symbols.TUNE, nameRes = ToolsR.string.preset_custom_name, subtitleRes = ToolsR.string.preset_custom_video_sub),
         VideoPlatformPreset("youtube", "YouTube", "youtube.com", "https://youtu.be/", icon = BrandLogoVectors.YouTube),
         VideoPlatformPreset("vimeo", "Vimeo", "vimeo.com", "vimeo.com/", icon = BrandLogoVectors.Vimeo),
         VideoPlatformPreset("dailymotion", "Dailymotion", "dailymotion.com", "dai.ly/", icon = BrandLogoVectors.Dailymotion)

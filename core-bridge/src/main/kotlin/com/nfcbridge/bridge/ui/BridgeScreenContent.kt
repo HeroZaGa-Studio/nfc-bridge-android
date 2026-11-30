@@ -49,23 +49,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.WifiTethering
-import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -89,7 +76,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -110,6 +96,8 @@ import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.components.NfcRadarSignal
 import com.nfcbridge.ui.components.OledSleepCanvas
 import com.nfcbridge.ui.components.SettingsUpdateIcon
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.settings.AppSettingsState
 import com.nfcbridge.ui.update.AppUpdateManager
 import com.nfcbridge.ui.theme.NfcTheme
@@ -629,11 +617,11 @@ fun BridgeScreenContent(
                                             .border(1.5.dp, NfcTheme.colors.textMuted.copy(alpha = 0.45f), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            painter = painterResource(id = R.drawable.ic_symbols_nfc_off),
+                                        SymbolIcon(
+                                            symbol = Symbols.NFC_OFF,
                                             contentDescription = null,
                                             tint = NfcTheme.colors.textMuted,
-                                            modifier = Modifier.size(34.dp)
+                                            size = 34.dp
                                         )
                                     }
                                     Column(
@@ -766,11 +754,11 @@ fun BridgeScreenContent(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = (activeProfile?.transportType ?: TransportType.TCP).uiIcon(),
+                                    SymbolIcon(
+                                        symbol = (activeProfile?.transportType ?: TransportType.TCP).uiSymbol(),
                                         contentDescription = null,
                                         tint = NfcTheme.colors.accentContent,
-                                        modifier = Modifier.size(16.dp)
+                                        size = 16.dp
                                     )
                                     val transportLabel = stringResource(
                                         (activeProfile?.transportType ?: TransportType.TCP).statusLabelRes()
@@ -816,10 +804,10 @@ fun BridgeScreenContent(
                                     ),
                                     border = BorderStroke(1.dp, if (isPaused) NfcTheme.colors.amberPause else NfcTheme.colors.outlineGhost)
                                 ) {
-                                    Icon(
-                                        painter = painterResource(if (isPaused) R.drawable.ic_symbols_play_arrow else R.drawable.ic_symbols_pause),
+                                    SymbolIcon(
+                                        symbol = if (isPaused) Symbols.PLAY_ARROW else Symbols.PAUSE,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                        size = 18.dp
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
@@ -849,10 +837,10 @@ fun BridgeScreenContent(
                                         if (canUseSleepMode) NfcTheme.colors.accentOutline else NfcTheme.colors.outlineGhost.copy(alpha = 0.4f)
                                     )
                                 ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_symbols_bedtime),
+                                    SymbolIcon(
+                                        symbol = Symbols.BEDTIME,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                        size = 18.dp
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
@@ -912,10 +900,10 @@ fun BridgeScreenContent(
                                         contentColor = NfcTheme.colors.redDisconnect
                                     )
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.PowerSettingsNew,
+                                    SymbolIcon(
+                                        symbol = Symbols.POWER_SETTINGS_NEW,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                        size = 18.dp
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
@@ -947,10 +935,10 @@ fun BridgeScreenContent(
                                             contentColor = NfcTheme.colors.accentContent
                                         )
                                     ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_symbols_refresh),
+                                        SymbolIcon(
+                                            symbol = Symbols.REFRESH,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
+                                            size = 18.dp
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
@@ -971,10 +959,10 @@ fun BridgeScreenContent(
                                         border = NfcTheme.filledButtonBorder(),
                                         colors = NfcTheme.filledButtonColors()
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.QrCodeScanner,
+                                        SymbolIcon(
+                                            symbol = Symbols.QR_CODE_SCANNER,
                                             contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
+                                            size = 20.dp
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(

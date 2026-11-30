@@ -44,41 +44,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.Brightness6
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Contactless
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Http
-import androidx.compose.material.icons.filled.Nfc
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -101,10 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -276,7 +243,7 @@ fun ToolsTasksScreen(
                         // Tarjetas superiores estilo Stitch
                         item {
                             ToolsStitchActionCard(
-                                icon = Icons.Default.Add,
+                                symbol = com.nfcbridge.ui.components.Symbols.ADD,
                                 title = stringResource(ToolsR.string.tools_tasks_add_title),
                                 subtitle = stringResource(ToolsR.string.tools_tasks_add_subtitle),
                                 accentBadge = true,
@@ -286,7 +253,7 @@ fun ToolsTasksScreen(
 
                         item {
                             ToolsStitchActionCard(
-                                icon = Icons.Default.Build,
+                                symbol = com.nfcbridge.ui.components.Symbols.BUILD,
                                 title = stringResource(ToolsR.string.tools_write_more_options),
                                 subtitle = stringResource(ToolsR.string.tools_tasks_more_subtitle),
                                 accentBadge = false,
@@ -352,11 +319,11 @@ fun ToolsTasksScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.DragIndicator,
+                                        com.nfcbridge.ui.components.SymbolIcon(
+                                            symbol = com.nfcbridge.ui.components.Symbols.DRAG_INDICATOR,
                                             contentDescription = null,
                                             tint = NfcTheme.colors.textMuted,
-                                            modifier = Modifier.size(18.dp)
+                                            size = 18.dp
                                         )
                                         Box(
                                             modifier = Modifier
@@ -364,21 +331,12 @@ fun ToolsTasksScreen(
                                                 .background(NfcTheme.colors.surfaceElevated, RoundedCornerShape(10.dp)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            if (rule.actionType == TaskActionType.TOGGLE_SYNC_MODE) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.ic_symbols_sync),
-                                                    contentDescription = null,
-                                                    tint = if (rule.enabled) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
-                                                    modifier = Modifier.size(19.dp)
-                                                )
-                                            } else {
-                                                Icon(
-                                                    imageVector = actionIcon(rule.actionType),
-                                                    contentDescription = null,
-                                                    tint = if (rule.enabled) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
-                                                    modifier = Modifier.size(19.dp)
-                                                )
-                                            }
+                                            com.nfcbridge.ui.components.SymbolIcon(
+                                                symbol = actionSymbol(rule.actionType),
+                                                contentDescription = null,
+                                                tint = if (rule.enabled) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
+                                                size = 19.dp
+                                            )
                                         }
                                         Column(
                                             modifier = Modifier.weight(1f),
@@ -406,7 +364,7 @@ fun ToolsTasksScreen(
                                                     onClick = { engine.moveRule(rule.id, -1) },
                                                     modifier = Modifier.size(30.dp)
                                                 ) {
-                                                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(16.dp))
+                                                    com.nfcbridge.ui.components.SymbolIcon(symbol = com.nfcbridge.ui.components.Symbols.ARROW_UPWARD, contentDescription = null, tint = NfcTheme.colors.textMuted, size = 16.dp)
                                                 }
                                             }
                                             if (rules.size > 1 && idx in 0 until rules.lastIndex) {
@@ -414,20 +372,20 @@ fun ToolsTasksScreen(
                                                     onClick = { engine.moveRule(rule.id, 1) },
                                                     modifier = Modifier.size(30.dp)
                                                 ) {
-                                                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(16.dp))
+                                                    com.nfcbridge.ui.components.SymbolIcon(symbol = com.nfcbridge.ui.components.Symbols.ARROW_DOWNWARD, contentDescription = null, tint = NfcTheme.colors.textMuted, size = 16.dp)
                                                 }
                                             }
                                             IconButton(
                                                 onClick = { engine.runRuleManually(rule) },
                                                 modifier = Modifier.size(32.dp)
                                             ) {
-                                                Icon(Icons.Default.PlayArrow, contentDescription = stringResource(ToolsR.string.tools_tasks_run_now), tint = NfcTheme.colors.accentContent, modifier = Modifier.size(18.dp))
+                                                com.nfcbridge.ui.components.SymbolIcon(symbol = com.nfcbridge.ui.components.Symbols.PLAY_ARROW, contentDescription = stringResource(ToolsR.string.tools_tasks_run_now), tint = NfcTheme.colors.accentContent, size = 18.dp)
                                             }
                                             IconButton(
                                                 onClick = { engine.deleteRule(rule.id) },
                                                 modifier = Modifier.size(32.dp)
                                             ) {
-                                                Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(18.dp))
+                                                com.nfcbridge.ui.components.SymbolIcon(symbol = com.nfcbridge.ui.components.Symbols.DELETE, contentDescription = null, tint = NfcTheme.colors.textMuted, size = 18.dp)
                                             }
                                         }
                                     }
@@ -611,14 +569,14 @@ private fun TasksAddCategoryView(
             val catNet = stringResource(ToolsR.string.tools_tasks_cat_net)
             val catBridge = stringResource(ToolsR.string.tools_tasks_cat_bridge)
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                TaskGroupedRow(Icons.Default.Bolt, catNet, stringResource(ToolsR.string.tools_tasks_cat_net_sub)) {
+                TaskGroupedRow(com.nfcbridge.ui.components.Symbols.BOLT, catNet, stringResource(ToolsR.string.tools_tasks_cat_net_sub)) {
                     onCategoryClick(catNet)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 TaskGroupedRow(
                     title = catBridge,
                     subtitle = stringResource(ToolsR.string.tools_tasks_cat_bridge_sub),
-                    painter = painterResource(R.drawable.ic_symbols_sync)
+                    symbol = com.nfcbridge.ui.components.Symbols.SYNC
                 ) {
                     onCategoryClick(catBridge)
                 }
@@ -634,15 +592,15 @@ private fun TasksAddCategoryView(
             val catDisplay = stringResource(ToolsR.string.tools_tasks_cat_display)
             val catSettings = stringResource(ToolsR.string.tools_tasks_cat_settings)
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                TaskGroupedRow(Icons.AutoMirrored.Filled.VolumeUp, catSound, stringResource(ToolsR.string.tools_tasks_cat_sound_sub)) {
+                TaskGroupedRow(com.nfcbridge.ui.components.Symbols.VOLUME_UP, catSound, stringResource(ToolsR.string.tools_tasks_cat_sound_sub)) {
                     onCategoryClick(catSound)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Brightness6, catDisplay, stringResource(ToolsR.string.tools_tasks_cat_display_sub)) {
+                TaskGroupedRow(com.nfcbridge.ui.components.Symbols.BRIGHTNESS_6, catDisplay, stringResource(ToolsR.string.tools_tasks_cat_display_sub)) {
                     onCategoryClick(catDisplay)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Settings, catSettings, stringResource(ToolsR.string.tools_tasks_cat_settings_sub)) {
+                TaskGroupedRow(com.nfcbridge.ui.components.Symbols.SETTINGS, catSettings, stringResource(ToolsR.string.tools_tasks_cat_settings_sub)) {
                     onCategoryClick(catSettings)
                 }
             }
@@ -659,23 +617,23 @@ private fun TasksAddCategoryView(
             val catMisc = stringResource(ToolsR.string.tools_tasks_cat_misc)
             val catCond = stringResource(ToolsR.string.tools_tasks_cat_cond)
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
-                TaskGroupedRow(Icons.Default.Apps, catApps, stringResource(ToolsR.string.tools_tasks_cat_apps_sub)) {
+                TaskGroupedRow(com.nfcbridge.ui.components.Symbols.APPS, catApps, stringResource(ToolsR.string.tools_tasks_cat_apps_sub)) {
                     onCategoryClick(catApps)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Phone, catPhone, stringResource(ToolsR.string.tools_tasks_cat_phone_sub)) {
+                TaskGroupedRow(com.nfcbridge.ui.components.Symbols.PHONE, catPhone, stringResource(ToolsR.string.tools_tasks_cat_phone_sub)) {
                     onCategoryClick(catPhone)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.FolderOpen, catFiles, stringResource(ToolsR.string.tools_tasks_cat_files_sub)) {
+                TaskGroupedRow(com.nfcbridge.ui.components.Symbols.FOLDER_OPEN, catFiles, stringResource(ToolsR.string.tools_tasks_cat_files_sub)) {
                     onCategoryClick(catFiles)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Extension, catMisc, stringResource(ToolsR.string.tools_tasks_cat_misc_sub)) {
+                TaskGroupedRow(com.nfcbridge.ui.components.Symbols.EXTENSION, catMisc, stringResource(ToolsR.string.tools_tasks_cat_misc_sub)) {
                     onCategoryClick(catMisc)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Code, catCond, stringResource(ToolsR.string.tools_tasks_cat_cond_sub)) {
+                TaskGroupedRow(com.nfcbridge.ui.components.Symbols.CODE, catCond, stringResource(ToolsR.string.tools_tasks_cat_cond_sub)) {
                     onCategoryClick(catCond)
                 }
             }
@@ -737,21 +695,21 @@ private fun TasksMoreOptionsView(
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 TaskGroupedRow(
-                    Icons.Default.DeleteSweep,
+                    com.nfcbridge.ui.components.Symbols.DELETE_SWEEP,
                     stringResource(ToolsR.string.tools_tasks_more_clear_list),
                     stringResource(ToolsR.string.tools_tasks_more_clear_list_sub),
                     onClick = onClearList
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 TaskGroupedRow(
-                    Icons.Default.BookmarkAdd,
+                    com.nfcbridge.ui.components.Symbols.BOOKMARK_ADD,
                     stringResource(ToolsR.string.tools_write_opt_save_profile),
                     stringResource(ToolsR.string.tools_tasks_more_save_profile_sub),
                     onClick = onSaveProfile
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 TaskGroupedRow(
-                    Icons.Default.Bookmarks,
+                    com.nfcbridge.ui.components.Symbols.BOOKMARKS,
                     stringResource(ToolsR.string.tools_write_opt_manage_profiles),
                     if (profilesCount > 0) {
                         stringResource(ToolsR.string.tools_write_opt_manage_profiles_sub, profilesCount)
@@ -768,7 +726,7 @@ private fun TasksMoreOptionsView(
                     } else {
                         stringResource(ToolsR.string.tools_tasks_more_clear_hist_empty)
                     },
-                    painter = painterResource(ToolsR.drawable.ic_symbols_delete_history),
+                    symbol = com.nfcbridge.ui.components.Symbols.DELETE_HISTORY,
                     onClick = onClearLogs
                 )
             }
@@ -780,7 +738,7 @@ private fun TasksMoreOptionsView(
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 TaskGroupedRow(
-                    Icons.Default.Download,
+                    com.nfcbridge.ui.components.Symbols.DOWNLOAD,
                     stringResource(ToolsR.string.tools_tasks_more_export),
                     stringResource(ToolsR.string.tools_tasks_more_export_sub),
                     onClick = onExportProfiles
@@ -789,12 +747,12 @@ private fun TasksMoreOptionsView(
                 TaskGroupedRow(
                     title = stringResource(ToolsR.string.tools_tasks_more_import),
                     subtitle = stringResource(ToolsR.string.tools_tasks_more_import_sub),
-                    painter = painterResource(ToolsR.drawable.ic_symbols_upload_2),
+                    symbol = com.nfcbridge.ui.components.Symbols.UPLOAD_2,
                     onClick = onImportProfiles
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 TaskGroupedRow(
-                    Icons.Default.Nfc,
+                    com.nfcbridge.ui.components.Symbols.NFC,
                     stringResource(ToolsR.string.tools_tasks_more_import_tag),
                     stringResource(ToolsR.string.tools_tasks_more_import_tag_sub),
                     onClick = onImportFromTag
@@ -808,7 +766,7 @@ private fun TasksMoreOptionsView(
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 TaskGroupedRow(
-                    Icons.Default.Contactless,
+                    com.nfcbridge.ui.components.Symbols.CONTACTLESS,
                     stringResource(ToolsR.string.tools_write_opt_emulate_hce),
                     stringResource(ToolsR.string.tools_tasks_more_emulate_hce_sub),
                     onClick = onEmulateHce
@@ -830,31 +788,29 @@ private fun TasksSectionLabel(title: String) {
 
 @Composable
 private fun TaskGroupedRow(
-    icon: ImageVector? = null,
+    symbol: Char? = null,
     title: String,
     subtitle: String,
     tint: Color = NfcTheme.colors.accentContent,
-    painter: Painter? = null,
     onClick: () -> Unit
 ) = ToolsGroupedActionRow(
     title = title,
     subtitle = subtitle,
-    icon = icon,
-    painter = painter,
+    symbol = symbol,
     tint = tint,
     showChevron = true,
     onClick = onClick
 )
 
-private fun actionIcon(type: TaskActionType): ImageVector = when (type) {
-    TaskActionType.OPEN_URL -> Icons.Default.OpenInBrowser
-    TaskActionType.OPEN_APP -> Icons.Default.Apps
-    TaskActionType.WEBHOOK_HTTP -> Icons.Default.Http
-    TaskActionType.SHOW_NOTIFICATION -> Icons.Default.Notifications
-    TaskActionType.SET_VOLUME_MODE -> Icons.AutoMirrored.Filled.VolumeUp
-    TaskActionType.OPEN_WIFI_SETTINGS -> Icons.Default.Wifi
-    TaskActionType.OPEN_BLUETOOTH_SETTINGS -> Icons.Default.Bluetooth
-    TaskActionType.TOGGLE_SYNC_MODE -> Icons.Default.Wifi
+private fun actionSymbol(type: TaskActionType): Char = when (type) {
+    TaskActionType.OPEN_URL -> com.nfcbridge.ui.components.Symbols.OPEN_IN_BROWSER
+    TaskActionType.OPEN_APP -> com.nfcbridge.ui.components.Symbols.APPS
+    TaskActionType.WEBHOOK_HTTP -> com.nfcbridge.ui.components.Symbols.HTTP
+    TaskActionType.SHOW_NOTIFICATION -> com.nfcbridge.ui.components.Symbols.NOTIFICATIONS
+    TaskActionType.SET_VOLUME_MODE -> com.nfcbridge.ui.components.Symbols.VOLUME_UP
+    TaskActionType.OPEN_WIFI_SETTINGS -> com.nfcbridge.ui.components.Symbols.WIFI
+    TaskActionType.OPEN_BLUETOOTH_SETTINGS -> com.nfcbridge.ui.components.Symbols.BLUETOOTH
+    TaskActionType.TOGGLE_SYNC_MODE -> com.nfcbridge.ui.components.Symbols.SYNC
 }
 
 private fun actionTitle(context: android.content.Context, type: TaskActionType): String = when (type) {

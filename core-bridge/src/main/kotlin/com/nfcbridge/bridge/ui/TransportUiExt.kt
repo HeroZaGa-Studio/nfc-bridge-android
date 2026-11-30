@@ -1,21 +1,15 @@
 package com.nfcbridge.bridge.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.WifiTethering
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.Symbols
 
-fun TransportType.uiIcon(): ImageVector = when (this) {
-    TransportType.USB -> Icons.Default.Usb
-    TransportType.BLUETOOTH -> Icons.Default.Bluetooth
-    TransportType.WIFI_DIRECT -> Icons.Default.WifiTethering
-    TransportType.RELAY -> Icons.Default.Link
-    TransportType.TCP -> Icons.Default.Wifi
+fun TransportType.uiSymbol(): Char = when (this) {
+    TransportType.USB -> Symbols.USB
+    TransportType.BLUETOOTH -> Symbols.BLUETOOTH
+    TransportType.WIFI_DIRECT -> Symbols.WIFI_TETHERING
+    TransportType.RELAY -> Symbols.LINK
+    TransportType.TCP -> Symbols.WIFI
 }
 
 fun TransportType.statusLabelRes(): Int = when (this) {

@@ -36,16 +36,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -445,11 +439,11 @@ fun BluetoothPairingBottomSheet(
                                 color = NfcTheme.colors.onAccent
                             )
                         } else {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.BluetoothSearching,
+                            com.nfcbridge.ui.components.SymbolIcon(
+                                symbol = com.nfcbridge.ui.components.Symbols.BLUETOOTH_SEARCHING,
                                 contentDescription = null,
                                 tint = NfcTheme.colors.onAccent,
-                                modifier = Modifier.size(18.dp)
+                                size = 18.dp
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
@@ -533,11 +527,11 @@ private fun BtDeviceCard(
                     .background(NfcTheme.colors.accentSoft),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (entry.isComputer) Icons.Outlined.Computer else Icons.Default.Bluetooth,
+                com.nfcbridge.ui.components.SymbolIcon(
+                    symbol = if (entry.isComputer) com.nfcbridge.ui.components.Symbols.COMPUTER else com.nfcbridge.ui.components.Symbols.BLUETOOTH,
                     contentDescription = null,
                     tint = NfcTheme.colors.accentContent,
-                    modifier = Modifier.size(20.dp)
+                    size = 20.dp
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -554,11 +548,11 @@ private fun BtDeviceCard(
                     color = NfcTheme.colors.textMuted
                 )
             }
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
+            com.nfcbridge.ui.components.SymbolIcon(
+                symbol = com.nfcbridge.ui.components.Symbols.CHEVRON_RIGHT,
                 contentDescription = null,
                 tint = NfcTheme.colors.textMuted,
-                modifier = Modifier.size(20.dp)
+                size = 20.dp
             )
         }
     }

@@ -12,17 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Computer
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -86,20 +80,26 @@ fun OsLogoIcon(
             )
         }
         "LINUX" -> {
-            Icon(
-                imageVector = Icons.Default.Terminal,
-                contentDescription = "Linux",
-                tint = tint,
-                modifier = modifier
-            )
+            BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+                val iconSize = if (maxWidth.value.isFinite() && maxHeight.value.isFinite()) minOf(maxWidth, maxHeight) else 20.dp
+                SymbolIcon(
+                    symbol = Symbols.TERMINAL,
+                    contentDescription = "Linux",
+                    tint = tint,
+                    size = iconSize
+                )
+            }
         }
         else -> {
-            Icon(
-                imageVector = Icons.Default.Computer,
-                contentDescription = "PC",
-                tint = tint,
-                modifier = modifier
-            )
+            BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+                val iconSize = if (maxWidth.value.isFinite() && maxHeight.value.isFinite()) minOf(maxWidth, maxHeight) else 20.dp
+                SymbolIcon(
+                    symbol = Symbols.COMPUTER,
+                    contentDescription = "PC",
+                    tint = tint,
+                    size = iconSize
+                )
+            }
         }
     }
 }
@@ -245,11 +245,11 @@ fun BridgePcCard(
                 }
 
                 // Extremo derecho: Chevron '>' (para abrir lista de PCs / cambiar de modo)
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
+                SymbolIcon(
+                    symbol = Symbols.CHEVRON_RIGHT,
                     contentDescription = stringResource(R.string.computers_sheet_title),
                     tint = NfcTheme.colors.textMuted,
-                    modifier = Modifier.size(22.dp)
+                    size = 22.dp
                 )
             }
         } else {
@@ -268,11 +268,11 @@ fun BridgePcCard(
                         .background(NfcTheme.colors.accentSoft, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Devices,
+                    SymbolIcon(
+                        symbol = Symbols.DEVICES,
                         contentDescription = null,
                         tint = NfcTheme.colors.accentContent,
-                        modifier = Modifier.size(34.dp)
+                        size = 34.dp
                     )
                 }
 
@@ -305,10 +305,10 @@ fun BridgePcCard(
                     border = NfcTheme.filledButtonBorder(),
                     colors = NfcTheme.filledButtonColors()
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.QrCodeScanner,
+                    SymbolIcon(
+                        symbol = Symbols.QR_CODE_SCANNER,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp)
+                        size = 20.dp
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(

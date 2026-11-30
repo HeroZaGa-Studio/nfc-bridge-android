@@ -33,18 +33,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Nfc
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -77,13 +69,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.DeviceNameBottomSheet
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.theme.AccentContrastUtils
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -601,11 +594,11 @@ private fun MainSettingsMenu(
                                 .background(NfcTheme.colors.accentSoft, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.SystemUpdate,
+                            SymbolIcon(
+                                symbol = Symbols.SYSTEM_UPDATE,
                                 contentDescription = null,
                                 tint = NfcTheme.colors.accentContent,
-                                modifier = Modifier.size(20.dp)
+                                size = 20.dp
                             )
                         }
                         Column(
@@ -630,7 +623,7 @@ private fun MainSettingsMenu(
 
             // 1. Apariencia
             SettingsMenuCard(
-                iconDrawableRes = R.drawable.ic_symbols_palette,
+                symbol = Symbols.PALETTE,
                 title = stringResource(R.string.config_menu_appearance_title),
                 subtitle = stringResource(R.string.config_menu_appearance_subtitle),
                 onClick = { onNavigate(SettingsSection.APPEARANCE) }
@@ -638,7 +631,7 @@ private fun MainSettingsMenu(
 
             // 2. Modo Reposo y Bloqueo táctil
             SettingsMenuCard(
-                iconDrawableRes = R.drawable.ic_symbols_bedtime,
+                symbol = Symbols.BEDTIME,
                 title = stringResource(R.string.config_menu_sleep_title),
                 subtitle = stringResource(R.string.config_menu_sleep_subtitle),
                 onClick = { onNavigate(SettingsSection.SLEEP_MODE) }
@@ -646,7 +639,7 @@ private fun MainSettingsMenu(
 
             // 3. Lector NFC y Seguridad
             SettingsMenuCard(
-                iconDrawableRes = R.drawable.ic_symbols_nfc,
+                symbol = Symbols.NFC,
                 title = stringResource(R.string.config_menu_nfc_title),
                 subtitle = stringResource(R.string.config_menu_nfc_subtitle),
                 onClick = { onNavigate(SettingsSection.NFC_SECURITY) }
@@ -654,7 +647,7 @@ private fun MainSettingsMenu(
 
             // 4. Conexión y Sistema
             SettingsMenuCard(
-                iconDrawableRes = R.drawable.ic_symbols_sync,
+                symbol = Symbols.SYNC,
                 title = stringResource(R.string.config_menu_connection_title),
                 subtitle = stringResource(R.string.config_menu_connection_subtitle),
                 onClick = { onNavigate(SettingsSection.CONNECTION) }
@@ -662,7 +655,7 @@ private fun MainSettingsMenu(
 
             // 5. Diagnóstico y Acerca de
             SettingsMenuCard(
-                iconDrawableRes = R.drawable.ic_symbols_terminal,
+                symbol = Symbols.TERMINAL,
                 title = stringResource(R.string.config_menu_diagnostics_title),
                 subtitle = if (availableRelease != null) {
                     stringResource(R.string.update_badge_subtitle, availableRelease.version)
@@ -674,7 +667,7 @@ private fun MainSettingsMenu(
 
             if (hasProSection && !proMenuTitle.isNullOrBlank()) {
                 SettingsMenuCard(
-                    iconDrawableRes = R.drawable.ic_symbols_settings,
+                    symbol = Symbols.SETTINGS,
                     title = proMenuTitle,
                     subtitle = proMenuSubtitle.orEmpty(),
                     onClick = { onNavigate(SettingsSection.PRO_TOOLS) }

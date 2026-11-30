@@ -38,27 +38,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Contactless
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Nfc
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.TableChart
-import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -93,11 +76,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -114,6 +94,8 @@ import com.nfcbridge.tools.model.TagProfile
 import com.nfcbridge.tools.ndef.NdefCodec
 import com.nfcbridge.tools.storage.WriteProfilesRepository
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import java.util.UUID
@@ -303,7 +285,7 @@ fun ToolsWriteScreen(
             // Tarjetas superiores estilo Stitch (mÃ¡ximo 2 lÃ­neas por opciÃ³n)
             item {
                 ToolsStitchActionCard(
-                    icon = Icons.Default.Add,
+                    symbol = Symbols.ADD,
                     title = stringResource(ToolsR.string.tools_write_add_record),
                     subtitle = stringResource(ToolsR.string.tools_write_add_subtitle),
                     accentBadge = true,
@@ -313,7 +295,7 @@ fun ToolsWriteScreen(
 
             item {
                 ToolsStitchActionCard(
-                    icon = Icons.Default.Build,
+                    symbol = Symbols.BUILD,
                     title = stringResource(ToolsR.string.tools_write_more_options),
                     subtitle = stringResource(ToolsR.string.tools_write_more_subtitle),
                     accentBadge = false,
@@ -482,11 +464,11 @@ fun ToolsWriteScreen(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.DragIndicator,
+                                SymbolIcon(
+                                    symbol = Symbols.DRAG_INDICATOR,
                                     contentDescription = null,
                                     tint = if (isDragging) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
-                                    modifier = Modifier.size(18.dp)
+                                    size = 18.dp
                                 )
                             }
                             Box(
@@ -495,11 +477,11 @@ fun ToolsWriteScreen(
                                     .background(NfcTheme.colors.surfaceElevated, RoundedCornerShape(10.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = meta.icon,
+                                SymbolIcon(
+                                    symbol = meta.symbol,
                                     contentDescription = null,
                                     tint = NfcTheme.colors.accentContent,
-                                    modifier = Modifier.size(19.dp)
+                                    size = 19.dp
                                 )
                             }
                             Column(
@@ -529,11 +511,11 @@ fun ToolsWriteScreen(
                                 },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(
-                                    Icons.Default.DeleteOutline,
+                                SymbolIcon(
+                                    symbol = Symbols.DELETE,
                                     contentDescription = null,
                                     tint = NfcTheme.colors.textMuted,
-                                    modifier = Modifier.size(18.dp)
+                                    size = 18.dp
                                 )
                             }
                         }
@@ -693,11 +675,11 @@ private fun WriteAddRecordView(
                     overflow = TextOverflow.Ellipsis
                 )
             },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            leadingIcon = { SymbolIcon(symbol = Symbols.SEARCH, contentDescription = null, size = 24.dp) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     IconButton(onClick = { searchQuery = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(ToolsR.string.tools_action_clear))
+                        SymbolIcon(symbol = Symbols.CLOSE, contentDescription = stringResource(ToolsR.string.tools_action_clear), size = 24.dp)
                     }
                 }
             },
@@ -748,7 +730,7 @@ private fun WriteAddRecordView(
                         outlineColor = outlineColor
                     ) { meta ->
                         WriteGroupedRow(
-                            icon = meta.icon,
+                            symbol = meta.symbol,
                             title = meta.localizedTitle(),
                             subtitle = meta.localizedDescription(),
                             onClick = { onPickMeta(meta) }
@@ -783,21 +765,21 @@ private fun WriteMoreOptionsView(
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 WriteGroupedRow(
-                    icon = Icons.Default.DeleteSweep,
+                    symbol = Symbols.DELETE_SWEEP,
                     title = stringResource(ToolsR.string.tools_write_opt_clear),
                     subtitle = stringResource(ToolsR.string.tools_write_opt_clear_sub),
                     onClick = onClearList
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 WriteGroupedRow(
-                    icon = Icons.Default.BookmarkAdd,
+                    symbol = Symbols.BOOKMARK_ADD,
                     title = stringResource(ToolsR.string.tools_write_opt_save_profile),
                     subtitle = stringResource(ToolsR.string.tools_write_opt_save_profile_sub),
                     onClick = onSaveProfile
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 WriteGroupedRow(
-                    icon = Icons.Default.Bookmarks,
+                    symbol = Symbols.BOOKMARKS,
                     title = stringResource(ToolsR.string.tools_write_opt_manage_profiles),
                     subtitle = if (profilesCount > 0) {
                         stringResource(ToolsR.string.tools_write_opt_manage_profiles_sub, profilesCount)
@@ -815,28 +797,28 @@ private fun WriteMoreOptionsView(
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 WriteGroupedRow(
-                    icon = Icons.Default.Download,
+                    symbol = Symbols.DOWNLOAD,
                     title = stringResource(ToolsR.string.tools_write_opt_export_json),
                     subtitle = stringResource(ToolsR.string.tools_write_opt_export_json_sub),
                     onClick = onExportProfiles
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 WriteGroupedRow(
-                    painter = painterResource(ToolsR.drawable.ic_symbols_upload_2),
+                    symbol = Symbols.UPLOAD_2,
                     title = stringResource(ToolsR.string.tools_write_opt_import_json),
                     subtitle = stringResource(ToolsR.string.tools_write_opt_import_json_sub),
                     onClick = onImportProfiles
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 WriteGroupedRow(
-                    icon = Icons.Default.Nfc,
+                    symbol = Symbols.NFC,
                     title = stringResource(ToolsR.string.tools_write_opt_import_tag),
                     subtitle = stringResource(ToolsR.string.tools_write_opt_import_tag_sub),
                     onClick = onImportFromLastTag
                 )
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 WriteGroupedRow(
-                    icon = Icons.Default.TableChart,
+                    symbol = Symbols.TABLE_CHART,
                     title = stringResource(ToolsR.string.tools_write_opt_import_csv),
                     subtitle = stringResource(ToolsR.string.tools_write_opt_import_csv_sub),
                     onClick = onImportCsv
@@ -850,7 +832,7 @@ private fun WriteMoreOptionsView(
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 WriteGroupedRow(
-                    icon = Icons.Default.Contactless,
+                    symbol = Symbols.CONTACTLESS,
                     title = stringResource(ToolsR.string.tools_write_opt_emulate_hce),
                     subtitle = stringResource(ToolsR.string.tools_write_opt_emulate_hce_sub),
                     onClick = onEmulateHce
@@ -872,17 +854,15 @@ private fun WriteSectionLabel(title: String) {
 
 @Composable
 private fun WriteGroupedRow(
-    icon: ImageVector? = null,
+    symbol: Char? = null,
     title: String,
     subtitle: String,
     tint: Color = NfcTheme.colors.accentContent,
-    painter: Painter? = null,
     onClick: () -> Unit
 ) = ToolsGroupedActionRow(
     title = title,
     subtitle = subtitle,
-    icon = icon,
-    painter = painter,
+    symbol = symbol,
     tint = tint,
     showChevron = false,
     onClick = onClick

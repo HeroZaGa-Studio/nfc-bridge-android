@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -25,13 +21,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.theme.NfcTheme
 
 @Composable
@@ -51,10 +48,11 @@ fun SettingsTopBar(
             onClick = onBackClick,
             modifier = Modifier.size(40.dp)
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            SymbolIcon(
+                symbol = Symbols.ARROW_BACK,
                 contentDescription = stringResource(R.string.action_back),
-                tint = NfcTheme.colors.textPrimary
+                tint = NfcTheme.colors.textPrimary,
+                size = 24.dp
             )
         }
         Text(
@@ -82,7 +80,7 @@ fun SettingsSectionHeader(
 
 @Composable
 fun SettingsMenuCard(
-    iconDrawableRes: Int,
+    symbol: Char,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
@@ -112,11 +110,11 @@ fun SettingsMenuCard(
                     .background(NfcTheme.colors.surfaceElevated),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    painter = painterResource(iconDrawableRes),
+                SymbolIcon(
+                    symbol = symbol,
                     contentDescription = null,
                     tint = NfcTheme.colors.textPrimary,
-                    modifier = Modifier.size(22.dp)
+                    size = 22.dp
                 )
             }
 
@@ -136,11 +134,11 @@ fun SettingsMenuCard(
             }
         }
 
-        Icon(
-            imageVector = Icons.Default.ChevronRight,
+        SymbolIcon(
+            symbol = Symbols.CHEVRON_RIGHT,
             contentDescription = null,
             tint = NfcTheme.colors.textMuted,
-            modifier = Modifier.size(20.dp)
+            size = 20.dp
         )
     }
 }
@@ -238,11 +236,11 @@ fun SettingsActionRow(
                 )
             }
             if (showChevron) {
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
+                SymbolIcon(
+                    symbol = Symbols.CHEVRON_RIGHT,
                     contentDescription = null,
                     tint = NfcTheme.colors.textMuted,
-                    modifier = Modifier.size(20.dp)
+                    size = 20.dp
                 )
             }
         }

@@ -83,29 +83,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ContactPage
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.FolderZip
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VideoFile
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -282,11 +259,11 @@ internal fun PickerSearchRowWithRefresh(
                         color = NfcTheme.colors.accentContent
                     )
                 } else {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_symbols_refresh),
+                    com.nfcbridge.ui.components.SymbolIcon(
+                        symbol = com.nfcbridge.ui.components.Symbols.REFRESH,
                         contentDescription = refreshContentDescription,
                         tint = NfcTheme.colors.accentContent,
-                        modifier = Modifier.size(24.dp)
+                        size = 24.dp
                     )
                 }
             }
@@ -300,7 +277,8 @@ internal fun <T> PresetPickerContent(
     keyPrefix: String,
     keySelector: (T) -> Any,
     searchPlaceholder: String,
-    iconSelector: (T) -> ImageVector,
+    iconSelector: (T) -> ImageVector? = { null },
+    symbolSelector: (T) -> Char? = { null },
     titleSelector: @Composable (T) -> String,
     subtitleSelector: @Composable (T) -> String,
     matchesQuery: (T, String) -> Boolean,
@@ -344,12 +322,23 @@ internal fun <T> PresetPickerContent(
                         modifier = Modifier.size(40.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = iconSelector(item),
-                                contentDescription = null,
-                                tint = Color(0xFF1E1E1E),
-                                modifier = Modifier.size(22.dp)
-                            )
+                            val itemSymbol = symbolSelector(item)
+                            val itemVector = iconSelector(item)
+                            if (itemSymbol != null) {
+                                com.nfcbridge.ui.components.SymbolIcon(
+                                    symbol = itemSymbol,
+                                    contentDescription = null,
+                                    tint = Color(0xFF1E1E1E),
+                                    size = 22.dp
+                                )
+                            } else if (itemVector != null) {
+                                Icon(
+                                    imageVector = itemVector,
+                                    contentDescription = null,
+                                    tint = Color(0xFF1E1E1E),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -365,11 +354,11 @@ internal fun <T> PresetPickerContent(
                             color = NfcTheme.colors.textMuted
                         )
                     }
-                    Icon(
-                        Icons.Default.ChevronRight,
+                    com.nfcbridge.ui.components.SymbolIcon(
+                        symbol = com.nfcbridge.ui.components.Symbols.CHEVRON_RIGHT,
                         contentDescription = null,
                         tint = NfcTheme.colors.textMuted,
-                        modifier = Modifier.size(20.dp)
+                        size = 20.dp
                     )
                 }
             }
@@ -502,10 +491,11 @@ fun RecordPickerOverlayDialog(
                             onClick = { animateClose() },
                             modifier = Modifier.size(40.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            com.nfcbridge.ui.components.SymbolIcon(
+                                symbol = com.nfcbridge.ui.components.Symbols.ARROW_BACK,
                                 contentDescription = stringResource(R.string.action_back),
-                                tint = NfcTheme.colors.textPrimary
+                                tint = NfcTheme.colors.textPrimary,
+                                size = 24.dp
                             )
                         }
                         Text(
@@ -791,11 +781,11 @@ internal fun PickerCompactSearchField(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (showLeadingIcon) {
-                Icon(
-                    imageVector = Icons.Default.Search,
+                com.nfcbridge.ui.components.SymbolIcon(
+                    symbol = com.nfcbridge.ui.components.Symbols.SEARCH,
                     contentDescription = null,
                     tint = if (isFocused) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
-                    modifier = Modifier.size(20.dp)
+                    size = 20.dp
                 )
             }
             Box(

@@ -83,30 +83,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ContactPage
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.FolderZip
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VideoFile
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -331,11 +307,11 @@ internal fun AppPickerContent(
                                         .background(NfcTheme.colors.accentSoft),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Link,
+                                    com.nfcbridge.ui.components.SymbolIcon(
+                                        symbol = com.nfcbridge.ui.components.Symbols.LINK,
                                         contentDescription = null,
                                         tint = NfcTheme.colors.accentContent,
-                                        modifier = Modifier.size(20.dp)
+                                        size = 20.dp
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
@@ -395,7 +371,12 @@ internal fun AppPickerContent(
                                     .clip(RoundedCornerShape(8.dp))
                             )
                         } else {
-                            Icon(Icons.Default.Apps, contentDescription = null, tint = NfcTheme.colors.accentContent, modifier = Modifier.size(30.dp))
+                            com.nfcbridge.ui.components.SymbolIcon(
+                                symbol = com.nfcbridge.ui.components.Symbols.APPS,
+                                contentDescription = null,
+                                tint = NfcTheme.colors.accentContent,
+                                size = 30.dp
+                            )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(app.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
@@ -688,7 +669,7 @@ private fun PhoneOrEmergencyContactPickerContent(
                                 .background(NfcTheme.colors.accentSoft, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Phone, contentDescription = null, tint = NfcTheme.colors.accentContent, modifier = Modifier.size(18.dp))
+                            com.nfcbridge.ui.components.SymbolIcon(symbol = com.nfcbridge.ui.components.Symbols.PHONE, contentDescription = null, tint = NfcTheme.colors.accentContent, size = 18.dp)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(entry.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
@@ -871,7 +852,7 @@ internal fun VcardContactPickerContent(
                                 .background(NfcTheme.colors.accentSoft, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Person, contentDescription = null, tint = NfcTheme.colors.accentContent, modifier = Modifier.size(18.dp))
+                            com.nfcbridge.ui.components.SymbolIcon(symbol = com.nfcbridge.ui.components.Symbols.PERSON, contentDescription = null, tint = NfcTheme.colors.accentContent, size = 18.dp)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(person.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
@@ -1219,7 +1200,7 @@ internal fun FilePickerContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = NfcTheme.colors.accentContent)
+                com.nfcbridge.ui.components.SymbolIcon(symbol = com.nfcbridge.ui.components.Symbols.FOLDER_OPEN, contentDescription = null, tint = NfcTheme.colors.accentContent, size = 24.dp)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(ToolsR.string.picker_file_open_native),
@@ -1321,11 +1302,11 @@ internal fun FilePickerContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = iconForFileName(file.name),
+                        com.nfcbridge.ui.components.SymbolIcon(
+                            symbol = symbolForFileName(file.name),
                             contentDescription = null,
                             tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(22.dp)
+                            size = 22.dp
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(file.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1344,15 +1325,15 @@ private val imageFileExts = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "h
 private val contactFileExts = setOf("vcf", "vcard")
 private val compressedFileExts = setOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst", "lz", "lzma", "cab", "iso")
 
-private fun iconForFileName(fileName: String): androidx.compose.ui.graphics.vector.ImageVector {
+private fun symbolForFileName(fileName: String): Char {
     val ext = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
     return when (ext) {
-        in videoFileExts -> Icons.Default.VideoFile
-        in audioFileExts -> Icons.Default.AudioFile
-        in imageFileExts -> Icons.Default.Image
-        in contactFileExts -> Icons.Default.ContactPage
-        in compressedFileExts -> Icons.Default.FolderZip
-        else -> Icons.Default.Description
+        in videoFileExts -> com.nfcbridge.ui.components.Symbols.VIDEO_FILE
+        in audioFileExts -> com.nfcbridge.ui.components.Symbols.AUDIO_FILE
+        in imageFileExts -> com.nfcbridge.ui.components.Symbols.IMAGE
+        in contactFileExts -> com.nfcbridge.ui.components.Symbols.CONTACT_PAGE
+        in compressedFileExts -> com.nfcbridge.ui.components.Symbols.FOLDER_ZIP
+        else -> com.nfcbridge.ui.components.Symbols.DESCRIPTION
     }
 }
 

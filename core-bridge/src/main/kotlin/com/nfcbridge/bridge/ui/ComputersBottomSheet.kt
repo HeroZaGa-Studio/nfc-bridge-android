@@ -27,20 +27,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -61,11 +50,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -89,6 +76,8 @@ import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardSheetLazyScroll
 import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.components.OsLogoIcon
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
@@ -226,7 +215,7 @@ fun ComputersBottomSheet(
                                 LedState.PAUSED -> AmberPause
                                 LedState.DISCONNECTED -> RedDisconnect
                             }
-                            val transportIcon = pc.transportType.uiIcon()
+                            val transportSymbol = pc.transportType.uiSymbol()
                             val transportContentDesc = stringResource(pc.transportType.descriptorRes())
 
                             Surface(
@@ -328,11 +317,11 @@ fun ComputersBottomSheet(
                                                         ),
                                                         contentAlignment = Alignment.Center
                                                     ) {
-                                                        Icon(
-                                                            imageVector = transportIcon,
+                                                        SymbolIcon(
+                                                            symbol = transportSymbol,
                                                             contentDescription = transportContentDesc,
                                                             tint = NfcTheme.colors.accentContent,
-                                                            modifier = Modifier.size(13.dp)
+                                                            size = 13.dp
                                                         )
                                                     }
                                                 }
@@ -354,11 +343,11 @@ fun ComputersBottomSheet(
                                                 },
                                                 modifier = Modifier.size(36.dp)
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Edit,
+                                                SymbolIcon(
+                                                    symbol = Symbols.EDIT,
                                                     contentDescription = stringResource(R.string.computers_edit_pc),
                                                     tint = NfcTheme.colors.accentContent,
-                                                    modifier = Modifier.size(19.dp)
+                                                    size = 19.dp
                                                 )
                                             }
 
@@ -366,11 +355,11 @@ fun ComputersBottomSheet(
                                                 onClick = { onDeleteProfile(pc.id) },
                                                 modifier = Modifier.size(36.dp)
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.DeleteOutline,
+                                                SymbolIcon(
+                                                    symbol = Symbols.DELETE,
                                                     contentDescription = stringResource(R.string.computers_delete_pc),
                                                     tint = RedDisconnect,
-                                                    modifier = Modifier.size(20.dp)
+                                                    size = 20.dp
                                                 )
                                             }
                                         }
@@ -393,11 +382,11 @@ fun ComputersBottomSheet(
                                                 ),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
+                                            SymbolIcon(
+                                                symbol = Symbols.CHECK,
                                                 contentDescription = null,
                                                 tint = NfcTheme.colors.onAccent,
-                                                modifier = Modifier.size(16.dp)
+                                                size = 16.dp
                                             )
                                         }
                                     }
@@ -437,11 +426,11 @@ fun ComputersBottomSheet(
                             .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
+                        SymbolIcon(
+                            symbol = Symbols.EDIT,
                             contentDescription = null,
                             tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(20.dp)
+                            size = 20.dp
                         )
                     }
                     Text(
@@ -534,7 +523,6 @@ private fun MorphingAddOrExitButton(
     val elevatedColor = NfcTheme.colors.surfaceElevated
     val textPrimaryColor = NfcTheme.colors.textPrimary
     val outlineColor = NfcTheme.colors.outlineGhost
-    val addPainter = rememberVectorPainter(Icons.Default.Add)
 
     Box(
         modifier = Modifier
@@ -575,10 +563,13 @@ private fun MorphingAddOrExitButton(
             }
             .clickable(role = Role.Button, onClick = onClick)
     ) {
-        Canvas(
+        SymbolIcon(
+            symbol = Symbols.ADD,
+            contentDescription = null,
+            tint = lerp(onAccentColor, textPrimaryColor, morphProgress.value),
+            size = 20.dp,
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .size(20.dp)
                 .graphicsLayer {
                     val p = morphProgress.value
                     val startX = 14.5.dp.toPx()
@@ -589,15 +580,7 @@ private fun MorphingAddOrExitButton(
                     scaleX = scale
                     scaleY = scale
                 }
-        ) {
-            val iconColor = lerp(onAccentColor, textPrimaryColor, morphProgress.value)
-            with(addPainter) {
-                draw(
-                    size = size,
-                    colorFilter = ColorFilter.tint(iconColor)
-                )
-            }
-        }
+        )
 
         Text(
             text = addLabel,

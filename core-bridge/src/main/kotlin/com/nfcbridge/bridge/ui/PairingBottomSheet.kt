@@ -29,17 +29,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.WifiTethering
-import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -65,6 +55,8 @@ import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.transport.UsbBridgeTransport
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.NfcModalBottomSheet
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.theme.LedGreen
@@ -273,11 +265,11 @@ fun PairingBottomSheet(
                             .background(NfcTheme.colors.onAccent.copy(alpha = 0.15f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.QrCodeScanner,
+                        SymbolIcon(
+                            symbol = Symbols.QR_CODE_SCANNER,
                             contentDescription = null,
                             tint = NfcTheme.colors.onAccent,
-                            modifier = Modifier.size(26.dp)
+                            size = 26.dp
                         )
                     }
 
@@ -297,11 +289,11 @@ fun PairingBottomSheet(
                         )
                     }
 
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
+                    SymbolIcon(
+                        symbol = Symbols.CHEVRON_RIGHT,
                         contentDescription = null,
                         tint = NfcTheme.colors.onAccent,
-                        modifier = Modifier.size(20.dp)
+                        size = 20.dp
                     )
                 }
             }
@@ -325,7 +317,7 @@ fun PairingBottomSheet(
             // 4. Lista vertical de los 5 métodos de transporte (USB, TCP, Bluetooth, Link único, Wi-Fi Direct)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TransportMethodCard(
-                    icon = Icons.Default.Usb,
+                    symbol = Symbols.USB,
                     title = stringResource(R.string.pairing_usb_cable),
                     subtitle = if (isUsbHostConnected) {
                         stringResource(R.string.pairing_usb_desc)
@@ -337,7 +329,7 @@ fun PairingBottomSheet(
                 )
 
                 TransportMethodCard(
-                    icon = Icons.Default.Wifi,
+                    symbol = Symbols.WIFI,
                     title = stringResource(R.string.pairing_tcp),
                     subtitle = if (isWifiEnabled) {
                         stringResource(R.string.pairing_tcp_desc)
@@ -349,7 +341,7 @@ fun PairingBottomSheet(
                 )
 
                 TransportMethodCard(
-                    icon = Icons.Default.Bluetooth,
+                    symbol = Symbols.BLUETOOTH,
                     title = stringResource(R.string.pairing_bluetooth),
                     subtitle = if (isBluetoothEnabled) {
                         stringResource(R.string.pairing_bluetooth_desc)
@@ -361,7 +353,7 @@ fun PairingBottomSheet(
                 )
 
                 TransportMethodCard(
-                    icon = Icons.Default.Link,
+                    symbol = Symbols.LINK,
                     title = stringResource(R.string.pairing_relay),
                     subtitle = if (hasInternetAccess) {
                         stringResource(R.string.pairing_relay_desc)
@@ -373,7 +365,7 @@ fun PairingBottomSheet(
                 )
 
                 TransportMethodCard(
-                    icon = Icons.Default.WifiTethering,
+                    symbol = Symbols.WIFI_TETHERING,
                     title = stringResource(R.string.pairing_wifi_direct),
                     subtitle = if (isWifiEnabled) {
                         stringResource(R.string.pairing_wifi_direct_desc)
@@ -390,7 +382,7 @@ fun PairingBottomSheet(
 
 @Composable
 private fun TransportMethodCard(
-    icon: ImageVector,
+    symbol: Char,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
@@ -431,11 +423,11 @@ private fun TransportMethodCard(
                         .background(if (enabled) NfcTheme.colors.surfaceElevated else NfcTheme.colors.surfaceElevated.copy(alpha = 0.35f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = icon,
+                    SymbolIcon(
+                        symbol = symbol,
                         contentDescription = null,
                         tint = if (enabled) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted.copy(alpha = 0.4f),
-                        modifier = Modifier.size(22.dp)
+                        size = 22.dp
                     )
                 }
 
@@ -457,11 +449,11 @@ private fun TransportMethodCard(
                 }
             }
 
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
+            SymbolIcon(
+                symbol = Symbols.CHEVRON_RIGHT,
                 contentDescription = null,
                 tint = if (enabled) NfcTheme.colors.textMuted else NfcTheme.colors.textMuted.copy(alpha = 0.4f),
-                modifier = Modifier.size(20.dp)
+                size = 20.dp
             )
         }
     }

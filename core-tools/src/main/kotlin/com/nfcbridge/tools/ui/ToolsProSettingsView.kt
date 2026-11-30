@@ -33,21 +33,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -69,7 +57,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -79,6 +66,8 @@ import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.storage.VaultPasswordEntry
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.NfcModalBottomSheet
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.settings.SettingsSectionHeader
@@ -211,11 +200,11 @@ fun ToolsProSettingsView(
                                         fontWeight = FontWeight.SemiBold,
                                         color = NfcTheme.colors.textPrimary
                                     )
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowDropDown,
+                                    SymbolIcon(
+                                        symbol = Symbols.ARROW_DROP_DOWN,
                                         contentDescription = null,
                                         tint = NfcTheme.colors.textMuted,
-                                        modifier = Modifier.size(18.dp)
+                                        size = 18.dp
                                     )
                                 }
                             }
@@ -277,7 +266,7 @@ fun ToolsProSettingsView(
                                 editingVaultEntry = null
                                 showVaultSheet = true
                             }) {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = NfcTheme.colors.accentContent, modifier = Modifier.size(16.dp))
+                                SymbolIcon(symbol = Symbols.ADD, contentDescription = null, tint = NfcTheme.colors.accentContent, size = 16.dp)
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(stringResource(ToolsR.string.tools_action_add), color = NfcTheme.colors.accentContent)
                             }
@@ -321,11 +310,11 @@ fun ToolsProSettingsView(
                                                 onClick = { revealedId = if (revealed) null else entry.id },
                                                 modifier = Modifier.size(36.dp)
                                             ) {
-                                                Icon(
-                                                    if (revealed) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                SymbolIcon(
+                                                    symbol = if (revealed) Symbols.VISIBILITY_OFF else Symbols.VISIBILITY,
                                                     contentDescription = null,
                                                     tint = NfcTheme.colors.textMuted,
-                                                    modifier = Modifier.size(18.dp)
+                                                    size = 18.dp
                                                 )
                                             }
                                             IconButton(
@@ -339,11 +328,11 @@ fun ToolsProSettingsView(
                                                 },
                                                 modifier = Modifier.size(36.dp)
                                             ) {
-                                                Icon(
-                                                    Icons.Default.ContentCopy,
+                                                SymbolIcon(
+                                                    symbol = Symbols.CONTENT_COPY,
                                                     contentDescription = null,
                                                     tint = NfcTheme.colors.textMuted,
-                                                    modifier = Modifier.size(18.dp)
+                                                    size = 18.dp
                                                 )
                                             }
                                             IconButton(
@@ -353,22 +342,22 @@ fun ToolsProSettingsView(
                                                 },
                                                 modifier = Modifier.size(36.dp)
                                             ) {
-                                                Icon(
-                                                    Icons.Default.Edit,
+                                                SymbolIcon(
+                                                    symbol = Symbols.EDIT,
                                                     contentDescription = null,
                                                     tint = NfcTheme.colors.textMuted,
-                                                    modifier = Modifier.size(18.dp)
+                                                    size = 18.dp
                                                 )
                                             }
                                             IconButton(
                                                 onClick = { controller.passwordVault.removeEntry(entry.id) },
                                                 modifier = Modifier.size(36.dp)
                                             ) {
-                                                Icon(
-                                                    Icons.Default.DeleteOutline,
+                                                SymbolIcon(
+                                                    symbol = Symbols.DELETE,
                                                     contentDescription = null,
                                                     tint = NfcTheme.colors.textMuted,
-                                                    modifier = Modifier.size(18.dp)
+                                                    size = 18.dp
                                                 )
                                             }
                                         }
@@ -390,7 +379,7 @@ fun ToolsProSettingsView(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    SymbolIcon(symbol = Symbols.DOWNLOAD, contentDescription = null, size = 18.dp)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(ToolsR.string.tools_pro_backup_export))
                 }
@@ -399,7 +388,7 @@ fun ToolsProSettingsView(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Icon(painterResource(ToolsR.drawable.ic_symbols_upload_2), contentDescription = null, modifier = Modifier.size(18.dp))
+                    SymbolIcon(symbol = Symbols.UPLOAD_2, contentDescription = null, size = 18.dp)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(ToolsR.string.tools_pro_backup_restore))
                 }
@@ -408,7 +397,7 @@ fun ToolsProSettingsView(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(18.dp))
+                    SymbolIcon(symbol = Symbols.SHIELD, contentDescription = null, size = 18.dp)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(ToolsR.string.tools_pro_backup_history))
                 }
@@ -417,7 +406,7 @@ fun ToolsProSettingsView(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 4.dp)
                 ) {
-                    Icon(Icons.Default.Key, contentDescription = null, tint = NfcTheme.colors.accentContent, modifier = Modifier.size(16.dp))
+                    SymbolIcon(symbol = Symbols.KEY, contentDescription = null, tint = NfcTheme.colors.accentContent, size = 16.dp)
                     Text(
                         text = stringResource(ToolsR.string.tools_pro_backup_sync_note),
                         style = MaterialTheme.typography.bodySmall,
@@ -464,11 +453,11 @@ fun ToolsProSettingsView(
                             .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Key,
+                        SymbolIcon(
+                            symbol = Symbols.KEY,
                             contentDescription = null,
                             tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(20.dp)
+                            size = 20.dp
                         )
                     }
                     Text(

@@ -1,43 +1,13 @@
 package com.nfcbridge.tools.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AlternateEmail
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Directions
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.MedicalServices
-import androidx.compose.material.icons.filled.Payment
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Sms
-import androidx.compose.material.icons.filled.Streetview
-import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.ViewInAr
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.tools.model.NdefRecordCategory
 import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.NdefRecordType
+import com.nfcbridge.ui.components.Symbols
 
 data class RecordFieldDef(
     val key: String,
@@ -54,7 +24,7 @@ data class RecordTypeMeta(
     val type: NdefRecordType,
     val category: NdefRecordCategory,
     val title: String,
-    val icon: ImageVector,
+    val symbol: Char,
     val fields: List<RecordFieldDef>,
     val description: String = "",
     @StringRes val titleRes: Int = 0,
@@ -105,144 +75,6 @@ internal fun categoryLabelRes(category: NdefRecordCategory): Int = when (categor
     NdefRecordCategory.CONNECTIVITY_TECH -> ToolsR.string.rec_cat_tech
 }
 
-internal object NfcRecordSymbolIcons {
-    val GlobeLocationPin: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "GlobeLocationPin",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            addPath(
-                pathData = PathParser().parsePathString(
-                    "M12 22q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2q1.9 0 3.6.663T18.625 4.5t2.2 2.775t1.1 3.475q-.5-.275-1.05-.45t-1.125-.25q-.475-1.875-1.713-3.3T15 4.6V5q0 .825-.587 1.413T13 7h-2v2q0 .425-.288.713T10 10H8v2h6.5q-.725.8-1.112 1.8T13 15.9q0 1.95.775 3.025t2 2.35q-.9.35-1.85.538T12 22m-1-2.05V18q-.825 0-1.412-.587T9 16v-1l-4.8-4.8q-.075.45-.137.9T4 12q0 3.025 1.988 5.3T11 19.95m9.063-2.887q.437-.438.437-1.063t-.425-1.062t-1.05-.438q-.65 0-1.088.438T17.5 16t.438 1.063T19 17.5t1.063-.437M19 22q-.075 0-.4-.275l-.1-.175q-.55-.95-1.388-1.687T15.676 18.2q-.35-.5-.513-1.088T15 15.9q0-1.65 1.175-2.775T19 12t2.825 1.125T23 15.9q0 .625-.162 1.213t-.513 1.087q-.6.925-1.437 1.663T19.5 21.55l-.1.175q-.05.125-.162.2T19 22"
-                ).toNodes(),
-                fill = SolidColor(Color.Black)
-            )
-        }.build()
-    }
-
-    val MapPinHeart: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "MapPinHeart",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            addPath(
-                pathData = PathParser().parsePathString(
-                    "M12 14.3q1.35-1.25 2.1-2t1.175-1.25q.4-.5.563-.925T16 9.2q0-.9-.65-1.55T13.8 7q-.525 0-1.013.212T12 7.8q-.3-.375-.775-.587T10.2 7q-.9 0-1.55.65T8 9.2q0 .525.15.925t.55.9q.425.5 1.15 1.25T12 14.3m0 7.7q-4.025-3.425-6.012-6.362T4 10.2q0-3.75 2.413-5.975T12 2t5.588 2.225T20 10.2q0 2.5-1.987 5.438T12 22"
-                ).toNodes(),
-                fill = SolidColor(Color.Black)
-            )
-        }.build()
-    }
-
-    val WifiFind: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "WifiFind",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            addPath(
-                pathData = PathParser().parsePathString(
-                    "M12 21L0 8.975q2.325-2.325 5.388-3.65T12 4t6.613 1.325T24 8.975l-1.875 1.9Q21.375 9.6 20.063 8.8T17 8q-2.5 0-4.25 1.75T11 14q0 1.725.813 3.063t2.037 2.062zm9.6-1l-2.575-2.55q-.45.275-.95.413T17 18q-1.7 0-2.85-1.15T13 14t1.15-2.85T17 10t2.85 1.15T21 14q0 .575-.137 1.075t-.413.95L23 18.6zm-3.175-4.575Q19 14.85 19 14t-.575-1.425T17 12t-1.425.575T15 14t.575 1.425T17 16t1.425-.575"
-                ).toNodes(),
-                fill = SolidColor(Color.Black)
-            )
-        }.build()
-    }
-
-    val DocumentSearch: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "DocumentSearch",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            addPath(
-                pathData = PathParser().parsePathString(
-                    "M16.5 19q1.05 0 1.775-.725T19 16.5t-.725-1.775T16.5 14t-1.775.725T14 16.5t.725 1.775T16.5 19m5.1 4l-2.7-2.675q-.525.325-1.137.5T16.5 21q-1.875 0-3.187-1.312T12 16.5t1.313-3.187T16.5 12t3.188 1.313T21 16.5q0 .675-.187 1.288t-.513 1.137L23 21.6zM5 22q-.825 0-1.412-.587T3 20V4q0-.825.588-1.412T5 2h8l6 6v2.5q-.6-.25-1.225-.375T16.5 10q-3.075 0-4.812 2.038T9.95 16.575q0 1.55.738 3T13.025 22zm7-13h5l-5-5l5 5l-5-5z"
-                ).toNodes(),
-                fill = SolidColor(Color.Black)
-            )
-        }.build()
-    }
-
-    val TravelExplore: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "TravelExplore",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            addPath(
-                pathData = PathParser().parsePathString(
-                    "M12 22q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2q3.65 0 6.388 2.288t3.412 5.737h-2.05q-.475-1.825-1.713-3.262T15 4.6V5q0 .825-.587 1.413T13 7h-2v2q0 .425-.288.713T10 10H8v2h2v3H9l-4.8-4.8q-.075.45-.137.9T4 12q0 3.275 2.3 5.625T12 20zm9.1-.5l-3.2-3.2q-.525.3-1.125.5T15.5 19q-1.875 0-3.187-1.312T11 14.5t1.313-3.187T15.5 10t3.188 1.313T20 14.5q0 .675-.2 1.275t-.5 1.125l3.2 3.2zm-3.825-5.225Q18 15.55 18 14.5t-.725-1.775T15.5 12t-1.775.725T13 14.5t.725 1.775T15.5 17t1.775-.725"
-                ).toNodes(),
-                fill = SolidColor(Color.Black)
-            )
-        }.build()
-    }
-
-    val GroupSearch: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "GroupSearch",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            addPath(
-                pathData = PathParser().parsePathString(
-                    "M6.175 10.825Q5 9.65 5 8t1.175-2.825T9 4t2.825 1.175T13 8t-1.175 2.825T9 12t-2.825-1.175M18.413 18.5q.562-.5.587-1.5q.025-.85-.562-1.425T17 15t-1.425.575T15 17t.575 1.425T17 19t1.413-.5M21.6 23l-2.55-2.55q-.45.275-.962.413T17 21q-1.65 0-2.825-1.175T13 17t1.175-2.825T17 13t2.825 1.175T21 17q0 .575-.137 1.088t-.413.962L23 21.6zM1 20v-2.8q0-.85.438-1.562T2.6 14.55q1.55-.775 3.15-1.162T9 13q.8 0 1.613.088t1.612.287q-.6.8-.912 1.725T11 17q0 .8.2 1.563T11.8 20zm16.825-9.175Q16.65 12 15 12q-.275 0-.7-.062t-.7-.138q.675-.8 1.038-1.775T15 8t-.362-2.025T13.6 4.2q.35-.125.7-.163T15 4q1.65 0 2.825 1.175T19 8t-1.175 2.825"
-                ).toNodes(),
-                fill = SolidColor(Color.Black)
-            )
-        }.build()
-    }
-
-    val VideoSearch: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "VideoSearch",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            addPath(
-                pathData = PathParser().parsePathString(
-                    "m19.6 21l-6.3-6.3q-.75.6-1.725.95T9.5 16q-2.725 0-4.612-1.888T3 9.5t1.888-4.612T9.5 3t4.613 1.888T16 9.5q0 1.1-.35 2.075T14.7 13.3l6.3 6.3zM9.5 14q1.875 0 3.188-1.312T14 9.5t-1.312-3.187T9.5 5T6.313 6.313T5 9.5t1.313 3.188T9.5 14M8 12V7l4 2.5z"
-                ).toNodes(),
-                fill = SolidColor(Color.Black)
-            )
-        }.build()
-    }
-
-    val DatabaseSearch: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "DatabaseSearch",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            addPath(
-                pathData = PathParser().parsePathString(
-                    "M11.8 21q-1.05-.025-2.562-.238t-2.9-.687t-2.363-1.237T3 17v-2.5q0 .9.713 1.588t1.787 1.15t2.363.75t2.412.412q.225.725.613 1.388T11.8 21m-1.775-5.125q-1.125-.125-2.363-.413T5.389 14.7t-1.713-1.137T3 12V9.5q0 .95.788 1.65t1.95 1.188t2.525.75t2.487.362q-.3.55-.488 1.163t-.237 1.262M12 11q-3.725 0-6.363-1.175T3 7t2.638-2.825T12 3q3.75 0 6.375 1.175T21 7t-2.625 2.825T12 11m9.6 12l-2.7-2.7q-.55.325-1.15.513T16.5 21q-1.875 0-3.187-1.312T12 16.5t1.313-3.187T16.5 12t3.188 1.313T21 16.5q0 .65-.187 1.25T20.3 18.9l2.7 2.7zm-3.325-4.725Q19 17.55 19 16.5t-.725-1.775T16.5 14t-1.775.725T14 16.5t.725 1.775T16.5 19t1.775-.725"
-                ).toNodes(),
-                fill = SolidColor(Color.Black)
-            )
-        }.build()
-    }
-}
-
 private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
     listOf(
         // Basics & Web
@@ -253,7 +85,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Store plain text with a language code",
             titleRes = ToolsR.string.rec_title_text,
             descriptionRes = ToolsR.string.rec_desc_text,
-            icon = Icons.Default.TextFields,
+            symbol = Symbols.TEXT_FIELDS,
             fields = listOf(
                 RecordFieldDef("lang", "Language (ISO)", "en", defaultValue = "en", labelRes = ToolsR.string.rec_field_lang_iso),
                 RecordFieldDef("text", "Text content", "Hello world", singleLine = false, labelRes = ToolsR.string.rec_field_text_body, placeholderRes = ToolsR.string.rec_ph_hello)
@@ -266,7 +98,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Open a web link or standard URI",
             titleRes = ToolsR.string.rec_title_uri,
             descriptionRes = ToolsR.string.rec_desc_uri,
-            icon = Icons.Default.Link,
+            symbol = Symbols.LINK,
             fields = listOf(RecordFieldDef("url", "URL or URI", "https://example.com", labelRes = ToolsR.string.rec_field_url))
         ),
         RecordTypeMeta(
@@ -276,7 +108,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Custom scheme link or deep link",
             titleRes = ToolsR.string.rec_title_custom_uri,
             descriptionRes = ToolsR.string.rec_desc_custom_uri,
-            icon = Icons.Default.Public,
+            symbol = Symbols.PUBLIC,
             fields = listOf(RecordFieldDef("url", "Scheme or link", "myapp://open/item", labelRes = ToolsR.string.rec_field_scheme))
         ),
         RecordTypeMeta(
@@ -286,7 +118,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Share a page with multiple links",
             titleRes = ToolsR.string.rec_title_multi_link,
             descriptionRes = ToolsR.string.rec_desc_multi_link,
-            icon = Icons.Default.Share,
+            symbol = Symbols.SHARE,
             fields = listOf(RecordFieldDef("url", "Hub link (Unit.Link / Linktree)", "https://linktr.ee/user", labelRes = ToolsR.string.rec_field_hub_url))
         ),
         RecordTypeMeta(
@@ -296,7 +128,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Launch a search on the chosen engine",
             titleRes = ToolsR.string.rec_title_search,
             descriptionRes = ToolsR.string.rec_desc_search,
-            icon = Icons.Default.Search,
+            symbol = Symbols.SEARCH,
             fields = listOf(
                 RecordFieldDef("engine", "Search engine", "https://... or select via icon", defaultValue = "", labelRes = ToolsR.string.rec_field_search_engine, placeholderRes = ToolsR.string.rec_ph_engine),
                 RecordFieldDef("query", "Search query", "NFC Bridge", labelRes = ToolsR.string.rec_field_search_query)
@@ -309,7 +141,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Request a payment via provider or link",
             titleRes = ToolsR.string.rec_title_payment,
             descriptionRes = ToolsR.string.rec_desc_payment,
-            icon = Icons.Default.Payment,
+            symbol = Symbols.PAYMENT,
             fields = listOf(
                 RecordFieldDef("provider", "Provider", "PayPal or custom URL", defaultValue = "PayPal", labelRes = ToolsR.string.rec_field_payment_provider, placeholderRes = ToolsR.string.rec_ph_provider),
                 RecordFieldDef("recipient", "Recipient", "user / email / address", labelRes = ToolsR.string.rec_field_payment_recipient, placeholderRes = ToolsR.string.rec_ph_recipient),
@@ -324,7 +156,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Link a social profile or handle",
             titleRes = ToolsR.string.rec_title_social,
             descriptionRes = ToolsR.string.rec_desc_social,
-            icon = Icons.Default.Groups,
+            symbol = Symbols.GROUPS,
             fields = listOf(
                 RecordFieldDef("network", "Network", "https://...", defaultValue = "", labelRes = ToolsR.string.rec_field_social_network),
                 RecordFieldDef("handle", "Username", "@username", labelRes = ToolsR.string.rec_field_social_handle, placeholderRes = ToolsR.string.rec_ph_user)
@@ -337,7 +169,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Open a YouTube, Vimeo, or custom video URL",
             titleRes = ToolsR.string.rec_title_video,
             descriptionRes = ToolsR.string.rec_desc_video,
-            icon = Icons.Default.Videocam,
+            symbol = Symbols.VIDEOCAM,
             fields = listOf(RecordFieldDef("url", "Video link", "https://youtu.be/...", labelRes = ToolsR.string.rec_field_video_url))
         ),
         RecordTypeMeta(
@@ -347,7 +179,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Point to a document or local file",
             titleRes = ToolsR.string.rec_title_file,
             descriptionRes = ToolsR.string.rec_desc_file,
-            icon = Icons.Default.FolderOpen,
+            symbol = Symbols.FOLDER_OPEN,
             fields = listOf(RecordFieldDef("url", "File path / URI", "https://.../document.pdf", labelRes = ToolsR.string.rec_field_file_uri))
         ),
         RecordTypeMeta(
@@ -357,7 +189,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Launch an installed Android application",
             titleRes = ToolsR.string.rec_title_app,
             descriptionRes = ToolsR.string.rec_desc_app,
-            icon = Icons.Default.Apps,
+            symbol = Symbols.APPS,
             fields = listOf(RecordFieldDef("package", "Android Package ID", "com.nfcbridge.lite", labelRes = ToolsR.string.rec_field_app_pkg))
         ),
 
@@ -369,7 +201,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Prepare an email with subject and body",
             titleRes = ToolsR.string.rec_title_email,
             descriptionRes = ToolsR.string.rec_desc_email,
-            icon = Icons.Default.AlternateEmail,
+            symbol = Symbols.ALTERNATE_EMAIL,
             fields = listOf(
                 RecordFieldDef("to", "Recipient", "mail@domain.com", labelRes = ToolsR.string.rec_field_email_to),
                 RecordFieldDef("subject", "Subject", "NFC Contact", labelRes = ToolsR.string.rec_field_email_subject, placeholderRes = ToolsR.string.rec_ph_email_subj),
@@ -383,7 +215,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Share a full contact card",
             titleRes = ToolsR.string.rec_title_vcard,
             descriptionRes = ToolsR.string.rec_desc_vcard,
-            icon = Icons.Default.Contacts,
+            symbol = Symbols.CONTACTS,
             fields = listOf(
                 RecordFieldDef("name", "Full name", "Alex Smith", labelRes = ToolsR.string.rec_field_full_name),
                 RecordFieldDef("org", "Company / Organization", "", labelRes = ToolsR.string.rec_field_org),
@@ -400,7 +232,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Dial a phone number on scan",
             titleRes = ToolsR.string.rec_title_phone,
             descriptionRes = ToolsR.string.rec_desc_phone,
-            icon = Icons.Default.Phone,
+            symbol = Symbols.PHONE,
             fields = listOf(RecordFieldDef("phone", "Phone", "+1555010999", labelRes = ToolsR.string.rec_field_phone))
         ),
         RecordTypeMeta(
@@ -410,7 +242,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Compose a pre-filled SMS message",
             titleRes = ToolsR.string.rec_title_sms,
             descriptionRes = ToolsR.string.rec_desc_sms,
-            icon = Icons.Default.Sms,
+            symbol = Symbols.SMS,
             fields = listOf(
                 RecordFieldDef("phone", "Phone", "+1555010999", labelRes = ToolsR.string.rec_field_phone),
                 RecordFieldDef("message", "Message", "Hello from NFC", singleLine = false, labelRes = ToolsR.string.rec_field_sms_body, placeholderRes = ToolsR.string.rec_ph_sms_hello)
@@ -423,7 +255,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Display medical info and ICE contact",
             titleRes = ToolsR.string.rec_title_emergency,
             descriptionRes = ToolsR.string.rec_desc_emergency,
-            icon = Icons.Default.MedicalServices,
+            symbol = Symbols.MEDICAL_SERVICES,
             fields = listOf(
                 RecordFieldDef(
                     key = "lang",
@@ -464,7 +296,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Open GPS coordinates on maps",
             titleRes = ToolsR.string.rec_title_location,
             descriptionRes = ToolsR.string.rec_desc_location,
-            icon = Icons.Default.LocationOn,
+            symbol = Symbols.LOCATION_ON,
             fields = listOf(
                 RecordFieldDef("lat", "Latitude", "-12.0464", labelRes = ToolsR.string.rec_field_lat),
                 RecordFieldDef("lon", "Longitude", "-77.0428", labelRes = ToolsR.string.rec_field_lon)
@@ -477,7 +309,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "GPS coordinates with a custom label",
             titleRes = ToolsR.string.rec_title_custom_location,
             descriptionRes = ToolsR.string.rec_desc_custom_location,
-            icon = NfcRecordSymbolIcons.GlobeLocationPin,
+            symbol = Symbols.GLOBE_LOCATION_PIN,
             fields = listOf(
                 RecordFieldDef("label", "Location name", "", labelRes = ToolsR.string.rec_field_loc_label),
                 RecordFieldDef("lat", "Latitude", "-12.0464", labelRes = ToolsR.string.rec_field_lat),
@@ -491,7 +323,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Search a postal address on maps",
             titleRes = ToolsR.string.rec_title_address,
             descriptionRes = ToolsR.string.rec_desc_address,
-            icon = Icons.Default.Flag,
+            symbol = Symbols.FLAG,
             fields = listOf(RecordFieldDef("address", "Postal address", "123 Main St", labelRes = ToolsR.string.rec_field_postal_addr))
         ),
         RecordTypeMeta(
@@ -501,7 +333,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Start GPS navigation toward a destination",
             titleRes = ToolsR.string.rec_title_destination,
             descriptionRes = ToolsR.string.rec_desc_destination,
-            icon = Icons.Default.Directions,
+            symbol = Symbols.DIRECTIONS,
             fields = listOf(RecordFieldDef("address", "Destination or coordinates", "Central Airport", labelRes = ToolsR.string.rec_field_dest_addr))
         ),
         RecordTypeMeta(
@@ -511,7 +343,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Find nearby places from coordinates",
             titleRes = ToolsR.string.rec_title_proximity,
             descriptionRes = ToolsR.string.rec_desc_proximity,
-            icon = Icons.Default.Map,
+            symbol = Symbols.MAP,
             fields = listOf(
                 RecordFieldDef("query", "Search query", "Coffee shop", labelRes = ToolsR.string.rec_field_prox_query, placeholderRes = ToolsR.string.rec_ph_prox_coffee),
                 RecordFieldDef("lat", "Latitude (optional)", "", labelRes = ToolsR.string.rec_field_lat_opt),
@@ -525,7 +357,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Open street imagery in Google Street View",
             titleRes = ToolsR.string.rec_title_street_view,
             descriptionRes = ToolsR.string.rec_desc_street_view,
-            icon = Icons.Default.Streetview,
+            symbol = Symbols.STREETVIEW,
             fields = listOf(
                 RecordFieldDef("lat", "Latitude", "-12.0464", labelRes = ToolsR.string.rec_field_lat),
                 RecordFieldDef("lon", "Longitude", "-77.0428", labelRes = ToolsR.string.rec_field_lon)
@@ -540,7 +372,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Fast Bluetooth pairing via MAC address",
             titleRes = ToolsR.string.rec_title_bluetooth,
             descriptionRes = ToolsR.string.rec_desc_bluetooth,
-            icon = Icons.Default.Bluetooth,
+            symbol = Symbols.BLUETOOTH,
             fields = listOf(
                 RecordFieldDef("mac", "MAC address", "AA:BB:CC:DD:EE:FF", labelRes = ToolsR.string.rec_field_bt_mac),
                 RecordFieldDef("name", "Device name", "NFC Speaker", labelRes = ToolsR.string.rec_field_device_name, placeholderRes = ToolsR.string.rec_ph_bt_speaker)
@@ -553,7 +385,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Share credentials to connect to Wi-Fi",
             titleRes = ToolsR.string.rec_title_wifi,
             descriptionRes = ToolsR.string.rec_desc_wifi,
-            icon = Icons.Default.Wifi,
+            symbol = Symbols.WIFI,
             fields = listOf(
                 RecordFieldDef(
                     key = "auth",
@@ -588,7 +420,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "OpenPrintTag filament profile and temperatures",
             titleRes = ToolsR.string.rec_title_print3d,
             descriptionRes = ToolsR.string.rec_desc_print3d,
-            icon = Icons.Default.ViewInAr,
+            symbol = Symbols.VIEW_IN_AR,
             fields = listOf(
                 RecordFieldDef("standard", "Standard", defaultValue = "OpenPrintTag", options = openPrintTagStandards, labelRes = ToolsR.string.rec_field_3d_standard),
                 RecordFieldDef("materialType", "Type", defaultValue = "none", options = openPrintTagMaterialTypes, labelRes = ToolsR.string.rec_field_3d_type),
@@ -643,7 +475,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Store arbitrary data with a MIME type",
             titleRes = ToolsR.string.rec_title_mime,
             descriptionRes = ToolsR.string.rec_desc_mime,
-            icon = Icons.Default.Description,
+            symbol = Symbols.DESCRIPTION,
             fields = listOf(
                 RecordFieldDef("mime", "MIME type", "application/json", defaultValue = "text/plain", labelRes = ToolsR.string.rec_field_mime_type),
                 RecordFieldDef("data", "Content", "", singleLine = false, labelRes = ToolsR.string.rec_field_mime_data)
@@ -656,7 +488,7 @@ private val cachedEditableRecordCatalog: List<RecordTypeMeta> by lazy {
             description = "Custom payload for an external domain",
             titleRes = ToolsR.string.rec_title_external,
             descriptionRes = ToolsR.string.rec_desc_external,
-            icon = Icons.Default.Code,
+            symbol = Symbols.CODE,
             fields = listOf(
                 RecordFieldDef("domainType", "Domain:type", "nfcbridge.com:tag", defaultValue = "nfcbridge.com:tag", labelRes = ToolsR.string.rec_field_ext_domain),
                 RecordFieldDef("data", "Payload", "", singleLine = false, labelRes = ToolsR.string.rec_field_ext_payload)

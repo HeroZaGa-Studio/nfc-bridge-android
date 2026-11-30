@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,6 +47,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -54,22 +56,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -100,9 +92,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -131,6 +120,8 @@ import com.nfcbridge.tools.model.WriteOperationResult
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.NfcRadarSignal
+import com.nfcbridge.ui.components.SymbolIcon
+import com.nfcbridge.ui.components.Symbols
 import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.theme.AmberPause
@@ -185,7 +176,7 @@ fun ToolsCard(
 
 @Composable
 fun ToolsStitchActionCard(
-    icon: ImageVector,
+    symbol: Char,
     title: String,
     subtitle: String,
     accentBadge: Boolean = false,
@@ -215,11 +206,11 @@ fun ToolsStitchActionCard(
                 shape = CircleShape
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
+                    SymbolIcon(
+                        symbol = symbol,
                         contentDescription = null,
                         tint = if (accentBadge) NfcTheme.colors.onAccent else NfcTheme.colors.textPrimary,
-                        modifier = Modifier.size(22.dp)
+                        size = 22.dp
                     )
                 }
             }
@@ -243,11 +234,11 @@ fun ToolsStitchActionCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
+            SymbolIcon(
+                symbol = Symbols.CHEVRON_RIGHT,
                 contentDescription = null,
                 tint = NfcTheme.colors.textMuted,
-                modifier = Modifier.size(20.dp)
+                size = 20.dp
             )
         }
     }
@@ -410,6 +401,10 @@ private fun ToolsNfcTapDialogBody(
         SideEffect {
             val dialogWindow = (view.parent as? DialogWindowProvider)?.window
             dialogWindow?.setDimAmount(0f)
+            dialogWindow?.setLayout(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
         }
 
         val outerDismissSource = remember { MutableInteractionSource() }
@@ -421,48 +416,60 @@ private fun ToolsNfcTapDialogBody(
                     interactionSource = outerDismissSource,
                     indication = null,
                     onClick = dismissAction
-                ),
-            contentAlignment = Alignment.Center
+                )
         ) {
-            AnimatedVisibility(
-                visible = entered,
-                enter = fadeIn(tween(180)) + scaleIn(
-                    initialScale = 0.88f,
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
-                ),
-                exit = ExitTransition.None
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .systemBarsPadding(),
+                contentAlignment = Alignment.Center
             ) {
-                AnimatedContent(
-                    targetState = currentStage,
-                    transitionSpec = {
-                        (fadeIn(tween(180)) + scaleIn(
-                            initialScale = 0.88f,
-                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
-                        )).togetherWith(
-                            fadeOut(tween(100)) + scaleOut(
-                                targetScale = 0.94f,
-                                animationSpec = tween(durationMillis = 100)
-                            )
-                        ).using(SizeTransform(clip = false))
-                    },
-                    label = "ToolsDialogStageTransition"
-                ) { stage ->
-                    val cardClickSource = remember { MutableInteractionSource() }
-                    Surface(
-                        shape = RoundedCornerShape(28.dp),
-                        color = NfcTheme.colors.surfaceCard,
-                        tonalElevation = 0.dp,
-                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-                        modifier = Modifier
-                            .padding(horizontal = 24.dp)
-                            .widthIn(min = 280.dp, max = 440.dp)
-                            .fillMaxWidth()
-                            .clickable(
-                                interactionSource = cardClickSource,
-                                indication = null,
-                                onClick = {}
-                            )
-                    ) {
+                AnimatedVisibility(
+                    visible = entered,
+                    modifier = Modifier.fillMaxSize(),
+                    enter = fadeIn(tween(180)) + scaleIn(
+                        initialScale = 0.86f,
+                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                    ),
+                    exit = ExitTransition.None
+                ) {
+                    AnimatedContent(
+                        targetState = currentStage,
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                        transitionSpec = {
+                            (fadeIn(tween(180)) + scaleIn(
+                                initialScale = 0.86f,
+                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                            )).togetherWith(
+                                fadeOut(tween(100)) + scaleOut(
+                                    targetScale = 0.94f,
+                                    animationSpec = tween(durationMillis = 100)
+                                )
+                            ).using(SizeTransform(clip = false))
+                        },
+                        label = "ToolsDialogStageTransition"
+                    ) { stage ->
+                        val cardClickSource = remember { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(28.dp),
+                                color = NfcTheme.colors.surfaceCard,
+                                tonalElevation = 0.dp,
+                                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                                modifier = Modifier
+                                    .padding(horizontal = 24.dp)
+                                    .widthIn(min = 280.dp, max = 440.dp)
+                                    .fillMaxWidth()
+                                    .clickable(
+                                        interactionSource = cardClickSource,
+                                        indication = null,
+                                        onClick = {}
+                                    )
+                            ) {
                         when (stage) {
                             is ToolsDialogStage.Confirm -> {
                                 val (confirmTitle, confirmMsg, confirmLabel) = when (stage.kind) {
@@ -617,11 +624,11 @@ private fun ToolsNfcTapDialogBody(
                                     ) {
                                         when {
                                             displayDone != null -> {
-                                                Icon(
-                                                    imageVector = if (displayDone.success) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
+                                                SymbolIcon(
+                                                    symbol = if (displayDone.success) Symbols.CHECK_CIRCLE else Symbols.ERROR,
                                                     contentDescription = null,
                                                     tint = if (displayDone.success) LedGreen else RedDisconnect,
-                                                    modifier = Modifier.size(56.dp)
+                                                    size = 56.dp
                                                 )
                                             }
                                             else -> {
@@ -681,11 +688,13 @@ private fun ToolsNfcTapDialogBody(
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
         }
     }
+}
 }
 
 /**
@@ -885,7 +894,7 @@ fun TagCapacityWriteFooter(
                 contentColor = NfcTheme.colors.onAccent
             )
         ) {
-            Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
+            SymbolIcon(symbol = Symbols.NFC, contentDescription = null, size = 20.dp)
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = buttonText,
@@ -980,11 +989,11 @@ fun SaveProfileBottomSheet(
                         .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.BookmarkAdd,
+                    SymbolIcon(
+                        symbol = Symbols.BOOKMARK_ADD,
                         contentDescription = null,
                         tint = NfcTheme.colors.accentContent,
-                        modifier = Modifier.size(20.dp)
+                        size = 20.dp
                     )
                 }
                 Text(
@@ -1073,11 +1082,11 @@ fun <T> SavedProfilesBottomSheet(
                         .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.FolderOpen,
+                    SymbolIcon(
+                        symbol = Symbols.FOLDER_OPEN,
                         contentDescription = null,
                         tint = NfcTheme.colors.accentContent,
-                        modifier = Modifier.size(20.dp)
+                        size = 20.dp
                     )
                 }
                 Text(
@@ -1120,7 +1129,7 @@ fun <T> SavedProfilesBottomSheet(
                                 )
                             }
                             IconButton(onClick = { onDelete(prof) }) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted)
+                                SymbolIcon(symbol = Symbols.DELETE, contentDescription = null, tint = NfcTheme.colors.textMuted, size = 24.dp)
                             }
                         }
                     }
@@ -1197,14 +1206,13 @@ internal fun <T> LazyListScope.groupedCardItems(
 }
 
 /**
- * Fila de acción agrupada dentro de un [ToolsCard], compatible con [ImageVector] o [Painter].
+ * Fila de acción agrupada dentro de un [ToolsCard], usando Material Symbols Outlined.
  */
 @Composable
 fun ToolsGroupedActionRow(
     title: String,
     subtitle: String,
-    icon: ImageVector? = null,
-    painter: Painter? = null,
+    symbol: Char? = null,
     tint: Color = NfcTheme.colors.accentContent,
     showChevron: Boolean = false,
     onClick: () -> Unit
@@ -1217,9 +1225,8 @@ fun ToolsGroupedActionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        when {
-            icon != null -> Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-            painter != null -> Icon(painter, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        if (symbol != null) {
+            SymbolIcon(symbol = symbol, contentDescription = null, tint = tint, size = 22.dp)
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -1235,11 +1242,11 @@ fun ToolsGroupedActionRow(
             )
         }
         if (showChevron) {
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
+            SymbolIcon(
+                symbol = Symbols.CHEVRON_RIGHT,
                 contentDescription = null,
                 tint = NfcTheme.colors.textMuted,
-                modifier = Modifier.size(20.dp)
+                size = 20.dp
             )
         }
     }
@@ -1300,11 +1307,11 @@ fun ToolsStyledDropdownItem(
         },
         trailingIcon = if (selected) {
             {
-                Icon(
-                    imageVector = Icons.Default.Check,
+                SymbolIcon(
+                    symbol = Symbols.CHECK,
                     contentDescription = null,
                     tint = NfcTheme.colors.accentContent,
-                    modifier = Modifier.size(16.dp)
+                    size = 16.dp
                 )
             }
         } else null,

@@ -17,13 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -150,10 +146,11 @@ fun RelayPairingBottomSheet(
                                             maxLines = 1
                                         )
                                     }
-                                    Icon(
-                                        imageVector = Icons.Default.ChevronRight,
+                                    com.nfcbridge.ui.components.SymbolIcon(
+                                        symbol = com.nfcbridge.ui.components.Symbols.CHEVRON_RIGHT,
                                         contentDescription = null,
-                                        tint = NfcTheme.colors.textMuted
+                                        tint = NfcTheme.colors.textMuted,
+                                        size = 24.dp
                                     )
                                 }
                             }
@@ -207,10 +204,10 @@ fun RelayPairingBottomSheet(
                     border = if (linkInput.isNotBlank()) NfcTheme.filledButtonBorder() else null,
                     colors = NfcTheme.filledButtonColors()
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Link,
+                    com.nfcbridge.ui.components.SymbolIcon(
+                        symbol = com.nfcbridge.ui.components.Symbols.LINK,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        size = 18.dp
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
