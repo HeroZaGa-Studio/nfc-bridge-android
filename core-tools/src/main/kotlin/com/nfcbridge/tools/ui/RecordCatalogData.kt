@@ -345,14 +345,14 @@ private val cachedSearchEnginePresets: List<SearchEnginePreset> by lazy {
 internal fun searchEnginePresets(): List<SearchEnginePreset> = cachedSearchEnginePresets
 
 internal val emergencyLanguageOptions: List<String> = listOf(
-    "Inglés (recomendado)",
-    "Español",
-    "Francés",
-    "Alemán"
+    "en",
+    "es",
+    "fr",
+    "de"
 )
 
 internal val emergencyBloodTypeOptions: List<String> = listOf(
-    "Desconocido",
+    "unknown",
     "A+",
     "A-",
     "B+",
@@ -364,9 +364,9 @@ internal val emergencyBloodTypeOptions: List<String> = listOf(
 )
 
 internal val emergencyOrganDonorOptions: List<String> = listOf(
-    "No especificado",
-    "Sí",
-    "No"
+    "unspecified",
+    "yes",
+    "no"
 )
 
 private val cachedPaymentProviderPresets: List<PaymentProviderPreset> by lazy {

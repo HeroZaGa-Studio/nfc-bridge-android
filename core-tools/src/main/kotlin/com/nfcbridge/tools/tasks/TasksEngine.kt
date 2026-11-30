@@ -276,7 +276,7 @@ class TasksEngine(
     }
 
     private fun executeRuleSync(rule: TagTaskRule, scan: TagScanResult?): Pair<Boolean, String> {
-        val ctx = context ?: return false to "Sin contexto Android"
+        val ctx = context ?: return false to "No Android context"
         return when (rule.actionType) {
             TaskActionType.OPEN_URL -> {
                 val raw = rule.actionParam.trim()
@@ -285,15 +285,15 @@ class TasksEngine(
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 ctx.startActivity(intent)
-                true to "URL abierta: $uri"
+                true to ctx.getString(R.string.tools_task_res_url_opened, uri)
             }
             TaskActionType.OPEN_APP -> {
                 val pkg = rule.actionParam.trim()
                 val launch = ctx.packageManager.getLaunchIntentForPackage(pkg)?.apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                } ?: return false to "App no encontrada: $pkg"
+                } ?: return false to ctx.getString(R.string.tools_task_res_app_not_found, pkg)
                 ctx.startActivity(launch)
-                true to "App iniciada: $pkg"
+                true to ctx.getString(R.string.tools_task_res_app_started, pkg)
             }
             TaskActionType.WEBHOOK_HTTP -> {
                 val urlStr = rule.actionParam.trim()

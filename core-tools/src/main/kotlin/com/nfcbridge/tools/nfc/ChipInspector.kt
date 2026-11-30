@@ -228,13 +228,13 @@ object ChipInspector {
         ChipFamily.MIFARE_ULTRALIGHT_C ->
             if (totalPages > 0) {
                 context?.getString(R.string.tools_chip_mem_pages, userBytes, totalPages, pageSizeBytes)
-                    ?: "$userBytes B útiles : $totalPages páginas ($pageSizeBytes B/pág.)"
+                    ?: "$userBytes B usable : $totalPages pages ($pageSizeBytes B/page)"
             } else ""
         ChipFamily.ST25_TV,
         ChipFamily.ISO_15693 ->
             if (totalPages > 0) {
-                context?.getString(R.string.tools_chip_mem_pages, userBytes, totalPages, pageSizeBytes)
-                    ?: "$userBytes B útiles : $totalPages bloques ($pageSizeBytes B/bloque)"
+                context?.getString(R.string.tools_chip_mem_blocks, userBytes, totalPages, pageSizeBytes)
+                    ?: "$userBytes B usable : $totalPages blocks ($pageSizeBytes B/block)"
             } else if (userBytes > 0) {
                 "$userBytes B"
             } else ""
@@ -246,7 +246,7 @@ object ChipInspector {
         ChipFamily.ISO_DEP,
         ChipFamily.FELICA -> if (userBytes > 0) "$userBytes B NDEF" else ""
         else -> if (userBytes > 0) {
-            context?.getString(R.string.tools_chip_mem_bytes, userBytes) ?: "$userBytes bytes útiles"
+            context?.getString(R.string.tools_chip_mem_bytes, userBytes) ?: "$userBytes usable bytes"
         } else ""
     }
 
@@ -294,7 +294,7 @@ object ChipInspector {
                 if (msg != null) {
                     rawNdefBytes = msg.toByteArray()
                     usedNdefBytes = rawNdefBytes.size
-                    parsedRecords = NdefCodec.decodeMessageBytes(rawNdefBytes)
+                    parsedRecords = NdefCodec.decodeMessageBytes(rawNdefBytes, context)
                 }
             } catch (e: Exception) {
                 readError = e.message
@@ -383,7 +383,7 @@ object ChipInspector {
                         if (t4.ndefBytes.isNotEmpty()) {
                             rawNdefBytes = t4.ndefBytes
                             usedNdefBytes = rawNdefBytes.size
-                            parsedRecords = NdefCodec.decodeMessageBytes(rawNdefBytes)
+                            parsedRecords = NdefCodec.decodeMessageBytes(rawNdefBytes, context)
                         }
                     } else if (!isNdefFormatted) {
                         // DESFire / Type 4 virgen suele permitir formateo e inicialización NDEF
@@ -413,7 +413,7 @@ object ChipInspector {
                         if (t3.ndefBytes.isNotEmpty()) {
                             rawNdefBytes = t3.ndefBytes
                             usedNdefBytes = rawNdefBytes.size
-                            parsedRecords = NdefCodec.decodeMessageBytes(rawNdefBytes)
+                            parsedRecords = NdefCodec.decodeMessageBytes(rawNdefBytes, context)
                         }
                     }
                 } catch (_: Exception) {
@@ -443,7 +443,7 @@ object ChipInspector {
                         if (t5.ndefBytes.isNotEmpty()) {
                             rawNdefBytes = t5.ndefBytes
                             usedNdefBytes = rawNdefBytes.size
-                            parsedRecords = NdefCodec.decodeMessageBytes(rawNdefBytes)
+                            parsedRecords = NdefCodec.decodeMessageBytes(rawNdefBytes, context)
                         }
                     } else {
                         isWritable = true

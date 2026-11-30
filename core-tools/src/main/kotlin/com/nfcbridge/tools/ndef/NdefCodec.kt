@@ -1,5 +1,7 @@
 package com.nfcbridge.tools.ndef
 
+import android.content.Context
+import com.nfcbridge.tools.R
 import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.NdefRecordType
 import com.nfcbridge.tools.model.ParsedNdefRecord
@@ -169,9 +171,9 @@ object NdefCodec {
         return result
     }
 
-    fun decodeMessageBytes(bytes: ByteArray): List<ParsedNdefRecord> {
+    fun decodeMessageBytes(bytes: ByteArray, context: Context? = null): List<ParsedNdefRecord> {
         return decodeRawRecords(bytes).mapIndexed { index, rec ->
-            parseRawRecord(index, rec)
+            parseRawRecord(index, rec, context)
         }
     }
 
@@ -515,7 +517,21 @@ object NdefCodec {
                 val address = f["address"].orEmpty().trim()
                 val allergies = f["allergies"].orEmpty().trim()
                 val blood = f["bloodType"].orEmpty().trim()
-                val donor = f["organDonor"].orEmpty().trim()
+                val donorRaw = f["organDonor"].orEmpty().trim()
+                val donor = when (donorRaw.lowercase()) {
+                    "yes", "sí", "si" -> when (isoLang) {
+                        "es" -> "Sí"
+                        "fr" -> "Oui"
+                        "de" -> "Ja"
+                        else -> "Yes"
+                    }
+                    "no" -> when (isoLang) {
+                        "fr" -> "Non"
+                        "de" -> "Nein"
+                        else -> "No"
+                    }
+                    else -> donorRaw
+                }
                 val notes = f["notes"].orEmpty().trim()
                 val contactName = f["contactName"].orEmpty().trim()
                 val contactPhone = f["contactPhone"].orEmpty().trim().ifBlank { f["contact"].orEmpty().trim() }
@@ -526,8 +542,12 @@ object NdefCodec {
                     if (birthDate.isNotEmpty()) appendLine("$lblBirth: $birthDate")
                     if (address.isNotEmpty()) appendLine("$lblAddr: $address")
                     if (allergies.isNotEmpty()) appendLine("$lblAllergies: $allergies")
-                    if (blood.isNotEmpty() && !blood.equals("Desconocido", true)) appendLine("$lblBlood: $blood")
-                    if (donor.isNotEmpty() && !donor.equals("No especificado", true)) appendLine("$lblDonor: $donor")
+                    if (blood.isNotEmpty() && !blood.equals("unknown", true) && !blood.equals("Desconocido", true)) {
+                        appendLine("$lblBlood: $blood")
+                    }
+                    if (donor.isNotEmpty() && !donorRaw.equals("unspecified", true) && !donorRaw.equals("No especificado", true)) {
+                        appendLine("$lblDonor: $donor")
+                    }
                     if (notes.isNotEmpty()) appendLine("$lblNotes: $notes")
                     val iceValue = listOfNotNull(
                         contactName.takeIf { it.isNotEmpty() },
@@ -589,7 +609,8 @@ object NdefCodec {
                     add(""""nfc_filament":1""")
                     FILAMENT_FIELD_TO_JSON.forEach { (fieldKey, jsonKey) ->
                         val rawVal = f[fieldKey].orEmpty().trim()
-                        val skipDefault = (fieldKey == "materialType" && rawVal.equals("Ninguno", ignoreCase = true))
+                        val skipDefault = fieldKey == "materialType" &&
+                            (rawVal.equals("none", ignoreCase = true) || rawVal.equals("Ninguno", ignoreCase = true))
                         if (rawVal.isNotEmpty() && !skipDefault) {
                             add(""""$jsonKey":"${escapeJson(rawVal)}"""")
                         }
@@ -758,7 +779,7 @@ object NdefCodec {
         )
     }
 
-    fun parseRawRecord(index: Int, rec: RawRecord): ParsedNdefRecord {
+    fun parseRawRecord(index: Int, rec: RawRecord, context: Context? = null): ParsedNdefRecord {
         val typeStr = String(rec.type, StandardCharsets.US_ASCII)
         val rawHex = bytesToHex(rec.payload)
         val totalBytes = rec.serializedLength()
@@ -782,9 +803,16 @@ object NdefCodec {
                         index = index,
                         type = if (isEmergency) NdefRecordType.EMERGENCY else NdefRecordType.TEXT,
                         tnf = rec.tnf,
-                        typeLabel = if (isEmergency) "ICE / Emergencia" else "Texto ($lang)",
+                        typeLabel = if (isEmergency) {
+                            context?.getString(R.string.tools_codec_ice_type) ?: "ICE / Emergency"
+                        } else {
+                            context?.getString(R.string.tools_codec_text_type, lang) ?: "Text ($lang)"
+                        },
                         summary = text,
-                        detailLines = listOf("Idioma: ${lang.ifBlank { "-" }}", "Texto: $text"),
+                        detailLines = listOf(
+                            context?.getString(R.string.tools_codec_lang, lang.ifBlank { "-" }) ?: "Language: ${lang.ifBlank { "-" }}",
+                            context?.getString(R.string.tools_codec_text, text) ?: "Text: $text"
+                        ),
                         rawPayloadHex = rawHex,
                         totalByteSize = totalBytes,
                         editableSpec = NdefRecordSpec(
@@ -805,7 +833,7 @@ object NdefCodec {
                         index = index,
                         type = inferredType,
                         tnf = rec.tnf,
-                        typeLabel = "URI ($inferredType)",
+                        typeLabel = context?.getString(R.string.tools_codec_uri_type, inferredType.name) ?: "URI ($inferredType)",
                         summary = fullUri,
                         detailLines = listOf("URL / URI: $fullUri"),
                         rawPayloadHex = rawHex,
@@ -817,7 +845,7 @@ object NdefCodec {
                     )
                 }
                 "Sp" -> {
-                    val children = decodeMessageBytes(rec.payload)
+                    val children = decodeMessageBytes(rec.payload, context)
                     val summary = children.joinToString(" • ") { it.summary }.ifBlank { "Smart Poster (${rec.payload.size}B)" }
                     ParsedNdefRecord(
                         index = index,
@@ -834,15 +862,15 @@ object NdefCodec {
                     index = index,
                     type = NdefRecordType.UNKNOWN_RAW,
                     tnf = rec.tnf,
-                    typeLabel = "Well-Known: $typeStr",
+                    typeLabel = context?.getString(R.string.tools_codec_well_known, typeStr) ?: "Well-Known: $typeStr",
                     summary = "${rec.payload.size} bytes",
                     rawPayloadHex = rawHex,
                     totalByteSize = totalBytes
                 )
             }
             TNF_MIME_MEDIA -> when (typeStr.lowercase()) {
-                "application/vnd.wfa.wsc" -> parseWifiWsc(index, rec.payload, rawHex, totalBytes)
-                "application/vnd.bluetooth.ep.oob" -> parseBluetoothOob(index, rec.payload, rawHex, totalBytes)
+                "application/vnd.wfa.wsc" -> parseWifiWsc(index, rec.payload, rawHex, totalBytes, context)
+                "application/vnd.bluetooth.ep.oob" -> parseBluetoothOob(index, rec.payload, rawHex, totalBytes, context)
                 "text/vcard", "text/x-vcard" -> {
                     val body = String(rec.payload, StandardCharsets.UTF_8)
                     val fn = body.lines().firstOrNull { it.startsWith("FN:") }?.removePrefix("FN:")?.trim().orEmpty()
@@ -850,7 +878,7 @@ object NdefCodec {
                         index = index,
                         type = NdefRecordType.VCARD,
                         tnf = rec.tnf,
-                        typeLabel = "Contacto (vCard)",
+                        typeLabel = context?.getString(R.string.tools_codec_vcard) ?: "Contact (vCard)",
                         summary = fn.ifBlank { "vCard (${rec.payload.size}B)" },
                         detailLines = body.lines().filter { it.isNotBlank() },
                         rawPayloadHex = rawHex,
@@ -870,8 +898,9 @@ object NdefCodec {
                         }
                     }
                     val matLabel = restoredFields["material"]?.ifBlank { null }
-                        ?: restoredFields["materialType"]?.takeUnless { it == "Ninguno" }
-                        ?: "Filamento 3D"
+                        ?: restoredFields["materialType"]?.takeUnless { it.equals("none", true) || it.equals("Ninguno", true) }
+                        ?: context?.getString(R.string.tools_codec_3d_default_name)
+                        ?: "3D Filament"
                     val summaryText = listOfNotNull(
                         matLabel,
                         restoredFields["brand"]?.takeIf { it.isNotBlank() },
@@ -881,7 +910,7 @@ object NdefCodec {
                         index = index,
                         type = NdefRecordType.PRINT_3D_FILAMENT,
                         tnf = rec.tnf,
-                        typeLabel = "Impresión 3D",
+                        typeLabel = context?.getString(R.string.tools_codec_3d_type) ?: "3D Print",
                         summary = summaryText.ifBlank { body },
                         detailLines = listOf(body),
                         rawPayloadHex = rawHex,
@@ -898,9 +927,12 @@ object NdefCodec {
                         index = index,
                         type = NdefRecordType.MIME_CUSTOM,
                         tnf = rec.tnf,
-                        typeLabel = "MIME: $typeStr",
+                        typeLabel = context?.getString(R.string.tools_codec_mime_type, typeStr) ?: "MIME: $typeStr",
                         summary = preview.take(120),
-                        detailLines = listOf("MIME: $typeStr", "Tamaño: ${rec.payload.size} B"),
+                        detailLines = listOf(
+                            context?.getString(R.string.tools_codec_mime_type, typeStr) ?: "MIME: $typeStr",
+                            context?.getString(R.string.tools_codec_size, rec.payload.size) ?: "Size: ${rec.payload.size} B"
+                        ),
                         rawPayloadHex = rawHex,
                         totalByteSize = totalBytes,
                         editableSpec = NdefRecordSpec(
@@ -918,9 +950,16 @@ object NdefCodec {
                     index = index,
                     type = if (isAar) NdefRecordType.APPLICATION else NdefRecordType.EXTERNAL_TYPE,
                     tnf = rec.tnf,
-                    typeLabel = if (isAar) "Android App (AAR)" else "Externo: $typeStr",
+                    typeLabel = if (isAar) {
+                        context?.getString(R.string.tools_codec_ext_app) ?: "Android App (AAR)"
+                    } else {
+                        context?.getString(R.string.tools_codec_ext_type, typeStr) ?: "External: $typeStr"
+                    },
                     summary = body,
-                    detailLines = listOf("Tipo: $typeStr", "Valor: $body"),
+                    detailLines = listOf(
+                        context?.getString(R.string.tools_codec_field_type, typeStr) ?: "Type: $typeStr",
+                        context?.getString(R.string.tools_codec_field_value, body) ?: "Value: $body"
+                    ),
                     rawPayloadHex = rawHex,
                     totalByteSize = totalBytes,
                     editableSpec = NdefRecordSpec(
@@ -935,7 +974,7 @@ object NdefCodec {
                     index = index,
                     type = classifyUriType(uri),
                     tnf = rec.tnf,
-                    typeLabel = "URI Absoluto",
+                    typeLabel = context?.getString(R.string.tools_codec_abs_uri) ?: "Absolute URI",
                     summary = uri,
                     rawPayloadHex = rawHex,
                     totalByteSize = totalBytes,
@@ -954,7 +993,13 @@ object NdefCodec {
         }
     }
 
-    private fun parseWifiWsc(index: Int, payload: ByteArray, rawHex: String, totalBytes: Int): ParsedNdefRecord {
+    private fun parseWifiWsc(
+        index: Int,
+        payload: ByteArray,
+        rawHex: String,
+        totalBytes: Int,
+        context: Context? = null
+    ): ParsedNdefRecord {
         var ssid = ""
         var key = ""
         var authLabel = "WPA/WPA2-Personal"
@@ -1001,18 +1046,19 @@ object NdefCodec {
             }
         }
         walkTlv(payload, 0, payload.size)
+        val pwdDisplay = if (key.isBlank()) (context?.getString(R.string.tools_codec_pwd_none) ?: "(empty)") else key
 
         return ParsedNdefRecord(
             index = index,
             type = NdefRecordType.WIFI_WSC,
             tnf = TNF_MIME_MEDIA,
-            typeLabel = "Wi-Fi ($authLabel)",
+            typeLabel = context?.getString(R.string.tools_codec_wifi_type, authLabel) ?: "Wi-Fi ($authLabel)",
             summary = "SSID: $ssid",
             detailLines = listOf(
                 "SSID: $ssid",
-                "Autenticación: $authLabel",
-                "Encriptación: $encLabel",
-                "Clave: ${if (key.isBlank()) "(vacía)" else key}"
+                context?.getString(R.string.tools_codec_auth, authLabel) ?: "Authentication: $authLabel",
+                context?.getString(R.string.tools_codec_enc, encLabel) ?: "Encryption: $encLabel",
+                context?.getString(R.string.tools_codec_pwd_empty, pwdDisplay) ?: "Password: $pwdDisplay"
             ),
             rawPayloadHex = rawHex,
             totalByteSize = totalBytes,
@@ -1028,7 +1074,13 @@ object NdefCodec {
         )
     }
 
-    private fun parseBluetoothOob(index: Int, payload: ByteArray, rawHex: String, totalBytes: Int): ParsedNdefRecord {
+    private fun parseBluetoothOob(
+        index: Int,
+        payload: ByteArray,
+        rawHex: String,
+        totalBytes: Int,
+        context: Context? = null
+    ): ParsedNdefRecord {
         val mac = if (payload.size >= 8) {
             payload.copyOfRange(2, 8).reversedArray().joinToString(":") { "%02X".format(it) }
         } else ""
@@ -1044,13 +1096,17 @@ object NdefCodec {
             }
             pos += 1 + eirLen
         }
+        val nameDisplay = name.ifBlank { "-" }
         return ParsedNdefRecord(
             index = index,
             type = NdefRecordType.BLUETOOTH_OOB,
             tnf = TNF_MIME_MEDIA,
             typeLabel = "Bluetooth OOB",
             summary = if (name.isNotBlank()) "$name ($mac)" else mac,
-            detailLines = listOf("MAC: $mac", "Nombre: ${name.ifBlank { "-" }}"),
+            detailLines = listOf(
+                "MAC: $mac",
+                context?.getString(R.string.tools_codec_name, nameDisplay) ?: "Name: $nameDisplay"
+            ),
             rawPayloadHex = rawHex,
             totalByteSize = totalBytes,
             editableSpec = NdefRecordSpec(

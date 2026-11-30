@@ -1,4 +1,4 @@
-package com.nfcbridge.bridge.ui
+﻿package com.nfcbridge.bridge.ui
 
 import android.Manifest
 import android.app.Activity
@@ -1167,131 +1167,28 @@ fun BridgeScreenContent(
 
             // Diálogo de Advertencia USB
             if (showUsbWarningDialog) {
-                AlertDialog(
-                    onDismissRequest = { showUsbWarningDialog = false },
-                    title = {
-                        Text(
-                            text = usbWarningTitle,
-                            color = NfcTheme.colors.textPrimary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = usbWarningMessage,
-                            color = NfcTheme.colors.textMuted
-                        )
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = { showUsbWarningDialog = false },
-                            border = NfcTheme.filledButtonBorder(),
-                            colors = NfcTheme.filledButtonColors()
-                        ) {
-                            Text(stringResource(R.string.action_accept))
-                        }
-                    },
-                    containerColor = NfcTheme.colors.surfaceCard,
-                    tonalElevation = 0.dp
+                UsbWarningAlertDialog(
+                    title = usbWarningTitle,
+                    message = usbWarningMessage,
+                    onDismiss = { showUsbWarningDialog = false }
                 )
             }
 
             // Solicitud de cambio de perfil / transporte enviada desde Sync o Tools Desktop
             pendingSwitchRequest?.let { req ->
-                val targetLabel = when (req.transport) {
-                    "bluetooth", "bt" -> stringResource(R.string.transport_desc_bluetooth)
-                    "relay" -> stringResource(R.string.transport_desc_relay)
-                    "usb" -> stringResource(R.string.transport_desc_usb)
-                    "wifi_direct", "wifi-direct" -> stringResource(R.string.transport_desc_wifi_direct)
-                    else -> stringResource(R.string.transport_wifi)
-                }
-                AlertDialog(
-                    onDismissRequest = { engine.respondToSwitchRequest(accept = false) },
-                    title = {
-                        Text(
-                            text = stringResource(R.string.sync_switch_dialog_title),
-                            color = NfcTheme.colors.textPrimary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = stringResource(R.string.sync_switch_dialog_message, req.pcName, targetLabel),
-                            color = NfcTheme.colors.textMuted
-                        )
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = { engine.respondToSwitchRequest(accept = true) },
-                            border = NfcTheme.filledButtonBorder(),
-                            colors = NfcTheme.filledButtonColors()
-                        ) {
-                            Text(stringResource(R.string.sync_switch_dialog_accept))
-                        }
-                    },
-                    dismissButton = {
-                        androidx.compose.material3.TextButton(
-                            onClick = { engine.respondToSwitchRequest(accept = false) }
-                        ) {
-                            Text(
-                                text = stringResource(R.string.sync_switch_dialog_reject),
-                                color = NfcTheme.colors.textMuted
-                            )
-                        }
-                    },
-                    containerColor = NfcTheme.colors.surfaceCard,
-                    tonalElevation = 0.dp
+                SwitchTransportConfirmDialog(
+                    directive = req,
+                    onRespond = { accept -> engine.respondToSwitchRequest(accept = accept) }
                 )
             }
 
             // Aviso explícito cuando un perfil fue eliminado en Sync / la PC o sus credenciales ya no son válidas
             invalidPairingNotice?.let { notice ->
-                val displayPcName = when (notice.transportType) {
-                    TransportType.TCP -> "${notice.pcName} (Wi-Fi)"
-                    TransportType.WIFI_DIRECT -> "${notice.pcName} (Wi-Fi Direct)"
-                    TransportType.BLUETOOTH -> "${notice.pcName} (Bluetooth)"
-                    TransportType.RELAY -> "${notice.pcName} (Cloud Relay)"
-                    TransportType.USB -> "${notice.pcName} (USB)"
-                    null -> notice.pcName
-                }
-                AlertDialog(
-                    onDismissRequest = { engine.dismissInvalidPairingNotice(deleteProfile = false) },
-                    title = {
-                        Text(
-                            text = stringResource(R.string.invalid_pairing_dialog_title),
-                            color = NfcTheme.colors.textPrimary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = stringResource(R.string.invalid_pairing_dialog_message, displayPcName),
-                            color = NfcTheme.colors.textMuted
-                        )
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = { engine.dismissInvalidPairingNotice(deleteProfile = true) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = RedDisconnect,
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text(stringResource(R.string.invalid_pairing_dialog_delete))
-                        }
-                    },
-                    dismissButton = {
-                        androidx.compose.material3.TextButton(
-                            onClick = { engine.dismissInvalidPairingNotice(deleteProfile = false) }
-                        ) {
-                            Text(
-                                text = stringResource(R.string.invalid_pairing_dialog_keep),
-                                color = NfcTheme.colors.textMuted
-                            )
-                        }
-                    },
-                    containerColor = NfcTheme.colors.surfaceCard,
-                    tonalElevation = 0.dp
+                InvalidPairingAlertDialog(
+                    notice = notice,
+                    onDeleteProfile = { deleteProfile ->
+                        engine.dismissInvalidPairingNotice(deleteProfile = deleteProfile)
+                    }
                 )
             }
 
@@ -1425,123 +1322,3 @@ fun BridgeScreenContent(
     }
 }
 
-private data class SleepWindowSnapshot(
-    val statusBarColor: Int,
-    val navigationBarColor: Int,
-    val screenBrightness: Float,
-    val hadKeepScreenOn: Boolean,
-    val hadLayoutInScreen: Boolean,
-    val cutoutMode: Int,
-    val systemBarsBehavior: Int
-)
-
-private fun applySleepWindowImmersiveState(
-    window: Window,
-    coverFullScreen: Boolean
-): SleepWindowSnapshot {
-    val attrs = window.attributes
-    val hadKeepScreenOn = (attrs.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0
-    val hadLayoutInScreen = (attrs.flags and WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN) != 0
-    val cutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        attrs.layoutInDisplayCutoutMode
-    } else {
-        0
-    }
-    val controller = WindowInsetsControllerCompat(window, window.decorView)
-    val saved = SleepWindowSnapshot(
-        statusBarColor = window.statusBarColor,
-        navigationBarColor = window.navigationBarColor,
-        screenBrightness = attrs.screenBrightness,
-        hadKeepScreenOn = hadKeepScreenOn,
-        hadLayoutInScreen = hadLayoutInScreen,
-        cutoutMode = cutoutMode,
-        systemBarsBehavior = controller.systemBarsBehavior
-    )
-
-    window.statusBarColor = android.graphics.Color.BLACK
-    window.navigationBarColor = android.graphics.Color.BLACK
-    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    if (coverFullScreen) {
-        window.addFlags(
-            WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-        )
-    }
-    window.attributes = window.attributes.apply {
-        screenBrightness = 0.01f
-        if (coverFullScreen) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-        }
-    }
-    controller.systemBarsBehavior =
-        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-    controller.hide(WindowInsetsCompat.Type.systemBars())
-    return saved
-}
-
-private fun restoreSleepWindowState(window: Window, saved: SleepWindowSnapshot) {
-    window.statusBarColor = saved.statusBarColor
-    window.navigationBarColor = saved.navigationBarColor
-    if (!saved.hadKeepScreenOn) {
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    }
-    if (!saved.hadLayoutInScreen) {
-        window.clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
-    }
-    window.attributes = window.attributes.apply {
-        screenBrightness = saved.screenBrightness
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            layoutInDisplayCutoutMode = saved.cutoutMode
-        }
-    }
-    WindowInsetsControllerCompat(window, window.decorView).apply {
-        systemBarsBehavior = saved.systemBarsBehavior
-        show(WindowInsetsCompat.Type.systemBars())
-    }
-}
-
-@Composable
-private fun SleepModeDialogOverlay(
-    pcName: String,
-    pureBlackOled: Boolean,
-    onDismissRequest: () -> Unit
-) {
-    Dialog(
-        onDismissRequest = {},
-        properties = DialogProperties(
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
-        val dialogView = LocalView.current
-        val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
-
-        androidx.compose.runtime.DisposableEffect(dialogWindow) {
-            if (dialogWindow != null) {
-                dialogWindow.setLayout(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                dialogWindow.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
-                dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                WindowCompat.setDecorFitsSystemWindows(dialogWindow, false)
-                applySleepWindowImmersiveState(dialogWindow, coverFullScreen = true)
-            }
-            onDispose {}
-        }
-
-        OledSleepCanvas(
-            onDismissRequest = onDismissRequest,
-            pcName = pcName,
-            pureBlackOled = pureBlackOled
-        )
-    }
-}

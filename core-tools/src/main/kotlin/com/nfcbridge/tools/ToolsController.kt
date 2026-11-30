@@ -459,7 +459,8 @@ class ToolsController(
                         tag = tag,
                         specs = _writeRecords.value,
                         verifyAfterWrite = verify,
-                        password4Bytes = vaultPwd
+                        password4Bytes = vaultPwd,
+                        context = context
                     )
                     _lastOperationResult.value = if (res.success && vaultPwd != null) {
                         res.copy(message = context.getString(R.string.tools_ctrl_unlocked_vault, res.message))
@@ -472,7 +473,7 @@ class ToolsController(
                     val queue = _csvQueue.value
                     val idx = _csvCursorIndex.value
                     if (idx in queue.indices) {
-                        val res = TagLowLevelEngine.writeNdefMessage(tag, queue[idx], verifyAfterWrite = verify)
+                        val res = TagLowLevelEngine.writeNdefMessage(tag, queue[idx], verifyAfterWrite = verify, context = context)
                         _lastOperationResult.value = res
                         if (res.success) {
                             val nextIdx = idx + 1
@@ -492,7 +493,8 @@ class ToolsController(
                         tag = tag,
                         specs = buildTaskTriggerNdefSpecs(),
                         verifyAfterWrite = verify,
-                        password4Bytes = vaultPwd
+                        password4Bytes = vaultPwd,
+                        context = context
                     )
                     _lastOperationResult.value = res
                     if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
@@ -516,7 +518,7 @@ class ToolsController(
                             )
                         }
                     } else {
-                        val res = TagLowLevelEngine.writeNdefMessage(tag, template, verifyAfterWrite = verify)
+                        val res = TagLowLevelEngine.writeNdefMessage(tag, template, verifyAfterWrite = verify, context = context)
                         _lastOperationResult.value = res
                         if (res.success) {
                             _cloneCount.value += 1
@@ -528,17 +530,17 @@ class ToolsController(
                     }
                 }
                 ToolsOperationMode.WIPE -> {
-                    val res = TagLowLevelEngine.wipeTag(tag, verifyAfterWrite = verify)
+                    val res = TagLowLevelEngine.wipeTag(tag, verifyAfterWrite = verify, context = context)
                     _lastOperationResult.value = res
                     if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
                 }
                 ToolsOperationMode.FORMAT -> {
-                    val res = TagLowLevelEngine.formatTag(tag)
+                    val res = TagLowLevelEngine.formatTag(tag, context = context)
                     _lastOperationResult.value = res
                     if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
                 }
                 ToolsOperationMode.LOCK -> {
-                    val res = TagLowLevelEngine.lockTagPermanently(tag)
+                    val res = TagLowLevelEngine.lockTagPermanently(tag, context = context)
                     _lastOperationResult.value = res
                     if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
                 }
@@ -552,7 +554,8 @@ class ToolsController(
                             tag = tag,
                             family = scan.chipFamily,
                             pwd4Bytes = pwdBytes,
-                            protectFromPage = _pendingPassword.value.protectFromPage
+                            protectFromPage = _pendingPassword.value.protectFromPage,
+                            context = context
                         )
                         if (writeRes.success && _autoSaveToVault.value) {
                             passwordVault.savePassword(
@@ -577,7 +580,7 @@ class ToolsController(
                     val res = if (pwdBytes == null) {
                         WriteOperationResult(success = false, message = context.getString(R.string.tools_ctrl_pwd_current_hint))
                     } else {
-                        val remRes = TagLowLevelEngine.removeNtagPassword(tag, scan.chipFamily, pwdBytes)
+                        val remRes = TagLowLevelEngine.removeNtagPassword(tag, scan.chipFamily, pwdBytes, context = context)
                         if (remRes.success) {
                             passwordVault.findByUid(scan.uidHex)?.let { passwordVault.removeEntry(it.id) }
                         }
@@ -589,7 +592,7 @@ class ToolsController(
                 ToolsOperationMode.DUMP_READ -> {
                     val scan = ChipInspector.inspectTag(tag, context = context)
                     val vaultPwd = passwordVault.findByUid(scan.uidHex)?.let { NdefCodec.hexToBytes(it.passwordHex) }
-                    val dump = TagLowLevelEngine.readMemoryDump(tag, unlockPwd4Bytes = vaultPwd)
+                    val dump = TagLowLevelEngine.readMemoryDump(tag, unlockPwd4Bytes = vaultPwd, context = context)
                     _lastDump.value = dump
                     _lastOperationResult.value = WriteOperationResult(
                         success = dump.success,
@@ -609,7 +612,7 @@ class ToolsController(
                     val res = if (bin == null) {
                         WriteOperationResult(success = false, message = context.getString(R.string.tools_ctrl_no_bin))
                     } else {
-                        TagLowLevelEngine.writeMemoryDump(tag, bin, unlockPwd4Bytes = vaultPwd, verifyAfterWrite = verify)
+                        TagLowLevelEngine.writeMemoryDump(tag, bin, unlockPwd4Bytes = vaultPwd, verifyAfterWrite = verify, context = context)
                     }
                     _lastOperationResult.value = res
                     if (res.success) _activeOperation.value = ToolsOperationMode.INSPECT
@@ -630,7 +633,7 @@ class ToolsController(
                         _lastOperationResult.value = WriteOperationResult(success = false, message = entry.responseHex)
                     } else {
                         val now = System.currentTimeMillis()
-                        val stepResults = TagLowLevelEngine.sendRawCommandSequence(tag, commands, ioClass = ioClass)
+                        val stepResults = TagLowLevelEngine.sendRawCommandSequence(tag, commands, ioClass = ioClass, context = context)
                         val batchEntries = stepResults.map { (cmd, res) ->
                             res.fold(
                                 onSuccess = { resp ->
