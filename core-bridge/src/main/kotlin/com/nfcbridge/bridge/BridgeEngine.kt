@@ -234,6 +234,10 @@ class BridgeEngine(
     }
 
     fun connect(target: String, port: Int) {
+        if (isBridgeSuspendedForLocalTools) {
+            com.nfcbridge.ui.settings.NfcBridgeLog.log("BridgeEngine", "Blocked connect($target:$port) while Sync is disabled")
+            return
+        }
         cleanDisconnectRequested = false
         ensureStarted()
         scope.launch {
@@ -242,6 +246,10 @@ class BridgeEngine(
     }
 
     fun connectToProfile(profile: PcProfile) {
+        if (isBridgeSuspendedForLocalTools) {
+            com.nfcbridge.ui.settings.NfcBridgeLog.log("BridgeEngine", "Blocked connectToProfile(${profile.name}) while Sync is disabled")
+            return
+        }
         val epoch = connectionEpoch.incrementAndGet()
         com.nfcbridge.ui.settings.NfcBridgeLog.log(
             "BridgeEngine",
@@ -373,6 +381,10 @@ class BridgeEngine(
         ctx: android.content.Context,
         accessory: android.hardware.usb.UsbAccessory? = null
     ): Boolean {
+        if (isBridgeSuspendedForLocalTools) {
+            com.nfcbridge.ui.settings.NfcBridgeLog.log("BridgeEngine", "Blocked connectUsbAoa while Sync is disabled")
+            return false
+        }
         usbUserOverrodeToWireless = false
         switchTransport(usbTransport)
         val ok = usbTransport.connectAccessory(ctx, accessory)
@@ -533,6 +545,9 @@ class BridgeEngine(
         if (suspended) {
             _isTagPresent.value = false
             disconnect()
+            context?.let {
+                com.nfcbridge.bridge.service.BridgeForegroundService.stopService(it)
+            }
         }
     }
 

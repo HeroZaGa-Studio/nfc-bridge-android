@@ -512,6 +512,9 @@
     <string name="tools_sync_off_banner_title">Modo Sync apagado</string>
     <string name="tools_sync_off_banner_desc">Antena NFC libre para Tools</string>
     <string name="tools_sync_off_banner_enable">Activar Sync</string>
+    <string name="tools_sync_disabled_screen_title">Modo Sync desactivado</string>
+    <string name="tools_sync_disabled_screen_desc">La antena NFC está reservada para las herramientas locales de Tools (Leer, Escribir, Otros y Tareas). Activa Sync cuando quieras enlazar tu teléfono con una PC.</string>
+    <string name="tools_sync_disabled_screen_hw_missing">Este dispositivo no cuenta con lector NFC para usar el modo puente Sync.</string>
 
     <!-- Suite Tools: Leer / Escribir / Otro / HCE -->
     <string name="tools_hce_service_desc">Emulador de etiqueta NFC Tipo 4 (Beta)</string>

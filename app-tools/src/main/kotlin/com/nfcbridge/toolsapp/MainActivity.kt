@@ -15,7 +15,6 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -27,7 +26,12 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -66,9 +70,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -88,11 +89,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -458,76 +461,49 @@ class MainActivity : ComponentActivity() {
                     ParallaxSettingsHost(
                         showSettings = showSettings,
                         mainContent = {
+                            val currentTab = ToolsTab.entries[selectedTabIndex]
+                            val activeTasksHeader = when (currentTab) {
+                                ToolsTab.WRITE -> writeSubHeader
+                                ToolsTab.TASKS -> tasksSubHeader
+                                ToolsTab.OTHER -> otherSubHeader
+                                else -> null
+                            }
+                            val pagerState = rememberPagerState(
+                                initialPage = selectedTabIndex,
+                                pageCount = { ToolsTab.entries.size }
+                            )
+                            LaunchedEffect(pagerState) {
+                                androidx.compose.runtime.snapshotFlow { pagerState.currentPage }
+                                    .distinctUntilChanged()
+                                    .collect { page ->
+                                        if (selectedTabIndex != page) {
+                                            selectedTabIndex = page
+                                        }
+                                    }
+                            }
+                            LaunchedEffect(selectedTabIndex) {
+                                if (pagerState.currentPage != selectedTabIndex) {
+                                    pagerState.animateScrollToPage(selectedTabIndex)
+                                }
+                            }
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
                                 containerColor = NfcTheme.colors.canvasDark,
                                 bottomBar = {
-                                    NavigationBar(
-                                        containerColor = NfcTheme.colors.surfaceCard,
-                                        contentColor = NfcTheme.colors.textPrimary
-                                    ) {
-                                        ToolsTab.entries.forEachIndexed { index, tab ->
-                                            val isSelected = selectedTabIndex == index
-                                            NavigationBarItem(
-                                                selected = isSelected,
-                                                onClick = { selectedTabIndex = index },
-                                                icon = {
-                                                    Icon(
-                                                        imageVector = tab.icon,
-                                                        contentDescription = stringResource(tab.titleRes)
-                                                    )
-                                                },
-                                                label = {
-                                                    Text(
-                                                        text = stringResource(tab.titleRes),
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                },
-                                                colors = NavigationBarItemDefaults.colors(
-                                                    selectedIconColor = NfcTheme.colors.accent,
-                                                    selectedTextColor = NfcTheme.colors.accent,
-                                                    unselectedIconColor = NfcTheme.colors.textMuted,
-                                                    unselectedTextColor = NfcTheme.colors.textMuted,
-                                                    indicatorColor = NfcTheme.colors.accentSoft
-                                                )
-                                            )
-                                        }
-                                    }
+                                    ToolsSlidingNavigationBar(
+                                        tabs = ToolsTab.entries,
+                                        animatedPageOffset = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                            .coerceIn(0f, (ToolsTab.entries.size - 1).toFloat()),
+                                        onTabSelected = { selectedTabIndex = it }
+                                    )
                                 }
                             ) { innerPadding ->
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(innerPadding)
-                                        .padding(horizontal = 20.dp)
                                         .padding(top = 16.dp)
                                 ) {
-                                    val currentTab = ToolsTab.entries[selectedTabIndex]
-                                    val activeTasksHeader = when (currentTab) {
-                                        ToolsTab.WRITE -> writeSubHeader
-                                        ToolsTab.TASKS -> tasksSubHeader
-                                        ToolsTab.OTHER -> otherSubHeader
-                                        else -> null
-                                    }
-                                    val pagerState = rememberPagerState(
-                                        initialPage = selectedTabIndex,
-                                        pageCount = { ToolsTab.entries.size }
-                                    )
-                                    LaunchedEffect(pagerState) {
-                                        androidx.compose.runtime.snapshotFlow { pagerState.currentPage }
-                                            .distinctUntilChanged()
-                                            .collect { page ->
-                                                if (selectedTabIndex != page) {
-                                                    selectedTabIndex = page
-                                                }
-                                            }
-                                    }
-                                    LaunchedEffect(selectedTabIndex) {
-                                        if (pagerState.currentPage != selectedTabIndex) {
-                                            pagerState.animateScrollToPage(selectedTabIndex)
-                                        }
-                                    }
 
                                     // Doble gesto Atrás para salir en todas las pestañas de Tools (paridad con Sync / Lite)
                                     var lastBackPressTime by remember { mutableLongStateOf(0L) }
@@ -551,6 +527,7 @@ class MainActivity : ComponentActivity() {
 
                                     AnimatedContent(
                                         targetState = activeTasksHeader,
+                                        modifier = Modifier.padding(horizontal = 20.dp),
                                         transitionSpec = {
                                             if (targetState != null) {
                                                 (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 6 }) togetherWith
@@ -620,7 +597,7 @@ class MainActivity : ComponentActivity() {
                                         visible = currentTab != ToolsTab.SYNC && isSyncEnabled,
                                         collapsedHeight = 0.dp
                                     ) {
-                                        Column {
+                                        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                                             ToolsSyncActiveBanner(
                                                 pcName = activeProfile?.name,
                                                 ledStatus = ledStatus,
@@ -656,7 +633,11 @@ class MainActivity : ComponentActivity() {
                                         val activeTab = ToolsTab.entries[pageIndex]
                                         tabStateHolder.SaveableStateProvider(activeTab.name) {
                                             when (activeTab) {
-                                                ToolsTab.READ -> Box(modifier = Modifier.fillMaxSize()) {
+                                                ToolsTab.READ -> Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(horizontal = 20.dp)
+                                                ) {
                                                     if (isReadEmpty) {
                                                         com.nfcbridge.tools.ui.ToolsReadEmptyCard(
                                                             isNfcEnabled = settingsState.isNfcEnabled,
@@ -678,52 +659,80 @@ class MainActivity : ComponentActivity() {
                                                         isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
                                                     )
                                                 }
-                                                ToolsTab.WRITE -> ToolsWriteScreen(
-                                                    controller = toolsController,
-                                                    onSubViewHeaderChange = { title, onBack ->
-                                                        writeSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                    }
-                                                )
-                                                ToolsTab.OTHER -> ToolsOtherScreen(
-                                                    controller = toolsController,
-                                                    onSubViewHeaderChange = { title, onBack ->
-                                                        otherSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                    }
-                                                )
-                                                ToolsTab.TASKS -> ToolsTasksScreen(
-                                                    controller = toolsController,
-                                                    onSubViewHeaderChange = { title, onBack ->
-                                                        tasksSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                    }
-                                                )
+                                                ToolsTab.WRITE -> Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(horizontal = 20.dp)
+                                                ) {
+                                                    ToolsWriteScreen(
+                                                        controller = toolsController,
+                                                        onSubViewHeaderChange = { title, onBack ->
+                                                            writeSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                        }
+                                                    )
+                                                }
+                                                ToolsTab.OTHER -> Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(horizontal = 20.dp)
+                                                ) {
+                                                    ToolsOtherScreen(
+                                                        controller = toolsController,
+                                                        onSubViewHeaderChange = { title, onBack ->
+                                                            otherSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                        }
+                                                    )
+                                                }
+                                                ToolsTab.TASKS -> Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(horizontal = 20.dp)
+                                                ) {
+                                                    ToolsTasksScreen(
+                                                        controller = toolsController,
+                                                        onSubViewHeaderChange = { title, onBack ->
+                                                            tasksSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                        }
+                                                    )
+                                                }
                                                 ToolsTab.SYNC -> Box(
                                                     modifier = Modifier
                                                         .fillMaxSize()
+                                                        .padding(horizontal = 20.dp)
                                                         .padding(bottom = 16.dp)
                                                 ) {
-                                                    BridgeScreenContent(
-                                                        engine = bridgeEngine,
-                                                        settingsState = settingsState,
-                                                        onSettingsChanged = { updated ->
-                                                            settingsRepository.updateSettings(updated)
+                                                    AnimatedContent(
+                                                        targetState = isSyncEnabled,
+                                                        transitionSpec = {
+                                                            fadeIn(tween(220)) togetherWith fadeOut(tween(180))
                                                         },
-                                                        showHeader = false,
-                                                        useOuterScaffold = false,
-                                                        externalShowSettings = showSettings,
-                                                        onExternalShowSettingsChange = { showSettings = it },
-                                                        externalOpenSleepMode = pendingOpenSleepMode,
-                                                        onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false },
-                                                        externalOpenPairing = pendingOpenPairing,
-                                                        onExternalOpenPairingConsumed = { pendingOpenPairing = false },
-                                                        syncOffBanner = if (!isSyncEnabled) {
-                                                            {
-                                                                ToolsSyncOffCard(
-                                                                    isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable,
-                                                                    onEnableClick = { toolsController.setSyncModeEnabled(true) }
-                                                                )
-                                                            }
-                                                        } else null
-                                                    )
+                                                        label = "ToolsSyncEnabledState"
+                                                    ) { syncEnabled ->
+                                                        if (syncEnabled) {
+                                                            BridgeScreenContent(
+                                                                engine = bridgeEngine,
+                                                                settingsState = settingsState,
+                                                                onSettingsChanged = { updated ->
+                                                                    settingsRepository.updateSettings(updated)
+                                                                },
+                                                                showHeader = false,
+                                                                useOuterScaffold = false,
+                                                                externalShowSettings = showSettings,
+                                                                onExternalShowSettingsChange = { showSettings = it },
+                                                                externalOpenSleepMode = pendingOpenSleepMode,
+                                                                onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false },
+                                                                externalOpenPairing = pendingOpenPairing,
+                                                                onExternalOpenPairingConsumed = { pendingOpenPairing = false },
+                                                                syncOffBanner = null
+                                                            )
+                                                        } else {
+                                                            ToolsSyncDisabledScreen(
+                                                                isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable,
+                                                                onEnableClick = { toolsController.setSyncModeEnabled(true) },
+                                                                modifier = Modifier.fillMaxSize()
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -971,66 +980,179 @@ private fun ToolsSyncActiveBanner(
 }
 
 @Composable
-private fun ToolsSyncOffCard(
+private fun ToolsSlidingNavigationBar(
+    tabs: List<ToolsTab>,
+    animatedPageOffset: Float,
+    onTabSelected: (Int) -> Unit
+) {
+    Surface(
+        color = NfcTheme.colors.surfaceCard,
+        contentColor = NfcTheme.colors.textPrimary,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(80.dp)
+                .padding(horizontal = 4.dp)
+        ) {
+            val tabCount = tabs.size.coerceAtLeast(1)
+            val tabWidth = maxWidth / tabCount
+            val clampedOffset = animatedPageOffset.coerceIn(0f, (tabCount - 1).toFloat())
+            val pillWidth = 64.dp
+            val pillHeight = 32.dp
+            val pillOffsetX = (tabWidth * clampedOffset) + (tabWidth - pillWidth) / 2f
+
+            // Sliding Material 3 pill synchronized with HorizontalPager scroll/snap progress.
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .offset(x = pillOffsetX)
+                    .size(width = pillWidth, height = pillHeight)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(NfcTheme.colors.accentSoft)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.Top
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    val selectionFraction = (1f - kotlin.math.abs(clampedOffset - index)).coerceIn(0f, 1f)
+                    val tintColor = lerp(NfcTheme.colors.textMuted, NfcTheme.colors.accent, selectionFraction)
+                    val interactionSource = remember { MutableInteractionSource() }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onClick = { onTabSelected(index) }
+                            )
+                            .padding(top = 12.dp, bottom = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Top
+                    ) {
+                        Box(
+                            modifier = Modifier.size(width = pillWidth, height = pillHeight),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = stringResource(tab.titleRes),
+                                tint = tintColor
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(tab.titleRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selectionFraction > 0.5f) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tintColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolsSyncDisabledScreen(
     onEnableClick: () -> Unit,
     modifier: Modifier = Modifier,
     isNfcHardwareAvailable: Boolean = true
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = NfcTheme.colors.surfaceCard,
-        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(78.dp)
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(78.dp)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = NfcTheme.colors.surfaceCard,
+            border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.tools_sync_off_banner_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = NfcTheme.colors.textPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = stringResource(
-                        if (isNfcHardwareAvailable) R.string.tools_sync_off_banner_desc else R.string.nfc_unsupported_title
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(NfcTheme.colors.surfaceElevated),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SyncDisabled,
+                        contentDescription = null,
+                        tint = NfcTheme.colors.textMuted,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.tools_sync_disabled_screen_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NfcTheme.colors.textPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = stringResource(
+                            if (isNfcHardwareAvailable) {
+                                R.string.tools_sync_disabled_screen_desc
+                            } else {
+                                R.string.tools_sync_disabled_screen_hw_missing
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NfcTheme.colors.textMuted,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                Button(
+                    onClick = onEnableClick,
+                    enabled = isNfcHardwareAvailable,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NfcTheme.colors.accent,
+                        contentColor = NfcTheme.colors.onAccent,
+                        disabledContainerColor = NfcTheme.colors.surfaceElevated,
+                        disabledContentColor = NfcTheme.colors.textMuted.copy(alpha = 0.55f)
                     ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = NfcTheme.colors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Button(
-                onClick = onEnableClick,
-                enabled = isNfcHardwareAvailable,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = NfcTheme.colors.accent,
-                    contentColor = NfcTheme.colors.onAccent,
-                    disabledContainerColor = NfcTheme.colors.surfaceElevated,
-                    disabledContentColor = NfcTheme.colors.textMuted.copy(alpha = 0.55f)
-                ),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.tools_sync_off_banner_enable),
-                    style = MaterialTheme.typography.labelLarge
-                )
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Sync,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.tools_sync_off_banner_enable),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
     }

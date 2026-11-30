@@ -307,6 +307,14 @@ class BridgeForegroundService : Service() {
             ACTION_RECONNECT_NOTIFICATION -> {
                 NfcBridgeLog.log("FGS", "Action RECONNECT from notification")
                 val engine = BridgeSessionHolder.currentEngineOrNull()
+                if (engine != null && engine.isBridgeSuspendedForLocalTools) {
+                    NfcBridgeLog.log("FGS", "Reconnect ignored because Sync mode is OFF in Tools")
+                    isServiceRunning = false
+                    lastIsConnected = false
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 val active = engine?.profileRepository?.activeProfile?.value
                     ?: if (lastProfileId.isNotBlank()) {
                         engine?.profileRepository?.savedProfiles?.value?.firstOrNull { it.id == lastProfileId }
@@ -599,6 +607,16 @@ class BridgeForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val dismissIntent = Intent(this, BridgeForegroundService::class.java).apply {
+            action = ACTION_STOP
+        }
+        val dismissPendingIntent = PendingIntent.getService(
+            this,
+            5,
+            dismissIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val transportName = transportLabel(transportType)
         val endpointLabel = formatEndpointSummary(transportType, endpoint)
         val stateLabel = overrideStateText ?: when {
@@ -656,6 +674,9 @@ class BridgeForegroundService : Service() {
         val reconnectBitmap = renderTintedVectorBitmap(R.drawable.ic_symbols_sync, 24f, primaryColor)
         val disconnectBitmap = renderTintedVectorBitmap(R.drawable.ic_symbols_power_settings_new, 22f, primaryColor)
 
+        val expandedActionBitmap = if (isConnected) disconnectBitmap else reconnectBitmap
+        val expandedActionIntent = if (isConnected) stopPendingIntent else reconnectPendingIntent
+
         val expandedView = RemoteViews(packageName, BridgeR.layout.notification_bridge_expanded).apply {
             setTextViewText(BridgeR.id.notif_pc_name, pcName)
             setTextColor(BridgeR.id.notif_pc_name, primaryColor)
@@ -671,8 +692,7 @@ class BridgeForegroundService : Service() {
             if (transportBitmap != null) setImageViewBitmap(BridgeR.id.notif_transport_icon, transportBitmap)
             if (sleepBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_sleep, sleepBitmap)
             if (pauseBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_pause, pauseBitmap)
-            if (reconnectBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_reconnect, reconnectBitmap)
-            if (disconnectBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_disconnect, disconnectBitmap)
+            if (expandedActionBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_action, expandedActionBitmap)
 
             setOnClickPendingIntent(
                 BridgeR.id.notif_btn_sleep,
@@ -682,8 +702,7 @@ class BridgeForegroundService : Service() {
                 BridgeR.id.notif_btn_pause,
                 if (isConnected) pausePendingIntent else contentPendingIntent
             )
-            setOnClickPendingIntent(BridgeR.id.notif_btn_reconnect, reconnectPendingIntent)
-            setOnClickPendingIntent(BridgeR.id.notif_btn_disconnect, stopPendingIntent)
+            setOnClickPendingIntent(BridgeR.id.notif_btn_action, expandedActionIntent)
         }
 
         // Vista compacta (sin mantener presionado): SIN botón de desconectar.
@@ -718,7 +737,7 @@ class BridgeForegroundService : Service() {
             setOnClickPendingIntent(BridgeR.id.notif_btn_primary, collapsedPrimaryIntent)
         }
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("$pcName • $transportName")
             .setContentText("$stateLabel • $subtitleText")
             .setSmallIcon(transportVectorRes(transportType))
@@ -730,12 +749,16 @@ class BridgeForegroundService : Service() {
             .setSilent(true)
             .setCustomContentView(collapsedView)
             .setCustomBigContentView(expandedView)
-            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setContentIntent(contentPendingIntent)
-            .setOngoing(true)
+            .setOngoing(isConnected)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .build()
+
+        if (!isConnected && !reconnecting) {
+            builder.setDeleteIntent(dismissPendingIntent)
+        }
+
+        return builder.build()
     }
 }

@@ -507,6 +507,9 @@
     <string name="tools_sync_off_banner_title">Sync mode is OFF</string>
     <string name="tools_sync_off_banner_desc">NFC antenna free for Tools</string>
     <string name="tools_sync_off_banner_enable">Enable Sync</string>
+    <string name="tools_sync_disabled_screen_title">Sync mode disabled</string>
+    <string name="tools_sync_disabled_screen_desc">The NFC antenna is reserved for local Tools actions (Read, Write, Other and Tasks). Enable Sync to link and stream your NFC reader to a PC.</string>
+    <string name="tools_sync_disabled_screen_hw_missing">This device does not have NFC hardware to use Sync bridge mode.</string>
 
     <!-- Tools Suite: Read / Write / Other / HCE -->
     <string name="tools_hce_service_desc">NFC Bridge Type-4 NDEF Tag Emulator (Beta)</string>

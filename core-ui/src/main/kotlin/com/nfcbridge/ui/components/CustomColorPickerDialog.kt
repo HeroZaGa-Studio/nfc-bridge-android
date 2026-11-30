@@ -18,9 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -348,9 +351,11 @@ fun CustomColorPickerDialog(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     val sampleLowContrast = AccentContrastUtils.contrastRatio(currentColor, surfaceColor) < 1.8f
+                    val chipBorderColor = if (sampleLowContrast) NfcTheme.colors.textMuted.copy(alpha = 0.55f) else currentColor
+                    val chipIconColor = if (sampleLowContrast) NfcTheme.colors.textMuted else currentColor
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
@@ -364,7 +369,7 @@ fun CustomColorPickerDialog(
                                     )
                                 } else Modifier
                             )
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(text = stringResource(R.string.custom_color_button_sample), color = onCurrentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -380,6 +385,22 @@ fun CustomColorPickerDialog(
                             checkedBorderColor = if (sampleLowContrast) NfcTheme.colors.textMuted.copy(alpha = 0.55f) else Color.Transparent
                         )
                     )
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(9999.dp))
+                            .background(currentColor.copy(alpha = 0.15f))
+                            .border(1.dp, chipBorderColor, RoundedCornerShape(9999.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Nfc,
+                            contentDescription = null,
+                            tint = chipIconColor,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
                 }
 
                 Row(
