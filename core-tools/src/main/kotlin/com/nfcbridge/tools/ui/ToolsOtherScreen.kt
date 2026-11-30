@@ -128,7 +128,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ToolsOtherScreen(
     controller: ToolsController,
-    onSubViewHeaderChange: (title: String?, onBack: (() -> Unit)?) -> Unit = { _, _ -> }
+    onSubViewHeaderChange: (title: String?, onBack: (() -> Unit)?) -> Unit = { _, _ -> },
+    isTabActive: Boolean = true
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -144,7 +145,7 @@ fun ToolsOtherScreen(
     var pwdStartPage by remember { mutableStateOf("4") }
     var showPcSyncDialog by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = showAdvancedCommands) {
+    BackHandler(enabled = isTabActive && showAdvancedCommands) {
         showAdvancedCommands = false
     }
 

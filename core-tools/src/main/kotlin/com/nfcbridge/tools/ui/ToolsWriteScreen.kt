@@ -128,7 +128,8 @@ private enum class WriteSubView {
 @Composable
 fun ToolsWriteScreen(
     controller: ToolsController,
-    onSubViewHeaderChange: (title: String?, onBack: (() -> Unit)?) -> Unit = { _, _ -> }
+    onSubViewHeaderChange: (title: String?, onBack: (() -> Unit)?) -> Unit = { _, _ -> },
+    isTabActive: Boolean = true
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -157,7 +158,7 @@ fun ToolsWriteScreen(
         onDispose { onSubViewHeaderChange(null, null) }
     }
 
-    BackHandler(enabled = subView != WriteSubView.MAIN) {
+    BackHandler(enabled = isTabActive && subView != WriteSubView.MAIN) {
         subView = WriteSubView.MAIN
     }
 

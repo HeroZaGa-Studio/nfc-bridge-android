@@ -181,7 +181,8 @@ fun BridgeScreenContent(
     externalOpenSleepMode: Boolean = false,
     onExternalOpenSleepModeConsumed: () -> Unit = {},
     externalOpenPairing: Boolean = false,
-    onExternalOpenPairingConsumed: () -> Unit = {}
+    onExternalOpenPairingConsumed: () -> Unit = {},
+    isTabActive: Boolean = true
 ) {
     val connectionState by engine.connectionState.collectAsState()
     val ledStatus by engine.ledStatus.collectAsState()
@@ -257,11 +258,11 @@ fun BridgeScreenContent(
     }
 
     // En Modo Reposo, bloquear el botón/gesto atrás del sistema para exigir desbloqueo hasta el objetivo
-    BackHandler(enabled = isSleepActive) { }
+    BackHandler(enabled = isTabActive && isSleepActive) { }
 
     // Control de gestos de retroceso en la pantalla principal (Doble tap para salir)
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
-    BackHandler(enabled = !showSettings && !isSleepActive && !showPairingSheet && !showComputersSheet && !showTcpPairingSheet && !showBluetoothPairingSheet && !showWifiDirectPairingSheet && !showRelayPairingSheet) {
+    BackHandler(enabled = isTabActive && !showSettings && !isSleepActive && !showPairingSheet && !showComputersSheet && !showTcpPairingSheet && !showBluetoothPairingSheet && !showWifiDirectPairingSheet && !showRelayPairingSheet) {
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastBackPressTime < 2000) {
             (context as? Activity)?.finish()

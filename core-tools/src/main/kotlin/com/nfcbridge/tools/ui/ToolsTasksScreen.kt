@@ -144,7 +144,8 @@ private enum class TasksSubView {
 @Composable
 fun ToolsTasksScreen(
     controller: ToolsController,
-    onSubViewHeaderChange: (title: String?, onBack: (() -> Unit)?) -> Unit = { _, _ -> }
+    onSubViewHeaderChange: (title: String?, onBack: (() -> Unit)?) -> Unit = { _, _ -> },
+    isTabActive: Boolean = true
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -183,7 +184,7 @@ fun ToolsTasksScreen(
         onDispose { onSubViewHeaderChange(null, null) }
     }
 
-    BackHandler(enabled = subView != TasksSubView.MAIN) {
+    BackHandler(enabled = isTabActive && subView != TasksSubView.MAIN) {
         subView = TasksSubView.MAIN
     }
 

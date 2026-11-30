@@ -21,7 +21,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -91,6 +92,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.BridgeActivitySupport
@@ -112,6 +114,7 @@ import com.nfcbridge.tools.ui.ToolsReadScreen
 import com.nfcbridge.tools.ui.ToolsTasksScreen
 import com.nfcbridge.tools.ui.ToolsWriteScreen
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.settings.AppSettingsState
 import com.nfcbridge.ui.settings.NfcBridgeLog
 import com.nfcbridge.ui.settings.ParallaxSettingsHost
 import com.nfcbridge.ui.settings.SettingsScreen
@@ -449,8 +452,6 @@ class MainActivity : com.nfcbridge.bridge.BaseBridgeActivity() {
                                         }
                                     }
 
-                                    val tabStateHolder = rememberSaveableStateHolder()
-
                                     Spacer(modifier = Modifier.height(16.dp))
 
                                     val density = LocalDensity.current
@@ -481,103 +482,117 @@ class MainActivity : com.nfcbridge.bridge.BaseBridgeActivity() {
                                         } ?: (navOffsetProvider() - (syncOrdinal - 1).toFloat()).coerceIn(0f, 1f)
                                     }
 
-                                    @Composable
-                                    fun RenderToolsTabPageContent(activeTab: ToolsTab) {
-                                        val nonSyncModifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(top = bannerTopReserve, start = 20.dp, end = 20.dp)
-                                        when (activeTab) {
-                                            ToolsTab.READ -> Box(modifier = nonSyncModifier) {
-                                                ToolsReadScreen(
-                                                    controller = toolsController,
-                                                    onEditRecordsInWriteTab = { specs ->
-                                                        toolsController.updateWriteRecords(specs)
-                                                        selectedTabIndex = ToolsTab.WRITE.ordinal
-                                                    },
-                                                    isNfcEnabled = settingsState.isNfcEnabled,
-                                                    isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
-                                                )
-                                            }
-                                            ToolsTab.WRITE -> Box(modifier = nonSyncModifier) {
-                                                ToolsWriteScreen(
-                                                    controller = toolsController,
-                                                    onSubViewHeaderChange = { title, onBack ->
-                                                        writeSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                    }
-                                                )
-                                            }
-                                            ToolsTab.OTHER -> Box(modifier = nonSyncModifier) {
-                                                ToolsOtherScreen(
-                                                    controller = toolsController,
-                                                    onSubViewHeaderChange = { title, onBack ->
-                                                        otherSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                    }
-                                                )
-                                            }
-                                            ToolsTab.TASKS -> Box(modifier = nonSyncModifier) {
-                                                ToolsTasksScreen(
-                                                    controller = toolsController,
-                                                    onSubViewHeaderChange = { title, onBack ->
-                                                        tasksSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                    }
-                                                )
-                                            }
-                                            ToolsTab.SYNC -> Box(
-                                                modifier = Modifier
+                                    @Immutable
+                                    data class ToolsTabFrameArgs(
+                                        val bannerTopReserve: Dp,
+                                        val isSyncEnabled: Boolean,
+                                        val settingsState: AppSettingsState,
+                                        val showSettings: Boolean,
+                                        val pendingOpenSleepMode: Boolean,
+                                        val pendingOpenPairing: Boolean,
+                                        val currentTab: ToolsTab
+                                    )
+
+                                    val currentFrameArgs = ToolsTabFrameArgs(
+                                        bannerTopReserve = bannerTopReserve,
+                                        isSyncEnabled = isSyncEnabled,
+                                        settingsState = settingsState,
+                                        showSettings = showSettings,
+                                        pendingOpenSleepMode = pendingOpenSleepMode,
+                                        pendingOpenPairing = pendingOpenPairing,
+                                        currentTab = currentTab
+                                    )
+
+                                    val tabMovableSlots = remember(toolsController, bridgeEngine, settingsRepository) {
+                                        ToolsTab.entries.associateWith { activeTab ->
+                                            movableContentOf<ToolsTabFrameArgs> { frame ->
+                                                val nonSyncModifier = Modifier
                                                     .fillMaxSize()
-                                                    .padding(horizontal = 20.dp)
-                                                    .padding(bottom = 16.dp)
-                                            ) {
-                                                AnimatedContent(
-                                                    targetState = isSyncEnabled,
-                                                    transitionSpec = {
-                                                        if (!targetState) {
-                                                            EnterTransition.None togetherWith ExitTransition.None
-                                                        } else {
-                                                            fadeIn(tween(200)) togetherWith fadeOut(tween(120))
-                                                        }
-                                                    },
-                                                    label = "ToolsSyncEnabledState"
-                                                ) { syncEnabled ->
-                                                    if (syncEnabled) {
-                                                        BridgeScreenContent(
-                                                            engine = bridgeEngine,
-                                                            settingsState = settingsState,
-                                                            onSettingsChanged = { updated ->
-                                                                settingsRepository.updateSettings(updated)
+                                                    .padding(top = frame.bannerTopReserve, start = 20.dp, end = 20.dp)
+                                                when (activeTab) {
+                                                    ToolsTab.READ -> Box(modifier = nonSyncModifier) {
+                                                        ToolsReadScreen(
+                                                            controller = toolsController,
+                                                            onEditRecordsInWriteTab = { specs ->
+                                                                toolsController.updateWriteRecords(specs)
+                                                                selectedTabIndex = ToolsTab.WRITE.ordinal
                                                             },
-                                                            showHeader = false,
-                                                            useOuterScaffold = false,
-                                                            externalShowSettings = showSettings,
-                                                            onExternalShowSettingsChange = { showSettings = it },
-                                                            externalOpenSleepMode = pendingOpenSleepMode,
-                                                            onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false },
-                                                            externalOpenPairing = pendingOpenPairing,
-                                                            onExternalOpenPairingConsumed = { pendingOpenPairing = false }
+                                                            isNfcEnabled = frame.settingsState.isNfcEnabled,
+                                                            isNfcHardwareAvailable = frame.settingsState.isNfcHardwareAvailable
                                                         )
-                                                    } else {
-                                                        ToolsSyncDisabledScreen(
-                                                            isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable,
-                                                            onEnableClick = { toolsController.setSyncModeEnabled(true) },
-                                                            modifier = Modifier.fillMaxSize()
+                                                    }
+                                                    ToolsTab.WRITE -> Box(modifier = nonSyncModifier) {
+                                                        ToolsWriteScreen(
+                                                            controller = toolsController,
+                                                            onSubViewHeaderChange = { title, onBack ->
+                                                                writeSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                            },
+                                                            isTabActive = frame.currentTab == ToolsTab.WRITE
                                                         )
+                                                    }
+                                                    ToolsTab.OTHER -> Box(modifier = nonSyncModifier) {
+                                                        ToolsOtherScreen(
+                                                            controller = toolsController,
+                                                            onSubViewHeaderChange = { title, onBack ->
+                                                                otherSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                            },
+                                                            isTabActive = frame.currentTab == ToolsTab.OTHER
+                                                        )
+                                                    }
+                                                    ToolsTab.TASKS -> Box(modifier = nonSyncModifier) {
+                                                        ToolsTasksScreen(
+                                                            controller = toolsController,
+                                                            onSubViewHeaderChange = { title, onBack ->
+                                                                tasksSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                            },
+                                                            isTabActive = frame.currentTab == ToolsTab.TASKS
+                                                        )
+                                                    }
+                                                    ToolsTab.SYNC -> Box(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .padding(horizontal = 20.dp)
+                                                            .padding(bottom = 16.dp)
+                                                    ) {
+                                                        AnimatedContent(
+                                                            targetState = frame.isSyncEnabled,
+                                                            transitionSpec = {
+                                                                if (!targetState) {
+                                                                    EnterTransition.None togetherWith ExitTransition.None
+                                                                } else {
+                                                                    fadeIn(tween(200)) togetherWith fadeOut(tween(120))
+                                                                }
+                                                            },
+                                                            label = "ToolsSyncEnabledState"
+                                                        ) { syncEnabled ->
+                                                            if (syncEnabled) {
+                                                                BridgeScreenContent(
+                                                                    engine = bridgeEngine,
+                                                                    settingsState = frame.settingsState,
+                                                                    onSettingsChanged = { updated ->
+                                                                        settingsRepository.updateSettings(updated)
+                                                                    },
+                                                                    showHeader = false,
+                                                                    useOuterScaffold = false,
+                                                                    externalShowSettings = frame.showSettings,
+                                                                    onExternalShowSettingsChange = { showSettings = it },
+                                                                    externalOpenSleepMode = frame.pendingOpenSleepMode,
+                                                                    onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false },
+                                                                    externalOpenPairing = frame.pendingOpenPairing,
+                                                                    onExternalOpenPairingConsumed = { pendingOpenPairing = false },
+                                                                    isTabActive = frame.currentTab == ToolsTab.SYNC
+                                                                )
+                                                            } else {
+                                                                ToolsSyncDisabledScreen(
+                                                                    isNfcHardwareAvailable = frame.settingsState.isNfcHardwareAvailable,
+                                                                    onEnableClick = { toolsController.setSyncModeEnabled(true) },
+                                                                    modifier = Modifier.fillMaxSize()
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
-                                        }
-                                    }
-
-                                    @Composable
-                                    fun RenderToolsTabPage(
-                                        activeTab: ToolsTab,
-                                        useSaveableState: Boolean = true
-                                    ) {
-                                        if (useSaveableState) {
-                                            tabStateHolder.SaveableStateProvider(activeTab.name) {
-                                                RenderToolsTabPageContent(activeTab)
-                                            }
-                                        } else {
-                                            RenderToolsTabPageContent(activeTab)
                                         }
                                     }
 
@@ -591,7 +606,7 @@ class MainActivity : com.nfcbridge.bridge.BaseBridgeActivity() {
                                         HorizontalPager(
                                             state = pagerState,
                                             userScrollEnabled = activeTasksHeader == null && !showSettings && directJump == null,
-                                            beyondViewportPageCount = 1,
+                                            beyondViewportPageCount = ToolsTab.entries.size - 1,
                                             flingBehavior = PagerDefaults.flingBehavior(
                                                 state = pagerState,
                                                 pagerSnapDistance = PagerSnapDistance.atMost(1),
@@ -603,7 +618,7 @@ class MainActivity : com.nfcbridge.bridge.BaseBridgeActivity() {
                                             if (jump != null && (pageIndex == jump.fromPage || pageIndex == jump.toPage)) {
                                                 Spacer(modifier = Modifier.fillMaxSize())
                                             } else {
-                                                RenderToolsTabPage(ToolsTab.entries[pageIndex])
+                                                tabMovableSlots.getValue(ToolsTab.entries[pageIndex])(currentFrameArgs)
                                             }
                                         }
 
@@ -626,7 +641,7 @@ class MainActivity : com.nfcbridge.bridge.BaseBridgeActivity() {
                                                             translationX = -dir * progress * size.width
                                                         }
                                                 ) {
-                                                    RenderToolsTabPage(fromTab, useSaveableState = false)
+                                                    tabMovableSlots.getValue(fromTab)(currentFrameArgs)
                                                 }
                                                 Box(
                                                     modifier = Modifier
@@ -635,7 +650,7 @@ class MainActivity : com.nfcbridge.bridge.BaseBridgeActivity() {
                                                             translationX = dir * (1f - progress) * size.width
                                                         }
                                                 ) {
-                                                    RenderToolsTabPage(toTab, useSaveableState = false)
+                                                    tabMovableSlots.getValue(toTab)(currentFrameArgs)
                                                 }
                                             }
                                         }
