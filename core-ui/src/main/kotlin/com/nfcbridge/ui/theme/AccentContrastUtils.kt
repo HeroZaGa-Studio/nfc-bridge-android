@@ -31,12 +31,11 @@ object AccentContrastUtils {
     }
 
     fun pickContrastingOnColor(background: Color): Color {
-        val darkInk = Color(0xFF101211)
-        val lightInk = Color.White
-        return if (contrastRatio(darkInk, background) >= contrastRatio(lightInk, background)) {
-            darkInk
+        val perceptualLuma = 0.299f * background.red + 0.587f * background.green + 0.114f * background.blue
+        return if (perceptualLuma > 0.55f) {
+            Color(0xFF101211)
         } else {
-            lightInk
+            Color.White
         }
     }
 

@@ -39,8 +39,8 @@ class NfcBridgeLogTest {
     }
 
     @Test
-    fun defaultAppSettingsState_keepsExpandedNotificationOptInDisabledByDefault() {
+    fun defaultAppSettingsState_keepsNotificationOnDisconnectDisabledByDefault() {
         val state = AppSettingsState()
-        assertThat(state.expandedNotification).isFalse()
+        assertThat(state.keepNotificationOnDisconnect).isFalse()
     }
 }

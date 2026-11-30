@@ -238,7 +238,7 @@ class SettingsRepository(private val context: Context) {
             autoReconnect = prefs.getBoolean("auto_reconnect", true),
             autoUsbPriority = prefs.getBoolean("auto_usb_priority", true),
             autoAcceptSyncSwitch = prefs.getBoolean("auto_accept_sync_switch", false),
-            expandedNotification = prefs.getBoolean("expanded_notification", false),
+            keepNotificationOnDisconnect = prefs.getBoolean("keep_notification_on_disconnect", false),
             deviceName = deviceName,
             deviceModel = deviceModel,
             mobileId = resolveOrCreateMobileId()
@@ -306,7 +306,7 @@ class SettingsRepository(private val context: Context) {
             .putBoolean("auto_reconnect", updatedState.autoReconnect)
             .putBoolean("auto_usb_priority", updatedState.autoUsbPriority)
             .putBoolean("auto_accept_sync_switch", updatedState.autoAcceptSyncSwitch)
-            .putBoolean("expanded_notification", updatedState.expandedNotification)
+            .putBoolean("keep_notification_on_disconnect", updatedState.keepNotificationOnDisconnect)
             .putString("mobile_id", updatedState.mobileId)
             .putString("recent_colors", updatedState.recentColors.joinToString(","))
         editor.apply()
@@ -324,7 +324,7 @@ class SettingsRepository(private val context: Context) {
         if (prev.autoReconnect != next.autoReconnect) changes += "autoReconnect=${next.autoReconnect}"
         if (prev.autoUsbPriority != next.autoUsbPriority) changes += "autoUsbPriority=${next.autoUsbPriority}"
         if (prev.autoAcceptSyncSwitch != next.autoAcceptSyncSwitch) changes += "autoAcceptSyncSwitch=${next.autoAcceptSyncSwitch}"
-        if (prev.expandedNotification != next.expandedNotification) changes += "expandedNotification=${next.expandedNotification}"
+        if (prev.keepNotificationOnDisconnect != next.keepNotificationOnDisconnect) changes += "keepNotifOnDisconnect=${next.keepNotificationOnDisconnect}"
         if (prev.deviceName != next.deviceName) changes += "deviceName=${next.deviceName}"
         if (changes.isNotEmpty()) {
             com.nfcbridge.ui.settings.NfcBridgeLog.log("Settings", "Updated: ${changes.joinToString(", ")}")

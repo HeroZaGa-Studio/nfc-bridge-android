@@ -49,4 +49,21 @@ class AccentContrastUtilsTest {
             assertThat(onDark).isEqualTo(preset)
         }
     }
+
+    @Test
+    fun pickContrastingOnColor_usesWhiteForVibrantPresetsAndDarkForAmberOrWhite() {
+        val whiteTextPresets = listOf(
+            Color(0xFF3B82F6), // Azul eléctrico
+            Color(0xFFEF4444), // Rojo coral
+            Color(0xFF10B981), // Esmeralda
+            Color(0xFF8B5CF6), // Violeta
+            Color(0xFFEC4899), // Rosa
+            Color(0xFF06B6D4)  // Cian
+        )
+        whiteTextPresets.forEach { bg ->
+            assertThat(AccentContrastUtils.pickContrastingOnColor(bg)).isEqualTo(Color.White)
+        }
+        assertThat(AccentContrastUtils.pickContrastingOnColor(Color(0xFFF59E0B))).isEqualTo(Color(0xFF101211))
+        assertThat(AccentContrastUtils.pickContrastingOnColor(Color.White)).isEqualTo(Color(0xFF101211))
+    }
 }

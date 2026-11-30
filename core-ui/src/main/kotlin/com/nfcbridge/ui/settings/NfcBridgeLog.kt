@@ -281,7 +281,7 @@ object NfcBridgeLog {
             appendLine("Mobile ID: ${state.mobileId} | Name: ${state.deviceName}")
             appendLine("NFC available=${nfcAdapter != null} enabled=${nfcAdapter?.isEnabled}")
             appendLine("UI: theme=${state.themeMode.name} dynamic=${state.dynamicColors} pureBlack=${state.pureBlackBackground} lang=${state.language}")
-            appendLine("Prefs: readOnly=${state.readOnlyMode} vibrate=${state.vibrateOnTag} sound=${state.soundConfirmation} autoReconnect=${state.autoReconnect} autoUsb=${state.autoUsbPriority} expandedNotif=${state.expandedNotification}")
+            appendLine("Prefs: readOnly=${state.readOnlyMode} vibrate=${state.vibrateOnTag} sound=${state.soundConfirmation} autoReconnect=${state.autoReconnect} autoUsb=${state.autoUsbPriority} keepNotif=${state.keepNotificationOnDisconnect}")
             val headerLabel = if (errorsOnly) "Errors & Crashes" else "Recent Events"
             appendLine("--- $headerLabel (${snapshot.size}/${totalCount()}) ---")
             if (snapshot.isEmpty()) {

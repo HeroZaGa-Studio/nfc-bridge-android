@@ -523,7 +523,7 @@ fun BridgeScreenContent(
             isPaused,
             pauseReason,
             currentAccentArgb,
-            settingsState.expandedNotification,
+            settingsState.keepNotificationOnDisconnect,
             hasNotificationPermission
         ) {
             val currentProfile = activeProfile
@@ -552,8 +552,10 @@ fun BridgeScreenContent(
                     accentColor = currentAccentArgb,
                     osType = currentProfile.osType,
                     profileId = currentProfile.id,
-                    expandedNotification = settingsState.expandedNotification
+                    isConnected = true
                 )
+            } else if (settingsState.keepNotificationOnDisconnect && currentProfile != null) {
+                com.nfcbridge.bridge.service.BridgeForegroundService.handleDisconnectedEvent(context)
             } else {
                 com.nfcbridge.bridge.service.BridgeForegroundService.stopService(context)
             }

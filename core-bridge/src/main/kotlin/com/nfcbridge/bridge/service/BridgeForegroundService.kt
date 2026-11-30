@@ -12,7 +12,6 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
@@ -36,18 +35,21 @@ import com.nfcbridge.ui.settings.NfcBridgeLog
 class BridgeForegroundService : Service() {
 
     companion object {
-        const val CHANNEL_ID = "nfc_bridge_foreground_channel"
-        const val CHANNEL_ID_EXPANDED = "nfc_bridge_foreground_expanded_v1"
+        const val CHANNEL_ID = "nfc_bridge_foreground_v2"
+        private const val LEGACY_CHANNEL_ID = "nfc_bridge_foreground_channel"
+        private const val LEGACY_EXPANDED_CHANNEL_ID = "nfc_bridge_foreground_expanded_v1"
         const val NOTIFICATION_ID = 45362
 
         const val ACTION_START = "com.nfcbridge.action.START"
         const val ACTION_STOP = "com.nfcbridge.action.STOP"
+        const val ACTION_MARK_DISCONNECTED = "com.nfcbridge.action.MARK_DISCONNECTED"
         const val ACTION_DISCONNECT_NOTIFICATION = "com.nfcbridge.action.DISCONNECT"
         const val ACTION_TOGGLE_PAUSE = "com.nfcbridge.action.TOGGLE_PAUSE"
         const val ACTION_RECONNECT_NOTIFICATION = "com.nfcbridge.action.RECONNECT"
 
         const val EXTRA_PC_NAME = "extra_pc_name"
         const val EXTRA_IS_PAUSED = "extra_is_paused"
+        const val EXTRA_IS_CONNECTED = "extra_is_connected"
         const val EXTRA_PAUSE_REASON = "extra_pause_reason"
         const val EXTRA_TRANSPORT_TYPE = "extra_transport_type"
         const val EXTRA_ENDPOINT = "extra_endpoint"
@@ -55,14 +57,17 @@ class BridgeForegroundService : Service() {
         const val EXTRA_OPEN_SLEEP_MODE = "extra_open_sleep_mode"
         const val EXTRA_OS_TYPE = "extra_os_type"
         const val EXTRA_PROFILE_ID = "extra_profile_id"
-        const val EXTRA_EXPANDED_NOTIFICATION = "extra_expanded_notification"
 
         private const val DEFAULT_ACCENT = 0xFF3B82F6.toInt()
         private const val LED_GREEN = 0xFF10B981.toInt()
+        private const val LED_RED = 0xFFEF4444.toInt()
         private const val AMBER_PAUSED = 0xFFF59E0B.toInt()
 
         @Volatile
         private var isServiceRunning: Boolean = false
+
+        @Volatile
+        private var lastIsConnected: Boolean = true
 
         @Volatile
         private var lastPcName: String = "PC"
@@ -95,21 +100,21 @@ class BridgeForegroundService : Service() {
             accentColor: Int = DEFAULT_ACCENT,
             osType: OsType = lastOsType,
             profileId: String = lastProfileId,
-            expandedNotification: Boolean? = null
+            isConnected: Boolean = true
         ) {
             lastPcName = pcName
             lastTransportType = transportType
             lastEndpoint = endpoint
-            lastPauseReason = if (isPaused) pauseReason else PauseReason.NONE
+            lastIsConnected = isConnected
+            lastPauseReason = if (isConnected && isPaused) pauseReason else PauseReason.NONE
             lastAccentColor = accentColor
             lastOsType = osType
             lastProfileId = profileId
 
-            val resolvedExpanded = expandedNotification ?: readExpandedPref(context)
-
             val intent = Intent(context, BridgeForegroundService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_PC_NAME, pcName)
+                putExtra(EXTRA_IS_CONNECTED, isConnected)
                 putExtra(EXTRA_IS_PAUSED, isPaused)
                 putExtra(EXTRA_PAUSE_REASON, lastPauseReason.name)
                 putExtra(EXTRA_TRANSPORT_TYPE, transportType.name)
@@ -117,7 +122,6 @@ class BridgeForegroundService : Service() {
                 putExtra(EXTRA_ACCENT_COLOR, accentColor)
                 putExtra(EXTRA_OS_TYPE, osType.name)
                 putExtra(EXTRA_PROFILE_ID, profileId)
-                putExtra(EXTRA_EXPANDED_NOTIFICATION, resolvedExpanded)
             }
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -128,16 +132,39 @@ class BridgeForegroundService : Service() {
                 isServiceRunning = true
                 NfcBridgeLog.log(
                     "FGS",
-                    "startService pc=$pcName os=${osType.name} transport=${transportType.name} paused=$isPaused reason=${lastPauseReason.name} expanded=$resolvedExpanded"
+                    "startService pc=$pcName connected=$isConnected os=${osType.name} transport=${transportType.name} paused=$isPaused"
                 )
             } catch (e: Exception) {
                 NfcBridgeLog.logError("FGS", "startService failed", e)
             }
         }
 
+        fun handleDisconnectedEvent(context: Context) {
+            if (!isServiceRunning) return
+            if (!readKeepNotificationPref(context)) {
+                stopService(context)
+                return
+            }
+            lastIsConnected = false
+            lastPauseReason = PauseReason.NONE
+            val intent = Intent(context, BridgeForegroundService::class.java).apply {
+                action = ACTION_MARK_DISCONNECTED
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Exception) {
+                NfcBridgeLog.logError("FGS", "handleDisconnectedEvent failed", e)
+            }
+        }
+
         fun stopService(context: Context) {
             if (!isServiceRunning) return
             isServiceRunning = false
+            lastIsConnected = false
             try {
                 context.stopService(Intent(context, BridgeForegroundService::class.java))
             } catch (_: Exception) {}
@@ -148,7 +175,7 @@ class BridgeForegroundService : Service() {
             isPaused: Boolean,
             pauseReason: PauseReason = if (isPaused) PauseReason.MANUAL else PauseReason.NONE
         ) {
-            if (!isServiceRunning) return
+            if (!isServiceRunning || !lastIsConnected) return
             startService(
                 context = context,
                 pcName = lastPcName,
@@ -159,13 +186,13 @@ class BridgeForegroundService : Service() {
                 accentColor = lastAccentColor,
                 osType = lastOsType,
                 profileId = lastProfileId,
-                expandedNotification = readExpandedPref(context)
+                isConnected = true
             )
         }
 
-        private fun readExpandedPref(context: Context): Boolean = try {
+        private fun readKeepNotificationPref(context: Context): Boolean = try {
             context.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
-                .getBoolean("expanded_notification", false)
+                .getBoolean("keep_notification_on_disconnect", false)
         } catch (_: Exception) {
             false
         }
@@ -174,18 +201,17 @@ class BridgeForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        // Garantiza contrato Android 8+ incluso si stopService llega milisegundos tras startForegroundService
-        val initialPaused = lastPauseReason != PauseReason.NONE
+        val initialPaused = lastIsConnected && lastPauseReason != PauseReason.NONE
         val initialNotification = buildNotification(
             pcName = lastPcName,
+            isConnected = lastIsConnected,
             isPaused = initialPaused,
             pauseReason = lastPauseReason,
             transportType = lastTransportType,
             endpoint = lastEndpoint,
             accentColor = lastAccentColor,
             osType = lastOsType,
-            profileId = lastProfileId,
-            expandedNotification = readExpandedPref(this)
+            profileId = lastProfileId
         )
         startForegroundCompat(initialNotification)
     }
@@ -193,38 +219,88 @@ class BridgeForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_DISCONNECT_NOTIFICATION -> {
-                NfcBridgeLog.log("FGS", "Action DISCONNECT from notification")
-                isServiceRunning = false
+                val keepOnDisconnect = readKeepNotificationPref(this)
+                val wasConnected = lastIsConnected
+                NfcBridgeLog.log("FGS", "Action DISCONNECT from notification (wasConnected=$wasConnected, keep=$keepOnDisconnect)")
                 BridgeSessionHolder.currentEngineOrNull()?.disconnect()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+                if (wasConnected && keepOnDisconnect) {
+                    lastIsConnected = false
+                    lastPauseReason = PauseReason.NONE
+                    isServiceRunning = true
+                    startForegroundCompat(
+                        buildNotification(
+                            pcName = lastPcName,
+                            isConnected = false,
+                            isPaused = false,
+                            pauseReason = PauseReason.NONE,
+                            transportType = lastTransportType,
+                            endpoint = lastEndpoint,
+                            accentColor = lastAccentColor,
+                            osType = lastOsType,
+                            profileId = lastProfileId
+                        )
+                    )
+                } else {
+                    isServiceRunning = false
+                    lastIsConnected = false
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
                 return START_NOT_STICKY
             }
             ACTION_STOP -> {
                 isServiceRunning = false
+                lastIsConnected = false
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
             }
-            ACTION_TOGGLE_PAUSE -> {
-                NfcBridgeLog.log("FGS", "Action TOGGLE_PAUSE from notification")
-                val engine = BridgeSessionHolder.currentEngineOrNull()
-                if (engine != null) {
-                    val nextPaused = !engine.isPaused.value
-                    engine.setPaused(nextPaused)
-                    lastPauseReason = if (engine.isPaused.value) engine.pauseReason.value else PauseReason.NONE
-                    val notification = buildNotification(
+            ACTION_MARK_DISCONNECTED -> {
+                if (!readKeepNotificationPref(this)) {
+                    isServiceRunning = false
+                    lastIsConnected = false
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                isServiceRunning = true
+                lastIsConnected = false
+                lastPauseReason = PauseReason.NONE
+                startForegroundCompat(
+                    buildNotification(
                         pcName = lastPcName,
-                        isPaused = engine.isPaused.value,
-                        pauseReason = engine.pauseReason.value,
+                        isConnected = false,
+                        isPaused = false,
+                        pauseReason = PauseReason.NONE,
                         transportType = lastTransportType,
                         endpoint = lastEndpoint,
                         accentColor = lastAccentColor,
                         osType = lastOsType,
-                        profileId = lastProfileId,
-                        expandedNotification = readExpandedPref(this)
+                        profileId = lastProfileId
                     )
-                    startForegroundCompat(notification)
+                )
+                return START_NOT_STICKY
+            }
+            ACTION_TOGGLE_PAUSE -> {
+                val engine = BridgeSessionHolder.currentEngineOrNull()
+                if (engine != null && lastIsConnected) {
+                    NfcBridgeLog.log("FGS", "Action TOGGLE_PAUSE from notification")
+                    val nextPaused = !engine.isPaused.value
+                    engine.setPaused(nextPaused)
+                    lastPauseReason = if (engine.isPaused.value) engine.pauseReason.value else PauseReason.NONE
+                    startForegroundCompat(
+                        buildNotification(
+                            pcName = lastPcName,
+                            isConnected = true,
+                            isPaused = engine.isPaused.value,
+                            pauseReason = engine.pauseReason.value,
+                            transportType = lastTransportType,
+                            endpoint = lastEndpoint,
+                            accentColor = lastAccentColor,
+                            osType = lastOsType,
+                            profileId = lastProfileId
+                        )
+                    )
                 }
                 return START_NOT_STICKY
             }
@@ -232,20 +308,26 @@ class BridgeForegroundService : Service() {
                 NfcBridgeLog.log("FGS", "Action RECONNECT from notification")
                 val engine = BridgeSessionHolder.currentEngineOrNull()
                 val active = engine?.profileRepository?.activeProfile?.value
+                    ?: if (lastProfileId.isNotBlank()) {
+                        engine?.profileRepository?.savedProfiles?.value?.firstOrNull { it.id == lastProfileId }
+                    } else null
                 if (engine != null && active != null) {
-                    val notification = buildNotification(
-                        pcName = active.name,
-                        isPaused = true,
-                        pauseReason = PauseReason.NONE,
-                        transportType = active.transportType,
-                        endpoint = lastEndpoint,
-                        accentColor = lastAccentColor,
-                        osType = active.osType,
-                        profileId = active.id,
-                        expandedNotification = readExpandedPref(this),
-                        overrideStateText = getString(R.string.notification_state_reconnecting)
+                    isServiceRunning = true
+                    startForegroundCompat(
+                        buildNotification(
+                            pcName = active.name,
+                            isConnected = false,
+                            isPaused = true,
+                            pauseReason = PauseReason.NONE,
+                            transportType = active.transportType,
+                            endpoint = lastEndpoint,
+                            accentColor = lastAccentColor,
+                            osType = active.osType,
+                            profileId = active.id,
+                            overrideStateText = getString(R.string.notification_state_reconnecting),
+                            reconnecting = true
+                        )
                     )
-                    startForegroundCompat(notification)
                     engine.connectToProfile(active)
                 }
                 return START_NOT_STICKY
@@ -253,7 +335,8 @@ class BridgeForegroundService : Service() {
             ACTION_START, null -> {
                 isServiceRunning = true
                 val pcName = intent?.getStringExtra(EXTRA_PC_NAME) ?: lastPcName
-                val isPaused = intent?.getBooleanExtra(EXTRA_IS_PAUSED, false) ?: false
+                val isConnected = intent?.getBooleanExtra(EXTRA_IS_CONNECTED, lastIsConnected) ?: lastIsConnected
+                val isPaused = isConnected && (intent?.getBooleanExtra(EXTRA_IS_PAUSED, false) ?: false)
                 val pauseReason = intent?.getStringExtra(EXTRA_PAUSE_REASON)?.let { raw ->
                     try { PauseReason.valueOf(raw) } catch (_: Exception) { PauseReason.MANUAL }
                 } ?: if (isPaused) PauseReason.MANUAL else PauseReason.NONE
@@ -266,13 +349,9 @@ class BridgeForegroundService : Service() {
                     try { OsType.valueOf(raw) } catch (_: Exception) { lastOsType }
                 } ?: lastOsType
                 val profileId = intent?.getStringExtra(EXTRA_PROFILE_ID) ?: lastProfileId
-                val expanded = if (intent?.hasExtra(EXTRA_EXPANDED_NOTIFICATION) == true) {
-                    intent.getBooleanExtra(EXTRA_EXPANDED_NOTIFICATION, false)
-                } else {
-                    readExpandedPref(this)
-                }
 
                 lastPcName = pcName
+                lastIsConnected = isConnected
                 lastTransportType = transportType
                 lastEndpoint = endpoint
                 lastPauseReason = if (isPaused) pauseReason else PauseReason.NONE
@@ -280,18 +359,19 @@ class BridgeForegroundService : Service() {
                 lastOsType = osType
                 lastProfileId = profileId
 
-                val notification = buildNotification(
-                    pcName = pcName,
-                    isPaused = isPaused,
-                    pauseReason = lastPauseReason,
-                    transportType = transportType,
-                    endpoint = endpoint,
-                    accentColor = accentColor,
-                    osType = osType,
-                    profileId = profileId,
-                    expandedNotification = expanded
+                startForegroundCompat(
+                    buildNotification(
+                        pcName = pcName,
+                        isConnected = isConnected,
+                        isPaused = isPaused,
+                        pauseReason = lastPauseReason,
+                        transportType = transportType,
+                        endpoint = endpoint,
+                        accentColor = accentColor,
+                        osType = osType,
+                        profileId = profileId
+                    )
                 )
-                startForegroundCompat(notification)
             }
         }
 
@@ -320,6 +400,7 @@ class BridgeForegroundService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         isServiceRunning = false
+        lastIsConnected = false
         BridgeSessionHolder.currentEngineOrNull()?.stop()
         BridgeSessionHolder.requestTileUpdate(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -329,6 +410,7 @@ class BridgeForegroundService : Service() {
 
     override fun onDestroy() {
         isServiceRunning = false
+        lastIsConnected = false
         BridgeSessionHolder.requestTileUpdate(this)
         super.onDestroy()
     }
@@ -338,27 +420,20 @@ class BridgeForegroundService : Service() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java) ?: return
-            val compactChannel = NotificationChannel(
+            runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
+            runCatching { manager.deleteNotificationChannel(LEGACY_EXPANDED_CHANNEL_ID) }
+            val channel = NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.notification_channel_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = getString(R.string.notification_channel_desc)
-                setShowBadge(false)
-            }
-            val expandedChannel = NotificationChannel(
-                CHANNEL_ID_EXPANDED,
-                getString(R.string.notification_channel_expanded_name),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = getString(R.string.notification_channel_expanded_desc)
+                description = getString(R.string.notification_channel_desc)
                 setSound(null, null)
                 enableVibration(false)
                 enableLights(false)
                 setShowBadge(false)
             }
-            manager.createNotificationChannel(compactChannel)
-            manager.createNotificationChannel(expandedChannel)
+            manager.createNotificationChannel(channel)
         }
     }
 
@@ -412,7 +487,6 @@ class BridgeForegroundService : Service() {
     }
 
     private fun formatRichSubtitle(
-        transportType: TransportType,
         endpointLabel: String,
         profileId: String
     ): String {
@@ -461,42 +535,9 @@ class BridgeForegroundService : Service() {
         }
     }
 
-    private fun createTransportBadgeBitmap(transportType: TransportType, badgeColor: Int): Bitmap? {
-        return try {
-            val size = (resources.displayMetrics.density * 48f).toInt().coerceIn(72, 192)
-            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-
-            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = ColorUtils.blendARGB(0xFF141820.toInt(), badgeColor, 0.24f)
-            }
-            val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = size * 0.045f
-                color = ColorUtils.setAlphaComponent(badgeColor, 200)
-            }
-            val radius = size * 0.28f
-            val inset = borderPaint.strokeWidth / 2f
-            val rect = RectF(inset, inset, size - inset, size - inset)
-            canvas.drawRoundRect(rect, radius, radius, bgPaint)
-            canvas.drawRoundRect(rect, radius, radius, borderPaint)
-
-            val drawable = ContextCompat.getDrawable(this, transportVectorRes(transportType))?.mutate()
-            if (drawable != null) {
-                val iconTint = ColorUtils.blendARGB(badgeColor, android.graphics.Color.WHITE, 0.35f)
-                drawable.setTint(iconTint)
-                val pad = (size * 0.23f).toInt()
-                drawable.setBounds(pad, pad, size - pad, size - pad)
-                drawable.draw(canvas)
-            }
-            bitmap
-        } catch (_: Exception) {
-            null
-        }
-    }
-
     private fun buildNotification(
         pcName: String,
+        isConnected: Boolean,
         isPaused: Boolean,
         pauseReason: PauseReason,
         transportType: TransportType,
@@ -504,8 +545,8 @@ class BridgeForegroundService : Service() {
         accentColor: Int,
         osType: OsType = OsType.WINDOWS,
         profileId: String = "",
-        expandedNotification: Boolean = false,
-        overrideStateText: String? = null
+        overrideStateText: String? = null,
+        reconnecting: Boolean = false
     ): Notification {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
         val contentPendingIntent = PendingIntent.getActivity(
@@ -560,111 +601,59 @@ class BridgeForegroundService : Service() {
 
         val transportName = transportLabel(transportType)
         val endpointLabel = formatEndpointSummary(transportType, endpoint)
-        val stateLabel = overrideStateText ?: if (!isPaused) {
-            getString(R.string.notification_state_active)
-        } else {
-            when (pauseReason) {
+        val stateLabel = overrideStateText ?: when {
+            !isConnected -> getString(R.string.notification_state_disconnected)
+            !isPaused -> getString(R.string.notification_state_active)
+            else -> when (pauseReason) {
                 PauseReason.MINIMIZED -> getString(R.string.notification_state_paused_minimized)
                 PauseReason.SCREEN_LOCKED -> getString(R.string.notification_state_paused_locked)
                 PauseReason.NFC_DISABLED -> getString(R.string.notification_state_paused_nfc)
                 PauseReason.MANUAL, PauseReason.NONE -> getString(R.string.notification_state_paused)
             }
         }
-        val foregroundHint = getString(R.string.notification_subtext_foreground)
-        val effectiveColor = if (isPaused) AMBER_PAUSED else accentColor
 
-        if (expandedNotification) {
-            return buildExpandedRichNotification(
-                pcName = pcName,
-                osType = osType,
-                profileId = profileId,
-                transportType = transportType,
-                transportName = transportName,
-                endpointLabel = endpointLabel,
-                stateLabel = stateLabel,
-                isPaused = isPaused,
-                effectiveColor = effectiveColor,
-                contentPendingIntent = contentPendingIntent,
-                sleepPendingIntent = sleepPendingIntent,
-                pausePendingIntent = pausePendingIntent,
-                reconnectPendingIntent = reconnectPendingIntent,
-                stopPendingIntent = stopPendingIntent
-            )
+        val effectiveColor = when {
+            reconnecting || isPaused -> AMBER_PAUSED
+            !isConnected -> LED_RED
+            else -> accentColor
         }
 
-        val largeIconBitmap = createTransportBadgeBitmap(transportType, effectiveColor)
-        val expandedText = "$stateLabel • $endpointLabel\n$foregroundHint"
-
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("$pcName • $transportName")
-            .setContentText("$stateLabel • $endpointLabel")
-            .setSubText(foregroundHint)
-            .setSmallIcon(transportVectorRes(transportType))
-            .setLargeIcon(largeIconBitmap)
-            .setColor(effectiveColor)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
-            .setContentIntent(contentPendingIntent)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(
-                if (isPaused) R.drawable.ic_symbols_play_arrow else R.drawable.ic_symbols_pause,
-                if (isPaused) getString(R.string.action_resume) else getString(R.string.action_pause),
-                pausePendingIntent
-            )
-
-        if (sleepPendingIntent != null) {
-            builder.addAction(
-                R.drawable.ic_symbols_bedtime,
-                getString(R.string.action_sleep_mode),
-                sleepPendingIntent
-            )
-        }
-
-        return builder
-            .addAction(
-                R.drawable.ic_symbols_power_settings_new,
-                getString(R.string.action_disconnect),
-                stopPendingIntent
-            )
-            .build()
-    }
-
-    private fun buildExpandedRichNotification(
-        pcName: String,
-        osType: OsType,
-        profileId: String,
-        transportType: TransportType,
-        transportName: String,
-        endpointLabel: String,
-        stateLabel: String,
-        isPaused: Boolean,
-        effectiveColor: Int,
-        contentPendingIntent: PendingIntent,
-        sleepPendingIntent: PendingIntent?,
-        pausePendingIntent: PendingIntent,
-        reconnectPendingIntent: PendingIntent,
-        stopPendingIntent: PendingIntent
-    ): Notification {
         val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val primaryColor = if (isDark) 0xFFFFFFFF.toInt() else 0xFF141418.toInt()
         val secondaryColor = if (isDark) 0xFFA8A8B3.toInt() else 0xFF5A5A64.toInt()
         val mutedColor = if (isDark) 0xFF90909A.toInt() else 0xFF6B6B76.toInt()
-        val ledColor = if (isPaused) AMBER_PAUSED else LED_GREEN
-        val pauseControlColor = if (isPaused) AMBER_PAUSED else primaryColor
-        val subtitleText = formatRichSubtitle(transportType, endpointLabel, profileId)
+        val disabledTint = ColorUtils.setAlphaComponent(mutedColor, 95)
+
+        val ledColor = when {
+            reconnecting || isPaused -> AMBER_PAUSED
+            !isConnected -> LED_RED
+            else -> LED_GREEN
+        }
+        val statusColor = when {
+            reconnecting || isPaused -> AMBER_PAUSED
+            !isConnected -> LED_RED
+            else -> mutedColor
+        }
+        val subtitleText = formatRichSubtitle(endpointLabel, profileId)
 
         val osIconBitmap = renderTintedVectorBitmap(osVectorRes(osType), 36f, primaryColor)
         val ledDotBitmap = renderLedDotBitmap(9f, ledColor)
         val transportBitmap = renderTintedVectorBitmap(transportVectorRes(transportType), 22f, secondaryColor)
-        val sleepBitmap = renderTintedVectorBitmap(R.drawable.ic_symbols_bedtime, 22f, primaryColor)
+        val sleepBitmap = renderTintedVectorBitmap(
+            R.drawable.ic_symbols_bedtime,
+            22f,
+            if (isConnected) primaryColor else disabledTint
+        )
         val pauseBitmap = renderTintedVectorBitmap(
             if (isPaused) R.drawable.ic_symbols_play_arrow else R.drawable.ic_symbols_pause,
             28f,
-            pauseControlColor
+            when {
+                !isConnected -> disabledTint
+                isPaused -> AMBER_PAUSED
+                else -> primaryColor
+            }
         )
-        val reconnectBitmap = renderTintedVectorBitmap(R.drawable.ic_symbols_sync, 22f, primaryColor)
+        val reconnectBitmap = renderTintedVectorBitmap(R.drawable.ic_symbols_sync, 24f, primaryColor)
         val disconnectBitmap = renderTintedVectorBitmap(R.drawable.ic_symbols_power_settings_new, 22f, primaryColor)
 
         val expandedView = RemoteViews(packageName, BridgeR.layout.notification_bridge_expanded).apply {
@@ -673,7 +662,7 @@ class BridgeForegroundService : Service() {
             setTextViewText(BridgeR.id.notif_subtitle, subtitleText)
             setTextColor(BridgeR.id.notif_subtitle, secondaryColor)
             setTextViewText(BridgeR.id.notif_status_text, stateLabel)
-            setTextColor(BridgeR.id.notif_status_text, if (isPaused) AMBER_PAUSED else mutedColor)
+            setTextColor(BridgeR.id.notif_status_text, statusColor)
             setTextViewText(BridgeR.id.notif_transport_text, transportName)
             setTextColor(BridgeR.id.notif_transport_text, mutedColor)
 
@@ -685,11 +674,22 @@ class BridgeForegroundService : Service() {
             if (reconnectBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_reconnect, reconnectBitmap)
             if (disconnectBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_disconnect, disconnectBitmap)
 
-            setOnClickPendingIntent(BridgeR.id.notif_btn_sleep, sleepPendingIntent ?: contentPendingIntent)
-            setOnClickPendingIntent(BridgeR.id.notif_btn_pause, pausePendingIntent)
+            setOnClickPendingIntent(
+                BridgeR.id.notif_btn_sleep,
+                if (isConnected) (sleepPendingIntent ?: contentPendingIntent) else contentPendingIntent
+            )
+            setOnClickPendingIntent(
+                BridgeR.id.notif_btn_pause,
+                if (isConnected) pausePendingIntent else contentPendingIntent
+            )
             setOnClickPendingIntent(BridgeR.id.notif_btn_reconnect, reconnectPendingIntent)
             setOnClickPendingIntent(BridgeR.id.notif_btn_disconnect, stopPendingIntent)
         }
+
+        // Vista compacta (sin mantener presionado): SIN botón de desconectar.
+        // Si está conectado/pausado muestra Pausar/Reanudar; si está desconectado muestra Reconectar.
+        val collapsedPrimaryBitmap = if (isConnected) pauseBitmap else reconnectBitmap
+        val collapsedPrimaryIntent = if (isConnected) pausePendingIntent else reconnectPendingIntent
 
         val collapsedView = RemoteViews(packageName, BridgeR.layout.notification_bridge_collapsed).apply {
             setTextViewText(BridgeR.id.notif_pc_name, pcName)
@@ -699,15 +699,13 @@ class BridgeForegroundService : Service() {
 
             if (osIconBitmap != null) setImageViewBitmap(BridgeR.id.notif_os_icon, osIconBitmap)
             if (ledDotBitmap != null) setImageViewBitmap(BridgeR.id.notif_led_dot, ledDotBitmap)
-            if (pauseBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_pause, pauseBitmap)
-            if (disconnectBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_disconnect, disconnectBitmap)
+            if (collapsedPrimaryBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_primary, collapsedPrimaryBitmap)
             if (transportBitmap != null) setImageViewBitmap(BridgeR.id.notif_transport_icon, transportBitmap)
 
-            setOnClickPendingIntent(BridgeR.id.notif_btn_pause, pausePendingIntent)
-            setOnClickPendingIntent(BridgeR.id.notif_btn_disconnect, stopPendingIntent)
+            setOnClickPendingIntent(BridgeR.id.notif_btn_primary, collapsedPrimaryIntent)
         }
 
-        return NotificationCompat.Builder(this, CHANNEL_ID_EXPANDED)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("$pcName • $transportName")
             .setContentText("$stateLabel • $subtitleText")
             .setSmallIcon(transportVectorRes(transportType))

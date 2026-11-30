@@ -361,8 +361,8 @@ fun SettingsScreen(
                         onAutoAcceptSyncSwitchChange = {
                             onSettingsChanged(settingsState.copy(autoAcceptSyncSwitch = it))
                         },
-                        onExpandedNotificationChange = {
-                            onSettingsChanged(settingsState.copy(expandedNotification = it))
+                        onKeepNotificationOnDisconnectChange = {
+                            onSettingsChanged(settingsState.copy(keepNotificationOnDisconnect = it))
                         },
                         onDeviceNameClick = {
                             editedDeviceName = settingsState.deviceName

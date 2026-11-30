@@ -331,8 +331,8 @@
     <string name="conn_device_model_desc">Hardware commercial model</string>
     <string name="conn_mobile_id_prefix">Mobile ID: %1$s</string>
     <string name="conn_section_android">Android integration</string>
-    <string name="conn_expanded_notification">Expanded rich notification</string>
-    <string name="conn_expanded_notification_desc">Large media-style notification card with OS/connection icons and pause, reconnect and disconnect controls</string>
+    <string name="conn_keep_notification">Keep notification after disconnect</string>
+    <string name="conn_keep_notification_desc">Keeps the session notification active after disconnecting so you can quickly reconnect from it</string>
     <string name="conn_quick_tile">Notification Center Quick Tile</string>
     <string name="conn_quick_tile_desc">Add shortcut to Android quick settings panel</string>
     <string name="quick_tile_dialog_title">Quick Settings Tile</string>
@@ -462,6 +462,7 @@
     <string name="notification_state_paused_locked">Paused: screen locked</string>
     <string name="notification_state_paused_nfc">Paused: NFC disabled</string>
     <string name="notification_state_reconnecting">Reconnecting…</string>
+    <string name="notification_state_disconnected">Disconnected</string>
     <string name="notification_subtext_foreground">Keep app open to read NFC tags</string>
     <string name="action_sleep_mode">Sleep Mode</string>
     <string name="logs_filter_all">All (%1$d)</string>

@@ -394,7 +394,7 @@ class BridgeEngine(
         resetPauseStateLocked()
         _isTagPresent.value = false
         context?.let {
-            com.nfcbridge.bridge.service.BridgeForegroundService.stopService(it)
+            com.nfcbridge.bridge.service.BridgeForegroundService.handleDisconnectedEvent(it)
             BridgeSessionHolder.requestTileUpdate(it)
         }
         stopLatencyProbe()
@@ -453,7 +453,7 @@ class BridgeEngine(
                         _ledStatus.value = LedStatus.RED
                         profileRepository.updateActiveStatus(LedState.DISCONNECTED)
                         context?.let {
-                            com.nfcbridge.bridge.service.BridgeForegroundService.stopService(it)
+                            com.nfcbridge.bridge.service.BridgeForegroundService.handleDisconnectedEvent(it)
                             BridgeSessionHolder.requestTileUpdate(it)
                         }
                     }
