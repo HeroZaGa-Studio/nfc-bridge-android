@@ -42,8 +42,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
@@ -505,6 +510,24 @@ class MainActivity : ComponentActivity() {
                                         ToolsTab.OTHER -> otherSubHeader
                                         else -> null
                                     }
+                                    val pagerState = rememberPagerState(
+                                        initialPage = selectedTabIndex,
+                                        pageCount = { ToolsTab.entries.size }
+                                    )
+                                    LaunchedEffect(pagerState) {
+                                        androidx.compose.runtime.snapshotFlow { pagerState.currentPage }
+                                            .distinctUntilChanged()
+                                            .collect { page ->
+                                                if (selectedTabIndex != page) {
+                                                    selectedTabIndex = page
+                                                }
+                                            }
+                                    }
+                                    LaunchedEffect(selectedTabIndex) {
+                                        if (pagerState.currentPage != selectedTabIndex) {
+                                            pagerState.animateScrollToPage(selectedTabIndex)
+                                        }
+                                    }
 
                                     // Doble gesto Atrás para salir en todas las pestañas de Tools (paridad con Sync / Lite)
                                     var lastBackPressTime by remember { mutableLongStateOf(0L) }
@@ -583,132 +606,126 @@ class MainActivity : ComponentActivity() {
                                     }
 
                                     val tabStateHolder = rememberSaveableStateHolder()
-                                    if (currentTab != ToolsTab.SYNC) {
-                                        val isReadEmpty = if (currentTab == ToolsTab.READ) {
-                                            val lastScan by toolsController.lastScan.collectAsState()
-                                            val scanHistory by toolsController.historyRepository.history.collectAsState()
-                                            lastScan == null && scanHistory.isEmpty()
-                                        } else {
-                                            false
-                                        }
-
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .fillMaxWidth()
-                                        ) {
-                                            if (isReadEmpty) {
-                                                com.nfcbridge.tools.ui.ToolsReadEmptyCard(
-                                                    isNfcEnabled = settingsState.isNfcEnabled,
-                                                    modifier = Modifier
-                                                        .align(Alignment.Center)
-                                                        .fillMaxWidth()
-                                                        .padding(bottom = 16.dp),
-                                                    isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
-                                                )
-                                            }
-                                            Column(modifier = Modifier.fillMaxSize()) {
-                                                SmoothCollapseSlot(
-                                                    visible = isSyncEnabled,
-                                                    collapsedHeight = 0.dp
-                                                ) {
-                                                    Column {
-                                                        ToolsSyncActiveBanner(
-                                                            pcName = activeProfile?.name,
-                                                            ledStatus = ledStatus,
-                                                            isPaused = isPaused,
-                                                            onSleepClick = {
-                                                                pendingOpenSleepMode = true
-                                                                selectedTabIndex = ToolsTab.SYNC.ordinal
-                                                            },
-                                                            onTogglePauseClick = {
-                                                                bridgeEngine.setPaused(!isPaused)
-                                                            },
-                                                            onTurnOffClick = {
-                                                                toolsController.setSyncModeEnabled(false)
-                                                            }
-                                                        )
-                                                        Spacer(modifier = Modifier.height(12.dp))
-                                                    }
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .fillMaxWidth()
-                                                ) {
-                                                    Crossfade(
-                                                        targetState = currentTab,
-                                                        animationSpec = tween(durationMillis = 140),
-                                                        label = "ToolsTabCrossfade"
-                                                    ) { activeTab ->
-                                                        tabStateHolder.SaveableStateProvider(activeTab.name) {
-                                                            when (activeTab) {
-                                                                ToolsTab.READ -> ToolsReadScreen(
-                                                                    controller = toolsController,
-                                                                    onEditRecordsInWriteTab = { specs ->
-                                                                        toolsController.updateWriteRecords(specs)
-                                                                        selectedTabIndex = ToolsTab.WRITE.ordinal
-                                                                    },
-                                                                    isNfcEnabled = settingsState.isNfcEnabled,
-                                                                    showEmptyCardInline = false,
-                                                                    isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
-                                                                )
-                                                                ToolsTab.WRITE -> ToolsWriteScreen(
-                                                                    controller = toolsController,
-                                                                    onSubViewHeaderChange = { title, onBack ->
-                                                                        writeSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                                    }
-                                                                )
-                                                                ToolsTab.OTHER -> ToolsOtherScreen(
-                                                                    controller = toolsController,
-                                                                    onSubViewHeaderChange = { title, onBack ->
-                                                                        otherSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                                    }
-                                                                )
-                                                                ToolsTab.TASKS -> ToolsTasksScreen(
-                                                                    controller = toolsController,
-                                                                    onSubViewHeaderChange = { title, onBack ->
-                                                                        tasksSubHeader = if (title != null && onBack != null) title to onBack else null
-                                                                    }
-                                                                )
-                                                                ToolsTab.SYNC -> Unit
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
+                                    val isReadEmpty = if (currentTab == ToolsTab.READ || pagerState.settledPage == ToolsTab.READ.ordinal) {
+                                        val lastScan by toolsController.lastScan.collectAsState()
+                                        val scanHistory by toolsController.historyRepository.history.collectAsState()
+                                        lastScan == null && scanHistory.isEmpty()
                                     } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .fillMaxWidth()
-                                                .padding(bottom = 16.dp)
-                                        ) {
-                                            BridgeScreenContent(
-                                                engine = bridgeEngine,
-                                                settingsState = settingsState,
-                                                onSettingsChanged = { updated ->
-                                                    settingsRepository.updateSettings(updated)
+                                        false
+                                    }
+
+                                    Spacer(modifier = Modifier.height(if (currentTab != ToolsTab.SYNC) 16.dp else 0.dp))
+
+                                    SmoothCollapseSlot(
+                                        visible = currentTab != ToolsTab.SYNC && isSyncEnabled,
+                                        collapsedHeight = 0.dp
+                                    ) {
+                                        Column {
+                                            ToolsSyncActiveBanner(
+                                                pcName = activeProfile?.name,
+                                                ledStatus = ledStatus,
+                                                isPaused = isPaused,
+                                                onSleepClick = {
+                                                    pendingOpenSleepMode = true
+                                                    selectedTabIndex = ToolsTab.SYNC.ordinal
                                                 },
-                                                showHeader = false,
-                                                useOuterScaffold = false,
-                                                externalShowSettings = showSettings,
-                                                onExternalShowSettingsChange = { showSettings = it },
-                                                externalOpenSleepMode = pendingOpenSleepMode,
-                                                onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false },
-                                                externalOpenPairing = pendingOpenPairing,
-                                                onExternalOpenPairingConsumed = { pendingOpenPairing = false },
-                                                syncOffBanner = if (!isSyncEnabled) {
-                                                    {
-                                                        ToolsSyncOffCard(
-                                                            isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable,
-                                                            onEnableClick = { toolsController.setSyncModeEnabled(true) }
+                                                onTogglePauseClick = {
+                                                    bridgeEngine.setPaused(!isPaused)
+                                                },
+                                                onTurnOffClick = {
+                                                    toolsController.setSyncModeEnabled(false)
+                                                }
+                                            )
+                                            Spacer(modifier = Modifier.height(12.dp))
+                                        }
+                                    }
+
+                                    HorizontalPager(
+                                        state = pagerState,
+                                        userScrollEnabled = activeTasksHeader == null && !showSettings,
+                                        beyondViewportPageCount = 1,
+                                        flingBehavior = PagerDefaults.flingBehavior(
+                                            state = pagerState,
+                                            pagerSnapDistance = PagerSnapDistance.atMost(1),
+                                            snapPositionalThreshold = 0.38f
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                    ) { pageIndex ->
+                                        val activeTab = ToolsTab.entries[pageIndex]
+                                        tabStateHolder.SaveableStateProvider(activeTab.name) {
+                                            when (activeTab) {
+                                                ToolsTab.READ -> Box(modifier = Modifier.fillMaxSize()) {
+                                                    if (isReadEmpty) {
+                                                        com.nfcbridge.tools.ui.ToolsReadEmptyCard(
+                                                            isNfcEnabled = settingsState.isNfcEnabled,
+                                                            modifier = Modifier
+                                                                .align(Alignment.Center)
+                                                                .fillMaxWidth()
+                                                                .padding(bottom = 16.dp),
+                                                            isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
                                                         )
                                                     }
-                                                } else null
-                                            )
+                                                    ToolsReadScreen(
+                                                        controller = toolsController,
+                                                        onEditRecordsInWriteTab = { specs ->
+                                                            toolsController.updateWriteRecords(specs)
+                                                            selectedTabIndex = ToolsTab.WRITE.ordinal
+                                                        },
+                                                        isNfcEnabled = settingsState.isNfcEnabled,
+                                                        showEmptyCardInline = false,
+                                                        isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
+                                                    )
+                                                }
+                                                ToolsTab.WRITE -> ToolsWriteScreen(
+                                                    controller = toolsController,
+                                                    onSubViewHeaderChange = { title, onBack ->
+                                                        writeSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                    }
+                                                )
+                                                ToolsTab.OTHER -> ToolsOtherScreen(
+                                                    controller = toolsController,
+                                                    onSubViewHeaderChange = { title, onBack ->
+                                                        otherSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                    }
+                                                )
+                                                ToolsTab.TASKS -> ToolsTasksScreen(
+                                                    controller = toolsController,
+                                                    onSubViewHeaderChange = { title, onBack ->
+                                                        tasksSubHeader = if (title != null && onBack != null) title to onBack else null
+                                                    }
+                                                )
+                                                ToolsTab.SYNC -> Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(bottom = 16.dp)
+                                                ) {
+                                                    BridgeScreenContent(
+                                                        engine = bridgeEngine,
+                                                        settingsState = settingsState,
+                                                        onSettingsChanged = { updated ->
+                                                            settingsRepository.updateSettings(updated)
+                                                        },
+                                                        showHeader = false,
+                                                        useOuterScaffold = false,
+                                                        externalShowSettings = showSettings,
+                                                        onExternalShowSettingsChange = { showSettings = it },
+                                                        externalOpenSleepMode = pendingOpenSleepMode,
+                                                        onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false },
+                                                        externalOpenPairing = pendingOpenPairing,
+                                                        onExternalOpenPairingConsumed = { pendingOpenPairing = false },
+                                                        syncOffBanner = if (!isSyncEnabled) {
+                                                            {
+                                                                ToolsSyncOffCard(
+                                                                    isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable,
+                                                                    onEnableClick = { toolsController.setSyncModeEnabled(true) }
+                                                                )
+                                                            }
+                                                        } else null
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }

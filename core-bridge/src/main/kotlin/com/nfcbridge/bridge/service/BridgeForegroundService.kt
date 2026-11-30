@@ -687,15 +687,28 @@ class BridgeForegroundService : Service() {
         }
 
         // Vista compacta (sin mantener presionado): SIN botón de desconectar.
-        // Si está conectado/pausado muestra Pausar/Reanudar; si está desconectado muestra Reconectar.
+        // En pausa automática o desconexión reemplaza ID • IP por el motivo/estado;
+        // en pausa manual mantiene ID • IP junto al LED ámbar y botón Reanudar.
         val collapsedPrimaryBitmap = if (isConnected) pauseBitmap else reconnectBitmap
         val collapsedPrimaryIntent = if (isConnected) pausePendingIntent else reconnectPendingIntent
+        val isAutoPause = isConnected && isPaused && pauseReason != PauseReason.MANUAL && pauseReason != PauseReason.NONE
+        val collapsedSubtitle = when {
+            reconnecting -> getString(R.string.notification_state_reconnecting)
+            !isConnected -> getString(R.string.notification_state_disconnected)
+            isAutoPause -> stateLabel
+            else -> subtitleText
+        }
+        val collapsedSubtitleColor = when {
+            reconnecting || isAutoPause -> AMBER_PAUSED
+            !isConnected -> LED_RED
+            else -> secondaryColor
+        }
 
         val collapsedView = RemoteViews(packageName, BridgeR.layout.notification_bridge_collapsed).apply {
             setTextViewText(BridgeR.id.notif_pc_name, pcName)
             setTextColor(BridgeR.id.notif_pc_name, primaryColor)
-            setTextViewText(BridgeR.id.notif_subtitle, subtitleText)
-            setTextColor(BridgeR.id.notif_subtitle, secondaryColor)
+            setTextViewText(BridgeR.id.notif_subtitle, collapsedSubtitle)
+            setTextColor(BridgeR.id.notif_subtitle, collapsedSubtitleColor)
 
             if (osIconBitmap != null) setImageViewBitmap(BridgeR.id.notif_os_icon, osIconBitmap)
             if (ledDotBitmap != null) setImageViewBitmap(BridgeR.id.notif_led_dot, ledDotBitmap)
@@ -717,6 +730,7 @@ class BridgeForegroundService : Service() {
             .setSilent(true)
             .setCustomContentView(collapsedView)
             .setCustomBigContentView(expandedView)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setContentIntent(contentPendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
