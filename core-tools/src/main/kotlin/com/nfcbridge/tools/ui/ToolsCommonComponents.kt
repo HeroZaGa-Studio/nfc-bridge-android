@@ -9,18 +9,26 @@ import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +37,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
@@ -54,7 +63,6 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Nfc
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -72,6 +80,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,7 +106,11 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.nfcbridge.tools.R as ToolsR
 import com.nfcbridge.ui.R
 import androidx.compose.ui.text.font.FontWeight
@@ -321,6 +334,18 @@ fun ToolsNfcTapDialog(
     )
 }
 
+private sealed interface ToolsDialogStage {
+    data class Confirm(
+        val kind: DangerousOperationKind,
+        val step: Int,
+        val dumpBytesCount: Int
+    ) : ToolsDialogStage
+
+    data class TapNfc(
+        val mode: ToolsOperationMode
+    ) : ToolsDialogStage
+}
+
 @Composable
 private fun ToolsNfcTapDialogBody(
     controller: ToolsController,
@@ -331,82 +356,6 @@ private fun ToolsNfcTapDialogBody(
     isNfcEnabled: Boolean,
     isNfcHardwareAvailable: Boolean
 ) {
-    if (pendingConfirmation != null) {
-        val (confirmTitle, confirmMsg, confirmLabel) = when (pendingConfirmation.kind) {
-            DangerousOperationKind.LOCK -> if (pendingConfirmation.step == 1) {
-                Triple(
-                    stringResource(ToolsR.string.tools_other_lock_step1_title),
-                    stringResource(ToolsR.string.tools_other_lock_step1_msg),
-                    stringResource(ToolsR.string.tools_action_continue)
-                )
-            } else {
-                Triple(
-                    stringResource(ToolsR.string.tools_other_lock_step2_title),
-                    stringResource(ToolsR.string.tools_other_lock_step2_msg),
-                    stringResource(ToolsR.string.tools_other_lock_confirm_btn)
-                )
-            }
-            DangerousOperationKind.WIPE -> Triple(
-                stringResource(ToolsR.string.tools_other_wipe_confirm_title),
-                stringResource(ToolsR.string.tools_other_wipe_confirm_msg),
-                stringResource(ToolsR.string.tools_action_continue)
-            )
-            DangerousOperationKind.FORMAT -> Triple(
-                stringResource(ToolsR.string.tools_other_format_confirm_title),
-                stringResource(ToolsR.string.tools_other_format_confirm_msg),
-                stringResource(ToolsR.string.tools_action_continue)
-            )
-            DangerousOperationKind.DUMP_WRITE -> Triple(
-                stringResource(ToolsR.string.tools_other_dump_confirm_title),
-                stringResource(ToolsR.string.tools_other_dump_confirm_msg, pendingConfirmation.dumpBytes?.size ?: 0),
-                stringResource(ToolsR.string.tools_action_continue)
-            )
-        }
-        AlertDialog(
-            onDismissRequest = { controller.dismissPendingConfirmation() },
-            containerColor = NfcTheme.colors.surfaceCard,
-            tonalElevation = 0.dp,
-            title = {
-                Text(
-                    text = confirmTitle,
-                    fontWeight = FontWeight.SemiBold,
-                    color = NfcTheme.colors.textPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = confirmMsg,
-                    color = NfcTheme.colors.textMuted
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { controller.advanceOrConfirmPendingOperation() },
-                    border = NfcTheme.filledButtonBorder(),
-                    colors = NfcTheme.filledButtonColors(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = confirmLabel,
-                        fontWeight = if (pendingConfirmation.kind == DangerousOperationKind.LOCK && pendingConfirmation.step >= 2) {
-                            FontWeight.Bold
-                        } else {
-                            FontWeight.Normal
-                        }
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { controller.dismissPendingConfirmation() }) {
-                    Text(
-                        text = stringResource(ToolsR.string.tools_action_cancel),
-                        color = NfcTheme.colors.textMuted
-                    )
-                }
-            }
-        )
-        return
-    }
     val isNfcReady = isNfcHardwareAvailable && isNfcEnabled
     val opResult by controller.lastOperationResult.collectAsState()
     val isBusy by controller.isBusy.collectAsState()
@@ -419,143 +368,324 @@ private fun ToolsNfcTapDialogBody(
     val pendingIoClass by controller.pendingRawIoClass.collectAsState()
 
     val dismissAction: () -> Unit = {
-        onClearCompletion()
-        controller.resetCloneTemplate()
-        controller.setOperationMode(ToolsOperationMode.INSPECT)
+        if (pendingConfirmation != null) {
+            controller.dismissPendingConfirmation()
+        } else {
+            onClearCompletion()
+            controller.resetCloneTemplate()
+            controller.setOperationMode(ToolsOperationMode.INSPECT)
+        }
     }
 
-    val syncBlocksLocal = isSyncEnabled && !isBridgePaused
-    val displayDone = completionResult
-
-    val modalTitle = when {
-        displayDone != null -> if (displayDone.success) stringResource(ToolsR.string.tap_title_done) else stringResource(ToolsR.string.tap_title_warning)
-        !isNfcHardwareAvailable -> stringResource(R.string.nfc_unsupported_title)
-        !isNfcEnabled -> stringResource(ToolsR.string.nfc_disabled_title)
-        activeMode == ToolsOperationMode.WRITE_NDEF -> stringResource(ToolsR.string.tap_title_approach)
-        activeMode == ToolsOperationMode.WRITE_TASKS_TAG -> stringResource(ToolsR.string.tools_tasks_tap_title)
-        activeMode == ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(
-            ToolsR.string.tap_title_csv_batch,
-            (csvCursor + 1).coerceAtMost(csvQueue.size),
-            csvQueue.size
+    val currentStage: ToolsDialogStage = if (pendingConfirmation != null) {
+        ToolsDialogStage.Confirm(
+            kind = pendingConfirmation.kind,
+            step = pendingConfirmation.step,
+            dumpBytesCount = pendingConfirmation.dumpBytes?.size ?: 0
         )
-        activeMode == ToolsOperationMode.CLONE_ONCE -> if (cloneTemplate.isEmpty()) stringResource(ToolsR.string.tap_title_clone_step1) else stringResource(ToolsR.string.tap_title_clone_step2)
-        activeMode == ToolsOperationMode.CLONE_LOOP -> if (cloneTemplate.isEmpty()) stringResource(ToolsR.string.tap_title_clone_loop_step1) else stringResource(ToolsR.string.tap_title_clone_loop_count, cloneCount)
-        activeMode == ToolsOperationMode.WIPE -> stringResource(ToolsR.string.tap_title_wipe)
-        activeMode == ToolsOperationMode.FORMAT -> stringResource(ToolsR.string.tap_title_format)
-        activeMode == ToolsOperationMode.LOCK -> stringResource(ToolsR.string.tap_title_lock)
-        activeMode == ToolsOperationMode.SET_PASSWORD -> stringResource(ToolsR.string.tap_title_set_pwd)
-        activeMode == ToolsOperationMode.REMOVE_PASSWORD -> stringResource(ToolsR.string.tap_title_remove_pwd)
-        activeMode == ToolsOperationMode.DUMP_READ -> stringResource(ToolsR.string.tap_title_dump_read)
-        activeMode == ToolsOperationMode.DUMP_WRITE -> stringResource(ToolsR.string.tap_title_dump_write)
-        activeMode == ToolsOperationMode.RAW_COMMAND -> stringResource(ToolsR.string.tap_title_raw_cmd)
-        else -> stringResource(ToolsR.string.tap_title_approach)
+    } else {
+        ToolsDialogStage.TapNfc(mode = activeMode)
     }
 
-    val modalSubtitle = when {
-        displayDone != null -> displayDone.message
-        !isNfcHardwareAvailable -> stringResource(ToolsR.string.tap_sub_nfc_unsupported)
-        !isNfcEnabled -> stringResource(ToolsR.string.tap_sub_nfc_off)
-        syncBlocksLocal -> stringResource(ToolsR.string.tap_sub_sync_active)
-        isBusy -> stringResource(ToolsR.string.tap_sub_processing)
-        activeMode == ToolsOperationMode.WRITE_NDEF -> stringResource(ToolsR.string.tap_sub_write_ndef)
-        activeMode == ToolsOperationMode.WRITE_TASKS_TAG -> stringResource(ToolsR.string.tap_sub_write_tasks)
-        activeMode == ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(ToolsR.string.tap_sub_csv_batch)
-        activeMode == ToolsOperationMode.CLONE_ONCE && cloneTemplate.isEmpty() -> stringResource(ToolsR.string.tap_sub_clone_once_read)
-        activeMode == ToolsOperationMode.CLONE_ONCE -> stringResource(ToolsR.string.tap_sub_clone_once_write, cloneTemplate.size)
-        activeMode == ToolsOperationMode.CLONE_LOOP && cloneTemplate.isEmpty() -> stringResource(ToolsR.string.tap_sub_clone_loop_read)
-        activeMode == ToolsOperationMode.CLONE_LOOP -> stringResource(ToolsR.string.tap_sub_clone_loop_write, cloneCount)
-        activeMode == ToolsOperationMode.WIPE -> stringResource(ToolsR.string.tap_sub_wipe)
-        activeMode == ToolsOperationMode.FORMAT -> stringResource(ToolsR.string.tap_sub_format)
-        activeMode == ToolsOperationMode.LOCK -> stringResource(ToolsR.string.tap_sub_lock)
-        activeMode == ToolsOperationMode.SET_PASSWORD -> stringResource(ToolsR.string.tap_sub_set_pwd)
-        activeMode == ToolsOperationMode.REMOVE_PASSWORD -> stringResource(ToolsR.string.tap_sub_remove_pwd)
-        activeMode == ToolsOperationMode.DUMP_READ -> stringResource(ToolsR.string.tap_sub_dump_read)
-        activeMode == ToolsOperationMode.DUMP_WRITE -> stringResource(ToolsR.string.tap_sub_dump_write)
-        activeMode == ToolsOperationMode.RAW_COMMAND -> stringResource(ToolsR.string.tap_sub_raw_cmd, pendingIoClass.label)
-        else -> stringResource(ToolsR.string.tap_sub_default)
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        entered = true
     }
+    val scrimAlpha by animateFloatAsState(
+        targetValue = if (entered) 0.60f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "ToolsDialogScrimAlpha"
+    )
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = dismissAction,
-        containerColor = NfcTheme.colors.surfaceCard,
-        tonalElevation = 0.dp,
-        title = {
-            Text(
-                text = modalTitle,
-                color = NfcTheme.colors.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth()
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        val view = LocalView.current
+        SideEffect {
+            val dialogWindow = (view.parent as? DialogWindowProvider)?.window
+            dialogWindow?.setDimAmount(0f)
+        }
+
+        val outerDismissSource = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = scrimAlpha))
+                .clickable(
+                    interactionSource = outerDismissSource,
+                    indication = null,
+                    onClick = dismissAction
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedVisibility(
+                visible = entered,
+                enter = fadeIn(tween(180)) + scaleIn(
+                    initialScale = 0.88f,
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                ),
+                exit = ExitTransition.None
             ) {
-                when {
-                    displayDone != null -> {
-                        Icon(
-                            imageVector = if (displayDone.success) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
-                            contentDescription = null,
-                            tint = if (displayDone.success) LedGreen else RedDisconnect,
-                            modifier = Modifier.size(56.dp)
-                        )
-                    }
-                    else -> {
-                        NfcRadarSignal(
-                            isActive = isNfcReady && !syncBlocksLocal,
-                            isPaused = isNfcReady && syncBlocksLocal,
-                            statusText = "",
-                            subtitleText = "",
-                            isNfcEnabled = isNfcEnabled,
-                            isTagPresent = isNfcReady && !syncBlocksLocal && isBusy,
-                            baseSize = 84.dp,
-                            showLabels = false,
-                            isNfcHardwareAvailable = isNfcHardwareAvailable
-                        )
+                AnimatedContent(
+                    targetState = currentStage,
+                    transitionSpec = {
+                        (fadeIn(tween(180)) + scaleIn(
+                            initialScale = 0.88f,
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                        )).togetherWith(
+                            fadeOut(tween(100)) + scaleOut(
+                                targetScale = 0.94f,
+                                animationSpec = tween(durationMillis = 100)
+                            )
+                        ).using(SizeTransform(clip = false))
+                    },
+                    label = "ToolsDialogStageTransition"
+                ) { stage ->
+                    val cardClickSource = remember { MutableInteractionSource() }
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = NfcTheme.colors.surfaceCard,
+                        tonalElevation = 0.dp,
+                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                        modifier = Modifier
+                            .padding(horizontal = 24.dp)
+                            .widthIn(min = 280.dp, max = 440.dp)
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = cardClickSource,
+                                indication = null,
+                                onClick = {}
+                            )
+                    ) {
+                        when (stage) {
+                            is ToolsDialogStage.Confirm -> {
+                                val (confirmTitle, confirmMsg, confirmLabel) = when (stage.kind) {
+                                    DangerousOperationKind.LOCK -> if (stage.step == 1) {
+                                        Triple(
+                                            stringResource(ToolsR.string.tools_other_lock_step1_title),
+                                            stringResource(ToolsR.string.tools_other_lock_step1_msg),
+                                            stringResource(ToolsR.string.tools_action_continue)
+                                        )
+                                    } else {
+                                        Triple(
+                                            stringResource(ToolsR.string.tools_other_lock_step2_title),
+                                            stringResource(ToolsR.string.tools_other_lock_step2_msg),
+                                            stringResource(ToolsR.string.tools_other_lock_confirm_btn)
+                                        )
+                                    }
+                                    DangerousOperationKind.WIPE -> Triple(
+                                        stringResource(ToolsR.string.tools_other_wipe_confirm_title),
+                                        stringResource(ToolsR.string.tools_other_wipe_confirm_msg),
+                                        stringResource(ToolsR.string.tools_action_continue)
+                                    )
+                                    DangerousOperationKind.FORMAT -> Triple(
+                                        stringResource(ToolsR.string.tools_other_format_confirm_title),
+                                        stringResource(ToolsR.string.tools_other_format_confirm_msg),
+                                        stringResource(ToolsR.string.tools_action_continue)
+                                    )
+                                    DangerousOperationKind.DUMP_WRITE -> Triple(
+                                        stringResource(ToolsR.string.tools_other_dump_confirm_title),
+                                        stringResource(ToolsR.string.tools_other_dump_confirm_msg, stage.dumpBytesCount),
+                                        stringResource(ToolsR.string.tools_action_continue)
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    Text(
+                                        text = confirmTitle,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NfcTheme.colors.textPrimary
+                                    )
+                                    Text(
+                                        text = confirmMsg,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = NfcTheme.colors.textMuted
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        TextButton(onClick = { controller.dismissPendingConfirmation() }) {
+                                            Text(
+                                                text = stringResource(ToolsR.string.tools_action_cancel),
+                                                color = NfcTheme.colors.textMuted
+                                            )
+                                        }
+                                        Button(
+                                            onClick = { controller.advanceOrConfirmPendingOperation() },
+                                            border = NfcTheme.filledButtonBorder(),
+                                            colors = NfcTheme.filledButtonColors(),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text(
+                                                text = confirmLabel,
+                                                fontWeight = if (stage.kind == DangerousOperationKind.LOCK && stage.step >= 2) {
+                                                    FontWeight.Bold
+                                                } else {
+                                                    FontWeight.Normal
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            is ToolsDialogStage.TapNfc -> {
+                                val syncBlocksLocal = isSyncEnabled && !isBridgePaused
+                                val displayDone = completionResult
+                                val stageMode = stage.mode
+
+                                val modalTitle = when {
+                                    displayDone != null -> if (displayDone.success) stringResource(ToolsR.string.tap_title_done) else stringResource(ToolsR.string.tap_title_warning)
+                                    !isNfcHardwareAvailable -> stringResource(R.string.nfc_unsupported_title)
+                                    !isNfcEnabled -> stringResource(ToolsR.string.nfc_disabled_title)
+                                    stageMode == ToolsOperationMode.WRITE_NDEF -> stringResource(ToolsR.string.tap_title_approach)
+                                    stageMode == ToolsOperationMode.WRITE_TASKS_TAG -> stringResource(ToolsR.string.tools_tasks_tap_title)
+                                    stageMode == ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(
+                                        ToolsR.string.tap_title_csv_batch,
+                                        (csvCursor + 1).coerceAtMost(csvQueue.size),
+                                        csvQueue.size
+                                    )
+                                    stageMode == ToolsOperationMode.CLONE_ONCE -> if (cloneTemplate.isEmpty()) stringResource(ToolsR.string.tap_title_clone_step1) else stringResource(ToolsR.string.tap_title_clone_step2)
+                                    stageMode == ToolsOperationMode.CLONE_LOOP -> if (cloneTemplate.isEmpty()) stringResource(ToolsR.string.tap_title_clone_loop_step1) else stringResource(ToolsR.string.tap_title_clone_loop_count, cloneCount)
+                                    stageMode == ToolsOperationMode.WIPE -> stringResource(ToolsR.string.tap_title_wipe)
+                                    stageMode == ToolsOperationMode.FORMAT -> stringResource(ToolsR.string.tap_title_format)
+                                    stageMode == ToolsOperationMode.LOCK -> stringResource(ToolsR.string.tap_title_lock)
+                                    stageMode == ToolsOperationMode.SET_PASSWORD -> stringResource(ToolsR.string.tap_title_set_pwd)
+                                    stageMode == ToolsOperationMode.REMOVE_PASSWORD -> stringResource(ToolsR.string.tap_title_remove_pwd)
+                                    stageMode == ToolsOperationMode.DUMP_READ -> stringResource(ToolsR.string.tap_title_dump_read)
+                                    stageMode == ToolsOperationMode.DUMP_WRITE -> stringResource(ToolsR.string.tap_title_dump_write)
+                                    stageMode == ToolsOperationMode.RAW_COMMAND -> stringResource(ToolsR.string.tap_title_raw_cmd)
+                                    else -> stringResource(ToolsR.string.tap_title_approach)
+                                }
+
+                                val modalSubtitle = when {
+                                    displayDone != null -> displayDone.message
+                                    !isNfcHardwareAvailable -> stringResource(ToolsR.string.tap_sub_nfc_unsupported)
+                                    !isNfcEnabled -> stringResource(ToolsR.string.tap_sub_nfc_off)
+                                    syncBlocksLocal -> stringResource(ToolsR.string.tap_sub_sync_active)
+                                    isBusy -> stringResource(ToolsR.string.tap_sub_processing)
+                                    stageMode == ToolsOperationMode.WRITE_NDEF -> stringResource(ToolsR.string.tap_sub_write_ndef)
+                                    stageMode == ToolsOperationMode.WRITE_TASKS_TAG -> stringResource(ToolsR.string.tap_sub_write_tasks)
+                                    stageMode == ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(ToolsR.string.tap_sub_csv_batch)
+                                    stageMode == ToolsOperationMode.CLONE_ONCE && cloneTemplate.isEmpty() -> stringResource(ToolsR.string.tap_sub_clone_once_read)
+                                    stageMode == ToolsOperationMode.CLONE_ONCE -> stringResource(ToolsR.string.tap_sub_clone_once_write, cloneTemplate.size)
+                                    stageMode == ToolsOperationMode.CLONE_LOOP && cloneTemplate.isEmpty() -> stringResource(ToolsR.string.tap_sub_clone_loop_read)
+                                    stageMode == ToolsOperationMode.CLONE_LOOP -> stringResource(ToolsR.string.tap_sub_clone_loop_write, cloneCount)
+                                    stageMode == ToolsOperationMode.WIPE -> stringResource(ToolsR.string.tap_sub_wipe)
+                                    stageMode == ToolsOperationMode.FORMAT -> stringResource(ToolsR.string.tap_sub_format)
+                                    stageMode == ToolsOperationMode.LOCK -> stringResource(ToolsR.string.tap_sub_lock)
+                                    stageMode == ToolsOperationMode.SET_PASSWORD -> stringResource(ToolsR.string.tap_sub_set_pwd)
+                                    stageMode == ToolsOperationMode.REMOVE_PASSWORD -> stringResource(ToolsR.string.tap_sub_remove_pwd)
+                                    stageMode == ToolsOperationMode.DUMP_READ -> stringResource(ToolsR.string.tap_sub_dump_read)
+                                    stageMode == ToolsOperationMode.DUMP_WRITE -> stringResource(ToolsR.string.tap_sub_dump_write)
+                                    stageMode == ToolsOperationMode.RAW_COMMAND -> stringResource(ToolsR.string.tap_sub_raw_cmd, pendingIoClass.label)
+                                    else -> stringResource(ToolsR.string.tap_sub_default)
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    Text(
+                                        text = modalTitle,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = NfcTheme.colors.textPrimary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        when {
+                                            displayDone != null -> {
+                                                Icon(
+                                                    imageVector = if (displayDone.success) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
+                                                    contentDescription = null,
+                                                    tint = if (displayDone.success) LedGreen else RedDisconnect,
+                                                    modifier = Modifier.size(56.dp)
+                                                )
+                                            }
+                                            else -> {
+                                                NfcRadarSignal(
+                                                    isActive = isNfcReady && !syncBlocksLocal,
+                                                    isPaused = isNfcReady && syncBlocksLocal,
+                                                    statusText = "",
+                                                    subtitleText = "",
+                                                    isNfcEnabled = isNfcEnabled,
+                                                    isTagPresent = isNfcReady && !syncBlocksLocal && isBusy,
+                                                    baseSize = 84.dp,
+                                                    showLabels = false,
+                                                    isNfcHardwareAvailable = isNfcHardwareAvailable
+                                                )
+                                            }
+                                        }
+
+                                        Text(
+                                            text = modalSubtitle,
+                                            color = when {
+                                                displayDone != null -> if (displayDone.success) LedGreen else RedDisconnect
+                                                !isNfcHardwareAvailable -> NfcTheme.colors.textMuted
+                                                !isNfcEnabled -> RedDisconnect
+                                                syncBlocksLocal -> AmberPause
+                                                else -> NfcTheme.colors.textMuted
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            textAlign = TextAlign.Center
+                                        )
+
+                                        val stepNotice = opResult
+                                        if (displayDone == null && stepNotice != null && isNfcReady && !syncBlocksLocal) {
+                                            Text(
+                                                text = stepNotice.message,
+                                                color = if (stepNotice.success) LedGreen else RedDisconnect,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Medium,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End
+                                    ) {
+                                        TextButton(onClick = dismissAction) {
+                                            Text(
+                                                text = if (displayDone != null || (stageMode == ToolsOperationMode.CLONE_LOOP && cloneCount > 0)) {
+                                                    stringResource(ToolsR.string.tools_action_close)
+                                                } else {
+                                                    stringResource(ToolsR.string.tools_action_cancel)
+                                                },
+                                                color = NfcTheme.colors.accentContent
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
-
-                Text(
-                    text = modalSubtitle,
-                    color = when {
-                        displayDone != null -> if (displayDone.success) LedGreen else RedDisconnect
-                        !isNfcHardwareAvailable -> NfcTheme.colors.textMuted
-                        !isNfcEnabled -> RedDisconnect
-                        syncBlocksLocal -> AmberPause
-                        else -> NfcTheme.colors.textMuted
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center
-                )
-
-                val stepNotice = opResult
-                if (displayDone == null && stepNotice != null && isNfcReady && !syncBlocksLocal) {
-                    Text(
-                        text = stepNotice.message,
-                        color = if (stepNotice.success) LedGreen else RedDisconnect,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = dismissAction) {
-                Text(
-                    text = if (displayDone != null || (activeMode == ToolsOperationMode.CLONE_LOOP && cloneCount > 0)) {
-                        stringResource(ToolsR.string.tools_action_close)
-                    } else {
-                        stringResource(ToolsR.string.tools_action_cancel)
-                    },
-                    color = NfcTheme.colors.accentContent
-                )
             }
         }
-    )
+    }
 }
 
 /**

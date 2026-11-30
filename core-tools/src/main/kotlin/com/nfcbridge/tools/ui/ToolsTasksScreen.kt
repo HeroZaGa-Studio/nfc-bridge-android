@@ -72,7 +72,6 @@ import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -364,12 +363,21 @@ fun ToolsTasksScreen(
                                                 .background(NfcTheme.colors.surfaceElevated, RoundedCornerShape(10.dp)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(
-                                                imageVector = actionIcon(rule.actionType),
-                                                contentDescription = null,
-                                                tint = if (rule.enabled) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
-                                                modifier = Modifier.size(19.dp)
-                                            )
+                                            if (rule.actionType == TaskActionType.TOGGLE_SYNC_MODE) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_symbols_sync),
+                                                    contentDescription = null,
+                                                    tint = if (rule.enabled) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
+                                                    modifier = Modifier.size(19.dp)
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = actionIcon(rule.actionType),
+                                                    contentDescription = null,
+                                                    tint = if (rule.enabled) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
+                                                    modifier = Modifier.size(19.dp)
+                                                )
+                                            }
                                         }
                                         Column(
                                             modifier = Modifier.weight(1f),
@@ -606,7 +614,11 @@ private fun TasksAddCategoryView(
                     onCategoryClick(catNet)
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
-                TaskGroupedRow(Icons.Default.Sync, catBridge, stringResource(ToolsR.string.tools_tasks_cat_bridge_sub)) {
+                TaskGroupedRow(
+                    title = catBridge,
+                    subtitle = stringResource(ToolsR.string.tools_tasks_cat_bridge_sub),
+                    painter = painterResource(R.drawable.ic_symbols_sync)
+                ) {
                     onCategoryClick(catBridge)
                 }
             }
@@ -841,7 +853,7 @@ private fun actionIcon(type: TaskActionType): ImageVector = when (type) {
     TaskActionType.SET_VOLUME_MODE -> Icons.AutoMirrored.Filled.VolumeUp
     TaskActionType.OPEN_WIFI_SETTINGS -> Icons.Default.Wifi
     TaskActionType.OPEN_BLUETOOTH_SETTINGS -> Icons.Default.Bluetooth
-    TaskActionType.TOGGLE_SYNC_MODE -> Icons.Default.Sync
+    TaskActionType.TOGGLE_SYNC_MODE -> Icons.Default.Wifi
 }
 
 private fun actionTitle(context: android.content.Context, type: TaskActionType): String = when (type) {

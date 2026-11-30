@@ -341,6 +341,13 @@
 
     <string name="picker_app_filter">Buscar aplicación o package…</string>
     <string name="picker_app_empty">No hay aplicaciones que coincidan.</string>
+    <string name="picker_app_by_link">Mediante link</string>
+    <string name="picker_app_by_link_sub">Obtener Package ID desde enlace de Play Store</string>
+    <string name="rec_field_play_store_link">Enlace de Play Store</string>
+    <string name="rec_ph_play_store_link">https://play.google.com/store/apps/details?id=…</string>
+    <string name="rec_app_link_search_cd">Buscar Package ID del enlace</string>
+    <string name="rec_app_link_err_empty">Pega primero un enlace de Play Store.</string>
+    <string name="rec_app_link_err_invalid">No se pudo identificar un Package ID en ese enlace.</string>
 
     <string name="picker_phone_type_mobile">Móvil</string>
     <string name="picker_phone_type_home">Casa</string>

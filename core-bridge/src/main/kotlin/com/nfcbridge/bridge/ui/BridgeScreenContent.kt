@@ -56,7 +56,6 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.Wifi
@@ -948,7 +947,7 @@ fun BridgeScreenContent(
                                         )
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Refresh,
+                                            painter = painterResource(R.drawable.ic_symbols_refresh),
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp)
                                         )

@@ -101,7 +101,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
@@ -284,9 +283,10 @@ internal fun PickerSearchRowWithRefresh(
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
+                        painter = painterResource(R.drawable.ic_symbols_refresh),
                         contentDescription = refreshContentDescription,
-                        tint = NfcTheme.colors.accentContent
+                        tint = NfcTheme.colors.accentContent,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }
@@ -554,6 +554,9 @@ fun RecordPickerOverlayDialog(
                             RecordPickerMode.APP -> AppPickerContent(
                                 onSelect = { pkg ->
                                     applyAndClose(mapOf("package" to pkg))
+                                },
+                                onSelectByLink = {
+                                    applyAndClose(mapOf("__app_by_link" to "true"))
                                 }
                             )
                             RecordPickerMode.PHONE_CONTACT -> PhoneContactPickerContent(

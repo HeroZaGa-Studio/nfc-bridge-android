@@ -1,5 +1,6 @@
 package com.nfcbridge.tools.ui
 
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
@@ -64,6 +66,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,10 +88,16 @@ import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.theme.NfcTheme
+import com.nfcbridge.ui.theme.RedDisconnect
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class RecordFormPickerSpec(
     val mode: RecordPickerMode,
@@ -251,6 +260,12 @@ internal fun RecordFormDialog(
         mutableStateOf(suffix)
     }
 
+    var isAppLinkMode by remember(meta) { mutableStateOf(false) }
+    var playStoreLinkInput by remember(meta) { mutableStateOf("") }
+    var isResolvingAppLink by remember(meta) { mutableStateOf(false) }
+    var appLinkError by remember(meta) { mutableStateOf<String?>(null) }
+    val formScope = rememberCoroutineScope()
+
     var activePicker by remember(meta) { mutableStateOf<RecordPickerMode?>(null) }
     val pickerSpec = remember(meta.type) { pickerSpecForRecordType(meta.type) }
     val sheetState = rememberNfcModalBottomSheetState(skipPartiallyExpanded = true)
@@ -404,6 +419,93 @@ internal fun RecordFormDialog(
                     val is3dTagsField = meta.type == NdefRecordType.PRINT_3D_FILAMENT && def.key == "tags"
                     val is3dCertsField = meta.type == NdefRecordType.PRINT_3D_FILAMENT && def.key == "certifications"
                     val isPaymentCurrencyField = meta.type == NdefRecordType.PAYMENT_LINK && def.key == "currency"
+
+                    if (meta.type == NdefRecordType.APPLICATION && def.key == "package" && isAppLinkMode) {
+                        val emptyLinkErr = stringResource(ToolsR.string.rec_app_link_err_empty)
+                        val invalidLinkErr = stringResource(ToolsR.string.rec_app_link_err_invalid)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = playStoreLinkInput,
+                                onValueChange = {
+                                    playStoreLinkInput = it
+                                    appLinkError = null
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(ToolsR.string.rec_field_play_store_link),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                placeholder = {
+                                    Text(
+                                        text = stringResource(ToolsR.string.rec_ph_play_store_link),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                singleLine = true,
+                                shape = NfcTheme.inputShape,
+                                colors = standardFieldColors,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = NfcTheme.colors.surfaceElevated,
+                                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                                modifier = Modifier
+                                    .padding(top = 6.dp)
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(enabled = !isResolvingAppLink) {
+                                        val raw = playStoreLinkInput.trim()
+                                        if (raw.isEmpty()) {
+                                            appLinkError = emptyLinkErr
+                                            return@clickable
+                                        }
+                                        isResolvingAppLink = true
+                                        appLinkError = null
+                                        formScope.launch {
+                                            val pkg = resolvePlayStorePackageId(raw)
+                                            isResolvingAppLink = false
+                                            if (pkg != null) {
+                                                fieldState["package"] = pkg
+                                            } else {
+                                                appLinkError = invalidLinkErr
+                                            }
+                                        }
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (isResolvingAppLink) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(22.dp),
+                                            strokeWidth = 2.dp,
+                                            color = NfcTheme.colors.accentContent
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Search,
+                                            contentDescription = stringResource(ToolsR.string.rec_app_link_search_cd),
+                                            tint = NfcTheme.colors.accentContent,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (!appLinkError.isNullOrBlank()) {
+                            Text(
+                                text = appLinkError.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = RedDisconnect
+                            )
+                        }
+                    }
 
                     if (def.options.isNotEmpty()) {
                         var expandedMenu by remember(def.key) { mutableStateOf(false) }
@@ -760,7 +862,14 @@ internal fun RecordFormDialog(
                     val newBase = updates["__video_base"].orEmpty()
                     videoBasePrefix = newBase
                     videoSuffix = ""
+                } else if (updates.containsKey("__app_by_link")) {
+                    isAppLinkMode = true
+                    appLinkError = null
                 } else {
+                    if (meta.type == NdefRecordType.APPLICATION && updates.containsKey("package")) {
+                        isAppLinkMode = false
+                        appLinkError = null
+                    }
                     updates.forEach { (k, v) ->
                         fieldState[k] = v
                     }
@@ -960,4 +1069,106 @@ private fun FilamentPickerActionRow(
             )
         }
     }
+}
+
+private val ANDROID_PACKAGE_ID_REGEX =
+    Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+
+private val PLAY_STORE_URL_ID_REGEX =
+    Regex("""(?:play\.google\.com/store/apps/details|market://details)\?[^"'\s<>]*\bid=([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)""")
+
+private fun isValidAndroidPackageId(candidate: String): Boolean {
+    val clean = candidate.trim()
+    return clean.length in 3..255 && ANDROID_PACKAGE_ID_REGEX.matches(clean)
+}
+
+private fun extractPlayStorePackageFromUrl(rawUrl: String, depth: Int = 0): String? {
+    if (depth > 2) return null
+    val trimmed = rawUrl.trim()
+    if (trimmed.isEmpty()) return null
+    val normalized = if (
+        trimmed.startsWith("http://", ignoreCase = true) ||
+        trimmed.startsWith("https://", ignoreCase = true) ||
+        trimmed.startsWith("market://", ignoreCase = true)
+    ) {
+        trimmed
+    } else {
+        "https://$trimmed"
+    }
+
+    runCatching {
+        val uri = Uri.parse(normalized)
+        val idParam = uri.getQueryParameter("id")?.trim().orEmpty()
+        if (isValidAndroidPackageId(idParam)) return idParam
+
+        val nested = uri.getQueryParameter("link") ?: uri.getQueryParameter("url")
+        if (!nested.isNullOrBlank()) {
+            extractPlayStorePackageFromUrl(nested, depth + 1)?.let { return it }
+        }
+    }
+
+    return PLAY_STORE_URL_ID_REGEX.find(normalized)?.groupValues?.getOrNull(1)
+        ?.takeIf(::isValidAndroidPackageId)
+}
+
+private suspend fun resolvePlayStorePackageId(rawInput: String): String? = withContext(Dispatchers.IO) {
+    extractPlayStorePackageFromUrl(rawInput)?.let { return@withContext it }
+
+    val trimmed = rawInput.trim()
+    if (trimmed.isEmpty()) return@withContext null
+    val startUrl = if (
+        trimmed.startsWith("http://", ignoreCase = true) ||
+        trimmed.startsWith("https://", ignoreCase = true)
+    ) {
+        trimmed
+    } else {
+        "https://$trimmed"
+    }
+
+    var currentUrl = startUrl
+    repeat(6) {
+        var conn: HttpURLConnection? = null
+        try {
+            val url = URL(currentUrl)
+            val proto = url.protocol.lowercase(Locale.ROOT)
+            if (proto != "http" && proto != "https") return@withContext null
+
+            conn = (url.openConnection() as? HttpURLConnection) ?: return@withContext null
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 6_000
+            conn.readTimeout = 6_000
+            conn.requestMethod = "GET"
+            conn.setRequestProperty(
+                "User-Agent",
+                "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36"
+            )
+
+            val code = conn.responseCode
+            val location = conn.getHeaderField("Location")
+            if (code in 300..399 && !location.isNullOrBlank()) {
+                val resolvedNext = runCatching { URL(url, location).toString() }.getOrElse { location }
+                extractPlayStorePackageFromUrl(resolvedNext)?.let { return@withContext it }
+                currentUrl = resolvedNext
+                return@repeat
+            }
+
+            if (code in 200..299) {
+                extractPlayStorePackageFromUrl(conn.url.toString())?.let { return@withContext it }
+                val snippet = conn.inputStream.bufferedReader().use { reader ->
+                    val buf = CharArray(65_536)
+                    val read = reader.read(buf)
+                    if (read > 0) String(buf, 0, read) else ""
+                }
+                PLAY_STORE_URL_ID_REGEX.find(snippet)?.groupValues?.getOrNull(1)
+                    ?.takeIf(::isValidAndroidPackageId)
+                    ?.let { return@withContext it }
+            }
+            return@withContext null
+        } catch (_: Exception) {
+            return@withContext null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+    null
 }

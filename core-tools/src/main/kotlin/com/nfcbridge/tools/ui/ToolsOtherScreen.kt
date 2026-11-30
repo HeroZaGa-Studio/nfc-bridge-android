@@ -64,7 +64,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -404,7 +403,7 @@ fun ToolsOtherScreen(
         item {
             ToolsCard(contentPadding = PaddingValues(0.dp), itemSpacing = 0.dp) {
                 OtherActionRow(
-                    icon = Icons.Default.Sync,
+                    painter = painterResource(R.drawable.ic_symbols_sync),
                     title = stringResource(ToolsR.string.tools_other_pc_sync_title),
                     subtitle = stringResource(ToolsR.string.tools_other_pc_sync_desc)
                 ) {
@@ -627,7 +626,7 @@ fun ToolsOtherScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Sync,
+                            painter = painterResource(R.drawable.ic_symbols_sync),
                             contentDescription = null,
                             tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(20.dp)

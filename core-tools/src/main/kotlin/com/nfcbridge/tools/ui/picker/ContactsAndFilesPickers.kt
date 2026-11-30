@@ -98,10 +98,10 @@ import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
@@ -235,7 +235,8 @@ private data class InstalledAppEntry(
 
 @Composable
 internal fun AppPickerContent(
-    onSelect: (packageName: String) -> Unit
+    onSelect: (packageName: String) -> Unit,
+    onSelectByLink: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var apps by remember { mutableStateOf(PickerDataCache.apps ?: emptyList()) }
@@ -265,6 +266,19 @@ internal fun AppPickerContent(
         loading = false
     }
 
+    val linkTitle = stringResource(ToolsR.string.picker_app_by_link)
+    val linkSub = stringResource(ToolsR.string.picker_app_by_link_sub)
+    val showByLinkOption = remember(onSelectByLink, search, linkTitle, linkSub) {
+        if (onSelectByLink == null) false
+        else {
+            val q = normalizeForSearch(search.trim())
+            q.isEmpty() ||
+                normalizedContains(linkTitle, q) ||
+                normalizedContains(linkSub, q) ||
+                normalizedContains("play store url", q)
+        }
+    }
+
     val filtered = remember(apps, search) {
         val q = normalizeForSearch(search.trim())
         if (q.isEmpty()) apps
@@ -281,7 +295,7 @@ internal fun AppPickerContent(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = NfcTheme.colors.accentContent)
             }
-        } else if (filtered.isEmpty()) {
+        } else if (filtered.isEmpty() && !showByLinkOption) {
             ToolsCard {
                 Text(stringResource(ToolsR.string.picker_app_empty), color = NfcTheme.colors.textMuted)
             }
@@ -292,6 +306,57 @@ internal fun AppPickerContent(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
+                if (showByLinkOption && onSelectByLink != null) {
+                    item(key = "app_by_link_header") {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = cardColor,
+                            border = BorderStroke(1.dp, outlineColor),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = if (filtered.isNotEmpty()) 10.dp else 0.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelectByLink() }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(NfcTheme.colors.accentSoft),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Link,
+                                        contentDescription = null,
+                                        tint = NfcTheme.colors.accentContent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = linkTitle,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = NfcTheme.colors.textPrimary
+                                    )
+                                    Text(
+                                        text = linkSub,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NfcTheme.colors.textMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 groupedPickerItems(
                     items = filtered,
                     keyPrefix = "app",

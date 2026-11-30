@@ -37,7 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Wifi
@@ -306,7 +305,7 @@ private fun DiscoveryContent(
                     .background(NfcTheme.colors.surfaceElevated)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Refresh,
+                    painter = painterResource(R.drawable.ic_symbols_refresh),
                     contentDescription = stringResource(R.string.tcp_discovery_refresh),
                     tint = NfcTheme.colors.accentContent,
                     modifier = Modifier
