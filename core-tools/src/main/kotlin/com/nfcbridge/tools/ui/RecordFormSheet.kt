@@ -58,7 +58,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -84,6 +83,7 @@ import com.nfcbridge.ui.components.CustomColorPickerDialog
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardedVerticalScroll
+import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.theme.NfcTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -253,7 +253,7 @@ internal fun RecordFormDialog(
 
     var activePicker by remember(meta) { mutableStateOf<RecordPickerMode?>(null) }
     val pickerSpec = remember(meta.type) { pickerSpecForRecordType(meta.type) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberNfcModalBottomSheetState(skipPartiallyExpanded = true)
     DismissKeyboardOnSheetHide(sheetState)
     val standardFieldColors = NfcTheme.outlinedTextFieldColors()
     val lockedFieldColors = lockedRecordTextFieldColors()

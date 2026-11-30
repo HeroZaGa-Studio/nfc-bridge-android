@@ -53,7 +53,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -86,6 +85,7 @@ import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardedVerticalScroll
+import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
@@ -115,7 +115,7 @@ fun TcpPairingBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberNfcModalBottomSheetState(skipPartiallyExpanded = true)
     DismissKeyboardOnSheetHide(sheetState)
 
     var mode by rememberSaveable { mutableStateOf(TcpPairingMode.DISCOVERY) }

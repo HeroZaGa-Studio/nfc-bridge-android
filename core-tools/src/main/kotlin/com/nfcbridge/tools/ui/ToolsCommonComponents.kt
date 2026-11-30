@@ -70,7 +70,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -107,6 +106,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.nfcbridge.tools.DangerousOperationKind
+import com.nfcbridge.tools.PendingDangerousConfirmation
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ToolsOperationMode
 import com.nfcbridge.tools.hce.NfcBridgeHceRepository
@@ -118,6 +119,7 @@ import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.NfcRadarSignal
 import com.nfcbridge.ui.components.guardedVerticalScroll
+import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
@@ -277,6 +279,7 @@ fun ToolsNfcTapDialog(
     isNfcHardwareAvailable: Boolean = true
 ) {
     val activeMode by controller.activeOperation.collectAsState()
+    val pendingConfirmation by controller.pendingConfirmation.collectAsState()
     var wasWaiting by remember { mutableStateOf(false) }
     var lastArmedMode by remember { mutableStateOf(ToolsOperationMode.INSPECT) }
     var completionResult by remember { mutableStateOf<WriteOperationResult?>(null) }
@@ -302,11 +305,14 @@ fun ToolsNfcTapDialog(
         }
     }
 
-    val isVisible = activeMode != ToolsOperationMode.INSPECT || completionResult != null
+    val isVisible = pendingConfirmation != null ||
+        activeMode != ToolsOperationMode.INSPECT ||
+        completionResult != null
     if (!isVisible) return
 
     ToolsNfcTapDialogBody(
         controller = controller,
+        pendingConfirmation = pendingConfirmation,
         activeMode = activeMode,
         completionResult = completionResult,
         onClearCompletion = { completionResult = null },
@@ -318,12 +324,89 @@ fun ToolsNfcTapDialog(
 @Composable
 private fun ToolsNfcTapDialogBody(
     controller: ToolsController,
+    pendingConfirmation: PendingDangerousConfirmation?,
     activeMode: ToolsOperationMode,
     completionResult: WriteOperationResult?,
     onClearCompletion: () -> Unit,
     isNfcEnabled: Boolean,
     isNfcHardwareAvailable: Boolean
 ) {
+    if (pendingConfirmation != null) {
+        val (confirmTitle, confirmMsg, confirmLabel) = when (pendingConfirmation.kind) {
+            DangerousOperationKind.LOCK -> if (pendingConfirmation.step == 1) {
+                Triple(
+                    stringResource(ToolsR.string.tools_other_lock_step1_title),
+                    stringResource(ToolsR.string.tools_other_lock_step1_msg),
+                    stringResource(ToolsR.string.tools_action_continue)
+                )
+            } else {
+                Triple(
+                    stringResource(ToolsR.string.tools_other_lock_step2_title),
+                    stringResource(ToolsR.string.tools_other_lock_step2_msg),
+                    stringResource(ToolsR.string.tools_other_lock_confirm_btn)
+                )
+            }
+            DangerousOperationKind.WIPE -> Triple(
+                stringResource(ToolsR.string.tools_other_wipe_confirm_title),
+                stringResource(ToolsR.string.tools_other_wipe_confirm_msg),
+                stringResource(ToolsR.string.tools_action_continue)
+            )
+            DangerousOperationKind.FORMAT -> Triple(
+                stringResource(ToolsR.string.tools_other_format_confirm_title),
+                stringResource(ToolsR.string.tools_other_format_confirm_msg),
+                stringResource(ToolsR.string.tools_action_continue)
+            )
+            DangerousOperationKind.DUMP_WRITE -> Triple(
+                stringResource(ToolsR.string.tools_other_dump_confirm_title),
+                stringResource(ToolsR.string.tools_other_dump_confirm_msg, pendingConfirmation.dumpBytes?.size ?: 0),
+                stringResource(ToolsR.string.tools_action_continue)
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { controller.dismissPendingConfirmation() },
+            containerColor = NfcTheme.colors.surfaceCard,
+            tonalElevation = 0.dp,
+            title = {
+                Text(
+                    text = confirmTitle,
+                    fontWeight = FontWeight.SemiBold,
+                    color = NfcTheme.colors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = confirmMsg,
+                    color = NfcTheme.colors.textMuted
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { controller.advanceOrConfirmPendingOperation() },
+                    border = NfcTheme.filledButtonBorder(),
+                    colors = NfcTheme.filledButtonColors(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = confirmLabel,
+                        fontWeight = if (pendingConfirmation.kind == DangerousOperationKind.LOCK && pendingConfirmation.step >= 2) {
+                            FontWeight.Bold
+                        } else {
+                            FontWeight.Normal
+                        }
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { controller.dismissPendingConfirmation() }) {
+                    Text(
+                        text = stringResource(ToolsR.string.tools_action_cancel),
+                        color = NfcTheme.colors.textMuted
+                    )
+                }
+            }
+        )
+        return
+    }
     val isNfcReady = isNfcHardwareAvailable && isNfcEnabled
     val opResult by controller.lastOperationResult.collectAsState()
     val isBusy by controller.isBusy.collectAsState()
@@ -740,7 +823,7 @@ fun SaveProfileBottomSheet(
     onSave: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberNfcModalBottomSheetState(skipPartiallyExpanded = true)
     DismissKeyboardOnSheetHide(sheetState)
     var profileName by remember { mutableStateOf("") }
     NfcModalBottomSheet(
@@ -834,7 +917,7 @@ fun <T> SavedProfilesBottomSheet(
     onDelete: (T) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberNfcModalBottomSheetState(skipPartiallyExpanded = true)
     NfcModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,

@@ -49,7 +49,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -81,6 +80,7 @@ import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardedVerticalScroll
+import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import java.util.UUID
@@ -102,7 +102,7 @@ fun BluetoothPairingBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberNfcModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     val appContext = remember(context) { context.applicationContext }
     val adapter = remember { BluetoothBridgeTransport.getAdapter(appContext) }

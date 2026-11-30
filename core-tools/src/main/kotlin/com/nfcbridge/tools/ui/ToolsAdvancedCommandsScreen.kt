@@ -56,7 +56,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,6 +82,7 @@ import com.nfcbridge.tools.storage.AccordionCategoryPrefs
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardSheetLazyScroll
+import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
@@ -392,7 +392,7 @@ internal fun ToolsAdvancedCommandsView(
     }
 
     if (showPresetsSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetState = rememberNfcModalBottomSheetState(skipPartiallyExpanded = true)
         NfcModalBottomSheet(
             onDismissRequest = { showPresetsSheet = false },
             sheetState = sheetState,
@@ -601,7 +601,7 @@ internal fun ToolsAdvancedCommandsView(
     }
 
     if (showSaveCustomSheet) {
-        val saveSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val saveSheetState = rememberNfcModalBottomSheetState(skipPartiallyExpanded = true)
         DismissKeyboardOnSheetHide(saveSheetState)
         NfcModalBottomSheet(
             onDismissRequest = { showSaveCustomSheet = false },

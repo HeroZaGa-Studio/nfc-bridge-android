@@ -48,7 +48,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -88,6 +87,7 @@ import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
 import com.nfcbridge.ui.components.LedState
 import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.guardSheetLazyScroll
+import com.nfcbridge.ui.components.rememberNfcModalBottomSheetState
 import com.nfcbridge.ui.components.OsLogoIcon
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
@@ -114,7 +114,7 @@ fun ComputersBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberNfcModalBottomSheetState(skipPartiallyExpanded = true)
     val haptics = LocalHapticFeedback.current
 
     var isEditMode by remember { mutableStateOf(false) }
@@ -411,7 +411,7 @@ fun ComputersBottomSheet(
 
     val targetForRename = editingProfile
     if (targetForRename != null) {
-        val renameSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val renameSheetState = rememberNfcModalBottomSheetState(skipPartiallyExpanded = true)
         DismissKeyboardOnSheetHide(renameSheetState)
         NfcModalBottomSheet(
             onDismissRequest = { editingProfile = null },

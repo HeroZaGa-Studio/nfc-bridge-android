@@ -59,6 +59,37 @@ enum class ToolsOperationMode {
     RAW_COMMAND
 }
 
+enum class DangerousOperationKind {
+    WIPE,
+    FORMAT,
+    LOCK,
+    DUMP_WRITE
+}
+
+data class PendingDangerousConfirmation(
+    val kind: DangerousOperationKind,
+    val step: Int,
+    val totalSteps: Int,
+    val dumpBytes: ByteArray? = null
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is PendingDangerousConfirmation) return false
+        return kind == other.kind &&
+            step == other.step &&
+            totalSteps == other.totalSteps &&
+            dumpBytes.contentEquals(other.dumpBytes)
+    }
+
+    override fun hashCode(): Int {
+        var result = kind.hashCode()
+        result = 31 * result + step
+        result = 31 * result + totalSteps
+        result = 31 * result + (dumpBytes?.contentHashCode() ?: 0)
+        return result
+    }
+}
+
 data class PendingPasswordParams(
     val pwdHexOrAscii: String = "",
     val protectFromPage: Int = 4
@@ -137,6 +168,9 @@ class ToolsController(
 
     private val _activeOperation = MutableStateFlow(ToolsOperationMode.INSPECT)
     val activeOperation: StateFlow<ToolsOperationMode> = _activeOperation.asStateFlow()
+
+    private val _pendingConfirmation = MutableStateFlow<PendingDangerousConfirmation?>(null)
+    val pendingConfirmation: StateFlow<PendingDangerousConfirmation?> = _pendingConfirmation.asStateFlow()
 
     private val _isBusy = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
@@ -242,8 +276,72 @@ class ToolsController(
     }
 
     fun setOperationMode(mode: ToolsOperationMode) {
+        _pendingConfirmation.value = null
         _activeOperation.value = mode
         _lastOperationResult.value = null
+    }
+
+    fun requestDangerousConfirmation(
+        kind: DangerousOperationKind,
+        dumpBytes: ByteArray? = null
+    ) {
+        val confirm = _confirmDangerousOps.value
+        when (kind) {
+            DangerousOperationKind.WIPE -> {
+                if (confirm) {
+                    _pendingConfirmation.value = PendingDangerousConfirmation(kind, step = 1, totalSteps = 1)
+                } else {
+                    setOperationMode(ToolsOperationMode.WIPE)
+                }
+            }
+            DangerousOperationKind.FORMAT -> {
+                if (confirm) {
+                    _pendingConfirmation.value = PendingDangerousConfirmation(kind, step = 1, totalSteps = 1)
+                } else {
+                    setOperationMode(ToolsOperationMode.FORMAT)
+                }
+            }
+            DangerousOperationKind.DUMP_WRITE -> {
+                if (dumpBytes == null || dumpBytes.isEmpty()) return
+                if (confirm) {
+                    _pendingConfirmation.value = PendingDangerousConfirmation(
+                        kind = kind,
+                        step = 1,
+                        totalSteps = 1,
+                        dumpBytes = dumpBytes
+                    )
+                } else {
+                    prepareDumpForWrite(dumpBytes)
+                }
+            }
+            DangerousOperationKind.LOCK -> {
+                val startStep = if (confirm) 1 else 2
+                _pendingConfirmation.value = PendingDangerousConfirmation(
+                    kind = kind,
+                    step = startStep,
+                    totalSteps = 2
+                )
+            }
+        }
+    }
+
+    fun advanceOrConfirmPendingOperation() {
+        val current = _pendingConfirmation.value ?: return
+        if (current.step < current.totalSteps) {
+            _pendingConfirmation.value = current.copy(step = current.step + 1)
+        } else {
+            _pendingConfirmation.value = null
+            when (current.kind) {
+                DangerousOperationKind.WIPE -> setOperationMode(ToolsOperationMode.WIPE)
+                DangerousOperationKind.FORMAT -> setOperationMode(ToolsOperationMode.FORMAT)
+                DangerousOperationKind.LOCK -> setOperationMode(ToolsOperationMode.LOCK)
+                DangerousOperationKind.DUMP_WRITE -> prepareDumpForWrite(current.dumpBytes)
+            }
+        }
+    }
+
+    fun dismissPendingConfirmation() {
+        _pendingConfirmation.value = null
     }
 
     fun updateWriteRecords(records: List<NdefRecordSpec>) {
