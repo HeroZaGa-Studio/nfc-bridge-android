@@ -692,7 +692,9 @@ fun BridgeScreenContent(
                     }
                 } else {
                     // Estado con PC vinculada (Conectada, Pausada o Desconectada)
-                    Spacer(modifier = Modifier.height(16.dp))
+                    if (showHeader) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
 
                     val pauseReasonText = if (ledState == LedState.PAUSED) {
                         when (pauseReason) {

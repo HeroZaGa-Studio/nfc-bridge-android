@@ -17,6 +17,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -90,11 +92,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -475,41 +481,61 @@ class MainActivity : ComponentActivity() {
                                 pageCount = { ToolsTab.entries.size }
                             )
                             var pendingTargetPage by remember { mutableStateOf<Int?>(null) }
+                            var directJump by remember { mutableStateOf<DirectTabJump?>(null) }
+                            val directJumpProgress = remember { Animatable(0f) }
+
                             LaunchedEffect(pagerState) {
                                 androidx.compose.runtime.snapshotFlow {
                                     pagerState.settledPage to pagerState.isScrollInProgress
                                 }
                                     .distinctUntilChanged()
                                     .collect { (settled, scrolling) ->
-                                        if (!scrolling && pendingTargetPage == null && selectedTabIndex != settled) {
+                                        if (!scrolling && pendingTargetPage == null && directJump == null && selectedTabIndex != settled) {
                                             selectedTabIndex = settled
                                         }
                                     }
                             }
                             LaunchedEffect(selectedTabIndex) {
                                 val targetPage = selectedTabIndex
-                                if (pagerState.currentPage != targetPage || pagerState.currentPageOffsetFraction != 0f) {
+                                val startPage = pagerState.currentPage
+                                if (startPage != targetPage || pagerState.currentPageOffsetFraction != 0f) {
                                     pendingTargetPage = targetPage
                                     try {
-                                        pagerState.animateScrollToPage(
-                                            page = targetPage,
-                                            animationSpec = tween(durationMillis = 300)
-                                        )
+                                        if (kotlin.math.abs(targetPage - startPage) >= 2 && directJump == null) {
+                                            directJump = DirectTabJump(fromPage = startPage, toPage = targetPage)
+                                            directJumpProgress.snapTo(0f)
+                                            pagerState.scrollToPage(targetPage)
+                                            directJumpProgress.animateTo(
+                                                targetValue = 1f,
+                                                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+                                            )
+                                        } else {
+                                            directJump = null
+                                            pagerState.animateScrollToPage(
+                                                page = targetPage,
+                                                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+                                            )
+                                        }
                                     } finally {
                                         if (pendingTargetPage == targetPage) {
                                             pendingTargetPage = null
+                                            directJump = null
                                         }
                                     }
                                 }
                             }
+                            val navAnimatedOffset = directJump?.let { jump ->
+                                jump.fromPage + (jump.toPage - jump.fromPage) * directJumpProgress.value
+                            } ?: (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                .coerceIn(0f, (ToolsTab.entries.size - 1).toFloat())
+
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
                                 containerColor = NfcTheme.colors.canvasDark,
                                 bottomBar = {
                                     ToolsSlidingNavigationBar(
                                         tabs = ToolsTab.entries,
-                                        animatedPageOffset = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-                                            .coerceIn(0f, (ToolsTab.entries.size - 1).toFloat()),
+                                        animatedPageOffset = navAnimatedOffset,
                                         onTabSelected = { selectedTabIndex = it }
                                     )
                                 }
@@ -607,53 +633,42 @@ class MainActivity : ComponentActivity() {
                                         false
                                     }
 
-                                    Spacer(modifier = Modifier.height(if (currentTab != ToolsTab.SYNC) 16.dp else 0.dp))
+                                    Spacer(modifier = Modifier.height(16.dp))
 
-                                    SmoothCollapseSlot(
-                                        visible = currentTab != ToolsTab.SYNC && isSyncEnabled,
-                                        collapsedHeight = 0.dp
-                                    ) {
-                                        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                            ToolsSyncActiveBanner(
-                                                pcName = activeProfile?.name,
-                                                ledStatus = ledStatus,
-                                                isPaused = isPaused,
-                                                onSleepClick = {
-                                                    pendingOpenSleepMode = true
-                                                    selectedTabIndex = ToolsTab.SYNC.ordinal
-                                                },
-                                                onTogglePauseClick = {
-                                                    bridgeEngine.setPaused(!isPaused)
-                                                },
-                                                onTurnOffClick = {
-                                                    toolsController.setSyncModeEnabled(false)
-                                                }
-                                            )
-                                            Spacer(modifier = Modifier.height(12.dp))
+                                    val density = LocalDensity.current
+                                    var measuredBannerSlotHeightPx by remember { mutableIntStateOf(0) }
+                                    val bannerTargetDp = if (isSyncEnabled) {
+                                        if (measuredBannerSlotHeightPx > 0) {
+                                            with(density) { measuredBannerSlotHeightPx.toDp() }
+                                        } else {
+                                            62.dp
                                         }
+                                    } else {
+                                        0.dp
                                     }
+                                    val bannerTopReserve by animateDpAsState(
+                                        targetValue = bannerTargetDp,
+                                        animationSpec = tween(durationMillis = 200),
+                                        label = "ToolsSyncBannerReserve"
+                                    )
+                                    var pagerContainerWidthPx by remember { mutableIntStateOf(0) }
+                                    val syncOrdinal = ToolsTab.SYNC.ordinal
+                                    val syncBannerSlideFraction = directJump?.let { jump ->
+                                        when {
+                                            jump.fromPage != syncOrdinal && jump.toPage == syncOrdinal -> directJumpProgress.value
+                                            jump.fromPage == syncOrdinal && jump.toPage != syncOrdinal -> 1f - directJumpProgress.value
+                                            else -> 0f
+                                        }
+                                    } ?: (navAnimatedOffset - (syncOrdinal - 1).toFloat()).coerceIn(0f, 1f)
 
-                                    HorizontalPager(
-                                        state = pagerState,
-                                        userScrollEnabled = activeTasksHeader == null && !showSettings,
-                                        beyondViewportPageCount = 1,
-                                        flingBehavior = PagerDefaults.flingBehavior(
-                                            state = pagerState,
-                                            pagerSnapDistance = PagerSnapDistance.atMost(1),
-                                            snapPositionalThreshold = 0.38f
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxWidth()
-                                    ) { pageIndex ->
-                                        val activeTab = ToolsTab.entries[pageIndex]
+                                    @Composable
+                                    fun RenderToolsTabPage(activeTab: ToolsTab) {
                                         tabStateHolder.SaveableStateProvider(activeTab.name) {
+                                            val nonSyncModifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(top = bannerTopReserve, start = 20.dp, end = 20.dp)
                                             when (activeTab) {
-                                                ToolsTab.READ -> Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .padding(horizontal = 20.dp)
-                                                ) {
+                                                ToolsTab.READ -> Box(modifier = nonSyncModifier) {
                                                     if (isReadEmpty) {
                                                         com.nfcbridge.tools.ui.ToolsReadEmptyCard(
                                                             isNfcEnabled = settingsState.isNfcEnabled,
@@ -675,11 +690,7 @@ class MainActivity : ComponentActivity() {
                                                         isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
                                                     )
                                                 }
-                                                ToolsTab.WRITE -> Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .padding(horizontal = 20.dp)
-                                                ) {
+                                                ToolsTab.WRITE -> Box(modifier = nonSyncModifier) {
                                                     ToolsWriteScreen(
                                                         controller = toolsController,
                                                         onSubViewHeaderChange = { title, onBack ->
@@ -687,11 +698,7 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     )
                                                 }
-                                                ToolsTab.OTHER -> Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .padding(horizontal = 20.dp)
-                                                ) {
+                                                ToolsTab.OTHER -> Box(modifier = nonSyncModifier) {
                                                     ToolsOtherScreen(
                                                         controller = toolsController,
                                                         onSubViewHeaderChange = { title, onBack ->
@@ -699,11 +706,7 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     )
                                                 }
-                                                ToolsTab.TASKS -> Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .padding(horizontal = 20.dp)
-                                                ) {
+                                                ToolsTab.TASKS -> Box(modifier = nonSyncModifier) {
                                                     ToolsTasksScreen(
                                                         controller = toolsController,
                                                         onSubViewHeaderChange = { title, onBack ->
@@ -754,6 +757,104 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     }
                                                 }
+                                            }
+                                        }
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                            .clipToBounds()
+                                            .onSizeChanged { pagerContainerWidthPx = it.width }
+                                    ) {
+                                        HorizontalPager(
+                                            state = pagerState,
+                                            userScrollEnabled = activeTasksHeader == null && !showSettings && directJump == null,
+                                            beyondViewportPageCount = 1,
+                                            flingBehavior = PagerDefaults.flingBehavior(
+                                                state = pagerState,
+                                                pagerSnapDistance = PagerSnapDistance.atMost(1),
+                                                snapPositionalThreshold = 0.38f
+                                            ),
+                                            modifier = Modifier.fillMaxSize()
+                                        ) { pageIndex ->
+                                            val jump = directJump
+                                            if (jump != null && (pageIndex == jump.fromPage || pageIndex == jump.toPage)) {
+                                                Spacer(modifier = Modifier.fillMaxSize())
+                                            } else {
+                                                RenderToolsTabPage(ToolsTab.entries[pageIndex])
+                                            }
+                                        }
+
+                                        val activeJump = directJump
+                                        if (activeJump != null) {
+                                            val dir = if (activeJump.toPage > activeJump.fromPage) 1f else -1f
+                                            val progress = directJumpProgress.value
+                                            val fromTab = ToolsTab.entries[activeJump.fromPage]
+                                            val toTab = ToolsTab.entries[activeJump.toPage]
+
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(NfcTheme.colors.canvasDark)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .graphicsLayer {
+                                                            translationX = -dir * progress * size.width
+                                                        }
+                                                ) {
+                                                    RenderToolsTabPage(fromTab)
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .graphicsLayer {
+                                                            translationX = dir * (1f - progress) * size.width
+                                                        }
+                                                ) {
+                                                    RenderToolsTabPage(toTab)
+                                                }
+                                            }
+                                        }
+
+                                        // Aviso de Sync fijo en Leer..Tareas y acoplado horizontalmente a Tareas <-> Sync
+                                        androidx.compose.animation.AnimatedVisibility(
+                                            visible = isSyncEnabled,
+                                            enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                                            exit = fadeOut(tween(150)) + shrinkVertically(tween(180)),
+                                            modifier = Modifier
+                                                .align(Alignment.TopCenter)
+                                                .fillMaxWidth()
+                                                .graphicsLayer {
+                                                    translationX = -syncBannerSlideFraction * pagerContainerWidthPx.toFloat()
+                                                    alpha = if (syncBannerSlideFraction >= 0.999f) 0f else 1f
+                                                }
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 20.dp)
+                                                    .onSizeChanged { measuredBannerSlotHeightPx = it.height }
+                                            ) {
+                                                ToolsSyncActiveBanner(
+                                                    pcName = activeProfile?.name,
+                                                    ledStatus = ledStatus,
+                                                    isPaused = isPaused,
+                                                    onSleepClick = {
+                                                        pendingOpenSleepMode = true
+                                                        selectedTabIndex = ToolsTab.SYNC.ordinal
+                                                    },
+                                                    onTogglePauseClick = {
+                                                        bridgeEngine.setPaused(!isPaused)
+                                                    },
+                                                    onTurnOffClick = {
+                                                        toolsController.setSyncModeEnabled(false)
+                                                    }
+                                                )
+                                                Spacer(modifier = Modifier.height(12.dp))
                                             }
                                         }
                                     }
@@ -998,6 +1099,11 @@ private fun ToolsSyncActiveBanner(
         }
     }
 }
+
+private data class DirectTabJump(
+    val fromPage: Int,
+    val toPage: Int
+)
 
 @Composable
 private fun ToolsSlidingNavigationBar(
