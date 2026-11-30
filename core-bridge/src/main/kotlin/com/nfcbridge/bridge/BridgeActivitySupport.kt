@@ -41,6 +41,7 @@ object BridgeActivitySupport {
     )
 
     fun wrapBaseContext(newBase: Context): Context {
+        AppLocaleHelper.captureSystemLocaleFromConfiguration(newBase.resources.configuration)
         val prefs = newBase.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
         val lang = prefs.getString("language", "system") ?: "system"
         val locale = resolveLocale(lang, newBase)
@@ -211,20 +212,8 @@ object BridgeActivitySupport {
         AppLocaleHelper.resolveLocale(languageCode, context)
 
     fun updateLocaleConfiguration(activity: Activity, languageCode: String) {
-        val locale = resolveLocale(languageCode, activity)
+        val locale = resolveLocale(languageCode, activity.applicationContext ?: activity)
         Locale.setDefault(locale)
-        val config = Configuration(activity.resources.configuration)
-        config.setLocale(locale)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            config.setLocales(android.os.LocaleList(locale))
-        }
-        @Suppress("DEPRECATION")
-        activity.resources.updateConfiguration(config, activity.resources.displayMetrics)
-        @Suppress("DEPRECATION")
-        activity.applicationContext.resources.updateConfiguration(
-            config,
-            activity.applicationContext.resources.displayMetrics
-        )
     }
 
     fun applyWindowSystemBars(window: Window, pureBlackBackground: Boolean, isDarkTheme: Boolean) {

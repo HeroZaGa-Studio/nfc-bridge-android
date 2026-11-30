@@ -78,7 +78,10 @@ fun LanguageBottomSheet(
         val baseContext = LocalContext.current
         val baseConfig = LocalConfiguration.current
         val sheetLocalizedContext = androidx.compose.runtime.remember(currentLanguageCode, baseContext, baseConfig) {
-            val targetLocale = AppLocaleHelper.resolveLocale(currentLanguageCode, baseContext)
+            val targetLocale = AppLocaleHelper.resolveLocale(
+                languageCode = currentLanguageCode,
+                context = baseContext.applicationContext ?: baseContext
+            )
             val cfg = android.content.res.Configuration(baseConfig).apply {
                 setLocale(targetLocale)
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {

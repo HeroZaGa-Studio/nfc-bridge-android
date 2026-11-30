@@ -1,41 +1,63 @@
 package com.nfcbridge.ui.settings
 
-import android.app.LocaleManager
 import android.content.Context
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
 import java.util.Locale
 
 /**
- * Resolución centralizada del idioma de la app sin contaminar el idioma real del sistema
- * tras llamadas previas a `Locale.setDefault` o `Resources.updateConfiguration`.
+ * Resolución centralizada del idioma de la app leyendo siempre la configuración real del sistema
+ * (sin contaminarla con `Resources.updateConfiguration` ni `Locale.setDefault`), normalizando
+ * cualquier variante regional de español (`es-ES`, `es-419`, `es-PE`, etc.) a `"es"`, inglés a
+ * `"en"`, y cualquier idioma no soportado a inglés (`"en"`) por defecto.
  */
 object AppLocaleHelper {
-    private val initialSystemLocale: Locale = run {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                Resources.getSystem().configuration.locales[0]
-            } else {
-                @Suppress("DEPRECATION")
-                Resources.getSystem().configuration.locale
-            }
-        } catch (_: Throwable) {
-            Locale.getDefault()
+    @Volatile
+    private var capturedSystemLocale: Locale? = null
+
+    fun normalizeSupportedLocale(locale: Locale?): Locale {
+        val lang = locale?.language?.lowercase(Locale.ROOT).orEmpty()
+        return when (lang) {
+            "es" -> Locale("es")
+            "en" -> Locale("en")
+            else -> Locale("en")
+        }
+    }
+
+    fun extractPrimaryLocale(config: Configuration?): Locale? {
+        if (config == null) return null
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            config.locales.takeIf { !it.isEmpty }?.get(0)
+        } else {
+            @Suppress("DEPRECATION")
+            config.locale
+        }
+    }
+
+    fun captureSystemLocaleFromConfiguration(config: Configuration?) {
+        extractPrimaryLocale(config)?.let {
+            capturedSystemLocale = normalizeSupportedLocale(it)
         }
     }
 
     fun resolveSystemLocale(context: Context? = null): Locale {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && context != null) {
-            try {
-                val lm = context.getSystemService(LocaleManager::class.java)
-                val sysLocales = lm?.systemLocales
-                if (sysLocales != null && !sysLocales.isEmpty) {
-                    return sysLocales[0]
-                }
-            } catch (_: Throwable) {
-            }
+        val appConfig = context?.applicationContext?.resources?.configuration
+        val appPrimary = extractPrimaryLocale(appConfig)
+        if (appPrimary != null) {
+            return normalizeSupportedLocale(appPrimary)
         }
-        return initialSystemLocale
+
+        val sysPrimary = try {
+            extractPrimaryLocale(Resources.getSystem().configuration)
+        } catch (_: Throwable) {
+            null
+        }
+        if (sysPrimary != null) {
+            return normalizeSupportedLocale(sysPrimary)
+        }
+
+        return capturedSystemLocale ?: Locale("en")
     }
 
     fun resolveLocale(languageCode: String, context: Context? = null): Locale = when (languageCode) {

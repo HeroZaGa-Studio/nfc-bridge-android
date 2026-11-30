@@ -351,17 +351,26 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val currentLocale = remember(settingsState.language) {
-                BridgeActivitySupport.resolveLocale(settingsState.language, this@MainActivity).also {
+            val currentConfiguration = LocalConfiguration.current
+            val systemAppContext = applicationContext ?: this@MainActivity
+            val systemLocaleTag = systemAppContext.resources.configuration.let { cfg ->
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                    cfg.locales.toLanguageTags()
+                } else {
+                    @Suppress("DEPRECATION")
+                    cfg.locale?.toLanguageTag().orEmpty()
+                }
+            }
+            val currentLocale = remember(settingsState.language, systemLocaleTag, currentConfiguration.locales) {
+                BridgeActivitySupport.resolveLocale(settingsState.language, systemAppContext).also {
                     Locale.setDefault(it)
                 }
             }
 
-            LaunchedEffect(settingsState.language) {
+            LaunchedEffect(settingsState.language, currentLocale) {
                 BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
             }
 
-            val currentConfiguration = LocalConfiguration.current
             val localizedConfiguration = remember(currentLocale, settingsState.language, currentConfiguration.uiMode) {
                 Configuration(currentConfiguration).apply {
                     setLocale(currentLocale)
