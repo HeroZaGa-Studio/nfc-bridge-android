@@ -382,7 +382,7 @@ fun ToolsOtherScreen(
                     Text(
                         text = stringResource(ToolsR.string.tools_other_hex_viewer_title, dump.chipFamily.displayName, dump.pages.size),
                         style = MaterialTheme.typography.labelLarge,
-                        color = NfcTheme.colors.accent
+                        color = NfcTheme.colors.accentContent
                     )
                     formattedLines.forEach { line ->
                         Text(
@@ -496,10 +496,8 @@ fun ToolsOtherScreen(
             confirmButton = {
                 Button(
                     onClick = { lockStep = 2 },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    ),
+                    border = NfcTheme.filledButtonBorder(),
+                    colors = NfcTheme.filledButtonColors(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(stringResource(ToolsR.string.tools_action_continue))
@@ -535,10 +533,8 @@ fun ToolsOtherScreen(
                         lockStep = 0
                         controller.setOperationMode(ToolsOperationMode.LOCK)
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    ),
+                    border = NfcTheme.filledButtonBorder(),
+                    colors = NfcTheme.filledButtonColors(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(stringResource(ToolsR.string.tools_other_lock_confirm_btn), fontWeight = FontWeight.Bold)
@@ -585,10 +581,8 @@ fun ToolsOtherScreen(
                         showAdvancedDisclaimer = false
                         showAdvancedCommands = true
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    ),
+                    border = NfcTheme.filledButtonBorder(),
+                    colors = NfcTheme.filledButtonColors(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(stringResource(ToolsR.string.tools_other_disclaimer_accept))
@@ -633,7 +627,7 @@ fun ToolsOtherScreen(
                         Icon(
                             imageVector = if (mode == ToolsOperationMode.SET_PASSWORD) Icons.Default.Key else Icons.Default.KeyOff,
                             contentDescription = null,
-                            tint = NfcTheme.colors.accent,
+                            tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -702,10 +696,8 @@ fun ToolsOtherScreen(
                             .weight(1f)
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NfcTheme.colors.accent,
-                            contentColor = NfcTheme.colors.onAccent
-                        )
+                        border = NfcTheme.filledButtonBorder(),
+                        colors = NfcTheme.filledButtonColors()
                     ) {
                         Text(stringResource(ToolsR.string.tools_action_arm), fontWeight = FontWeight.SemiBold)
                     }
@@ -745,7 +737,7 @@ fun ToolsOtherScreen(
                         Icon(
                             imageVector = Icons.Default.Sync,
                             contentDescription = null,
-                            tint = NfcTheme.colors.accent,
+                            tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -780,10 +772,8 @@ fun ToolsOtherScreen(
                         .fillMaxWidth()
                         .height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    )
+                    border = if (isPcConnected && profiles.isNotEmpty()) NfcTheme.filledButtonBorder() else null,
+                    colors = NfcTheme.filledButtonColors()
                 ) {
                     Text(stringResource(ToolsR.string.tools_other_pc_send_profiles, profiles.size), fontWeight = FontWeight.SemiBold)
                 }
@@ -1071,7 +1061,7 @@ private fun ToolsAdvancedCommandsView(
                                 Icon(
                                     imageVector = Icons.Default.BookmarkAdd,
                                     contentDescription = stringResource(ToolsR.string.tools_other_save_custom_cd),
-                                    tint = NfcTheme.colors.accent
+                                    tint = NfcTheme.colors.accentContent
                                 )
                             }
                         }
@@ -1094,7 +1084,7 @@ private fun ToolsAdvancedCommandsView(
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = stringResource(ToolsR.string.tools_other_freq_cmds),
-                            tint = NfcTheme.colors.accent,
+                            tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -1116,10 +1106,8 @@ private fun ToolsAdvancedCommandsView(
                     .fillMaxWidth()
                     .height(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = NfcTheme.colors.accent,
-                    contentColor = NfcTheme.colors.onAccent
-                )
+                border = NfcTheme.filledButtonBorder(),
+                colors = NfcTheme.filledButtonColors()
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
@@ -1204,7 +1192,7 @@ private fun ToolsAdvancedCommandsView(
                                 Text(
                                     text = "> [${entry.ioClassLabel}]",
                                     style = MonoSmall,
-                                    color = NfcTheme.colors.accent
+                                    color = NfcTheme.colors.accentContent
                                 )
                             }
                             Text(
@@ -1258,7 +1246,7 @@ private fun ToolsAdvancedCommandsView(
                             Icon(
                                 imageVector = Icons.Default.Terminal,
                                 contentDescription = null,
-                                tint = NfcTheme.colors.accent,
+                                tint = NfcTheme.colors.accentContent,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -1280,7 +1268,7 @@ private fun ToolsAdvancedCommandsView(
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = stringResource(ToolsR.string.tools_other_save_cmd_title),
-                            tint = NfcTheme.colors.accent
+                            tint = NfcTheme.colors.accentContent
                         )
                     }
                 }
@@ -1390,7 +1378,7 @@ private fun ToolsAdvancedCommandsView(
                                                         Text(
                                                             text = preset.ioClass.label.substringBefore(" "),
                                                             style = MaterialTheme.typography.labelSmall,
-                                                            color = NfcTheme.colors.accent
+                                                            color = NfcTheme.colors.accentContent
                                                         )
                                                     }
                                                     if (!preset.subtitle.isNullOrBlank()) {
@@ -1464,7 +1452,7 @@ private fun ToolsAdvancedCommandsView(
                         Icon(
                             imageVector = Icons.Default.BookmarkAdd,
                             contentDescription = null,
-                            tint = NfcTheme.colors.accent,
+                            tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1594,10 +1582,8 @@ private fun ToolsAdvancedCommandsView(
                                 Toast.makeText(context, context.getString(ToolsR.string.tools_other_cmd_saved), Toast.LENGTH_SHORT).show()
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NfcTheme.colors.accent,
-                            contentColor = NfcTheme.colors.onAccent
-                        ),
+                        border = NfcTheme.filledButtonBorder(),
+                        colors = NfcTheme.filledButtonColors(),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
@@ -1617,7 +1603,7 @@ private fun OtherActionRow(
     icon: ImageVector? = null,
     title: String,
     subtitle: String,
-    tint: Color = NfcTheme.colors.accent,
+    tint: Color = NfcTheme.colors.accentContent,
     showChevron: Boolean = false,
     painter: Painter? = null,
     onClick: () -> Unit

@@ -268,7 +268,7 @@ fun ComputersBottomSheet(
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(
                                     1.dp,
-                                    if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost
+                                    if (isSelected) NfcTheme.colors.accentOutline else NfcTheme.colors.outlineGhost
                                 )
                             ) {
                                 Row(
@@ -292,7 +292,7 @@ fun ComputersBottomSheet(
                                         ) {
                                             OsLogoIcon(
                                                 osName = pc.osType.name,
-                                                tint = if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
+                                                tint = if (isSelected) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
@@ -332,11 +332,11 @@ fun ComputersBottomSheet(
                                                 )
 
                                                 Surface(
-                                                    color = NfcTheme.colors.accent.copy(alpha = 0.14f),
+                                                    color = NfcTheme.colors.accentSoft,
                                                     shape = RoundedCornerShape(9999.dp),
                                                     border = BorderStroke(
                                                         1.dp,
-                                                        NfcTheme.colors.accent.copy(alpha = 0.45f)
+                                                        NfcTheme.colors.accentOutline.copy(alpha = 0.6f)
                                                     )
                                                 ) {
                                                     Box(
@@ -349,7 +349,7 @@ fun ComputersBottomSheet(
                                                         Icon(
                                                             imageVector = transportIcon,
                                                             contentDescription = transportContentDesc,
-                                                            tint = NfcTheme.colors.accent,
+                                                            tint = NfcTheme.colors.accentContent,
                                                             modifier = Modifier.size(13.dp)
                                                         )
                                                     }
@@ -375,7 +375,7 @@ fun ComputersBottomSheet(
                                                 Icon(
                                                     imageVector = Icons.Default.Edit,
                                                     contentDescription = stringResource(R.string.computers_edit_pc),
-                                                    tint = NfcTheme.colors.accent,
+                                                    tint = NfcTheme.colors.accentContent,
                                                     modifier = Modifier.size(19.dp)
                                                 )
                                             }
@@ -393,10 +393,22 @@ fun ComputersBottomSheet(
                                             }
                                         }
                                     } else if (isSelected) {
+                                        val checkOutlineColor = NfcTheme.colors.accentOutline
+                                        val lowSurfaceContrast = NfcTheme.colors.hasLowSurfaceContrast
                                         Box(
                                             modifier = Modifier
                                                 .size(24.dp)
-                                                .background(NfcTheme.colors.accent, CircleShape),
+                                                .background(NfcTheme.colors.accent, CircleShape)
+                                                .then(
+                                                    if (lowSurfaceContrast) {
+                                                        Modifier.drawBehind {
+                                                            drawCircle(
+                                                                color = checkOutlineColor,
+                                                                style = Stroke(width = 1.dp.toPx())
+                                                            )
+                                                        }
+                                                    } else Modifier
+                                                ),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
@@ -447,7 +459,7 @@ fun ComputersBottomSheet(
                         Icon(
                             imageVector = Icons.Default.Edit,
                             contentDescription = null,
-                            tint = NfcTheme.colors.accent,
+                            tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -496,10 +508,8 @@ fun ComputersBottomSheet(
                             .weight(1f)
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NfcTheme.colors.accent,
-                            contentColor = NfcTheme.colors.onAccent
-                        )
+                        border = NfcTheme.filledButtonBorder(),
+                        colors = NfcTheme.filledButtonColors()
                     ) {
                         Text(
                             text = stringResource(R.string.action_save),
@@ -538,6 +548,7 @@ private fun MorphingAddOrExitButton(
     }
 
     val accentColor = NfcTheme.colors.accent
+    val accentOutlineColor = if (NfcTheme.colors.hasLowSurfaceContrast) NfcTheme.colors.accentOutline else accentColor
     val onAccentColor = NfcTheme.colors.onAccent
     val elevatedColor = NfcTheme.colors.surfaceElevated
     val textPrimaryColor = NfcTheme.colors.textPrimary
@@ -569,7 +580,7 @@ private fun MorphingAddOrExitButton(
             .drawBehind {
                 val p = morphProgress.value
                 val bg = lerp(accentColor, elevatedColor, p)
-                val brd = lerp(accentColor, outlineColor, p)
+                val brd = lerp(accentOutlineColor, outlineColor, p)
                 val radius = size.height / 2f
                 drawRoundRect(
                     color = bg,

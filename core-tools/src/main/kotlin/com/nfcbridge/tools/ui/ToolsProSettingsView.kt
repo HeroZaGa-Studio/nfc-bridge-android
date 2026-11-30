@@ -318,9 +318,9 @@ fun ToolsProSettingsView(
                                 editingVaultEntry = null
                                 showVaultSheet = true
                             }) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Add, contentDescription = null, tint = NfcTheme.colors.accentContent, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(stringResource(ToolsR.string.tools_action_add), color = NfcTheme.colors.accent)
+                                Text(stringResource(ToolsR.string.tools_action_add), color = NfcTheme.colors.accentContent)
                             }
                         }
                         if (vaultEntries.isEmpty()) {
@@ -354,7 +354,7 @@ fun ToolsProSettingsView(
                                             Text(
                                                 text = if (revealed) "PWD: ${entry.passwordHex}" else "PWD: ••••••••",
                                                 style = MonoSmall,
-                                                color = NfcTheme.colors.accent
+                                                color = NfcTheme.colors.accentContent
                                             )
                                         }
                                         Row {
@@ -455,7 +455,7 @@ fun ToolsProSettingsView(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 4.dp)
                 ) {
-                    Icon(Icons.Default.Key, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Key, contentDescription = null, tint = NfcTheme.colors.accentContent, modifier = Modifier.size(16.dp))
                     Text(
                         text = stringResource(ToolsR.string.tools_pro_backup_sync_note),
                         style = MaterialTheme.typography.bodySmall,
@@ -505,7 +505,7 @@ fun ToolsProSettingsView(
                         Icon(
                             imageVector = Icons.Default.Key,
                             contentDescription = null,
-                            tint = NfcTheme.colors.accent,
+                            tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -587,10 +587,8 @@ fun ToolsProSettingsView(
                             .weight(1f)
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NfcTheme.colors.accent,
-                            contentColor = NfcTheme.colors.onAccent
-                        )
+                        border = NfcTheme.filledButtonBorder(),
+                        colors = NfcTheme.filledButtonColors()
                     ) {
                         Text(stringResource(ToolsR.string.tools_action_save), fontWeight = FontWeight.SemiBold)
                     }

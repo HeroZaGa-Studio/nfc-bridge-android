@@ -159,11 +159,11 @@ fun LanguageBottomSheet(
                                     .clickable {
                                         onLanguageSelected(option.code)
                                     },
-                                color = if (isSelected) NfcTheme.colors.accent.copy(alpha = 0.12f) else NfcTheme.colors.surfaceCard,
+                                color = if (isSelected) NfcTheme.colors.accentSoft else NfcTheme.colors.surfaceCard,
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(
                                     1.dp,
-                                    if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost
+                                    if (isSelected) NfcTheme.colors.accentOutline else NfcTheme.colors.outlineGhost
                                 )
                             ) {
                         Row(
@@ -182,14 +182,14 @@ fun LanguageBottomSheet(
                                     modifier = Modifier
                                         .size(40.dp)
                                         .clip(CircleShape)
-                                        .background(if (isSelected) NfcTheme.colors.accent.copy(alpha = 0.2f) else NfcTheme.colors.surfaceElevated),
+                                        .background(if (isSelected) NfcTheme.colors.accentSoft else NfcTheme.colors.surfaceElevated),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (option.iconVector != null) {
                                         Icon(
                                             imageVector = option.iconVector,
                                             contentDescription = null,
-                                            tint = if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.textPrimary,
+                                            tint = if (isSelected) NfcTheme.colors.accentContent else NfcTheme.colors.textPrimary,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     } else if (!option.textBadge.isNullOrBlank()) {
@@ -198,7 +198,7 @@ fun LanguageBottomSheet(
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
-                                            color = if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.textPrimary
+                                            color = if (isSelected) NfcTheme.colors.accentContent else NfcTheme.colors.textPrimary
                                         )
                                     }
                                 }
@@ -207,7 +207,7 @@ fun LanguageBottomSheet(
                                     Text(
                                         text = option.title,
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = if (isSelected) NfcTheme.colors.accent else NfcTheme.colors.textPrimary,
+                                        color = if (isSelected) NfcTheme.colors.accentContent else NfcTheme.colors.textPrimary,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 16.sp
                                     )
@@ -225,6 +225,11 @@ fun LanguageBottomSheet(
                                     modifier = Modifier
                                         .size(24.dp)
                                         .clip(CircleShape)
+                                        .then(
+                                            if (NfcTheme.colors.hasLowSurfaceContrast) {
+                                                Modifier.border(1.dp, NfcTheme.colors.accentOutline, CircleShape)
+                                            } else Modifier
+                                        )
                                         .background(NfcTheme.colors.accent),
                                     contentAlignment = Alignment.Center
                                 ) {

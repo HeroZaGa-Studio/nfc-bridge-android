@@ -28,7 +28,7 @@ fun SettingsUpdateIcon(
     hasUpdate: Boolean,
     contentDescription: String?,
     tint: Color = NfcTheme.colors.textMuted,
-    badgeColor: Color = NfcTheme.colors.accent,
+    badgeColor: Color = NfcTheme.colors.accentContent,
     cutoutColor: Color = NfcTheme.colors.canvasDark,
     modifier: Modifier = Modifier.size(24.dp)
 ) {

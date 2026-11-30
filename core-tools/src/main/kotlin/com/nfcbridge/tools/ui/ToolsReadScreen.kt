@@ -97,7 +97,7 @@ fun ToolsReadEmptyCard(
     val statusTint = when {
         !isNfcHardwareAvailable -> NfcTheme.colors.textMuted
         !isNfcEnabled -> RedDisconnect
-        else -> NfcTheme.colors.accent
+        else -> NfcTheme.colors.accentContent
     }
     ToolsCard(modifier = modifier) {
         Column(
@@ -286,7 +286,7 @@ fun ToolsReadScreen(
                                 Text(
                                     text = "#${rec.index + 1} • ${rec.typeLabel}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = NfcTheme.colors.accent,
+                                    color = NfcTheme.colors.accentContent,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
@@ -353,7 +353,7 @@ fun ToolsReadScreen(
                         text = stringResource(R.string.tools_read_clear_history),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = NfcTheme.colors.accent,
+                        color = NfcTheme.colors.accentContent,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable {
@@ -376,7 +376,7 @@ fun ToolsReadScreen(
                     color = if (isSelected) NfcTheme.colors.accentSoft else NfcTheme.colors.surfaceCard,
                     border = BorderStroke(
                         1.dp,
-                        if (isSelected) NfcTheme.colors.accent.copy(alpha = 0.45f) else NfcTheme.colors.outlineGhost
+                        if (isSelected) NfcTheme.colors.accentOutline.copy(alpha = 0.6f) else NfcTheme.colors.outlineGhost
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -456,7 +456,7 @@ private fun TagTechnicalCard(
     } else {
         "NFC"
     }
-    val badgeColor = if (hasMemoryLayout) protectionColor else NfcTheme.colors.accent
+    val badgeColor = if (hasMemoryLayout) protectionColor else NfcTheme.colors.accentContent
 
     ToolsCard {
         Row(
@@ -474,7 +474,7 @@ private fun TagTechnicalCard(
                 Text(
                     text = scan.uidColonHex,
                     style = MonoSmall,
-                    color = NfcTheme.colors.accent
+                    color = NfcTheme.colors.accentContent
                 )
             }
             Surface(
@@ -529,7 +529,7 @@ private fun TagTechnicalCard(
                         .fillMaxWidth()
                         .height(6.dp)
                         .clip(RoundedCornerShape(4.dp)),
-                    color = NfcTheme.colors.accent,
+                    color = NfcTheme.colors.accentContent,
                     trackColor = NfcTheme.colors.surfaceElevated,
                     gapSize = 0.dp,
                     drawStopIndicator = {}
@@ -558,10 +558,8 @@ private fun TagTechnicalCard(
                     onClick = onCopyToWrite,
                     modifier = Modifier.weight(1.3f),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    )
+                    border = NfcTheme.filledButtonBorder(),
+                    colors = NfcTheme.filledButtonColors()
                 ) {
                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))

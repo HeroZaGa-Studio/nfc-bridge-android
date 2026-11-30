@@ -880,7 +880,7 @@ private fun ToolsSyncHeaderIcon(
         !isSyncEnabled -> NfcTheme.colors.textMuted
         ledStatus == LedStatus.GREEN && hasActiveSession -> LedGreen
         ledStatus == LedStatus.AMBER && hasActiveSession -> AmberPause
-        else -> NfcTheme.colors.accent
+        else -> NfcTheme.colors.accentContent
     }
     IconButton(
         onClick = onClick,
@@ -920,7 +920,7 @@ private fun ToolsSyncActiveBanner(
         color = NfcTheme.colors.surfaceCard,
         border = BorderStroke(
             width = 1.dp,
-            color = if (isPaused && isConnected) AmberPause.copy(alpha = 0.5f) else NfcTheme.colors.accent.copy(alpha = 0.45f)
+            color = if (isPaused && isConnected) AmberPause.copy(alpha = 0.5f) else NfcTheme.colors.accentOutline.copy(alpha = 0.55f)
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -984,14 +984,14 @@ private fun ToolsSyncActiveBanner(
                     Icon(
                         imageVector = Icons.Default.PowerSettingsNew,
                         contentDescription = null,
-                        tint = NfcTheme.colors.accent,
+                        tint = NfcTheme.colors.accentContent,
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
                         text = stringResource(R.string.tools_sync_banner_off),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = NfcTheme.colors.accent
+                        color = NfcTheme.colors.accentContent
                     )
                 }
             }
@@ -1040,7 +1040,7 @@ private fun ToolsSlidingNavigationBar(
             ) {
                 tabs.forEachIndexed { index, tab ->
                     val selectionFraction = (1f - kotlin.math.abs(clampedOffset - index)).coerceIn(0f, 1f)
-                    val tintColor = lerp(NfcTheme.colors.textMuted, NfcTheme.colors.accent, selectionFraction)
+                    val tintColor = lerp(NfcTheme.colors.textMuted, NfcTheme.colors.accentContent, selectionFraction)
                     val interactionSource = remember { MutableInteractionSource() }
 
                     Column(
@@ -1153,12 +1153,8 @@ private fun ToolsSyncDisabledScreen(
                     onClick = onEnableClick,
                     enabled = isNfcHardwareAvailable,
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent,
-                        disabledContainerColor = NfcTheme.colors.surfaceElevated,
-                        disabledContentColor = NfcTheme.colors.textMuted.copy(alpha = 0.55f)
-                    ),
+                    border = if (isNfcHardwareAvailable) NfcTheme.filledButtonBorder() else null,
+                    colors = NfcTheme.filledButtonColors(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)

@@ -152,18 +152,11 @@ fun AppearanceSettingsView(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val previewLowContrast = AccentContrastUtils.contrastRatio(
-                            NfcTheme.colors.accent,
-                            NfcTheme.colors.surfaceCard
-                        ) < 1.8f
                         Button(
                             onClick = {},
                             shape = RoundedCornerShape(12.dp),
-                            border = if (previewLowContrast) BorderStroke(1.dp, NfcTheme.colors.outlineGhost) else null,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NfcTheme.colors.accent,
-                                contentColor = NfcTheme.colors.onAccent
-                            )
+                            border = NfcTheme.filledButtonBorder(),
+                            colors = NfcTheme.filledButtonColors()
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Nfc,
@@ -176,12 +169,12 @@ fun AppearanceSettingsView(
 
                         Surface(
                             shape = RoundedCornerShape(9999.dp),
-                            color = NfcTheme.colors.accent.copy(alpha = 0.15f),
-                            border = BorderStroke(1.dp, NfcTheme.colors.accent)
+                            color = NfcTheme.colors.accentSoft,
+                            border = BorderStroke(1.dp, NfcTheme.colors.accentOutline)
                         ) {
                             Text(
                                 text = stringResource(R.string.appearance_active_badge),
-                                color = NfcTheme.colors.accent,
+                                color = NfcTheme.colors.accentContent,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -491,11 +484,11 @@ private fun ThemeOptionButton(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
-        color = if (selected) NfcTheme.colors.accent.copy(alpha = 0.15f) else NfcTheme.colors.surfaceCard,
+        color = if (selected) NfcTheme.colors.accentSoft else NfcTheme.colors.surfaceCard,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(
             1.dp,
-            if (selected) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost
+            if (selected) NfcTheme.colors.accentOutline else NfcTheme.colors.outlineGhost
         )
     ) {
         Column(
@@ -506,7 +499,7 @@ private fun ThemeOptionButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (selected) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
+                tint = if (selected) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
                 modifier = Modifier.size(24.dp)
             )
             Text(

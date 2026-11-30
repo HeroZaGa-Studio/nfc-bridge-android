@@ -369,7 +369,7 @@ fun ToolsWriteScreen(
             exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                ToolsCard(borderColor = NfcTheme.colors.accent.copy(alpha = 0.5f)) {
+                ToolsCard(borderColor = NfcTheme.colors.accentOutline.copy(alpha = 0.6f)) {
                     Text(
                         text = stringResource(R.string.tools_write_hce_active, hceBytes.size, hceServed),
                         style = MaterialTheme.typography.bodySmall,
@@ -434,7 +434,7 @@ fun ToolsWriteScreen(
                             text = stringResource(R.string.tools_read_clear_history),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = NfcTheme.colors.accent,
+                            color = NfcTheme.colors.accentContent,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { showClearRecordsDialog = true }
@@ -486,7 +486,7 @@ fun ToolsWriteScreen(
                         color = NfcTheme.colors.surfaceCard,
                         border = BorderStroke(
                             1.dp,
-                            if (isDragging) NfcTheme.colors.accent.copy(alpha = 0.7f) else NfcTheme.colors.outlineGhost
+                            if (isDragging) NfcTheme.colors.accentOutline.copy(alpha = 0.75f) else NfcTheme.colors.outlineGhost
                         )
                     ) {
                         Row(
@@ -579,7 +579,7 @@ fun ToolsWriteScreen(
                                 Icon(
                                     imageVector = Icons.Default.DragIndicator,
                                     contentDescription = null,
-                                    tint = if (isDragging) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
+                                    tint = if (isDragging) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -592,7 +592,7 @@ fun ToolsWriteScreen(
                                 Icon(
                                     imageVector = meta.icon,
                                     contentDescription = null,
-                                    tint = NfcTheme.colors.accent,
+                                    tint = NfcTheme.colors.accentContent,
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
@@ -656,6 +656,7 @@ fun ToolsWriteScreen(
                     .fillMaxWidth()
                     .height(50.dp),
                 shape = RoundedCornerShape(14.dp),
+                border = if (!overCapacity && records.isNotEmpty()) NfcTheme.filledButtonBorder() else null,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
                     contentColor = NfcTheme.colors.onAccent
@@ -678,7 +679,7 @@ fun ToolsWriteScreen(
                     .fillMaxWidth()
                     .height(4.dp)
                     .clip(RoundedCornerShape(4.dp)),
-                color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
+                color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accentContent,
                 trackColor = NfcTheme.colors.surfaceElevated,
                 gapSize = 0.dp,
                 drawStopIndicator = {}
@@ -706,7 +707,7 @@ fun ToolsWriteScreen(
                         Text(
                             text = "• ${stringResource(R.string.tools_write_verify_badge)}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = NfcTheme.colors.accent,
+                            color = NfcTheme.colors.accentContent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -776,10 +777,8 @@ fun ToolsWriteScreen(
                         showClearRecordsDialog = false
                         subView = WriteSubView.MAIN
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    ),
+                    border = NfcTheme.filledButtonBorder(),
+                    colors = NfcTheme.filledButtonColors(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(stringResource(ToolsR.string.tools_action_clear))
@@ -824,7 +823,7 @@ fun ToolsWriteScreen(
                         Icon(
                             imageVector = Icons.Default.BookmarkAdd,
                             contentDescription = null,
-                            tint = NfcTheme.colors.accent,
+                            tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -871,10 +870,8 @@ fun ToolsWriteScreen(
                             .weight(1f)
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NfcTheme.colors.accent,
-                            contentColor = NfcTheme.colors.onAccent
-                        )
+                        border = NfcTheme.filledButtonBorder(),
+                        colors = NfcTheme.filledButtonColors()
                     ) {
                         Text(stringResource(ToolsR.string.tools_action_save), fontWeight = FontWeight.SemiBold)
                     }
@@ -914,7 +911,7 @@ fun ToolsWriteScreen(
                         Icon(
                             imageVector = Icons.Default.FolderOpen,
                             contentDescription = null,
-                            tint = NfcTheme.colors.accent,
+                            tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1238,7 +1235,7 @@ private fun WriteGroupedRow(
     icon: ImageVector? = null,
     title: String,
     subtitle: String,
-    tint: Color = NfcTheme.colors.accent,
+    tint: Color = NfcTheme.colors.accentContent,
     painter: Painter? = null,
     onClick: () -> Unit
 ) = ToolsGroupedActionRow(
@@ -1453,7 +1450,7 @@ private fun RecordFormDialog(
                         Icon(
                             imageVector = meta.icon,
                             contentDescription = null,
-                            tint = NfcTheme.colors.accent,
+                            tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1685,7 +1682,7 @@ private fun RecordFormDialog(
                                     Icon(
                                         imageVector = Icons.Default.Money,
                                         contentDescription = stringResource(ToolsR.string.tools_write_cd_currency),
-                                        tint = NfcTheme.colors.accent,
+                                        tint = NfcTheme.colors.accentContent,
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -1799,10 +1796,8 @@ private fun RecordFormDialog(
                         .weight(1f)
                         .height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    )
+                    border = NfcTheme.filledButtonBorder(),
+                    colors = NfcTheme.filledButtonColors()
                 ) {
                     Text(stringResource(ToolsR.string.tools_action_accept), fontWeight = FontWeight.SemiBold)
                 }
@@ -1823,14 +1818,14 @@ private fun RecordFormDialog(
             subheadContentColor = NfcTheme.colors.textPrimary,
             navigationContentColor = NfcTheme.colors.textPrimary,
             yearContentColor = NfcTheme.colors.textPrimary,
-            currentYearContentColor = NfcTheme.colors.accent,
+            currentYearContentColor = NfcTheme.colors.accentContent,
             selectedYearContentColor = NfcTheme.colors.onAccent,
             selectedYearContainerColor = NfcTheme.colors.accent,
             dayContentColor = NfcTheme.colors.textPrimary,
             selectedDayContentColor = NfcTheme.colors.onAccent,
             selectedDayContainerColor = NfcTheme.colors.accent,
-            todayContentColor = NfcTheme.colors.accent,
-            todayDateBorderColor = NfcTheme.colors.accent,
+            todayContentColor = NfcTheme.colors.accentContent,
+            todayDateBorderColor = NfcTheme.colors.accentOutline,
             dividerColor = NfcTheme.colors.outlineGhost
         )
         DatePickerDialog(
@@ -1849,7 +1844,7 @@ private fun RecordFormDialog(
                         }
                         activeDatePickerKey = null
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = NfcTheme.colors.accent)
+                    colors = ButtonDefaults.textButtonColors(contentColor = NfcTheme.colors.accentContent)
                 ) {
                     Text(stringResource(ToolsR.string.tools_action_accept), fontWeight = FontWeight.SemiBold)
                 }
@@ -1998,7 +1993,7 @@ private fun FilamentFormSectionHeader(
                 style = if (emphasizeTitle) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
                 fontSize = if (emphasizeTitle) 16.sp else MaterialTheme.typography.titleSmall.fontSize,
                 fontWeight = FontWeight.SemiBold,
-                color = NfcTheme.colors.accent,
+                color = NfcTheme.colors.accentContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -2123,7 +2118,7 @@ private fun FilamentPickerActionRow(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = NfcTheme.colors.accent,
+                tint = NfcTheme.colors.accentContent,
                 modifier = Modifier.size(22.dp)
             )
         }

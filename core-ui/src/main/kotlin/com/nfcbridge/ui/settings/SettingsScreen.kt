@@ -605,7 +605,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Icons.Default.Nfc,
                                     contentDescription = null,
-                                    tint = NfcTheme.colors.accent,
+                                    tint = NfcTheme.colors.accentContent,
                                     modifier = Modifier.size(40.dp)
                                 )
                                 Text(
@@ -616,7 +616,7 @@ fun SettingsScreen(
                                 )
                                 LinearProgressIndicator(
                                     progress = { (secondsLeft / 10f).coerceIn(0f, 1f) },
-                                    color = NfcTheme.colors.accent,
+                                    color = NfcTheme.colors.accentContent,
                                     trackColor = NfcTheme.colors.surfaceElevated,
                                     gapSize = 0.dp,
                                     drawStopIndicator = {},
@@ -627,7 +627,7 @@ fun SettingsScreen(
                                 )
                                 Text(
                                     text = stringResource(R.string.antenna_wizard_countdown, secondsLeft),
-                                    color = NfcTheme.colors.accent,
+                                    color = NfcTheme.colors.accentContent,
                                     style = MonoSmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -638,7 +638,7 @@ fun SettingsScreen(
                 dismissButton = if (settingsState.isNfcEnabled && (detectedUid != null || secondsLeft <= 0)) {
                     {
                         TextButton(onClick = { probeSessionId += 1 }) {
-                            Text(stringResource(R.string.antenna_wizard_retry), color = NfcTheme.colors.accent)
+                            Text(stringResource(R.string.antenna_wizard_retry), color = NfcTheme.colors.accentContent)
                         }
                     }
                 } else null,
@@ -649,7 +649,7 @@ fun SettingsScreen(
                             showAntennaDialog = false
                         }
                     ) {
-                        Text(stringResource(R.string.action_close), color = NfcTheme.colors.accent)
+                        Text(stringResource(R.string.action_close), color = NfcTheme.colors.accentContent)
                     }
                 },
                 containerColor = NfcTheme.colors.surfaceCard,
@@ -707,10 +707,10 @@ fun SettingsScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (!errorsOnly) NfcTheme.colors.accent.copy(alpha = 0.16f) else NfcTheme.colors.surfaceElevated,
+                                color = if (!errorsOnly) NfcTheme.colors.accentSoft else NfcTheme.colors.surfaceElevated,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (!errorsOnly) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost
+                                    if (!errorsOnly) NfcTheme.colors.accentOutline else NfcTheme.colors.outlineGhost
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -719,7 +719,7 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     text = stringResource(R.string.logs_filter_all, totalLogs),
-                                    color = if (!errorsOnly) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
+                                    color = if (!errorsOnly) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
                                     textAlign = TextAlign.Center,
@@ -782,7 +782,7 @@ fun SettingsScreen(
                                 Toast.makeText(context, context.getString(R.string.diag_debug_copied), Toast.LENGTH_SHORT).show()
                             }
                         ) {
-                            Text(stringResource(R.string.diag_debug_copy_all), color = NfcTheme.colors.accent)
+                            Text(stringResource(R.string.diag_debug_copy_all), color = NfcTheme.colors.accentContent)
                         }
                     }
                 },
@@ -806,10 +806,10 @@ fun SettingsScreen(
                                 }
                             }
                         ) {
-                            Text(stringResource(R.string.logs_share_action), color = NfcTheme.colors.accent)
+                            Text(stringResource(R.string.logs_share_action), color = NfcTheme.colors.accentContent)
                         }
                         TextButton(onClick = { showLogsDialog = false }) {
-                            Text(stringResource(R.string.action_close), color = NfcTheme.colors.accent)
+                            Text(stringResource(R.string.action_close), color = NfcTheme.colors.accentContent)
                         }
                     }
                 },
@@ -845,7 +845,7 @@ fun SettingsScreen(
                                 Text(
                                     text = item.source,
                                     style = MonoSmall,
-                                    color = NfcTheme.colors.accent
+                                    color = NfcTheme.colors.accentContent
                                 )
                                 Text(
                                     text = item.value,
@@ -869,12 +869,12 @@ fun SettingsScreen(
                             Toast.makeText(context, context.getString(R.string.diag_debug_copied), Toast.LENGTH_SHORT).show()
                         }
                     ) {
-                        Text(stringResource(R.string.diag_debug_copy_all), color = NfcTheme.colors.accent)
+                        Text(stringResource(R.string.diag_debug_copy_all), color = NfcTheme.colors.accentContent)
                     }
                 },
                 confirmButton = {
                     TextButton(onClick = { showDeviceNameDebugDialog = false }) {
-                        Text(stringResource(R.string.action_close), color = NfcTheme.colors.accent)
+                        Text(stringResource(R.string.action_close), color = NfcTheme.colors.accentContent)
                     }
                 },
                 containerColor = NfcTheme.colors.surfaceCard,
@@ -921,7 +921,7 @@ fun SettingsScreen(
                                     Icon(
                                         painter = painterResource(R.drawable.ic_symbols_nfc),
                                         contentDescription = null,
-                                        tint = NfcTheme.colors.accent,
+                                        tint = NfcTheme.colors.accentContent,
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }
@@ -964,10 +964,8 @@ fun SettingsScreen(
                                     ) {}
                                 } catch (_: Exception) {}
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NfcTheme.colors.accent,
-                                contentColor = NfcTheme.colors.onAccent
-                            ),
+                            border = NfcTheme.filledButtonBorder(),
+                            colors = NfcTheme.filledButtonColors(),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(stringResource(R.string.quick_tile_btn_request))
@@ -975,10 +973,8 @@ fun SettingsScreen(
                     } else {
                         Button(
                             onClick = { showQuickTileDialog = false },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NfcTheme.colors.accent,
-                                contentColor = NfcTheme.colors.onAccent
-                            ),
+                            border = NfcTheme.filledButtonBorder(),
+                            colors = NfcTheme.filledButtonColors(),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(stringResource(R.string.action_accept))
@@ -1023,10 +1019,8 @@ fun SettingsScreen(
                             AppUpdateManager.clearInstallPermissionPrompt()
                             AppUpdateManager.openInstallUnknownAppsSettings(context)
                         },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NfcTheme.colors.accent,
-                            contentColor = NfcTheme.colors.onAccent
-                        ),
+                        border = NfcTheme.filledButtonBorder(),
+                        colors = NfcTheme.filledButtonColors(),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(stringResource(R.string.update_perm_dialog_btn))
@@ -1078,9 +1072,9 @@ private fun MainSettingsMenu(
 
             if (availableRelease != null) {
                 Surface(
-                    color = NfcTheme.colors.accent.copy(alpha = 0.14f),
+                    color = NfcTheme.colors.accentSoft,
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, NfcTheme.colors.accentOutline.copy(alpha = 0.6f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
@@ -1096,13 +1090,13 @@ private fun MainSettingsMenu(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .background(NfcTheme.colors.accent.copy(alpha = 0.2f), CircleShape),
+                                .background(NfcTheme.colors.accentSoft, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SystemUpdate,
                                 contentDescription = null,
-                                tint = NfcTheme.colors.accent,
+                                tint = NfcTheme.colors.accentContent,
                                 modifier = Modifier.size(20.dp)
                             )
                         }

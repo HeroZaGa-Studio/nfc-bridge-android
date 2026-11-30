@@ -284,21 +284,20 @@ fun ToolsStitchActionCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(
-                        color = if (accentBadge) NfcTheme.colors.accent else NfcTheme.colors.surfaceElevated,
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
+            Surface(
+                modifier = Modifier.size(44.dp),
+                color = if (accentBadge) NfcTheme.colors.accent else NfcTheme.colors.surfaceElevated,
+                border = if (accentBadge) NfcTheme.filledButtonBorder() else null,
+                shape = CircleShape
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (accentBadge) NfcTheme.colors.onAccent else NfcTheme.colors.textPrimary,
-                    modifier = Modifier.size(22.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (accentBadge) NfcTheme.colors.onAccent else NfcTheme.colors.textPrimary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
             Column(
                 modifier = Modifier.weight(1f),
@@ -540,7 +539,7 @@ fun ToolsNfcTapDialog(
                     } else {
                         stringResource(ToolsR.string.tools_action_cancel)
                     },
-                    color = NfcTheme.colors.accent
+                    color = NfcTheme.colors.accentContent
                 )
             }
         }
@@ -600,7 +599,7 @@ fun ToolsOperationBanner(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             color = NfcTheme.colors.accentSoft,
-            border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.45f))
+            border = BorderStroke(1.dp, NfcTheme.colors.accentOutline.copy(alpha = 0.55f))
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -627,7 +626,7 @@ fun ToolsOperationBanner(
                     text = stringResource(ToolsR.string.tools_action_cancel),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = NfcTheme.colors.accent,
+                    color = NfcTheme.colors.accentContent,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(onClick = onCancelMode)
@@ -1317,7 +1316,7 @@ fun ToolsGroupedActionRow(
     subtitle: String,
     icon: ImageVector? = null,
     painter: Painter? = null,
-    tint: Color = NfcTheme.colors.accent,
+    tint: Color = NfcTheme.colors.accentContent,
     showChevron: Boolean = false,
     onClick: () -> Unit
 ) {
@@ -1405,7 +1404,7 @@ fun ToolsStyledDropdownItem(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) NfcTheme.colors.accent else NfcTheme.colors.textPrimary,
+                color = if (selected) NfcTheme.colors.accentContent else NfcTheme.colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1415,7 +1414,7 @@ fun ToolsStyledDropdownItem(
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = NfcTheme.colors.accent,
+                    tint = NfcTheme.colors.accentContent,
                     modifier = Modifier.size(16.dp)
                 )
             }

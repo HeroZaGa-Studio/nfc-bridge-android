@@ -680,10 +680,8 @@ private fun PickerPermissionCard(
         )
         Button(
             onClick = onRequest,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = NfcTheme.colors.accent,
-                contentColor = NfcTheme.colors.onAccent
-            ),
+            border = NfcTheme.filledButtonBorder(),
+            colors = NfcTheme.filledButtonColors(),
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -702,7 +700,7 @@ private fun PickerCompactSearchField(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val borderColor = if (isFocused) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost
+    val borderColor = if (isFocused) NfcTheme.colors.accentContent else NfcTheme.colors.outlineGhost
     val borderWidth = if (isFocused) 2.dp else 1.dp
 
     Surface(
@@ -724,7 +722,7 @@ private fun PickerCompactSearchField(
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = null,
-                    tint = if (isFocused) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
+                    tint = if (isFocused) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -747,7 +745,7 @@ private fun PickerCompactSearchField(
                     singleLine = true,
                     interactionSource = interactionSource,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = NfcTheme.colors.textPrimary),
-                    cursorBrush = SolidColor(NfcTheme.colors.accent),
+                    cursorBrush = SolidColor(NfcTheme.colors.accentContent),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1073,7 +1071,7 @@ private fun LocationPickerContent(
     var animTargetZoom by remember { mutableDoubleStateOf(15.0) }
 
     val isLight = MaterialTheme.colorScheme.background.red > 0.5f
-    val accentColor = NfcTheme.colors.accent
+    val accentColor = NfcTheme.colors.accentContent
     val langCode = Locale.getDefault().language
     val tileBasePx = with(density) { 256.dp.toPx().toDouble() }
     val tapSlopPx = with(density) { 10.dp.toPx() }
@@ -1261,7 +1259,7 @@ private fun LocationPickerContent(
             shape = RoundedCornerShape(14.dp),
             color = NfcTheme.colors.surfaceCard,
             contentColor = NfcTheme.colors.textPrimary,
-            border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.7f)),
+            border = BorderStroke(1.dp, NfcTheme.colors.accentOutline.copy(alpha = 0.75f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
@@ -1278,7 +1276,7 @@ private fun LocationPickerContent(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = NfcTheme.colors.accent,
+                        tint = NfcTheme.colors.accentContent,
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
@@ -1385,10 +1383,10 @@ private fun LocationPickerContent(
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
                             strokeWidth = 2.dp,
-                            color = NfcTheme.colors.accent
+                            color = NfcTheme.colors.accentContent
                         )
                     } else {
-                        Icon(Icons.Default.Search, contentDescription = stringResource(ToolsR.string.tools_action_search), tint = NfcTheme.colors.accent)
+                        Icon(Icons.Default.Search, contentDescription = stringResource(ToolsR.string.tools_action_search), tint = NfcTheme.colors.accentContent)
                     }
                 }
             }
@@ -1656,7 +1654,7 @@ private fun LocationPickerContent(
                         }
                     }
                     val myLocIconTint by animateColorAsState(
-                        targetValue = if (isAtMyLocation) NfcTheme.colors.textPrimary else NfcTheme.colors.accent,
+                        targetValue = if (isAtMyLocation) NfcTheme.colors.textPrimary else NfcTheme.colors.accentContent,
                         animationSpec = tween(durationMillis = 180),
                         label = "MyLocationIconTint"
                     )
@@ -1904,13 +1902,13 @@ private fun WifiPickerContent(
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
                             strokeWidth = 2.dp,
-                            color = NfcTheme.colors.accent
+                            color = NfcTheme.colors.accentContent
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = stringResource(ToolsR.string.picker_wifi_refresh),
-                            tint = NfcTheme.colors.accent
+                            tint = NfcTheme.colors.accentContent
                         )
                     }
                 }
@@ -1947,7 +1945,7 @@ private fun WifiPickerContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.Wifi, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.Wifi, contentDescription = null, tint = NfcTheme.colors.accentContent, modifier = Modifier.size(22.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(net.ssid, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
                             Text(
@@ -2113,13 +2111,13 @@ private fun BluetoothPickerContent(
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
                             strokeWidth = 2.dp,
-                            color = NfcTheme.colors.accent
+                            color = NfcTheme.colors.accentContent
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = stringResource(ToolsR.string.tools_action_search),
-                            tint = NfcTheme.colors.accent
+                            tint = NfcTheme.colors.accentContent
                         )
                     }
                 }
@@ -2156,7 +2154,7 @@ private fun BluetoothPickerContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.Bluetooth, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.Bluetooth, contentDescription = null, tint = NfcTheme.colors.accentContent, modifier = Modifier.size(22.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = dev.name.ifBlank { stringResource(ToolsR.string.picker_bt_unnamed) },
@@ -2234,7 +2232,7 @@ private fun AppPickerContent(
 
         if (loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = NfcTheme.colors.accent)
+                CircularProgressIndicator(color = NfcTheme.colors.accentContent)
             }
         } else if (filtered.isEmpty()) {
             ToolsCard {
@@ -2271,7 +2269,7 @@ private fun AppPickerContent(
                                     .clip(RoundedCornerShape(8.dp))
                             )
                         } else {
-                            Icon(Icons.Default.Apps, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(30.dp))
+                            Icon(Icons.Default.Apps, contentDescription = null, tint = NfcTheme.colors.accentContent, modifier = Modifier.size(30.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(app.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
@@ -2530,7 +2528,7 @@ private fun PhoneOrEmergencyContactPickerContent(
 
         if (loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = NfcTheme.colors.accent)
+                CircularProgressIndicator(color = NfcTheme.colors.accentContent)
             }
         } else if (filtered.isEmpty()) {
             ToolsCard {
@@ -2564,7 +2562,7 @@ private fun PhoneOrEmergencyContactPickerContent(
                                 .background(NfcTheme.colors.accentSoft, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Phone, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Phone, contentDescription = null, tint = NfcTheme.colors.accentContent, modifier = Modifier.size(18.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(entry.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
@@ -2708,7 +2706,7 @@ private fun VcardContactPickerContent(
 
         if (loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = NfcTheme.colors.accent)
+                CircularProgressIndicator(color = NfcTheme.colors.accentContent)
             }
         } else if (filtered.isEmpty()) {
             ToolsCard {
@@ -2747,7 +2745,7 @@ private fun VcardContactPickerContent(
                                 .background(NfcTheme.colors.accentSoft, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Person, contentDescription = null, tint = NfcTheme.colors.accent, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Person, contentDescription = null, tint = NfcTheme.colors.accentContent, modifier = Modifier.size(18.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(person.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
@@ -3082,7 +3080,7 @@ private fun FilePickerContent(
             shape = RoundedCornerShape(14.dp),
             color = NfcTheme.colors.surfaceCard,
             contentColor = NfcTheme.colors.textPrimary,
-            border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.7f)),
+            border = BorderStroke(1.dp, NfcTheme.colors.accentOutline.copy(alpha = 0.75f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
@@ -3095,7 +3093,7 @@ private fun FilePickerContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = NfcTheme.colors.accent)
+                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = NfcTheme.colors.accentContent)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(ToolsR.string.picker_file_open_native),
@@ -3125,7 +3123,7 @@ private fun FilePickerContent(
                     label = { Text(stringResource(tab.labelRes)) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = NfcTheme.colors.accentSoft,
-                        selectedLabelColor = NfcTheme.colors.accent
+                        selectedLabelColor = NfcTheme.colors.accentContent
                     )
                 )
             }
@@ -3200,7 +3198,7 @@ private fun FilePickerContent(
                         Icon(
                             imageVector = iconForFileName(file.name),
                             contentDescription = null,
-                            tint = NfcTheme.colors.accent,
+                            tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(22.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
@@ -3835,7 +3833,7 @@ private fun FilamentTagsPickerContent(
                                                 text = "$selectedInCat",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = NfcTheme.colors.accent,
+                                                color = NfcTheme.colors.accentContent,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                             )
                                         }
@@ -4013,10 +4011,8 @@ private fun FilamentSwitchPickerFooter(
                 .weight(1f)
                 .height(48.dp),
             shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = NfcTheme.colors.accent,
-                contentColor = NfcTheme.colors.onAccent
-            )
+            border = NfcTheme.filledButtonBorder(),
+            colors = NfcTheme.filledButtonColors()
         ) {
             val applyText = if (selectedCount > 0) {
                 "${stringResource(ToolsR.string.tools_action_apply)} ($selectedCount)"

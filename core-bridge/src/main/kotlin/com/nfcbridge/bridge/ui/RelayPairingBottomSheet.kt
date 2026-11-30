@@ -210,10 +210,8 @@ fun RelayPairingBottomSheet(
                         .fillMaxWidth()
                         .height(50.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    )
+                    border = if (linkInput.isNotBlank()) NfcTheme.filledButtonBorder() else null,
+                    colors = NfcTheme.filledButtonColors()
                 ) {
                     Icon(
                         imageVector = Icons.Default.Link,

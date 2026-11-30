@@ -304,7 +304,7 @@ fun ToolsTasksScreen(
                         exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            ToolsCard(borderColor = NfcTheme.colors.accent.copy(alpha = 0.5f)) {
+                            ToolsCard(borderColor = NfcTheme.colors.accentOutline.copy(alpha = 0.6f)) {
                                 Text(
                                     text = stringResource(R.string.tools_write_hce_active, hceBytes.size, hceServed),
                                     style = MaterialTheme.typography.bodySmall,
@@ -369,7 +369,7 @@ fun ToolsTasksScreen(
                                         text = stringResource(R.string.tools_read_clear_history),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = NfcTheme.colors.accent,
+                                        color = NfcTheme.colors.accentContent,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
                                             .clickable { showClearTasksDialog = true }
@@ -423,7 +423,7 @@ fun ToolsTasksScreen(
                                             Icon(
                                                 imageVector = actionIcon(rule.actionType),
                                                 contentDescription = null,
-                                                tint = if (rule.enabled) NfcTheme.colors.accent else NfcTheme.colors.textMuted,
+                                                tint = if (rule.enabled) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted,
                                                 modifier = Modifier.size(19.dp)
                                             )
                                         }
@@ -468,7 +468,7 @@ fun ToolsTasksScreen(
                                                 onClick = { engine.runRuleManually(rule) },
                                                 modifier = Modifier.size(32.dp)
                                             ) {
-                                                Icon(Icons.Default.PlayArrow, contentDescription = stringResource(ToolsR.string.tools_tasks_run_now), tint = NfcTheme.colors.accent, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Default.PlayArrow, contentDescription = stringResource(ToolsR.string.tools_tasks_run_now), tint = NfcTheme.colors.accentContent, modifier = Modifier.size(18.dp))
                                             }
                                             IconButton(
                                                 onClick = { engine.deleteRule(rule.id) },
@@ -498,7 +498,7 @@ fun ToolsTasksScreen(
                                         color = NfcTheme.colors.textPrimary
                                     )
                                     TextButton(onClick = { engine.clearLogs() }) {
-                                        Text(stringResource(ToolsR.string.tools_action_clear), color = NfcTheme.colors.accent)
+                                        Text(stringResource(ToolsR.string.tools_action_clear), color = NfcTheme.colors.accentContent)
                                     }
                                 }
                             }
@@ -561,6 +561,7 @@ fun ToolsTasksScreen(
                                 .fillMaxWidth()
                                 .height(50.dp),
                             shape = RoundedCornerShape(14.dp),
+                            border = if (!overCapacity && rules.isNotEmpty()) NfcTheme.filledButtonBorder() else null,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
                                 contentColor = NfcTheme.colors.onAccent
@@ -583,7 +584,7 @@ fun ToolsTasksScreen(
                                 .fillMaxWidth()
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(4.dp)),
-                            color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
+                            color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accentContent,
                             trackColor = NfcTheme.colors.surfaceElevated,
                             gapSize = 0.dp,
                             drawStopIndicator = {}
@@ -611,7 +612,7 @@ fun ToolsTasksScreen(
                                     Text(
                                         text = "• ${stringResource(R.string.tools_write_verify_badge)}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = NfcTheme.colors.accent,
+                                        color = NfcTheme.colors.accentContent,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -673,7 +674,7 @@ fun ToolsTasksScreen(
                         Icon(
                             imageVector = Icons.Default.BookmarkAdd,
                             contentDescription = null,
-                            tint = NfcTheme.colors.accent,
+                            tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -720,10 +721,8 @@ fun ToolsTasksScreen(
                             .weight(1f)
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NfcTheme.colors.accent,
-                            contentColor = NfcTheme.colors.onAccent
-                        )
+                        border = NfcTheme.filledButtonBorder(),
+                        colors = NfcTheme.filledButtonColors()
                     ) {
                         Text(stringResource(ToolsR.string.tools_action_save), fontWeight = FontWeight.SemiBold)
                     }
@@ -763,7 +762,7 @@ fun ToolsTasksScreen(
                         Icon(
                             imageVector = Icons.Default.FolderOpen,
                             contentDescription = null,
-                            tint = NfcTheme.colors.accent,
+                            tint = NfcTheme.colors.accentContent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -848,10 +847,8 @@ private fun ClearTasksConfirmDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = NfcTheme.colors.accent,
-                    contentColor = NfcTheme.colors.onAccent
-                ),
+                border = NfcTheme.filledButtonBorder(),
+                colors = NfcTheme.filledButtonColors(),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text(stringResource(ToolsR.string.tools_action_clear))
@@ -1126,7 +1123,7 @@ private fun TaskGroupedRow(
     icon: ImageVector? = null,
     title: String,
     subtitle: String,
-    tint: Color = NfcTheme.colors.accent,
+    tint: Color = NfcTheme.colors.accentContent,
     painter: Painter? = null,
     onClick: () -> Unit
 ) = ToolsGroupedActionRow(

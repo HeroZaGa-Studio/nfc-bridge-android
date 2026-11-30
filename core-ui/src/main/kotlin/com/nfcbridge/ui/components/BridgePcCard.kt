@@ -212,6 +212,7 @@ fun BridgePcCard(
                                 if (isUsbPrioritized) {
                                     Surface(
                                         color = NfcTheme.colors.accent,
+                                        border = NfcTheme.filledButtonBorder(),
                                         shape = RoundedCornerShape(9999.dp)
                                     ) {
                                         Text(
@@ -225,14 +226,14 @@ fun BridgePcCard(
                                     }
                                 } else if (!transportDesc.isNullOrBlank()) {
                                     Surface(
-                                        color = NfcTheme.colors.accent.copy(alpha = 0.12f),
+                                        color = NfcTheme.colors.accentSoft,
                                         shape = RoundedCornerShape(9999.dp),
-                                        border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.35f))
+                                        border = BorderStroke(1.dp, NfcTheme.colors.accentOutline.copy(alpha = 0.6f))
                                     ) {
                                         Text(
                                             text = transportDesc,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = NfcTheme.colors.accent,
+                                            color = NfcTheme.colors.accentContent,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                             fontWeight = FontWeight.Medium,
                                             fontSize = 11.sp
@@ -265,13 +266,13 @@ fun BridgePcCard(
                 Box(
                     modifier = Modifier
                         .size(68.dp)
-                        .background(NfcTheme.colors.accent.copy(alpha = 0.15f), CircleShape),
+                        .background(NfcTheme.colors.accentSoft, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Devices,
                         contentDescription = null,
-                        tint = NfcTheme.colors.accent,
+                        tint = NfcTheme.colors.accentContent,
                         modifier = Modifier.size(34.dp)
                     )
                 }
@@ -302,10 +303,8 @@ fun BridgePcCard(
                     onClick = onPairClick,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    )
+                    border = NfcTheme.filledButtonBorder(),
+                    colors = NfcTheme.filledButtonColors()
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.QrCodeScanner,

@@ -69,7 +69,7 @@ fun NfcRadarSignal(
             isPaused -> AmberPause
             !isActive -> RedDisconnect
             isTagPresent -> tagDetectedColor
-            else -> NfcTheme.colors.accent
+            else -> NfcTheme.colors.accentContent
         },
         animationSpec = tween(durationMillis = 300),
         label = "RadarColorAnimation"

@@ -89,7 +89,7 @@ fun SettingsSectionHeader(
     Text(
         text = title,
         style = MaterialTheme.typography.labelMedium,
-        color = NfcTheme.colors.accent,
+        color = NfcTheme.colors.accentContent,
         fontWeight = FontWeight.SemiBold,
         modifier = modifier.padding(horizontal = 4.dp, vertical = 2.dp)
     )

@@ -109,7 +109,7 @@ fun DeviceNameBottomSheet(
                     ) {
                         Text(
                             text = stringResource(R.string.custom_color_reset),
-                            color = NfcTheme.colors.accent,
+                            color = NfcTheme.colors.accentContent,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -169,12 +169,8 @@ fun DeviceNameBottomSheet(
                         },
                         enabled = currentName.isNotBlank(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NfcTheme.colors.accent,
-                            contentColor = NfcTheme.colors.onAccent,
-                            disabledContainerColor = NfcTheme.colors.surfaceElevated,
-                            disabledContentColor = NfcTheme.colors.textMuted
-                        ),
+                        border = if (currentName.isNotBlank()) NfcTheme.filledButtonBorder() else null,
+                        colors = NfcTheme.filledButtonColors(),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)

@@ -40,6 +40,128 @@ object AccentContrastUtils {
     }
 
     /**
+     * Devuelve `true` cuando el relleno del acento se confunde con [surfaceColor]
+     * (por ejemplo negro puro en tema oscuro, blanco puro en tema claro o pasteles muy claros sobre blanco).
+     */
+    fun isLowSurfaceContrast(accent: Color, surfaceColor: Color): Boolean =
+        contrastRatio(accent, surfaceColor) < 1.85f
+
+    /**
+     * Color legible para textos, encabezados de sección, iconos y barra de navegación sobre [surfaceColor].
+     * Si el acento ya contrasta (>= 3.2:1) se mantiene intacto; en caso contrario ajusta luminancia
+     * suavizando la saturación extrema en pasteles para conservar su matiz sin perder identidad.
+     */
+    fun resolveReadableAccentContent(
+        accent: Color,
+        darkTheme: Boolean,
+        surfaceColor: Color
+    ): Color {
+        if (contrastRatio(accent, surfaceColor) >= 3.2f) {
+            return accent
+        }
+        return solveHuePreservingContrast(
+            accent = accent,
+            darkTheme = darkTheme,
+            surfaceColor = surfaceColor,
+            targetContrast = 3.65f,
+            saturationScale = 0.48f
+        )
+    }
+
+    /**
+     * Color de contorno para píldoras, bordes de botones de bajo contraste y pista de Switch activo.
+     * En colores como `#ADC6F0` sobre claro produce un tono pizarra celeste coherente (`~#7C8FAF`).
+     */
+    fun resolveAccentOutline(
+        accent: Color,
+        darkTheme: Boolean,
+        surfaceColor: Color
+    ): Color {
+        if (contrastRatio(accent, surfaceColor) >= 2.8f) {
+            return accent
+        }
+        return solveHuePreservingContrast(
+            accent = accent,
+            darkTheme = darkTheme,
+            surfaceColor = surfaceColor,
+            targetContrast = 2.95f,
+            saturationScale = 0.38f
+        )
+    }
+
+    private fun solveHuePreservingContrast(
+        accent: Color,
+        darkTheme: Boolean,
+        surfaceColor: Color,
+        targetContrast: Float,
+        saturationScale: Float
+    ): Color {
+        val (h, s, origL) = rgbToHsl(accent.red, accent.green, accent.blue)
+        val adjustedS = when {
+            s <= 0.05f -> 0f
+            !darkTheme && origL > 0.70f -> (s * saturationScale).coerceIn(0.16f, 0.44f)
+            darkTheme && origL < 0.28f -> (s * saturationScale).coerceIn(0.16f, 0.48f)
+            else -> s
+        }
+        return solveLightnessForContrast(
+            h = h,
+            s = adjustedS,
+            origL = origL,
+            darkTheme = darkTheme,
+            surfaceColor = surfaceColor,
+            targetContrast = targetContrast
+        )
+    }
+
+    private fun solveLightnessForContrast(
+        h: Float,
+        s: Float,
+        origL: Float,
+        darkTheme: Boolean,
+        surfaceColor: Color,
+        targetContrast: Float
+    ): Color {
+        val effectiveTarget = targetContrast.coerceIn(1.5f, 12.0f)
+        return if (!darkTheme) {
+            var low = 0.0f
+            var high = origL.coerceIn(0.0f, 1.0f)
+            var best = hslToColor(h, s, low)
+            if (contrastRatio(best, surfaceColor) < effectiveTarget) {
+                return best
+            }
+            repeat(18) {
+                val mid = (low + high) * 0.5f
+                val candidate = hslToColor(h, s, mid)
+                if (contrastRatio(candidate, surfaceColor) >= effectiveTarget) {
+                    best = candidate
+                    low = mid
+                } else {
+                    high = mid
+                }
+            }
+            best
+        } else {
+            var low = origL.coerceIn(0.0f, 1.0f)
+            var high = 1.0f
+            var best = hslToColor(h, s, high)
+            if (contrastRatio(best, surfaceColor) < effectiveTarget) {
+                return best
+            }
+            repeat(18) {
+                val mid = (low + high) * 0.5f
+                val candidate = hslToColor(h, s, mid)
+                if (contrastRatio(candidate, surfaceColor) >= effectiveTarget) {
+                    best = candidate
+                    high = mid
+                } else {
+                    low = mid
+                }
+            }
+            best
+        }
+    }
+
+    /**
      * Si [rawAccent] tiene menos de [minContrast] frente a [surfaceColor], ajusta únicamente
      * la luminosidad HSL hacia el polo opuesto hasta alcanzar al menos [targetContrast].
      * Mantiene intactos el matiz y la saturación siempre que sea posible.

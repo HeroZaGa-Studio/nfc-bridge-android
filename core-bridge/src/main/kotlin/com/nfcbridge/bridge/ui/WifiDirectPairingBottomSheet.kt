@@ -216,10 +216,8 @@ fun WifiDirectPairingBottomSheet(
                                         }
                                     },
                                     shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = NfcTheme.colors.accent,
-                                        contentColor = NfcTheme.colors.onAccent
-                                    ),
+                                    border = NfcTheme.filledButtonBorder(),
+                                    colors = NfcTheme.filledButtonColors(),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(48.dp)
@@ -246,7 +244,7 @@ fun WifiDirectPairingBottomSheet(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
                                     strokeWidth = 2.dp,
-                                    color = NfcTheme.colors.accent
+                                    color = NfcTheme.colors.accentContent
                                 )
                                 Text(
                                     text = stringResource(R.string.wfd_scanning),
@@ -296,10 +294,8 @@ fun WifiDirectPairingBottomSheet(
                         Button(
                             onClick = { discoveryHelper.discoverPeers() },
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NfcTheme.colors.accent,
-                                contentColor = NfcTheme.colors.onAccent
-                            ),
+                            border = NfcTheme.filledButtonBorder(),
+                            colors = NfcTheme.filledButtonColors(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
@@ -401,10 +397,8 @@ fun WifiDirectPairingBottomSheet(
                         },
                         enabled = canSubmitSoftAp,
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NfcTheme.colors.accent,
-                            contentColor = NfcTheme.colors.onAccent
-                        ),
+                        border = if (canSubmitSoftAp) NfcTheme.filledButtonBorder() else null,
+                        colors = NfcTheme.filledButtonColors(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
@@ -467,13 +461,13 @@ private fun WifiDirectPeerCard(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(NfcTheme.colors.accent.copy(alpha = 0.12f)),
+                    .background(NfcTheme.colors.accentSoft),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (peer.isComputer) Icons.Outlined.Computer else Icons.Default.WifiTethering,
                     contentDescription = null,
-                    tint = NfcTheme.colors.accent,
+                    tint = NfcTheme.colors.accentContent,
                     modifier = Modifier.size(20.dp)
                 )
             }

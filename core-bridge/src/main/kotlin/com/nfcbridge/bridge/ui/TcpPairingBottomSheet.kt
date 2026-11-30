@@ -315,7 +315,7 @@ private fun DiscoveryContent(
                 Icon(
                     imageVector = Icons.Default.Refresh,
                     contentDescription = stringResource(R.string.tcp_discovery_refresh),
-                    tint = NfcTheme.colors.accent,
+                    tint = NfcTheme.colors.accentContent,
                     modifier = Modifier
                         .size(20.dp)
                         .graphicsLayer {
@@ -342,7 +342,7 @@ private fun DiscoveryContent(
                 ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(26.dp),
-                        color = NfcTheme.colors.accent,
+                        color = NfcTheme.colors.accentContent,
                         strokeWidth = 2.5.dp
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -380,7 +380,7 @@ private fun DiscoveryContent(
                         Text(
                             text = stringResource(R.string.tcp_discovery_searching),
                             style = MaterialTheme.typography.labelSmall,
-                            color = NfcTheme.colors.accent,
+                            color = NfcTheme.colors.accentContent,
                             fontSize = 11.5.sp
                         )
                     }
@@ -475,10 +475,8 @@ private fun DiscoveryContent(
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = NfcTheme.colors.accent,
-                contentColor = NfcTheme.colors.onAccent
-            )
+            border = NfcTheme.filledButtonBorder(),
+            colors = NfcTheme.filledButtonColors()
         ) {
             Icon(
                 imageVector = Icons.Outlined.Edit,
@@ -534,12 +532,12 @@ private fun DiscoveredPcCard(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(NfcTheme.colors.accent.copy(alpha = 0.12f)),
+                        .background(NfcTheme.colors.accentSoft),
                     contentAlignment = Alignment.Center
                 ) {
                     com.nfcbridge.ui.components.OsLogoIcon(
                         osName = pc.osType.name,
-                        tint = NfcTheme.colors.accent,
+                        tint = NfcTheme.colors.accentContent,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -755,10 +753,8 @@ private fun ManualContent(
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = NfcTheme.colors.accent,
-                contentColor = NfcTheme.colors.onAccent
-            )
+            border = NfcTheme.filledButtonBorder(),
+            colors = NfcTheme.filledButtonColors()
         ) {
             Text(
                 text = stringResource(R.string.pair_connect_button),

@@ -1,8 +1,11 @@
 package com.nfcbridge.ui.theme
 
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ripple.RippleAlpha
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalRippleConfiguration
@@ -67,7 +70,22 @@ fun NfcBridgeTheme(
         effectiveAccent to onAccent
     }
 
-    val activeAccentSoft = activeAccent.copy(alpha = if (darkTheme) 0.22f else 0.15f)
+    val activeAccentContent = AccentContrastUtils.resolveReadableAccentContent(
+        accent = activeAccent,
+        darkTheme = darkTheme,
+        surfaceColor = contrastReferenceSurface
+    )
+    val activeAccentOutline = AccentContrastUtils.resolveAccentOutline(
+        accent = activeAccent,
+        darkTheme = darkTheme,
+        surfaceColor = contrastReferenceSurface
+    )
+    val lowSurfaceContrast = AccentContrastUtils.isLowSurfaceContrast(
+        accent = activeAccent,
+        surfaceColor = contrastReferenceSurface
+    )
+    val softTintBase = if (lowSurfaceContrast) activeAccentOutline else activeAccent
+    val activeAccentSoft = softTintBase.copy(alpha = if (darkTheme) 0.22f else 0.15f)
 
     val customColors = when {
         dynamicScheme != null -> {
@@ -82,6 +100,9 @@ fun NfcBridgeTheme(
                     accent = activeAccent,
                     onAccent = activeOnAccent,
                     accentSoft = activeAccentSoft,
+                    accentContent = activeAccentContent,
+                    accentOutline = activeAccentOutline,
+                    hasLowSurfaceContrast = lowSurfaceContrast,
                     isDynamic = true,
                     amberPause = AmberPause,
                     amberPauseSoft = AmberPauseSoft,
@@ -100,6 +121,9 @@ fun NfcBridgeTheme(
                     accent = activeAccent,
                     onAccent = activeOnAccent,
                     accentSoft = activeAccentSoft,
+                    accentContent = activeAccentContent,
+                    accentOutline = activeAccentOutline,
+                    hasLowSurfaceContrast = lowSurfaceContrast,
                     isDynamic = true,
                     amberPause = AmberPauseLight,
                     amberPauseSoft = AmberPauseSoftLight,
@@ -120,6 +144,9 @@ fun NfcBridgeTheme(
                 accent = activeAccent,
                 onAccent = activeOnAccent,
                 accentSoft = activeAccentSoft,
+                accentContent = activeAccentContent,
+                accentOutline = activeAccentOutline,
+                hasLowSurfaceContrast = lowSurfaceContrast,
                 isDynamic = false,
                 amberPause = AmberPause,
                 amberPauseSoft = AmberPauseSoft,
@@ -139,6 +166,9 @@ fun NfcBridgeTheme(
                 accent = activeAccent,
                 onAccent = activeOnAccent,
                 accentSoft = activeAccentSoft,
+                accentContent = activeAccentContent,
+                accentOutline = activeAccentOutline,
+                hasLowSurfaceContrast = lowSurfaceContrast,
                 isDynamic = false,
                 amberPause = AmberPauseLight,
                 amberPauseSoft = AmberPauseSoftLight,
@@ -232,12 +262,24 @@ object NfcTheme {
         errorContainerColor = Color.Transparent,
         focusedTextColor = colors.textPrimary,
         unfocusedTextColor = colors.textPrimary,
-        focusedBorderColor = colors.accent,
+        focusedBorderColor = colors.accentContent,
         unfocusedBorderColor = colors.outlineGhost,
-        focusedLabelColor = colors.accent,
+        focusedLabelColor = colors.accentContent,
         unfocusedLabelColor = colors.textMuted,
-        cursorColor = colors.accent
+        cursorColor = colors.accentContent
     )
+
+    @Composable
+    fun filledButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = colors.accent,
+        contentColor = colors.onAccent,
+        disabledContainerColor = colors.surfaceElevated,
+        disabledContentColor = colors.textMuted.copy(alpha = 0.55f)
+    )
+
+    @Composable
+    fun filledButtonBorder(): BorderStroke? =
+        if (colors.hasLowSurfaceContrast) BorderStroke(1.dp, colors.accentOutline) else null
 
     @Composable
     fun switchColors(): SwitchColors {
@@ -248,7 +290,7 @@ object NfcTheme {
             SwitchDefaults.colors(
                 checkedThumbColor = colors.onAccent,
                 checkedTrackColor = colors.accent,
-                checkedBorderColor = Color.Transparent,
+                checkedBorderColor = if (colors.hasLowSurfaceContrast) colors.accentOutline else Color.Transparent,
                 uncheckedThumbColor = if (isLight) Color(0xFF747775) else Color(0xFFC4C7C5),
                 uncheckedTrackColor = if (isLight) Color(0xFFE1E3DE) else Color(0xFF353535),
                 uncheckedBorderColor = if (isLight) Color(0xFF747775) else Color(0xFF8E918F)

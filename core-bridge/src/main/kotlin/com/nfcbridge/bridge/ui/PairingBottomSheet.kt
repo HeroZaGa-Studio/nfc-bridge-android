@@ -258,6 +258,7 @@ fun PairingBottomSheet(
                     .clip(RoundedCornerShape(16.dp))
                     .clickable { onScanQrClick() },
                 color = NfcTheme.colors.accent,
+                border = NfcTheme.filledButtonBorder(),
                 shape = RoundedCornerShape(16.dp),
                 tonalElevation = 0.dp
             ) {
@@ -437,7 +438,7 @@ private fun TransportMethodCard(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = if (enabled) NfcTheme.colors.accent else NfcTheme.colors.textMuted.copy(alpha = 0.4f),
+                        tint = if (enabled) NfcTheme.colors.accentContent else NfcTheme.colors.textMuted.copy(alpha = 0.4f),
                         modifier = Modifier.size(22.dp)
                     )
                 }

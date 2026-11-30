@@ -56,9 +56,9 @@ fun SleepModeSettingsView(
 
         // Banner informativo sobre el Modo Reposo
         Surface(
-            color = NfcTheme.colors.accent.copy(alpha = 0.15f),
+            color = NfcTheme.colors.accentSoft,
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, NfcTheme.colors.accent),
+            border = BorderStroke(1.dp, NfcTheme.colors.accentOutline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -69,7 +69,7 @@ fun SleepModeSettingsView(
                 Icon(
                     imageVector = Icons.Default.Info,
                     contentDescription = null,
-                    tint = NfcTheme.colors.accent,
+                    tint = NfcTheme.colors.accentContent,
                     modifier = Modifier.size(24.dp)
                 )
                 Text(

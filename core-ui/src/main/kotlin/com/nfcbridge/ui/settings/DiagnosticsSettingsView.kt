@@ -305,7 +305,7 @@ fun DiagnosticsSettingsView(
                         text = statusText,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (status is AppUpdateStatus.UpdateAvailable || status is AppUpdateStatus.ReadyToInstall) {
-                            NfcTheme.colors.accent
+                            NfcTheme.colors.accentContent
                         } else {
                             NfcTheme.colors.textMuted
                         }
@@ -315,7 +315,7 @@ fun DiagnosticsSettingsView(
                         LinearProgressIndicator(
                             progress = { status.progress.coerceIn(0.05f, 1f) },
                             modifier = Modifier.fillMaxWidth(),
-                            color = NfcTheme.colors.accent,
+                            color = NfcTheme.colors.accentContent,
                             trackColor = NfcTheme.colors.surfaceElevated,
                             gapSize = 0.dp,
                             drawStopIndicator = {}
@@ -352,10 +352,8 @@ fun DiagnosticsSettingsView(
                                             AppUpdateManager.downloadAndInstall(context, status.release)
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = NfcTheme.colors.accent,
-                                        contentColor = NfcTheme.colors.onAccent
-                                    ),
+                                    border = NfcTheme.filledButtonBorder(),
+                                    colors = NfcTheme.filledButtonColors(),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
@@ -370,10 +368,8 @@ fun DiagnosticsSettingsView(
                                     onClick = {
                                         AppUpdateManager.launchApkInstaller(context, status.apkFile)
                                     },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = NfcTheme.colors.accent,
-                                        contentColor = NfcTheme.colors.onAccent
-                                    ),
+                                    border = NfcTheme.filledButtonBorder(),
+                                    colors = NfcTheme.filledButtonColors(),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {

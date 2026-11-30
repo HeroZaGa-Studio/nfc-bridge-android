@@ -4,6 +4,10 @@ import com.google.common.truth.Truth.assertThat
 import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.model.PcProfileRepository
 import com.nfcbridge.bridge.nfc.NfcReaderManager
+import com.nfcbridge.ui.theme.AccentContrastUtils
+import com.nfcbridge.ui.theme.SurfaceCard
+import com.nfcbridge.ui.theme.SurfaceCardLight
+import androidx.compose.ui.graphics.Color
 import com.nfcbridge.bridge.nfc.TransceiveResult
 import com.nfcbridge.bridge.transport.BridgeTransport
 import com.nfcbridge.bridge.transport.ConnectionState
@@ -363,5 +367,36 @@ class BridgeEngineTest {
         repo.selectProfile("P1", moveToTop = false)
         assertThat(repo.activeProfile.value?.id).isEqualTo("P1")
         assertThat(repo.savedProfiles.value.map { it.id }).containsExactly("P3", "P2", "P1").inOrder()
+    }
+
+    @Test
+    fun `accent outline and content adapt cleanly for low contrast extremes and pastels`() {
+        val pureBlack = Color(0xFF000000)
+        assertThat(AccentContrastUtils.isLowSurfaceContrast(pureBlack, SurfaceCard)).isTrue()
+        val darkContent = AccentContrastUtils.resolveReadableAccentContent(pureBlack, darkTheme = true, surfaceColor = SurfaceCard)
+        val darkOutline = AccentContrastUtils.resolveAccentOutline(pureBlack, darkTheme = true, surfaceColor = SurfaceCard)
+        assertThat(AccentContrastUtils.contrastRatio(darkContent, SurfaceCard)).isAtLeast(3.5f)
+        assertThat(AccentContrastUtils.contrastRatio(darkOutline, SurfaceCard)).isAtLeast(2.8f)
+
+        val pureWhite = Color(0xFFFFFFFF)
+        assertThat(AccentContrastUtils.isLowSurfaceContrast(pureWhite, SurfaceCardLight)).isTrue()
+        val lightContent = AccentContrastUtils.resolveReadableAccentContent(pureWhite, darkTheme = false, surfaceColor = SurfaceCardLight)
+        val lightOutline = AccentContrastUtils.resolveAccentOutline(pureWhite, darkTheme = false, surfaceColor = SurfaceCardLight)
+        assertThat(AccentContrastUtils.contrastRatio(lightContent, SurfaceCardLight)).isAtLeast(3.5f)
+        assertThat(AccentContrastUtils.contrastRatio(lightOutline, SurfaceCardLight)).isAtLeast(2.8f)
+
+        val pastelSky = Color(0xFFADC6F0)
+        assertThat(AccentContrastUtils.isLowSurfaceContrast(pastelSky, SurfaceCardLight)).isTrue()
+        val pastelOutline = AccentContrastUtils.resolveAccentOutline(pastelSky, darkTheme = false, surfaceColor = SurfaceCardLight)
+        val pastelContent = AccentContrastUtils.resolveReadableAccentContent(pastelSky, darkTheme = false, surfaceColor = SurfaceCardLight)
+        assertThat(AccentContrastUtils.contrastRatio(pastelOutline, SurfaceCardLight)).isAtLeast(2.8f)
+        assertThat(AccentContrastUtils.contrastRatio(pastelContent, SurfaceCardLight)).isAtLeast(3.5f)
+        assertThat(pastelOutline.blue).isGreaterThan(pastelOutline.red)
+        assertThat(pastelContent.blue).isGreaterThan(pastelContent.red)
+
+        val electricBlue = Color(0xFF3B82F6)
+        assertThat(AccentContrastUtils.isLowSurfaceContrast(electricBlue, SurfaceCard)).isFalse()
+        assertThat(AccentContrastUtils.isLowSurfaceContrast(electricBlue, SurfaceCardLight)).isFalse()
+        assertThat(AccentContrastUtils.resolveReadableAccentContent(electricBlue, darkTheme = true, surfaceColor = SurfaceCard)).isEqualTo(electricBlue)
     }
 }

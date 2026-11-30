@@ -160,7 +160,7 @@ fun BridgeTopHeader(
                     hasUpdate = hasUpdateAvailable,
                     contentDescription = stringResource(R.string.action_settings),
                     tint = NfcTheme.colors.textMuted,
-                    badgeColor = NfcTheme.colors.accent,
+                    badgeColor = NfcTheme.colors.accentContent,
                     cutoutColor = NfcTheme.colors.canvasDark,
                     modifier = Modifier.size(24.dp)
                 )
@@ -803,7 +803,7 @@ fun BridgeScreenContent(
                                             TransportType.TCP, null -> Icons.Default.Wifi
                                         },
                                         contentDescription = null,
-                                        tint = NfcTheme.colors.accent,
+                                        tint = NfcTheme.colors.accentContent,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     val transportLabel = when (activeProfile?.transportType) {
@@ -877,14 +877,14 @@ fun BridgeScreenContent(
                                         .height(52.dp),
                                     shape = RoundedCornerShape(14.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = NfcTheme.colors.accent.copy(alpha = 0.15f),
-                                        contentColor = NfcTheme.colors.accent,
+                                        containerColor = NfcTheme.colors.accentSoft,
+                                        contentColor = NfcTheme.colors.accentContent,
                                         disabledContainerColor = NfcTheme.colors.surfaceCard.copy(alpha = 0.45f),
                                         disabledContentColor = NfcTheme.colors.textMuted.copy(alpha = 0.5f)
                                     ),
                                     border = BorderStroke(
                                         1.2.dp,
-                                        if (canUseSleepMode) NfcTheme.colors.accent else NfcTheme.colors.outlineGhost.copy(alpha = 0.4f)
+                                        if (canUseSleepMode) NfcTheme.colors.accentOutline else NfcTheme.colors.outlineGhost.copy(alpha = 0.4f)
                                     )
                                 ) {
                                     Icon(
@@ -979,10 +979,10 @@ fun BridgeScreenContent(
                                             .fillMaxWidth()
                                             .height(52.dp),
                                         shape = RoundedCornerShape(14.dp),
-                                        border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.5f)),
+                                        border = BorderStroke(1.dp, NfcTheme.colors.accentOutline.copy(alpha = 0.65f)),
                                         colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = NfcTheme.colors.accent.copy(alpha = 0.08f),
-                                            contentColor = NfcTheme.colors.accent
+                                            containerColor = NfcTheme.colors.accentSoft,
+                                            contentColor = NfcTheme.colors.accentContent
                                         )
                                     ) {
                                         Icon(
@@ -1006,10 +1006,8 @@ fun BridgeScreenContent(
                                             .fillMaxWidth()
                                             .height(52.dp),
                                         shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = NfcTheme.colors.accent,
-                                            contentColor = NfcTheme.colors.onAccent
-                                        )
+                                        border = NfcTheme.filledButtonBorder(),
+                                        colors = NfcTheme.filledButtonColors()
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.QrCodeScanner,
@@ -1032,10 +1030,8 @@ fun BridgeScreenContent(
                                         .fillMaxWidth()
                                         .height(52.dp),
                                     shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = NfcTheme.colors.accent,
-                                        contentColor = NfcTheme.colors.onAccent
-                                    )
+                                    border = NfcTheme.filledButtonBorder(),
+                                    colors = NfcTheme.filledButtonColors()
                                 ) {
                                     Text(
                                         text = stringResource(R.string.pair_computer_button),
@@ -1225,10 +1221,8 @@ fun BridgeScreenContent(
                     confirmButton = {
                         Button(
                             onClick = { showUsbWarningDialog = false },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NfcTheme.colors.accent,
-                                contentColor = NfcTheme.colors.onAccent
-                            )
+                            border = NfcTheme.filledButtonBorder(),
+                            colors = NfcTheme.filledButtonColors()
                         ) {
                             Text(stringResource(R.string.action_accept))
                         }
@@ -1265,10 +1259,8 @@ fun BridgeScreenContent(
                     confirmButton = {
                         Button(
                             onClick = { engine.respondToSwitchRequest(accept = true) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NfcTheme.colors.accent,
-                                contentColor = NfcTheme.colors.onAccent
-                            )
+                            border = NfcTheme.filledButtonBorder(),
+                            colors = NfcTheme.filledButtonColors()
                         ) {
                             Text(stringResource(R.string.sync_switch_dialog_accept))
                         }

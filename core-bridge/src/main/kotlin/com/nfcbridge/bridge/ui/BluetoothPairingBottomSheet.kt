@@ -364,10 +364,8 @@ fun BluetoothPairingBottomSheet(
                                         permissionLauncher?.launch(requiredPermissions)
                                     }
                                 },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = NfcTheme.colors.accent,
-                                    contentColor = NfcTheme.colors.onAccent
-                                ),
+                                border = NfcTheme.filledButtonBorder(),
+                                colors = NfcTheme.filledButtonColors(),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(stringResource(R.string.bt_grant_permission))
@@ -378,8 +376,8 @@ fun BluetoothPairingBottomSheet(
                     if (pairingAddress != null) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = NfcTheme.colors.accent.copy(alpha = 0.12f),
-                            border = BorderStroke(1.dp, NfcTheme.colors.accent.copy(alpha = 0.4f)),
+                            color = NfcTheme.colors.accentSoft,
+                            border = BorderStroke(1.dp, NfcTheme.colors.accentOutline.copy(alpha = 0.6f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -390,7 +388,7 @@ fun BluetoothPairingBottomSheet(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
                                     strokeWidth = 2.dp,
-                                    color = NfcTheme.colors.accent
+                                    color = NfcTheme.colors.accentContent
                                 )
                                 Text(
                                     text = stringResource(R.string.bt_pairing_in_progress),
@@ -449,6 +447,7 @@ fun BluetoothPairingBottomSheet(
                         onClick = { startNearbyScan() },
                         enabled = !isScanning,
                         shape = RoundedCornerShape(14.dp),
+                        border = NfcTheme.filledButtonBorder(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = NfcTheme.colors.accent,
                             contentColor = NfcTheme.colors.onAccent,
@@ -560,13 +559,13 @@ private fun BtDeviceCard(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(NfcTheme.colors.accent.copy(alpha = 0.12f)),
+                    .background(NfcTheme.colors.accentSoft),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (entry.isComputer) Icons.Outlined.Computer else Icons.Default.Bluetooth,
                     contentDescription = null,
-                    tint = NfcTheme.colors.accent,
+                    tint = NfcTheme.colors.accentContent,
                     modifier = Modifier.size(20.dp)
                 )
             }

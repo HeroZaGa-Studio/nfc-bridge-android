@@ -152,7 +152,7 @@ fun CustomColorPickerDialog(
                 Text(
                     text = stringResource(R.string.custom_color_reset),
                     style = MaterialTheme.typography.labelLarge,
-                    color = NfcTheme.colors.accent,
+                    color = NfcTheme.colors.accentContent,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
@@ -288,7 +288,8 @@ fun CustomColorPickerDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Muestra
-                val sampleLowContrast = AccentContrastUtils.contrastRatio(currentColor, surfaceColor) < 1.8f
+                val sampleLowContrast = AccentContrastUtils.isLowSurfaceContrast(currentColor, surfaceColor)
+                val sampleOutline = AccentContrastUtils.resolveAccentOutline(currentColor, isDarkThemeSurface, surfaceColor)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(text = stringResource(R.string.custom_color_sample), style = MaterialTheme.typography.labelSmall, color = NfcTheme.colors.textMuted)
                     Box(
@@ -298,7 +299,7 @@ fun CustomColorPickerDialog(
                             .background(currentColor)
                             .border(
                                 width = 1.2.dp,
-                                color = if (sampleLowContrast) NfcTheme.colors.textMuted.copy(alpha = 0.6f) else NfcTheme.colors.outlineGhost,
+                                color = if (sampleLowContrast) sampleOutline else NfcTheme.colors.outlineGhost,
                                 shape = RoundedCornerShape(8.dp)
                             )
                     )
@@ -353,9 +354,12 @@ fun CustomColorPickerDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    val sampleLowContrast = AccentContrastUtils.contrastRatio(currentColor, surfaceColor) < 1.8f
-                    val chipBorderColor = if (sampleLowContrast) NfcTheme.colors.textMuted.copy(alpha = 0.55f) else currentColor
-                    val chipIconColor = if (sampleLowContrast) NfcTheme.colors.textMuted else currentColor
+                    val sampleLowContrast = AccentContrastUtils.isLowSurfaceContrast(currentColor, surfaceColor)
+                    val sampleOutline = AccentContrastUtils.resolveAccentOutline(currentColor, isDarkThemeSurface, surfaceColor)
+                    val sampleContent = AccentContrastUtils.resolveReadableAccentContent(currentColor, isDarkThemeSurface, surfaceColor)
+                    val sampleSoftBg = (if (sampleLowContrast) sampleOutline else currentColor)
+                        .copy(alpha = if (isDarkThemeSurface) 0.20f else 0.14f)
+
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
@@ -364,7 +368,7 @@ fun CustomColorPickerDialog(
                                 if (sampleLowContrast) {
                                     Modifier.border(
                                         1.dp,
-                                        NfcTheme.colors.textMuted.copy(alpha = 0.55f),
+                                        sampleOutline,
                                         RoundedCornerShape(6.dp)
                                     )
                                 } else Modifier
@@ -382,22 +386,22 @@ fun CustomColorPickerDialog(
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = onCurrentColor,
                             checkedTrackColor = currentColor,
-                            checkedBorderColor = if (sampleLowContrast) NfcTheme.colors.textMuted.copy(alpha = 0.55f) else Color.Transparent
+                            checkedBorderColor = if (sampleLowContrast) sampleOutline else Color.Transparent
                         )
                     )
 
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(9999.dp))
-                            .background(currentColor.copy(alpha = 0.15f))
-                            .border(1.dp, chipBorderColor, RoundedCornerShape(9999.dp))
+                            .background(sampleSoftBg)
+                            .border(1.dp, sampleOutline, RoundedCornerShape(9999.dp))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Nfc,
                             contentDescription = null,
-                            tint = chipIconColor,
+                            tint = sampleContent,
                             modifier = Modifier.size(15.dp)
                         )
                     }
@@ -522,7 +526,6 @@ fun CustomColorPickerDialog(
                     Text(text = stringResource(R.string.action_cancel), fontWeight = FontWeight.Medium, fontSize = 15.sp)
                 }
 
-                val applyLowContrast = AccentContrastUtils.contrastRatio(NfcTheme.colors.accent, surfaceColor) < 1.8f
                 Button(
                     onClick = {
                         onColorSelected(currentColor)
@@ -532,11 +535,8 @@ fun CustomColorPickerDialog(
                         .weight(1f)
                         .height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                    border = if (applyLowContrast) BorderStroke(1.dp, NfcTheme.colors.outlineGhost) else null,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NfcTheme.colors.accent,
-                        contentColor = NfcTheme.colors.onAccent
-                    )
+                    border = NfcTheme.filledButtonBorder(),
+                    colors = NfcTheme.filledButtonColors()
                 ) {
                     Text(text = stringResource(R.string.custom_color_apply), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
