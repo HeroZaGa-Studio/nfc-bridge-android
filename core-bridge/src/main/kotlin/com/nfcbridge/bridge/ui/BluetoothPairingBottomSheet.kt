@@ -133,7 +133,6 @@ fun BluetoothPairingBottomSheet(
     val nearbyDevices = remember { mutableStateListOf<BtDeviceEntry>() }
     val uiScope = rememberCoroutineScope()
 
-    @SuppressLint("MissingPermission")
     fun refreshBondedDevices() {
         if (!hasBtPermissions || adapter == null || !adapter.isEnabled) {
             bondedDevices.clear()
@@ -142,18 +141,7 @@ fun BluetoothPairingBottomSheet(
         uiScope.launch {
             try {
                 val entries = withContext(Dispatchers.IO) {
-                    adapter.bondedDevices
-                        .orEmpty()
-                        .map { dev ->
-                            val major = dev.bluetoothClass?.majorDeviceClass
-                            BtDeviceEntry(
-                                name = dev.name ?: dev.address,
-                                address = dev.address,
-                                isComputer = major == BluetoothClass.Device.Major.COMPUTER,
-                                isBonded = true
-                            )
-                        }
-                        .sortedWith(compareByDescending<BtDeviceEntry> { it.isComputer }.thenBy { it.name.lowercase() })
+                    loadBondedBtEntries(adapter)
                 }
                 bondedDevices.clear()
                 bondedDevices.addAll(entries)
@@ -164,18 +152,10 @@ fun BluetoothPairingBottomSheet(
         }
     }
 
-    @SuppressLint("MissingPermission")
     fun startNearbyScan() {
         if (!hasBtPermissions || adapter == null || !adapter.isEnabled) return
         nearbyDevices.clear()
-        try {
-            if (adapter.isDiscovering) {
-                adapter.cancelDiscovery()
-            }
-            isScanning = adapter.startDiscovery()
-        } catch (_: SecurityException) {
-            isScanning = false
-        }
+        isScanning = startBtDiscoverySafely(adapter)
     }
 
     val permissionLauncher = if (hasRegistryOwner) {
@@ -283,12 +263,9 @@ fun BluetoothPairingBottomSheet(
         ContextCompat.registerReceiver(appContext, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
 
         onDispose {
-            try {
-                if (hasBtPermissions && adapter?.isDiscovering == true) {
-                    @SuppressLint("MissingPermission")
-                    adapter.cancelDiscovery()
-                }
-            } catch (_: Exception) {}
+            if (hasBtPermissions && adapter != null) {
+                stopBtDiscoveryIfActive(adapter)
+            }
             try {
                 appContext.unregisterReceiver(receiver)
             } catch (_: Exception) {}
@@ -585,4 +562,40 @@ private fun BtDeviceCard(
             )
         }
     }
+}
+
+@SuppressLint("MissingPermission")
+private fun loadBondedBtEntries(adapter: BluetoothAdapter): List<BtDeviceEntry> =
+    adapter.bondedDevices
+        .orEmpty()
+        .map { dev ->
+            val major = dev.bluetoothClass?.majorDeviceClass
+            BtDeviceEntry(
+                name = dev.name ?: dev.address,
+                address = dev.address,
+                isComputer = major == BluetoothClass.Device.Major.COMPUTER,
+                isBonded = true
+            )
+        }
+        .sortedWith(compareByDescending<BtDeviceEntry> { it.isComputer }.thenBy { it.name.lowercase() })
+
+@SuppressLint("MissingPermission")
+private fun startBtDiscoverySafely(adapter: BluetoothAdapter): Boolean {
+    return try {
+        if (adapter.isDiscovering) {
+            adapter.cancelDiscovery()
+        }
+        adapter.startDiscovery()
+    } catch (_: SecurityException) {
+        false
+    }
+}
+
+@SuppressLint("MissingPermission")
+private fun stopBtDiscoveryIfActive(adapter: BluetoothAdapter) {
+    try {
+        if (adapter.isDiscovering) {
+            adapter.cancelDiscovery()
+        }
+    } catch (_: Exception) {}
 }

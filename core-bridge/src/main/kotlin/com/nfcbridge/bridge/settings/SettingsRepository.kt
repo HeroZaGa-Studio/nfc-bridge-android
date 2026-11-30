@@ -94,11 +94,10 @@ class SettingsRepository(
 
         // 4. BluetoothAdapter local name (nombre en vivo configurado en Ajustes de Bluetooth)
         try {
-            val btAdapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                 androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
             ) {
-                val btName = btAdapter?.name
+                val btName = readBluetoothAdapterName()
                 if (!btName.isNullOrBlank() && !isGenericModel(btName)) return btName.trim()
             }
         } catch (_: Exception) {}
@@ -380,6 +379,12 @@ class SettingsRepository(
                 compactPersist.startsWith(compactHost, ignoreCase = true) ||
                     compactHost.startsWith(compactPersist, ignoreCase = true)
             return if (persistMatchesHost) persistName else hostnameSuffix
+        }
+
+        @android.annotation.SuppressLint("MissingPermission")
+        private fun readBluetoothAdapterName(): String? {
+            @Suppress("DEPRECATION")
+            return android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.name
         }
     }
 }

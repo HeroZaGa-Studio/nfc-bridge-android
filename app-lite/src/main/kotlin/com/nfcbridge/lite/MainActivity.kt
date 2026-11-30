@@ -1,5 +1,6 @@
 package com.nfcbridge.lite
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -25,6 +26,8 @@ class MainActivity : BaseBridgeActivity() {
         }
     }
 
+    // super.onCreate runs inside initializeBridgeHost after prepareStartupTheme
+    @SuppressLint("MissingSuperCall")
     override fun onCreate(savedInstanceState: Bundle?) {
         initializeBridgeHost(
             savedInstanceState = savedInstanceState,

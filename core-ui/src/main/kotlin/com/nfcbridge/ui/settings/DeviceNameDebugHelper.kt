@@ -1,6 +1,7 @@
 package com.nfcbridge.ui.settings
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -17,6 +18,12 @@ data class DeviceNameProbeResult(
 )
 
 object DeviceNameDebugHelper {
+
+    @SuppressLint("MissingPermission")
+    private fun readBluetoothAdapterName(context: Context): String? {
+        val btMgr = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        return btMgr?.adapter?.name
+    }
 
     fun getSystemProperty(key: String): String? {
         return try {
@@ -132,8 +139,7 @@ object DeviceNameDebugHelper {
             context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
         if (hasBtPerm) {
             list.add(querySettingsValue(context, "BluetoothAdapter.name") {
-                val btMgr = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-                btMgr?.adapter?.name
+                readBluetoothAdapterName(context)
             })
         } else {
             list.add(DeviceNameProbeResult("BluetoothAdapter.name", "<No BLUETOOTH_CONNECT permission>"))

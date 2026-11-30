@@ -1,5 +1,6 @@
 package com.nfcbridge.toolsapp
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -176,6 +177,8 @@ class MainActivity : com.nfcbridge.bridge.BaseBridgeActivity() {
         toolsController.close()
     }
 
+    // super.onCreate runs inside initializeBridgeHost after prepareStartupTheme
+    @SuppressLint("MissingSuperCall")
     override fun onCreate(savedInstanceState: Bundle?) {
         initializeBridgeHost(
             savedInstanceState = savedInstanceState,
