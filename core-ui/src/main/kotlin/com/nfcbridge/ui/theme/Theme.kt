@@ -34,6 +34,7 @@ fun NfcBridgeTheme(
     darkTheme: Boolean = true,
     dynamicColor: Boolean = false,
     pureBlackBackground: Boolean = false,
+    adaptiveContrast: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -43,14 +44,27 @@ fun NfcBridgeTheme(
         if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else null
 
+    val contrastReferenceSurface = when {
+        darkTheme && pureBlackBackground -> Color(0xFF0E0E0E)
+        darkTheme -> SurfaceCard
+        else -> SurfaceCardLight
+    }
+
     val (activeAccent, activeOnAccent) = if (dynamicScheme != null) {
         dynamicScheme.primary to dynamicScheme.onPrimary
     } else {
-        val accent = customAccent ?: ElectricBlue
-        // Cálculo inteligente de contraste según luminancia de WCAG
-        val luminance = 0.299f * accent.red + 0.587f * accent.green + 0.114f * accent.blue
-        val onAccent = if (luminance > 0.55f) Color(0xFF101211) else Color.White
-        accent to onAccent
+        val rawAccent = customAccent ?: ElectricBlue
+        val effectiveAccent = if (adaptiveContrast) {
+            AccentContrastUtils.resolveAccessibleAccent(
+                rawAccent = rawAccent,
+                darkTheme = darkTheme,
+                surfaceColor = contrastReferenceSurface
+            )
+        } else {
+            rawAccent
+        }
+        val onAccent = AccentContrastUtils.pickContrastingOnColor(effectiveAccent)
+        effectiveAccent to onAccent
     }
 
     val activeAccentSoft = activeAccent.copy(alpha = if (darkTheme) 0.22f else 0.15f)
@@ -68,7 +82,12 @@ fun NfcBridgeTheme(
                     accent = activeAccent,
                     onAccent = activeOnAccent,
                     accentSoft = activeAccentSoft,
-                    isDynamic = true
+                    isDynamic = true,
+                    amberPause = AmberPause,
+                    amberPauseSoft = AmberPauseSoft,
+                    redDisconnect = RedDisconnect,
+                    redDisconnectSoft = RedDisconnectSoft,
+                    redDisconnectBorder = RedDisconnectBorder
                 )
             } else {
                 NfcCustomColors(
@@ -81,7 +100,12 @@ fun NfcBridgeTheme(
                     accent = activeAccent,
                     onAccent = activeOnAccent,
                     accentSoft = activeAccentSoft,
-                    isDynamic = true
+                    isDynamic = true,
+                    amberPause = AmberPauseLight,
+                    amberPauseSoft = AmberPauseSoftLight,
+                    redDisconnect = RedDisconnectLight,
+                    redDisconnectSoft = RedDisconnectSoftLight,
+                    redDisconnectBorder = RedDisconnectBorderLight
                 )
             }
         }
@@ -96,7 +120,12 @@ fun NfcBridgeTheme(
                 accent = activeAccent,
                 onAccent = activeOnAccent,
                 accentSoft = activeAccentSoft,
-                isDynamic = false
+                isDynamic = false,
+                amberPause = AmberPause,
+                amberPauseSoft = AmberPauseSoft,
+                redDisconnect = RedDisconnect,
+                redDisconnectSoft = RedDisconnectSoft,
+                redDisconnectBorder = RedDisconnectBorder
             )
         }
         else -> {
@@ -110,7 +139,12 @@ fun NfcBridgeTheme(
                 accent = activeAccent,
                 onAccent = activeOnAccent,
                 accentSoft = activeAccentSoft,
-                isDynamic = false
+                isDynamic = false,
+                amberPause = AmberPauseLight,
+                amberPauseSoft = AmberPauseSoftLight,
+                redDisconnect = RedDisconnectLight,
+                redDisconnectSoft = RedDisconnectSoftLight,
+                redDisconnectBorder = RedDisconnectBorderLight
             )
         }
     }

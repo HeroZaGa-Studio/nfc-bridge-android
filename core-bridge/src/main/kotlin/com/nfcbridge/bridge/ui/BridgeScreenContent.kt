@@ -843,10 +843,10 @@ fun BridgeScreenContent(
                                         .height(52.dp),
                                     shape = RoundedCornerShape(14.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isPaused) AmberPauseSoft else NfcTheme.colors.surfaceCard,
-                                        contentColor = if (isPaused) AmberPause else NfcTheme.colors.textPrimary
+                                        containerColor = if (isPaused) NfcTheme.colors.amberPauseSoft else NfcTheme.colors.surfaceCard,
+                                        contentColor = if (isPaused) NfcTheme.colors.amberPause else NfcTheme.colors.textPrimary
                                     ),
-                                    border = BorderStroke(1.dp, if (isPaused) AmberPause else NfcTheme.colors.outlineGhost)
+                                    border = BorderStroke(1.dp, if (isPaused) NfcTheme.colors.amberPause else NfcTheme.colors.outlineGhost)
                                 ) {
                                     Icon(
                                         painter = painterResource(if (isPaused) R.drawable.ic_symbols_play_arrow else R.drawable.ic_symbols_pause),
@@ -938,10 +938,10 @@ fun BridgeScreenContent(
                                         .fillMaxWidth()
                                         .height(52.dp),
                                     shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(1.dp, RedDisconnectBorder),
+                                    border = BorderStroke(1.dp, NfcTheme.colors.redDisconnectBorder),
                                     colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = RedDisconnectSoft,
-                                        contentColor = RedDisconnect
+                                        containerColor = NfcTheme.colors.redDisconnectSoft,
+                                        contentColor = NfcTheme.colors.redDisconnect
                                     )
                                 ) {
                                     Icon(

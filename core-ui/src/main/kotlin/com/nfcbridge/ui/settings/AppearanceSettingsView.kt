@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.LanguageBottomSheet
+import com.nfcbridge.ui.theme.AccentContrastUtils
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 
@@ -81,6 +82,7 @@ fun AppearanceSettingsView(
     onOpenCustomColorPicker: () -> Unit,
     onLanguageChange: (String) -> Unit = {},
     onPureBlackBackgroundChange: (Boolean) -> Unit = {},
+    onAdaptiveContrastChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showLanguageSheet by rememberSaveable { mutableStateOf(false) }
@@ -131,8 +133,15 @@ fun AppearanceSettingsView(
                             style = MaterialTheme.typography.labelMedium,
                             color = NfcTheme.colors.textMuted
                         )
+                        val effectiveHex = AccentContrastUtils.toHexRgb(NfcTheme.colors.accent)
+                        val hexDisplay = when {
+                            state.dynamicColors -> stringResource(R.string.appearance_material_you)
+                            state.adaptiveAccentContrast && AccentContrastUtils.colorsDiffer(NfcTheme.colors.accent, state.accentColor) ->
+                                "${state.accentHex} → $effectiveHex"
+                            else -> state.accentHex
+                        }
                         Text(
-                            text = if (state.dynamicColors) stringResource(R.string.appearance_material_you) else state.accentHex,
+                            text = hexDisplay,
                             style = MonoSmall,
                             color = NfcTheme.colors.textMuted
                         )
@@ -143,9 +152,14 @@ fun AppearanceSettingsView(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val previewLowContrast = AccentContrastUtils.contrastRatio(
+                            NfcTheme.colors.accent,
+                            NfcTheme.colors.surfaceCard
+                        ) < 1.8f
                         Button(
                             onClick = {},
                             shape = RoundedCornerShape(12.dp),
+                            border = if (previewLowContrast) BorderStroke(1.dp, NfcTheme.colors.outlineGhost) else null,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = NfcTheme.colors.accent,
                                 contentColor = NfcTheme.colors.onAccent
@@ -335,8 +349,13 @@ fun AppearanceSettingsView(
                                         val isCustomSelected = !state.dynamicColors &&
                                             presetColors.none { (_, hex) -> state.accentHex.equals(hex, ignoreCase = true) }
                                         val customColor = NfcTheme.colors.accent
-                                        val customLuminance = 0.299f * customColor.red + 0.587f * customColor.green + 0.114f * customColor.blue
-                                        val onCustomColor = if (customLuminance > 0.55f) Color(0xFF101211) else Color.White
+                                        val onCustomColor = AccentContrastUtils.pickContrastingOnColor(customColor)
+                                        val customContrast = AccentContrastUtils.contrastRatio(customColor, NfcTheme.colors.surfaceCard)
+                                        val customBorderColor = when {
+                                            isCustomSelected && customContrast < 1.8f -> NfcTheme.colors.textPrimary
+                                            isCustomSelected -> onCustomColor
+                                            else -> NfcTheme.colors.outlineGhost
+                                        }
 
                                         Box(
                                             modifier = Modifier
@@ -345,7 +364,7 @@ fun AppearanceSettingsView(
                                                 .background(if (isCustomSelected) customColor else NfcTheme.colors.surfaceElevated)
                                                 .border(
                                                     width = if (isCustomSelected) 2.5.dp else 1.dp,
-                                                    color = if (isCustomSelected) onCustomColor else NfcTheme.colors.outlineGhost,
+                                                    color = customBorderColor,
                                                     shape = CircleShape
                                                 )
                                                 .clickable(onClick = onOpenCustomColorPicker),
@@ -361,6 +380,14 @@ fun AppearanceSettingsView(
                                     }
                                 }
                             }
+
+                            HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.accent_auto_contrast_title),
+                                description = stringResource(R.string.accent_auto_contrast_desc),
+                                checked = state.adaptiveAccentContrast,
+                                onCheckedChange = onAdaptiveContrastChange
+                            )
                         }
                     }
                 }
@@ -498,20 +525,29 @@ private fun ColorSwatchCircle(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val swatchLuminance = 0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
-    val swatchOnColor = if (swatchLuminance > 0.55f) Color(0xFF101211) else Color.White
+    val swatchOnColor = AccentContrastUtils.pickContrastingOnColor(color)
+    val swatchContrast = AccentContrastUtils.contrastRatio(color, NfcTheme.colors.surfaceCard)
+    val unselectedBorderColor = if (swatchContrast < 1.8f) {
+        NfcTheme.colors.textMuted.copy(alpha = 0.55f)
+    } else {
+        NfcTheme.colors.outlineGhost.copy(alpha = 0.65f)
+    }
 
     Box(
         modifier = Modifier
             .size(44.dp)
             .clip(CircleShape)
             .background(color)
-            .clickable(onClick = onClick)
-            .then(
-                if (selected) {
-                    Modifier.border(2.5.dp, swatchOnColor, CircleShape)
-                } else Modifier
-            ),
+            .border(
+                width = if (selected) 2.5.dp else 1.dp,
+                color = if (selected) {
+                    if (swatchContrast < 1.8f) NfcTheme.colors.textPrimary else swatchOnColor
+                } else {
+                    unselectedBorderColor
+                },
+                shape = CircleShape
+            )
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         if (selected) {

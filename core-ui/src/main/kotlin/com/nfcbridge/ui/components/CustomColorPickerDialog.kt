@@ -1,5 +1,6 @@
 package com.nfcbridge.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
+import com.nfcbridge.ui.theme.AccentContrastUtils
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 
@@ -99,10 +101,12 @@ fun CustomColorPickerDialog(
     val b = argb and 0xFF
     val hexString = String.format("#%02X%02X%02X", r, g, b)
 
-    // Cálculo de luminancia para contraste inteligente WCAG
-    val luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
-    val goodContrast = luminance in 0.28..0.85
-    val onCurrentColor = if (luminance > 0.55) Color(0xFF101211) else Color.White
+    // Cálculo de contraste inteligente WCAG respecto al tema actual
+    val surfaceColor = NfcTheme.colors.surfaceCard
+    val isDarkThemeSurface = AccentContrastUtils.relativeLuminance(NfcTheme.colors.canvasDark) < 0.5f
+    val surfaceContrast = AccentContrastUtils.contrastRatio(currentColor, surfaceColor)
+    val goodContrast = surfaceContrast >= 2.2f
+    val onCurrentColor = AccentContrastUtils.pickContrastingOnColor(currentColor)
 
     var satValBoxSize by remember { mutableStateOf(IntSize.Zero) }
     var hueSliderSize by remember { mutableStateOf(IntSize.Zero) }
@@ -281,6 +285,7 @@ fun CustomColorPickerDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Muestra
+                val sampleLowContrast = AccentContrastUtils.contrastRatio(currentColor, surfaceColor) < 1.8f
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(text = stringResource(R.string.custom_color_sample), style = MaterialTheme.typography.labelSmall, color = NfcTheme.colors.textMuted)
                     Box(
@@ -288,7 +293,11 @@ fun CustomColorPickerDialog(
                             .size(38.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(currentColor)
-                            .border(1.dp, NfcTheme.colors.outlineGhost, RoundedCornerShape(8.dp))
+                            .border(
+                                width = 1.2.dp,
+                                color = if (sampleLowContrast) NfcTheme.colors.textMuted.copy(alpha = 0.6f) else NfcTheme.colors.outlineGhost,
+                                shape = RoundedCornerShape(8.dp)
+                            )
                     )
                 }
 
@@ -339,12 +348,22 @@ fun CustomColorPickerDialog(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    val sampleLowContrast = AccentContrastUtils.contrastRatio(currentColor, surfaceColor) < 1.8f
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .background(currentColor)
+                            .then(
+                                if (sampleLowContrast) {
+                                    Modifier.border(
+                                        1.dp,
+                                        NfcTheme.colors.textMuted.copy(alpha = 0.55f),
+                                        RoundedCornerShape(6.dp)
+                                    )
+                                } else Modifier
+                            )
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -358,7 +377,7 @@ fun CustomColorPickerDialog(
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = onCurrentColor,
                             checkedTrackColor = currentColor,
-                            checkedBorderColor = Color.Transparent
+                            checkedBorderColor = if (sampleLowContrast) NfcTheme.colors.textMuted.copy(alpha = 0.55f) else Color.Transparent
                         )
                     )
                 }
@@ -371,14 +390,44 @@ fun CustomColorPickerDialog(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(if (goodContrast) Color(0xFF10B981) else Color(0xFFF59E0B))
+                            .background(if (goodContrast) NfcTheme.colors.ledGreen else NfcTheme.colors.amberPause)
                     )
                     Text(
                         text = if (goodContrast) stringResource(R.string.custom_color_good_contrast) else stringResource(R.string.custom_color_low_contrast),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (goodContrast) Color(0xFF10B981) else Color(0xFFF59E0B),
+                        color = if (goodContrast) NfcTheme.colors.ledGreen else NfcTheme.colors.amberPause,
                         fontSize = 11.5.sp
                     )
+                    if (!goodContrast) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9999.dp))
+                                .background(NfcTheme.colors.amberPauseSoft)
+                                .border(1.dp, NfcTheme.colors.amberPause.copy(alpha = 0.55f), RoundedCornerShape(9999.dp))
+                                .clickable {
+                                    val fixed = AccentContrastUtils.resolveAccessibleAccent(
+                                        rawAccent = currentColor,
+                                        darkTheme = isDarkThemeSurface,
+                                        surfaceColor = surfaceColor,
+                                        minContrast = 100f,
+                                        targetContrast = 4.2f
+                                    )
+                                    val hsv = FloatArray(3)
+                                    android.graphics.Color.colorToHSV(fixed.toArgb(), hsv)
+                                    hue = if (hsv[1] <= 0.001f) hue else hsv[0]
+                                    saturation = hsv[1]
+                                    value = hsv[2]
+                                }
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.custom_color_fix_contrast),
+                                color = NfcTheme.colors.amberPause,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
             }
 
@@ -404,15 +453,22 @@ fun CustomColorPickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     displayedRecents.forEach { preset ->
+                        val isPresetSelected = currentColor.toArgb() == preset.toArgb()
+                        val presetLowContrast = AccentContrastUtils.contrastRatio(preset, surfaceColor) < 1.8f
+                        val recentBorderColor = when {
+                            isPresetSelected -> NfcTheme.colors.textPrimary
+                            presetLowContrast -> NfcTheme.colors.textMuted.copy(alpha = 0.65f)
+                            else -> NfcTheme.colors.outlineGhost
+                        }
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
                                 .background(preset)
                                 .border(
-                                    1.dp,
-                                    if (currentColor == preset) Color.White else Color.Transparent,
-                                    CircleShape
+                                    width = if (isPresetSelected) 2.2.dp else 1.2.dp,
+                                    color = recentBorderColor,
+                                    shape = CircleShape
                                 )
                                 .clickable {
                                     val hsv = FloatArray(3)
@@ -445,6 +501,7 @@ fun CustomColorPickerDialog(
                     Text(text = stringResource(R.string.action_cancel), fontWeight = FontWeight.Medium, fontSize = 15.sp)
                 }
 
+                val applyLowContrast = AccentContrastUtils.contrastRatio(NfcTheme.colors.accent, surfaceColor) < 1.8f
                 Button(
                     onClick = {
                         onColorSelected(currentColor)
@@ -454,6 +511,7 @@ fun CustomColorPickerDialog(
                         .weight(1f)
                         .height(48.dp),
                     shape = RoundedCornerShape(12.dp),
+                    border = if (applyLowContrast) BorderStroke(1.dp, NfcTheme.colors.outlineGhost) else null,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = NfcTheme.colors.accent,
                         contentColor = NfcTheme.colors.onAccent

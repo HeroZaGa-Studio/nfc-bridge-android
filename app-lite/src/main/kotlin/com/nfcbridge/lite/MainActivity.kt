@@ -281,7 +281,8 @@ class MainActivity : ComponentActivity() {
                     darkTheme = isDarkTheme,
                     dynamicColor = settingsState.dynamicColors,
                     customAccent = if (settingsState.dynamicColors) null else settingsState.accentColor,
-                    pureBlackBackground = settingsState.pureBlackBackground
+                    pureBlackBackground = settingsState.pureBlackBackground,
+                    adaptiveContrast = settingsState.adaptiveAccentContrast
                 ) {
                     BridgeScreenContent(
                         engine = bridgeEngine,

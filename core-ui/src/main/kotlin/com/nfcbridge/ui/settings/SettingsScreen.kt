@@ -304,6 +304,9 @@ fun SettingsScreen(
                         },
                         onPureBlackBackgroundChange = { pure ->
                             onSettingsChanged(settingsState.copy(pureBlackBackground = pure))
+                        },
+                        onAdaptiveContrastChange = { adaptive ->
+                            onSettingsChanged(settingsState.copy(adaptiveAccentContrast = adaptive))
                         }
                     )
                 }

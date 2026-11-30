@@ -34,6 +34,7 @@ data class AppSettingsState(
     val dynamicColors: Boolean = false,
     val accentColor: Color = ElectricBlue,
     val accentHex: String = "#3B82F6",
+    val adaptiveAccentContrast: Boolean = true,
     val pureBlackBackground: Boolean = false,
     val language: String = "system",
     val recentColors: List<String> = listOf("#06B6D4", "#10B981", "#8B5CF6", "#EC4899", "#F59E0B"),

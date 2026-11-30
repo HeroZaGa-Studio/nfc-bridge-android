@@ -221,6 +221,7 @@ class SettingsRepository(private val context: Context) {
             dynamicColors = prefs.getBoolean("dynamic_colors", false),
             accentColor = accentColor,
             accentHex = accentHex,
+            adaptiveAccentContrast = prefs.getBoolean("adaptive_accent_contrast", true),
             pureBlackBackground = prefs.getBoolean("pure_black_background", false),
             language = prefs.getString("language", "system") ?: "system",
             recentColors = recentColors,
@@ -292,6 +293,7 @@ class SettingsRepository(private val context: Context) {
             .putString("theme_mode", updatedState.themeMode.name)
             .putBoolean("dynamic_colors", updatedState.dynamicColors)
             .putString("accent_hex", updatedState.accentHex)
+            .putBoolean("adaptive_accent_contrast", updatedState.adaptiveAccentContrast)
             .putBoolean("pure_black_background", updatedState.pureBlackBackground)
             .putString("language", updatedState.language)
             .putBoolean("activate_on_face_down", updatedState.activateOnFaceDown)
@@ -315,6 +317,7 @@ class SettingsRepository(private val context: Context) {
         if (prev.themeMode != next.themeMode) changes += "theme=${next.themeMode.name}"
         if (prev.dynamicColors != next.dynamicColors) changes += "dynamicColors=${next.dynamicColors}"
         if (prev.accentHex != next.accentHex) changes += "accent=${next.accentHex}"
+        if (prev.adaptiveAccentContrast != next.adaptiveAccentContrast) changes += "adaptiveContrast=${next.adaptiveAccentContrast}"
         if (prev.pureBlackBackground != next.pureBlackBackground) changes += "pureBlack=${next.pureBlackBackground}"
         if (prev.language != next.language) changes += "language=${next.language}"
         if (prev.readOnlyMode != next.readOnlyMode) changes += "readOnly=${next.readOnlyMode}"
