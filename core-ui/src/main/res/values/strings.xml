@@ -386,6 +386,8 @@
     <string name="computers_empty_hint">Tap \'Add PC\' to pair a computer.</string>
     <string name="notification_channel_name">NFC Bridge Connection</string>
     <string name="notification_channel_desc">Keeps transparent NFC link active with PC</string>
+    <string name="notification_channel_expanded_name">NFC Bridge Expanded Card</string>
+    <string name="notification_channel_expanded_desc">Silent priority channel for the expanded rich notification card</string>
     <string name="tile_connected">Connected</string>
     <string name="tile_disconnected">Disconnected</string>
     <string name="computers_delete_pc">Delete computer</string>

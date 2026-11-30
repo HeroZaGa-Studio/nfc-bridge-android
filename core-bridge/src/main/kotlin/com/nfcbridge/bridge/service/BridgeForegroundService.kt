@@ -37,6 +37,7 @@ class BridgeForegroundService : Service() {
 
     companion object {
         const val CHANNEL_ID = "nfc_bridge_foreground_channel"
+        const val CHANNEL_ID_EXPANDED = "nfc_bridge_foreground_expanded_v1"
         const val NOTIFICATION_ID = 45362
 
         const val ACTION_START = "com.nfcbridge.action.START"
@@ -336,7 +337,8 @@ class BridgeForegroundService : Service() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
+            val manager = getSystemService(NotificationManager::class.java) ?: return
+            val compactChannel = NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_LOW
@@ -344,8 +346,19 @@ class BridgeForegroundService : Service() {
                 description = getString(R.string.notification_channel_desc)
                 setShowBadge(false)
             }
-            val manager = getSystemService(NotificationManager::class.java)
-            manager?.createNotificationChannel(channel)
+            val expandedChannel = NotificationChannel(
+                CHANNEL_ID_EXPANDED,
+                getString(R.string.notification_channel_expanded_name),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = getString(R.string.notification_channel_expanded_desc)
+                setSound(null, null)
+                enableVibration(false)
+                enableLights(false)
+                setShowBadge(false)
+            }
+            manager.createNotificationChannel(compactChannel)
+            manager.createNotificationChannel(expandedChannel)
         }
     }
 
@@ -687,16 +700,23 @@ class BridgeForegroundService : Service() {
             if (osIconBitmap != null) setImageViewBitmap(BridgeR.id.notif_os_icon, osIconBitmap)
             if (ledDotBitmap != null) setImageViewBitmap(BridgeR.id.notif_led_dot, ledDotBitmap)
             if (pauseBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_pause, pauseBitmap)
+            if (disconnectBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_disconnect, disconnectBitmap)
             if (transportBitmap != null) setImageViewBitmap(BridgeR.id.notif_transport_icon, transportBitmap)
 
             setOnClickPendingIntent(BridgeR.id.notif_btn_pause, pausePendingIntent)
+            setOnClickPendingIntent(BridgeR.id.notif_btn_disconnect, stopPendingIntent)
         }
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, CHANNEL_ID_EXPANDED)
             .setContentTitle("$pcName • $transportName")
             .setContentText("$stateLabel • $subtitleText")
             .setSmallIcon(transportVectorRes(transportType))
             .setColor(effectiveColor)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setSortKey("00")
+            .setSilent(true)
             .setCustomContentView(collapsedView)
             .setCustomBigContentView(expandedView)
             .setContentIntent(contentPendingIntent)

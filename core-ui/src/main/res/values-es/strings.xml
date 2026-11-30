@@ -391,6 +391,8 @@
     <string name="computers_empty_hint">Presiona \'Agregar PC\' para vincular una computadora.</string>
     <string name="notification_channel_name">Conexión de NFC Bridge</string>
     <string name="notification_channel_desc">Mantiene activo el enlace transparente de NFC con la PC</string>
+    <string name="notification_channel_expanded_name">Tarjeta expandida de NFC Bridge</string>
+    <string name="notification_channel_expanded_desc">Canal prioritario silencioso para la notificación enriquecida expandida</string>
     <string name="tile_connected">Conectado</string>
     <string name="tile_disconnected">Desactivado</string>
     <string name="computers_delete_pc">Eliminar computadora</string>
