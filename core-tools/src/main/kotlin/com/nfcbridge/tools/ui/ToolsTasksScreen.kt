@@ -44,7 +44,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -58,7 +57,6 @@ import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Contactless
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -89,7 +87,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -128,7 +125,6 @@ import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
@@ -179,7 +175,7 @@ fun ToolsTasksScreen(
     var showProfilesDialog by remember { mutableStateOf(false) }
 
     val addTaskTitle = stringResource(ToolsR.string.tools_tasks_add_title)
-    val moreOptionsTitle = stringResource(R.string.tools_write_more_options)
+    val moreOptionsTitle = stringResource(ToolsR.string.tools_write_more_options)
 
     LaunchedEffect(subView, addTaskTitle, moreOptionsTitle) {
         when (subView) {
@@ -306,7 +302,7 @@ fun ToolsTasksScreen(
                         Column(modifier = Modifier.fillMaxWidth()) {
                             ToolsCard(borderColor = NfcTheme.colors.accentOutline.copy(alpha = 0.6f)) {
                                 Text(
-                                    text = stringResource(R.string.tools_write_hce_active, hceBytes.size, hceServed),
+                                    text = stringResource(ToolsR.string.tools_write_hce_active, hceBytes.size, hceServed),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = NfcTheme.colors.textPrimary
                                 )
@@ -314,7 +310,7 @@ fun ToolsTasksScreen(
                                     onClick = { NfcBridgeHceRepository.stopEmulation() },
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text(text = stringResource(R.string.tools_write_hce_stop))
+                                    Text(text = stringResource(ToolsR.string.tools_write_hce_stop))
                                 }
                             }
                             Spacer(modifier = Modifier.height(10.dp))
@@ -343,7 +339,7 @@ fun ToolsTasksScreen(
                         item {
                             ToolsStitchActionCard(
                                 icon = Icons.Default.Build,
-                                title = stringResource(R.string.tools_write_more_options),
+                                title = stringResource(ToolsR.string.tools_write_more_options),
                                 subtitle = stringResource(ToolsR.string.tools_tasks_more_subtitle),
                                 accentBadge = false,
                                 onClick = { subView = TasksSubView.MORE_OPTIONS }
@@ -366,7 +362,7 @@ fun ToolsTasksScreen(
                                 )
                                 if (rules.isNotEmpty()) {
                                     Text(
-                                        text = stringResource(R.string.tools_read_clear_history),
+                                        text = stringResource(ToolsR.string.tools_read_clear_history),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = NfcTheme.colors.accentContent,
@@ -610,7 +606,7 @@ fun ToolsTasksScreen(
                                 )
                                 if (verifyAfterWrite) {
                                     Text(
-                                        text = "• ${stringResource(R.string.tools_write_verify_badge)}",
+                                        text = "• ${stringResource(ToolsR.string.tools_write_verify_badge)}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = NfcTheme.colors.accentContent,
                                         maxLines = 1,
@@ -1079,32 +1075,6 @@ private fun TasksMoreOptionsView(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun TasksSubHeader(
-    title: String,
-    onBack: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.action_back),
-                tint = NfcTheme.colors.textPrimary
-            )
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = NfcTheme.colors.textPrimary
-        )
     }
 }
 

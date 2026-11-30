@@ -2,12 +2,9 @@ package com.nfcbridge.tools.ui
 
 import android.content.Context
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -72,15 +69,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import com.nfcbridge.tools.R as ToolsR
@@ -106,6 +106,7 @@ import com.nfcbridge.ui.theme.RedDisconnect
 import kotlinx.coroutines.delay
 import java.text.Normalizer
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Persiste qué categorías de acordeón fueron compactadas manualmente por el usuario.
@@ -418,7 +419,7 @@ fun ToolsNfcTapDialog(
     val modalTitle = when {
         displayDone != null -> if (displayDone.success) stringResource(ToolsR.string.tap_title_done) else stringResource(ToolsR.string.tap_title_warning)
         !isNfcHardwareAvailable -> stringResource(R.string.nfc_unsupported_title)
-        !isNfcEnabled -> stringResource(R.string.nfc_disabled_title)
+        !isNfcEnabled -> stringResource(ToolsR.string.nfc_disabled_title)
         activeMode == ToolsOperationMode.WRITE_NDEF -> stringResource(ToolsR.string.tap_title_approach)
         activeMode == ToolsOperationMode.WRITE_TASKS_TAG -> stringResource(ToolsR.string.tools_tasks_tap_title)
         activeMode == ToolsOperationMode.WRITE_CSV_BATCH -> stringResource(
@@ -546,135 +547,56 @@ fun ToolsNfcTapDialog(
     )
 }
 
+/**
+ * Contenedor colapsable optimizado para banners/avisos de Tools: anima altura y opacidad en una
+ * sola pasada de Layout + GraphicsLayer (cero recomposiciones por fotograma).
+ */
 @Composable
-fun AnimatedToolsOperationBanner(
-    activeMode: ToolsOperationMode,
-    result: WriteOperationResult?,
-    armedMessage: String?,
-    onCancelMode: () -> Unit,
-    onDismissResult: () -> Unit,
-    bottomSpacing: androidx.compose.ui.unit.Dp = 12.dp
+fun SmoothCollapseSlot(
+    visible: Boolean,
+    collapsedHeight: Dp = 0.dp,
+    content: @Composable () -> Unit
 ) {
-    val visible = (armedMessage != null && activeMode != ToolsOperationMode.INSPECT) || result != null
-    var lastMode by remember { mutableStateOf(activeMode) }
-    var lastResult by remember { mutableStateOf(result) }
-    var lastArmedMessage by remember { mutableStateOf(armedMessage) }
+    val progress = remember { Animatable(if (visible) 1f else 0f) }
+    var mountContent by remember { mutableStateOf(visible) }
 
-    if (visible) {
-        lastMode = activeMode
-        lastResult = result
-        lastArmedMessage = armedMessage
-    }
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(220)) + expandVertically(tween(240)),
-        exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            ToolsOperationBanner(
-                activeMode = lastMode,
-                result = lastResult,
-                armedMessage = lastArmedMessage,
-                onCancelMode = onCancelMode,
-                onDismissResult = onDismissResult
+    LaunchedEffect(visible) {
+        if (visible) {
+            mountContent = true
+            withFrameNanos { }
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
             )
-            if (bottomSpacing > 0.dp) {
-                Spacer(modifier = Modifier.height(bottomSpacing))
-            }
+        } else if (mountContent) {
+            progress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
+            )
+            mountContent = false
         }
     }
-}
 
-@Composable
-fun ToolsOperationBanner(
-    activeMode: ToolsOperationMode,
-    result: WriteOperationResult?,
-    armedMessage: String?,
-    onCancelMode: () -> Unit,
-    onDismissResult: () -> Unit
-) {
-    if (armedMessage != null && activeMode != ToolsOperationMode.INSPECT) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = NfcTheme.colors.accentSoft,
-            border = BorderStroke(1.dp, NfcTheme.colors.accentOutline.copy(alpha = 0.55f))
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .background(AmberPause, CircleShape)
-                    )
-                    Text(
-                        text = armedMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NfcTheme.colors.textPrimary
-                    )
-                }
-                Text(
-                    text = stringResource(ToolsR.string.tools_action_cancel),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = NfcTheme.colors.accentContent,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onCancelMode)
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                )
+    val collapsedPx = with(LocalDensity.current) { collapsedHeight.roundToPx() }
+
+    Layout(
+        modifier = Modifier.clipToBounds(),
+        content = {
+            if (mountContent) {
+                content()
             }
         }
-    } else if (result != null) {
-        val ok = result.success
-        val col = if (ok) LedGreen else RedDisconnect
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = col.copy(alpha = 0.12f),
-            border = BorderStroke(1.dp, col.copy(alpha = 0.45f))
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = if (ok) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
-                        contentDescription = null,
-                        tint = col,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = result.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NfcTheme.colors.textPrimary
-                    )
+    ) { measurables, constraints ->
+        val p = progress.value
+        val placeable = measurables.firstOrNull()?.measure(constraints.copy(minHeight = 0))
+        val fullH = placeable?.height ?: collapsedPx
+        val curH = (collapsedPx + (fullH - collapsedPx) * p).roundToInt().coerceAtLeast(collapsedPx)
+        val width = placeable?.width ?: constraints.maxWidth
+        layout(width, curH) {
+            if (placeable != null && p > 0.001f) {
+                placeable.placeWithLayer(0, 0) {
+                    alpha = p
                 }
-                Text(
-                    text = stringResource(ToolsR.string.tools_write_action_ok),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = col,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onDismissResult)
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                )
             }
         }
     }

@@ -1,11 +1,8 @@
-package com.nfcbridge.protocol
+package com.nfcbridge.tools.sync
 
 import com.nfcbridge.protocol.codec.FrameCodec
 import com.nfcbridge.protocol.model.MessageType
 import com.nfcbridge.protocol.model.NfcBridgeFrame
-import com.nfcbridge.protocol.model.SyncDataCodec
-import com.nfcbridge.protocol.model.SyncDataKind
-import com.nfcbridge.protocol.model.SyncDataPacket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test

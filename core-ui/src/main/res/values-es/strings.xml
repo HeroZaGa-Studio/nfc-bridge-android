@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
 
     <!-- ======================================================= -->
@@ -6,14 +6,12 @@
     <!-- ======================================================= -->
 
     <!-- Acciones Generales -->
-    <string name="action_connect">Conectar</string>
     <string name="action_disconnect">Desconectar</string>
     <string name="action_pause">Pausar</string>
     <string name="action_resume">Reanudar</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_save">Guardar</string>
     <string name="action_accept">Aceptar</string>
-    <string name="action_retry">Reintentar</string>
     <string name="action_settings">Configuración</string>
     <string name="action_close">Cerrar</string>
     <string name="action_back">Volver</string>
@@ -21,36 +19,17 @@
     <string name="action_next_profile">Perfil más antiguo</string>
 
     <!-- Estados del Puente y LEDs -->
-    <string name="bridge_status_connected">Conectado a la PC</string>
     <string name="bridge_status_connecting">Conectando...</string>
     <string name="bridge_status_disconnected">Sin conexión</string>
-    <string name="bridge_status_paused">Lector en pausa</string>
-    <string name="bridge_status_error">Error de comunicación</string>
-    <string name="bridge_card_no_device">Sin computadora vinculada</string>
-    <string name="bridge_card_link_prompt">Vincula tu computadora escaneando el código QR en la aplicación de escritorio.</string>
 
     <!-- Transportes -->
     <string name="transport_wifi">Wi-Fi (Red Local)</string>
-    <string name="transport_wifi_direct">Wi-Fi Direct (P2P)</string>
-    <string name="transport_bluetooth">Bluetooth (SPP)</string>
-    <string name="transport_usb">USB (Cable directo)</string>
-    <string name="transport_active_badge">Transporte activo: %1$s</string>
 
     <!-- Modo Reposo y Pantalla Táctil -->
     <string name="sleep_mode_title">Modo Reposo</string>
-    <string name="sleep_mode_subtitle">Ahorro de batería AMOLED y bloqueo táctil</string>
-    <string name="sleep_mode_active_notice">Modo Reposo Activo</string>
-    <string name="sleep_mode_unlock_hint">Toca dos veces para desbloquear la pantalla</string>
-    <string name="sleep_mode_face_down_hint">Coloca el teléfono boca abajo sobre la mesa para activar el reposo automático.</string>
     <string name="sleep_swipe_unlock">Desliza el candado hacia arriba para desbloquear</string>
-    <string name="sleep_or_flip">o voltea el celular boca arriba</string>
 
     <!-- Prioridad USB y Detalles -->
-    <string name="usb_priority_title">Prioridad USB</string>
-    <string name="usb_priority_badge">Prioridad USB</string>
-    <string name="usb_priority_detected">Cable USB conectado</string>
-    <string name="usb_priority_desc">Se ha cambiado automáticamente la conexión a USB por cable para obtener la mínima latencia.</string>
-    <string name="usb_priority_disable_action">Desactivar prioridad USB</string>
     <string name="usb_priority_release_action">Desactivar puente USB</string>
     <string name="usb_priority_release_hint">Libera el cable para transferir archivos o usar otro perfil en tu PC</string>
     <string name="usb_cable_latency">Cable USB</string>
@@ -65,10 +44,6 @@
     <string name="no_computer_connected">Ninguna computadora conectada</string>
     <string name="no_computer_desc">Vincula tu celular con NFC Bridge en Windows para usar el lector NFC de forma remota desde tu PC</string>
     <string name="pair_computer_button">Vincular computadora</string>
-    <string name="view_connection_methods">Ver métodos de conexión</string>
-    <string name="touch_lock_active">Bloqueo táctil activo</string>
-    <string name="touch_lock_desc">El lector NFC sigue funcionando en segundo plano</string>
-    <string name="touch_unlock_action">Tocar para desbloquear</string>
 
     <!-- Vinculación QR y Mis Computadoras -->
     <string name="pairing_title">Conectar a una computadora</string>
@@ -78,9 +53,6 @@
     <string name="pairing_nfc_unavailable">Sin tecnología NFC en este teléfono</string>
     <string name="pairing_scan_qr">Escanear código QR</string>
     <string name="pairing_scan_qr_desc">Vinculación instantánea con NFC Bridge en tu PC</string>
-    <string name="pairing_manual_pin">Ingresar PIN manual</string>
-    <string name="pairing_waiting_confirmation">Esperando confirmación de la PC...</string>
-    <string name="pairing_success">¡Computadora vinculada con éxito!</string>
     <string name="pairing_or_choose_method">O elige otro método</string>
     <string name="pairing_usb_cable">USB</string>
     <string name="pairing_usb_desc">Conexión por cable de máxima prioridad (&lt;1 ms)</string>
@@ -108,8 +80,6 @@
     <string name="bt_pair_and_connect">Emparejar y conectar</string>
     <string name="bt_pairing_in_progress">Confirma el código de emparejamiento en tu PC y teléfono si aparece...</string>
     <string name="bt_footer_hint">Asegúrate de que NFC Bridge Driver esté activo y el Bluetooth de tu PC visible.</string>
-    <string name="wifi_direct_coming_soon_title">Wi-Fi Direct (Paso 3)</string>
-    <string name="wifi_direct_coming_soon_desc">La conexión Wi-Fi P2P directa sin router es el siguiente paso después de Bluetooth.</string>
 
     <!-- Panel de Vinculación Wi-Fi Direct -->
     <string name="wfd_sheet_title">Vincular por Wi-Fi Direct</string>
@@ -132,34 +102,15 @@
     <!-- Computadoras BottomSheet -->
     <string name="computers_sheet_title">Mis Computadoras</string>
     <string name="computers_empty">No tienes computadoras guardadas.</string>
-    <string name="computers_forget">Olvidar computadora</string>
     <string name="computers_add_pc">Agregar PC</string>
-    <string name="computers_delete">Eliminar computadora</string>
     <string name="computers_edit_pc">Editar nombre</string>
     <string name="computers_rename_title">Renombrar computadora</string>
     <string name="computers_rename_label">Nombre de la PC</string>
     <string name="computers_exit_edit_mode">Salir de edición</string>
 
     <!-- Advertencias de Hardware -->
-    <string name="nfc_disabled_title">NFC Desactivado</string>
-    <string name="nfc_disabled_desc">El sensor NFC está apagado. Es necesario activarlo para utilizar el puente.</string>
-    <string name="nfc_disabled_action_enable">Activar NFC en Ajustes</string>
 
     <!-- Menú Configuración Común -->
-    <string name="config_menu_title">Configuración</string>
-    <string name="config_section_general">General</string>
-    <string name="config_section_hardware">Hardware y Sensores</string>
-    <string name="config_section_network">Red y Protocolo</string>
-    <string name="config_section_about">Acerca de</string>
-
-    <string name="config_nfc_security_title">Lector NFC y Seguridad</string>
-    <string name="config_nfc_security_desc">Vibración, sonidos, filtrado de tecnologías y token pinning</string>
-    <string name="config_connection_title">Conexión y Sistema</string>
-    <string name="config_connection_desc">Puertos TCP, mDNS, timeouts y reconexión automática</string>
-    <string name="config_appearance_title">Apariencia</string>
-    <string name="config_appearance_desc">Tema oscuro, Material You y acento personalizado</string>
-    <string name="config_diagnostics_title">Diagnóstico y Acerca de</string>
-    <string name="config_diagnostics_desc">Monitor de latencia, paquetes transmitidos y versión</string>
 
     <!-- Selector de Color / Apariencia -->
     <string name="appearance_title">Apariencia</string>
@@ -179,11 +130,7 @@
     <string name="accent_auto_contrast_title">Protección automática de contraste</string>
     <string name="accent_auto_contrast_desc">Adapta automáticamente tonos muy claros en tema claro u oscuros en tema oscuro para evitar textos e iconos invisibles</string>
     <string name="preset_or_manual_color">Colores personalizados</string>
-    <string name="appearance_dark_theme">Modo Oscuro</string>
     <string name="appearance_material_you">Material You</string>
-    <string name="appearance_custom_accent">Color de Acento Personalizado</string>
-    <string name="color_picker_title">Seleccionar Color</string>
-    <string name="color_picker_hex">Código Hexadecimal: #%1$s</string>
 
     <!-- Color Personalizado -->
     <string name="custom_color_title">Color personalizado</string>
@@ -213,73 +160,21 @@
     <!-- 2. TEXTOS EXCLUSIVOS DE NFC BRIDGE LITE                 -->
     <!-- ======================================================= -->
     <string name="app_name_lite">NFC Bridge Lite</string>
-    <string name="lite_tagline">Puente NFC de ultra baja latencia para tu PC</string>
-    <string name="lite_footer_info">Versión ligera optimizada para puente de hardware continuo.</string>
 
     <!-- ======================================================= -->
     <!-- 3. TEXTOS EXCLUSIVOS DE NFC BRIDGE TOOLS                -->
     <!-- ======================================================= -->
-    <string name="app_name_tools">NFC Bridge Tools</string>
-    <string name="tools_tagline">Suite completa de lectura, escritura y emulación NFC</string>
 
     <!-- Barra de Navegación de 5 Pestañas -->
-    <string name="nav_tab_sync">Sync</string>
-    <string name="nav_tab_read">Leer</string>
-    <string name="nav_tab_write">Escribir</string>
-    <string name="nav_tab_other">Otros</string>
-    <string name="nav_tab_tasks">Tareas</string>
     <string name="shortcut_pair_pc">Vincular PC</string>
 
     <!-- Pestaña Leer -->
-    <string name="read_waiting_title">Listo para Leer</string>
-    <string name="read_waiting_desc">Acerca una tarjeta o etiqueta NFC a la parte trasera de tu teléfono.</string>
-    <string name="read_tag_detected_title">Etiqueta Detectada</string>
-    <string name="read_chip_info_header">Información del Chip</string>
-    <string name="read_field_serial_number">Número de Serie (UID)</string>
-    <string name="read_field_manufacturer">Fabricante</string>
-    <string name="read_field_chip_type">Tipo de Tarjeta</string>
-    <string name="read_field_technologies">Tecnologías Soportadas</string>
-    <string name="read_field_atqa">ATQA</string>
-    <string name="read_field_sak">SAK</string>
-    <string name="read_field_memory_size">Memoria Total</string>
-    <string name="read_field_memory_free">Memoria Libre</string>
-    <string name="read_raw_memory_title">Volcado Hexadecimal de Memoria</string>
 
     <!-- Pestaña Escribir -->
-    <string name="write_queue_title">Registros a Escribir</string>
-    <string name="write_queue_empty">No hay registros en cola. Pulsa \"Añadir registro\" para comenzar.</string>
-    <string name="write_action_add_record">Añadir un registro</string>
-    <string name="write_action_write_tag">Escribir en etiqueta</string>
-    <string name="write_action_more_options">Más opciones</string>
-    <string name="write_record_type_text">Texto simple</string>
-    <string name="write_record_type_url">Enlace Web / URL</string>
-    <string name="write_record_type_wifi">Red Wi-Fi</string>
-    <string name="write_record_type_bluetooth">Emparejamiento Bluetooth</string>
-    <string name="write_record_type_contact">Contacto (vCard)</string>
-    <string name="write_record_type_social">Red Social</string>
-    <string name="write_text_input_hint">Escribe el contenido del texto aquí...</string>
-    <string name="write_social_platform">Selecciona la Red Social</string>
-    <string name="write_social_username">Nombre de usuario / Identificador</string>
 
     <!-- Pestaña Otro -->
-    <string name="other_title">Operaciones Avanzadas</string>
-    <string name="other_dump_bin_title">Exportar volcado (.bin)</string>
-    <string name="other_dump_bin_desc">Copia binaria exacta de 540 bytes (compatible con Amiibo y NTAG215)</string>
-    <string name="other_format_tag_title">Formatear Etiqueta</string>
-    <string name="other_format_tag_desc">Borra todos los bloques editables y restablece a NDEF vacío</string>
-    <string name="other_set_pwd_title">Proteger con Contraseña</string>
-    <string name="other_set_pwd_desc">Configura los bytes PWD y PACK para restringir lectura o escritura</string>
-    <string name="other_lock_tag_title">Bloquear permanentemente</string>
-    <string name="other_lock_tag_desc">Convierte la etiqueta en solo lectura irreversible</string>
-    <string name="other_hce_title">Emulación HCE (Beta)</string>
-    <string name="other_hce_desc">Emula una tarjeta inteligente NFC Tipo 4 desde el celular</string>
 
     <!-- Pestaña Tareas -->
-    <string name="tasks_title">Automatización de Tareas</string>
-    <string name="tasks_desc">Dispara acciones automáticas en tu dispositivo al acercar una tarjeta asignada.</string>
-    <string name="tasks_action_add">Nueva Tarea</string>
-    <string name="tasks_empty">No tienes tareas configuradas.</string>
-
 
     <!-- Auto-added localized strings -->
     <string name="config_topbar_title">Configuración</string>
@@ -356,11 +251,6 @@
     <string name="diag_section_device_info">Información del dispositivo y app</string>
     <string name="diag_version">Versión</string>
     <string name="diag_protocol">Protocolo NFC Bridge</string>
-    <string name="diag_device_model">Modelo del dispositivo</string>
-    <string name="diag_android_version">Versión de Android</string>
-    <string name="diag_nfc_chipset">Chipset NFC</string>
-    <string name="diag_mobile_id">ID móvil</string>
-    <string name="diag_copy_id">Copiar ID</string>
     <string name="diag_id_copied">ID móvil copiado al portapapeles</string>
     <string name="bridge_press_back_again_to_exit">Presiona de nuevo para salir</string>
     <string name="bridge_nfc_disabled">NFC desactivado</string>
@@ -393,46 +283,26 @@
     <string name="computers_empty_hint">Presiona \'Agregar PC\' para vincular una computadora.</string>
     <string name="notification_channel_name">Conexión de NFC Bridge</string>
     <string name="notification_channel_desc">Mantiene activo el enlace transparente de NFC con la PC</string>
-    <string name="notification_channel_expanded_name">Tarjeta expandida de NFC Bridge</string>
-    <string name="notification_channel_expanded_desc">Canal prioritario silencioso para la notificación enriquecida expandida</string>
     <string name="tile_connected">Conectado</string>
     <string name="tile_disconnected">Desactivado</string>
     <string name="computers_delete_pc">Eliminar computadora</string>
-    <string name="profile_switch_blocked_usb">Cambio de perfil bloqueado por USB</string>
     <string name="selected_label">Seleccionado</string>
     <string name="nfc_active_label">NFC Activo</string>
     <string name="dialog_device_name_title">Nombre del dispositivo</string>
     <string name="dialog_device_name_desc">Elige un nombre reconocible para que tu PC identifique este celular.</string>
     <string name="dialog_device_name_hint">Ingresa el nombre del dispositivo</string>
     <string name="antenna_loc_title">Ubicación de antena NFC</string>
-    <string name="antenna_loc_desc">En la mayoría de celulares, la antena NFC se ubica en el tercio superior de la parte trasera, cerca del módulo de cámaras. Apoya las etiquetas sobre esa zona para una detección óptima.</string>
     <string name="logs_dialog_title">Registro de actividad</string>
-    <string name="logs_empty">Aún no hay eventos registrados.</string>
     <string name="pair_manual_ip_title">Vincular PC por IP</string>
     <string name="pair_manual_ip_hint">Dirección IP de la PC (ej. 192.168.1.50)</string>
     <string name="pair_pc_name_hint">Nombre de PC (ej. Mi PC Windows)</string>
     <string name="pair_connect_button">Vincular y Conectar</string>
     <string name="action_reconnect">Reconectar</string>
-    <string name="action_choose_other_pc">Elegir otra computadora</string>
     <string name="warn_no_sync_pc_title">No se detectó NFC Bridge en la PC</string>
     <string name="warn_no_sync_pc_desc">Asegúrate de que NFC Bridge Sync esté abierto en tu computadora y el driver esté instalado.</string>
     <string name="warn_connect_usb_cable">Conecta el cable USB entre tu celular y la PC.</string>
     <string name="transport_badge_usb">Cable USB • &lt;1 ms</string>
-    <string name="transport_badge_tcp">Red Local (TCP)</string>
-    <string name="transport_badge_bluetooth">Bluetooth</string>
-    <string name="transport_badge_wifi_direct">Wi-Fi Direct</string>
-    <string name="qr_scanner_title">Escanear Código QR</string>
-    <string name="qr_scanner_desc">Apunta la cámara al código QR mostrado en NFC Bridge en tu PC</string>
-    <string name="camera_permission_required_title">Permiso de cámara requerido</string>
-    <string name="camera_permission_required_desc">Para escanear el código QR de vinculación, NFC Bridge necesita acceso a la cámara.</string>
-    <string name="camera_permission_grant">Conceder permiso</string>
-    <string name="qr_scan_success">¡Computadora vinculada con éxito!</string>
     <string name="qr_scan_invalid">El código QR escaneado no es válido para NFC Bridge.</string>
-    <string name="qr_torch_toggle">Alternar linterna</string>
-    <string name="diag_log_nfc_subsystem">• [NFC] Subsistema activo e inicializado</string>
-    <string name="diag_log_sensor_listener">• [Sensor] Escuchador de acelerómetro y orientación listo</string>
-    <string name="diag_log_transport_socket">• [Transporte] Socket de puente USB / TCP en escucha</string>
-    <string name="diag_log_active_mobile_id">• [Perfil] ID Móvil activo: %1$s</string>
     <string name="bridge_no_pc">Sin PC</string>
     <string name="pair_default_pc_name">Mi PC Windows</string>
     <string name="pair_port_label">Puerto</string>
@@ -446,7 +316,6 @@
     <string name="tcp_discovery_back_to_search">Volver a búsqueda en red</string>
     <string name="tcp_discovered_pcs_header">Computadoras detectadas</string>
     <string name="tcp_saved_pcs_header">Computadoras guardadas</string>
-    <string name="tcp_discovery_available">Lista para conectar</string>
     <string name="pair_manual_ip_desc">Ingresa la dirección IP y el puerto mostrados en NFC Bridge Sync</string>
     <string name="qr_scanner_error">No se pudo abrir el escáner QR.</string>
     <string name="diag_debug_device_name">Depurar nombre del dispositivo</string>
@@ -460,7 +329,6 @@
     <string name="relay_sheet_desc">Pega el enlace temporal generado en NFC Bridge Desktop para conectar desde otra red o datos móviles.</string>
     <string name="relay_link_hint">https://.../connect?... o nfcbridge://...</string>
     <string name="relay_connect_btn">Conectar con enlace</string>
-    <string name="relay_scan_qr_btn">Escanear QR del enlace</string>
     <string name="relay_saved_header">Equipos vinculados por enlace remoto</string>
     <string name="relay_link_invalid">El texto ingresado no corresponde a un enlace remoto válido de NFC Bridge.</string>
     <string name="notification_state_active">Lector NFC activo</string>
@@ -470,7 +338,6 @@
     <string name="notification_state_paused_nfc">En pausa: NFC desactivado</string>
     <string name="notification_state_reconnecting">Reconectando…</string>
     <string name="notification_state_disconnected">Desconectado</string>
-    <string name="notification_subtext_foreground">Mantén la app abierta para leer tarjetas NFC</string>
     <string name="action_sleep_mode">Modo Reposo</string>
     <string name="logs_filter_all">Todo (%1$d)</string>
     <string name="logs_filter_errors">Errores y crashes (%1$d)</string>
@@ -505,50 +372,9 @@
     <string name="update_perm_dialog_btn">Conceder permiso</string>
 
     <!-- Arbitraje Sync en Tools y Banner -->
-    <string name="tools_sync_toggle_cd">Activar o apagar puente Sync con PC</string>
-    <string name="tools_sync_banner_active">Puente PC activo (%1$s)</string>
-    <string name="tools_sync_banner_standby">Puente PC activo (sin PC conectada)</string>
-    <string name="tools_sync_banner_paused">Puente PC en pausa</string>
-    <string name="tools_sync_banner_sleep">Reposo</string>
-    <string name="tools_sync_banner_off">Apagar</string>
-    <string name="tools_sync_off_banner_title">Modo Sync apagado</string>
-    <string name="tools_sync_off_banner_desc">Antena NFC libre para Tools</string>
-    <string name="tools_sync_off_banner_enable">Activar Sync</string>
-    <string name="tools_sync_disabled_screen_title">Modo Sync desactivado</string>
-    <string name="tools_sync_disabled_screen_desc">La antena NFC está reservada para las herramientas locales de Tools (Leer, Escribir, Otros y Tareas). Activa Sync cuando quieras enlazar tu teléfono con una PC.</string>
-    <string name="tools_sync_disabled_screen_hw_missing">Este dispositivo no cuenta con lector NFC para usar el modo puente Sync.</string>
 
     <!-- Suite Tools: Leer / Escribir / Otro / HCE -->
-    <string name="tools_hce_service_desc">Emulador de etiqueta NFC Tipo 4 (Beta)</string>
-    <string name="tools_read_wait_title">Acerca una etiqueta NFC al teléfono</string>
-    <string name="tools_read_wait_desc">Compatible con NTAG213/215/216, MIFARE Ultralight/Classic/DESFire, ISO-DEP, FeliCa e ISO 15693.</string>
-    <string name="tools_read_sync_warning">Apaga o pausa Sync arriba para leer etiquetas con Tools.</string>
-    <string name="tools_read_history_title">Historial de lecturas recientes</string>
-    <string name="tools_read_clear_history">Limpiar</string>
-    <string name="tools_read_copy_records_to_write">Editar en Escribir</string>
-    <string name="tools_chip_label">Tipo de chip</string>
-    <string name="tools_uid_label">UID / Serie</string>
-    <string name="tools_tech_label">Tecnologías</string>
-    <string name="tools_atqa_sak_label">ATQA / SAK</string>
-    <string name="tools_capacity_label">Capacidad</string>
-    <string name="tools_protection_label">Protección</string>
-    <string name="tools_ndef_records_title">Registros NDEF (%1$d)</string>
-    <string name="tools_ndef_empty">Sin registros NDEF en esta etiqueta.</string>
 
-    <string name="tools_write_btn">Escribir / %1$d bytes</string>
-    <string name="tools_write_add_record">Añadir un registro</string>
-    <string name="tools_write_more_options">Más opciones</string>
-    <string name="tools_write_verify_badge">Verificar tras escribir</string>
-    <string name="tools_write_waiting">Acerca la etiqueta para grabar</string>
-    <string name="tools_write_empty_hint">Añade uno o varios registros NDEF para armar el contenido de la etiqueta.</string>
-    <string name="tools_write_hce_active">Emulación HCE activa (%1$d B) — leída %2$d× (sin root Android no emula UID fijo/NTAG215)</string>
-    <string name="tools_write_hce_stop">Detener HCE</string>
-    <string name="tools_write_csv_progress">Lote CSV: %1$d / %2$d — acerca siguiente tag</string>
-
-    <string name="tools_other_section_tag">Acciones de etiqueta</string>
-    <string name="tools_other_section_memory">Memoria y Dumps (.bin)</string>
-    <string name="tools_other_section_security">Seguridad y Contraseñas</string>
-    <string name="tools_other_section_console">Consola NFC avanzada</string>
     <string name="update_error_github">Error al consultar GitHub</string>
     <string name="update_error_apk">Error descargando APK</string>
     <string name="diag_log_no_events">(sin eventos aún)</string>

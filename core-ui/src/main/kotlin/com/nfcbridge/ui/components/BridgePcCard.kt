@@ -113,7 +113,6 @@ fun BridgePcCard(
     pcId: String? = null,
     osName: String = "WINDOWS",
     transportDesc: String? = null,
-    latencyMs: Long? = null,
     ledState: LedState = LedState.CONNECTED,
     pauseReasonText: String? = null,
     isUsbPrioritized: Boolean = false,

@@ -4,12 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,7 +31,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -67,7 +60,6 @@ import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.TagMemoryProtection
 import com.nfcbridge.tools.model.TagScanResult
 import com.nfcbridge.ui.R
-import com.nfcbridge.ui.settings.SmoothCollapseSlot
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
@@ -133,8 +125,8 @@ fun ToolsReadEmptyCard(
                 text = stringResource(
                     when {
                         !isNfcHardwareAvailable -> R.string.nfc_unsupported_title
-                        !isNfcEnabled -> R.string.nfc_disabled_title
-                        else -> R.string.tools_read_wait_title
+                        !isNfcEnabled -> ToolsR.string.nfc_disabled_title
+                        else -> ToolsR.string.tools_read_wait_title
                     }
                 ),
                 style = MaterialTheme.typography.titleMedium,
@@ -147,7 +139,7 @@ fun ToolsReadEmptyCard(
                     when {
                         !isNfcHardwareAvailable -> R.string.nfc_unsupported_desc
                         !isNfcEnabled -> R.string.bridge_nfc_disabled_hint
-                        else -> R.string.tools_read_wait_desc
+                        else -> ToolsR.string.tools_read_wait_desc
                     }
                 ),
                 style = MaterialTheme.typography.bodySmall,
@@ -163,7 +155,6 @@ fun ToolsReadScreen(
     controller: ToolsController,
     onEditRecordsInWriteTab: (List<NdefRecordSpec>) -> Unit,
     isNfcEnabled: Boolean = true,
-    showEmptyCardInline: Boolean = true,
     isNfcHardwareAvailable: Boolean = true
 ) {
     val context = LocalContext.current
@@ -180,7 +171,7 @@ fun ToolsReadScreen(
     val isEmpty = displayedScan == null && history.isEmpty()
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (isEmpty && showEmptyCardInline) {
+        if (isEmpty) {
             ToolsReadEmptyCard(
                 isNfcEnabled = isNfcEnabled,
                 modifier = Modifier
@@ -196,7 +187,7 @@ fun ToolsReadScreen(
                 Column {
                     ToolsCard(borderColor = AmberPause.copy(alpha = 0.45f)) {
                         Text(
-                            text = stringResource(R.string.tools_read_sync_warning),
+                            text = stringResource(ToolsR.string.tools_read_sync_warning),
                             style = MaterialTheme.typography.bodySmall,
                             color = AmberPause
                         )
@@ -244,7 +235,7 @@ fun ToolsReadScreen(
             if (showNdefSection) {
                 item {
                     Text(
-                        text = stringResource(R.string.tools_ndef_records_title, displayedScan.ndefRecords.size),
+                        text = stringResource(ToolsR.string.tools_ndef_records_title, displayedScan.ndefRecords.size),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = NfcTheme.colors.textPrimary,
@@ -257,7 +248,7 @@ fun ToolsReadScreen(
                 item {
                     ToolsCard {
                         Text(
-                            text = stringResource(R.string.tools_ndef_empty),
+                            text = stringResource(ToolsR.string.tools_ndef_empty),
                             style = MaterialTheme.typography.bodyMedium,
                             color = NfcTheme.colors.textMuted
                         )
@@ -343,14 +334,14 @@ fun ToolsReadScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = stringResource(R.string.tools_read_history_title),
+                            text = stringResource(ToolsR.string.tools_read_history_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = NfcTheme.colors.textPrimary
                         )
                     }
                     Text(
-                        text = stringResource(R.string.tools_read_clear_history),
+                        text = stringResource(ToolsR.string.tools_read_clear_history),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = NfcTheme.colors.accentContent,
@@ -494,10 +485,10 @@ private fun TagTechnicalCard(
         if (scan.tagStandardLabel.isNotBlank()) {
             ToolsKvRow(stringResource(ToolsR.string.tools_read_tag_type_label), scan.tagStandardLabel)
         }
-        ToolsKvRow(stringResource(R.string.tools_tech_label), scan.technologies.joinToString(", "))
+        ToolsKvRow(stringResource(ToolsR.string.tools_tech_label), scan.technologies.joinToString(", "))
         if (scan.atqaHex.isNotEmpty() || scan.sakHex.isNotEmpty()) {
             ToolsKvRow(
-                stringResource(R.string.tools_atqa_sak_label),
+                stringResource(ToolsR.string.tools_atqa_sak_label),
                 "ATQA ${scan.atqaHex.ifBlank { "--" }} • SAK ${scan.sakHex.ifBlank { "--" }}",
                 mono = true
             )
@@ -515,7 +506,7 @@ private fun TagTechnicalCard(
                 if (scan.pageSizeBytes == 16) ToolsR.string.tools_read_unit_blocks else ToolsR.string.tools_read_unit_pages
             )
             ToolsKvRow(
-                stringResource(R.string.tools_capacity_label),
+                stringResource(ToolsR.string.tools_capacity_label),
                 "${scan.usedNdefBytes} / $capMax B" + if (scan.totalPages > 0) " (${scan.totalPages} $unitLabel)" else ""
             )
             if (scan.memorySummary.isNotBlank()) {
@@ -535,7 +526,7 @@ private fun TagTechnicalCard(
                     drawStopIndicator = {}
                 )
             }
-            ToolsKvRow(stringResource(R.string.tools_protection_label), protectionLabel)
+            ToolsKvRow(stringResource(ToolsR.string.tools_protection_label), protectionLabel)
         }
 
         Row(
@@ -564,7 +555,7 @@ private fun TagTechnicalCard(
                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = stringResource(R.string.tools_read_copy_records_to_write),
+                        text = stringResource(ToolsR.string.tools_read_copy_records_to_write),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

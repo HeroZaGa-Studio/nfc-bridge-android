@@ -1,4 +1,4 @@
-package com.nfcbridge.protocol.model
+package com.nfcbridge.tools.sync
 
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets

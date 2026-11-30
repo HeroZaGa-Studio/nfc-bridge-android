@@ -16,7 +16,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas as AndroidCanvas
-import android.graphics.drawable.ColorDrawable
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
@@ -31,7 +30,6 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.LruCache
-import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
@@ -100,11 +98,9 @@ import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
@@ -112,7 +108,6 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -132,7 +127,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -209,7 +203,6 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.atan
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.ln
@@ -218,7 +211,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sinh
-import kotlin.math.tan
 
 enum class RecordPickerMode {
     LOCATION,
@@ -597,7 +589,7 @@ fun RecordPickerOverlayDialog(
     val currentIsLight by rememberUpdatedState(isLight)
 
     val dialogHolder = remember(hostView, activityContext) {
-        val dialog = ComponentDialog(activityContext, R.style.NfcEdgeToEdgeDialogTheme)
+        val dialog = ComponentDialog(activityContext, ToolsR.style.NfcEdgeToEdgeDialogTheme)
         val win = dialog.window
         if (win != null) {
             win.setBackgroundDrawableResource(android.R.color.transparent)
@@ -774,7 +766,6 @@ private fun PickerSearchBar(
 
 private data class MapTileEntry(
     val bitmap: ImageBitmap,
-    val needsDarkInvert: Boolean,
     val sizeKb: Int
 )
 
@@ -800,11 +791,11 @@ private object NativeMapTileCache {
     @Volatile
     private var desiredNetKeys: Set<String> = emptySet()
 
-    fun keyOf(z: Int, x: Int, y: Int, @Suppress("UNUSED_PARAMETER") isLight: Boolean): String =
+    fun keyOf(z: Int, x: Int, y: Int): String =
         "g2_${z}_${x}_$y"
 
-    fun getCached(z: Int, x: Int, y: Int, isLight: Boolean): MapTileEntry? =
-        memCache.get(keyOf(z, x, y, isLight))
+    fun getCached(z: Int, x: Int, y: Int): MapTileEntry? =
+        memCache.get(keyOf(z, x, y))
 
     fun setDesiredNetworkKeys(keys: Set<String>) {
         desiredNetKeys = keys
@@ -815,12 +806,11 @@ private object NativeMapTileCache {
         z: Int,
         x: Int,
         y: Int,
-        isLight: Boolean,
         lang: String,
         allowNetwork: Boolean,
         onLoaded: () -> Unit
     ) {
-        val key = keyOf(z, x, y, isLight)
+        val key = keyOf(z, x, y)
         if (memCache.get(key) != null) return
         if (!diskInFlight.add(key)) return
 
@@ -829,14 +819,13 @@ private object NativeMapTileCache {
             var loadedFromDisk = false
             val diskDir = File(appContext.cacheDir, "nfc_map_tiles").apply { mkdirs() }
             val diskFile = File(diskDir, "$key.png")
-            val invertFile = File(diskDir, "$key.inv")
             try {
                 if (diskFile.exists() && diskFile.length() > 128L) {
                     val bytes = diskFile.readBytes()
                     val bmp = decodeMapBitmap(bytes)
                     if (bmp != null) {
                         val sizeKb = (bmp.allocationByteCount / 1024).coerceAtLeast(1)
-                        memCache.put(key, MapTileEntry(bmp.asImageBitmap(), invertFile.exists(), sizeKb))
+                        memCache.put(key, MapTileEntry(bmp.asImageBitmap(), sizeKb))
                         loadedFromDisk = true
                         withContext(Dispatchers.Main) { onLoaded() }
                     }
@@ -847,19 +836,17 @@ private object NativeMapTileCache {
             }
 
             if (!loadedFromDisk && allowNetwork && key in desiredNetKeys) {
-                enqueueNetworkTile(diskFile, invertFile, key, z, x, y, isLight, lang, onLoaded)
+                enqueueNetworkTile(diskFile, key, z, x, y, lang, onLoaded)
             }
         }
     }
 
     private fun enqueueNetworkTile(
         diskFile: File,
-        invertFile: File,
         key: String,
         z: Int,
         x: Int,
         y: Int,
-        isLight: Boolean,
         lang: String,
         onLoaded: () -> Unit
     ) {
@@ -871,20 +858,19 @@ private object NativeMapTileCache {
                 val n = 1 shl z
                 val wx = ((x % n) + n) % n
                 val mt = (wx + y) and 3
-                val candidates: List<Pair<String, Boolean>> = listOf(
-                    "https://mt$mt.google.com/vt/lyrs=m&hl=$safeLang&scale=2&x=$wx&y=$y&z=$z" to !isLight,
-                    "https://tile.openstreetmap.org/$z/$wx/$y.png" to !isLight
+                val candidates = listOf(
+                    "https://mt$mt.google.com/vt/lyrs=m&hl=$safeLang&scale=2&x=$wx&y=$y&z=$z",
+                    "https://tile.openstreetmap.org/$z/$wx/$y.png"
                 )
 
-                for ((urlStr, needsInvert) in candidates) {
+                for (urlStr in candidates) {
                     if (key !in desiredNetKeys) break
                     val bytes = downloadTileBytes(urlStr) ?: continue
                     val decoded = decodeMapBitmap(bytes) ?: continue
                     val sizeKb = (decoded.allocationByteCount / 1024).coerceAtLeast(1)
-                    memCache.put(key, MapTileEntry(decoded.asImageBitmap(), needsInvert, sizeKb))
+                    memCache.put(key, MapTileEntry(decoded.asImageBitmap(), sizeKb))
                     runCatching {
                         diskFile.writeBytes(bytes)
-                        if (needsInvert) invertFile.writeText("1") else invertFile.delete()
                     }
                     withContext(Dispatchers.Main) { onLoaded() }
                     break
@@ -989,18 +975,18 @@ private fun scheduleViewportTiles(
     if (allowNetwork) {
         val keys = HashSet<String>(netQueue.size)
         for (coord in netQueue) {
-            keys.add(NativeMapTileCache.keyOf(coord.z, coord.wx, coord.ty, isLight))
+            keys.add(NativeMapTileCache.keyOf(coord.z, coord.wx, coord.ty))
         }
         NativeMapTileCache.setDesiredNetworkKeys(keys)
     }
 
     // Read immediate parent tiles from local disk first if evicted from RAM (zero network cost)
     for (pCoord in diskParentCoords) {
-        NativeMapTileCache.requestTile(context, pCoord.z, pCoord.wx, pCoord.ty, isLight, lang, allowNetwork = false, onLoaded = onLoaded)
+        NativeMapTileCache.requestTile(context, pCoord.z, pCoord.wx, pCoord.ty, lang, allowNetwork = false, onLoaded = onLoaded)
     }
 
     for (coord in netQueue) {
-        NativeMapTileCache.requestTile(context, coord.z, coord.wx, coord.ty, isLight, lang, allowNetwork = allowNetwork, onLoaded = onLoaded)
+        NativeMapTileCache.requestTile(context, coord.z, coord.wx, coord.ty, lang, allowNetwork = allowNetwork, onLoaded = onLoaded)
     }
 }
 
@@ -1522,7 +1508,7 @@ private fun LocationPickerContent(
                                 val dstW = (dstX2 - dstX).coerceAtLeast(1)
                                 val dstH = (dstY2 - dstY).coerceAtLeast(1)
 
-                                val entry = NativeMapTileCache.getCached(zInt, wrappedTx, ty, isLight)
+                                val entry = NativeMapTileCache.getCached(zInt, wrappedTx, ty)
                                 if (entry != null) {
                                     drawImage(
                                         image = entry.bitmap,
@@ -1538,7 +1524,7 @@ private fun LocationPickerContent(
                                         val pz = zInt - dz
                                         val px = wrappedTx shr dz
                                         val py = ty shr dz
-                                        val parent = NativeMapTileCache.getCached(pz, px, py, isLight)
+                                        val parent = NativeMapTileCache.getCached(pz, px, py)
                                         if (parent != null) {
                                             val factor = 1 shl dz
                                             val bmpW = parent.bitmap.width
@@ -1577,7 +1563,7 @@ private fun LocationPickerContent(
                                             for (qy in 0..1) {
                                                 val cy = baseCy + qy
                                                 if (cy !in 0 until cMax) continue
-                                                val child = NativeMapTileCache.getCached(cz, cx, cy, isLight) ?: continue
+                                                val child = NativeMapTileCache.getCached(cz, cx, cy) ?: continue
                                                 val qDstY = if (qy == 0) dstY else dstY + halfH
                                                 val qDstH = if (qy == 0) halfH else (dstH - halfH).coerceAtLeast(1)
                                                 drawImage(

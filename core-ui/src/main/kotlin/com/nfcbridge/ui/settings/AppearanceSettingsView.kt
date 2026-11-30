@@ -87,8 +87,6 @@ fun AppearanceSettingsView(
 ) {
     var showLanguageSheet by rememberSaveable { mutableStateOf(false) }
 
-    val isLight = MaterialTheme.colorScheme.background.red > 0.5f
-
     val languageLabel = when (state.language) {
         "es" -> stringResource(R.string.language_spanish)
         "en" -> stringResource(R.string.language_english)

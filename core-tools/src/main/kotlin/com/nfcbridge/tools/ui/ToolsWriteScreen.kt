@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -50,7 +49,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.BluetoothSearching
 import androidx.compose.material.icons.filled.Add
@@ -79,7 +77,6 @@ import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -158,7 +155,6 @@ import com.nfcbridge.tools.model.TagProfile
 import com.nfcbridge.tools.ndef.NdefCodec
 import com.nfcbridge.tools.storage.WriteProfilesRepository
 import com.nfcbridge.ui.R
-import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import java.util.UUID
@@ -190,8 +186,8 @@ fun ToolsWriteScreen(
     var editingIndex by remember { mutableStateOf<Int?>(null) }
     var editingInitialFields by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
-    val addRecordTitle = stringResource(R.string.tools_write_add_record)
-    val moreOptionsTitle = stringResource(R.string.tools_write_more_options)
+    val addRecordTitle = stringResource(ToolsR.string.tools_write_add_record)
+    val moreOptionsTitle = stringResource(ToolsR.string.tools_write_more_options)
 
     LaunchedEffect(subView, addRecordTitle, moreOptionsTitle) {
         when (subView) {
@@ -371,7 +367,7 @@ fun ToolsWriteScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 ToolsCard(borderColor = NfcTheme.colors.accentOutline.copy(alpha = 0.6f)) {
                     Text(
-                        text = stringResource(R.string.tools_write_hce_active, hceBytes.size, hceServed),
+                        text = stringResource(ToolsR.string.tools_write_hce_active, hceBytes.size, hceServed),
                         style = MaterialTheme.typography.bodySmall,
                         color = NfcTheme.colors.textPrimary
                     )
@@ -379,7 +375,7 @@ fun ToolsWriteScreen(
                         onClick = { NfcBridgeHceRepository.stopEmulation() },
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text(text = stringResource(R.string.tools_write_hce_stop))
+                        Text(text = stringResource(ToolsR.string.tools_write_hce_stop))
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -398,7 +394,7 @@ fun ToolsWriteScreen(
             item {
                 ToolsStitchActionCard(
                     icon = Icons.Default.Add,
-                    title = stringResource(R.string.tools_write_add_record),
+                    title = stringResource(ToolsR.string.tools_write_add_record),
                     subtitle = stringResource(ToolsR.string.tools_write_add_subtitle),
                     accentBadge = true,
                     onClick = { subView = WriteSubView.ADD_RECORD }
@@ -408,7 +404,7 @@ fun ToolsWriteScreen(
             item {
                 ToolsStitchActionCard(
                     icon = Icons.Default.Build,
-                    title = stringResource(R.string.tools_write_more_options),
+                    title = stringResource(ToolsR.string.tools_write_more_options),
                     subtitle = stringResource(ToolsR.string.tools_write_more_subtitle),
                     accentBadge = false,
                     onClick = { subView = WriteSubView.MORE_OPTIONS }
@@ -431,7 +427,7 @@ fun ToolsWriteScreen(
                     )
                     if (records.isNotEmpty()) {
                         Text(
-                            text = stringResource(R.string.tools_read_clear_history),
+                            text = stringResource(ToolsR.string.tools_read_clear_history),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = NfcTheme.colors.accentContent,
@@ -448,7 +444,7 @@ fun ToolsWriteScreen(
                 item {
                     ToolsCard {
                         Text(
-                            text = stringResource(R.string.tools_write_empty_hint),
+                            text = stringResource(ToolsR.string.tools_write_empty_hint),
                             style = MaterialTheme.typography.bodyMedium,
                             color = NfcTheme.colors.textMuted
                         )
@@ -665,7 +661,7 @@ fun ToolsWriteScreen(
                 Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.tools_write_btn, totalBytes),
+                    text = stringResource(ToolsR.string.tools_write_btn, totalBytes),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -705,7 +701,7 @@ fun ToolsWriteScreen(
                     )
                     if (verifyAfterWrite) {
                         Text(
-                            text = "• ${stringResource(R.string.tools_write_verify_badge)}",
+                            text = "• ${stringResource(ToolsR.string.tools_write_verify_badge)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = NfcTheme.colors.accentContent,
                             maxLines = 1,
@@ -1917,12 +1913,7 @@ private fun RecordFormDialog(
                 } else if (updates.containsKey("__video_base")) {
                     val newBase = updates["__video_base"].orEmpty()
                     videoBasePrefix = newBase
-                    if (newBase.isEmpty()) {
-                        // vuelve a modo Personalizado con 1 input
-                        videoSuffix = ""
-                    } else {
-                        videoSuffix = ""
-                    }
+                    videoSuffix = ""
                 } else {
                     updates.forEach { (k, v) ->
                         fieldState[k] = v

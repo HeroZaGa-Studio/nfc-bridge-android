@@ -216,7 +216,7 @@ object BridgeActivitySupport {
         Locale.setDefault(locale)
     }
 
-    fun applyWindowSystemBars(window: Window, pureBlackBackground: Boolean, isDarkTheme: Boolean) {
+    fun applyWindowSystemBars(window: Window, isDarkTheme: Boolean) {
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         @Suppress("DEPRECATION")
         window.statusBarColor = Color.TRANSPARENT

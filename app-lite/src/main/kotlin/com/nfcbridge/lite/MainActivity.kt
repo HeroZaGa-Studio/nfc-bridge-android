@@ -31,7 +31,6 @@ import com.nfcbridge.bridge.settings.SettingsRepository
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.ui.BridgeScreenContent
 import com.nfcbridge.ui.R
-import com.nfcbridge.ui.settings.AppThemeMode
 import com.nfcbridge.ui.settings.NfcBridgeLog
 import com.nfcbridge.ui.theme.NfcBridgeTheme
 import java.util.Locale
@@ -105,7 +104,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         BridgeActivitySupport.applyWindowSystemBars(
             window = window,
-            pureBlackBackground = startupAppearance.pureBlackBackground,
             isDarkTheme = startupAppearance.isDarkTheme
         )
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
@@ -254,7 +252,6 @@ class MainActivity : ComponentActivity() {
             ) {
                 BridgeActivitySupport.applyWindowSystemBars(
                     window = this@MainActivity.window,
-                    pureBlackBackground = settingsState.pureBlackBackground,
                     isDarkTheme = isDarkTheme
                 )
                 BridgeActivitySupport.applyWindowBackground(

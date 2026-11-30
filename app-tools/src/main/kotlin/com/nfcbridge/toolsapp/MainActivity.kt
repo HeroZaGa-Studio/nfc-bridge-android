@@ -33,7 +33,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
@@ -70,14 +69,12 @@ import androidx.compose.material.icons.filled.SyncDisabled
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -110,7 +107,6 @@ import androidx.compose.ui.unit.sp
 import com.nfcbridge.bridge.BridgeActivitySupport
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.BridgeSessionHolder
-import com.nfcbridge.bridge.BridgeShortcutManager
 import com.nfcbridge.bridge.LedStatus
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.settings.SettingsRepository
@@ -127,11 +123,9 @@ import com.nfcbridge.tools.ui.ToolsReadScreen
 import com.nfcbridge.tools.ui.ToolsTasksScreen
 import com.nfcbridge.tools.ui.ToolsWriteScreen
 import com.nfcbridge.ui.R
-import com.nfcbridge.ui.settings.AppThemeMode
 import com.nfcbridge.ui.settings.NfcBridgeLog
 import com.nfcbridge.ui.settings.ParallaxSettingsHost
 import com.nfcbridge.ui.settings.SettingsScreen
-import com.nfcbridge.ui.settings.SmoothCollapseSlot
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.NfcBridgeTheme
@@ -141,11 +135,11 @@ import com.nfcbridge.ui.update.AppUpdateManager
 import java.util.Locale
 
 enum class ToolsTab(val titleRes: Int, val icon: ImageVector) {
-    READ(R.string.nav_tab_read, Icons.Default.Nfc),
-    WRITE(R.string.nav_tab_write, Icons.Default.Edit),
-    OTHER(R.string.nav_tab_other, Icons.Default.Build),
-    TASKS(R.string.nav_tab_tasks, Icons.Default.TaskAlt),
-    SYNC(R.string.nav_tab_sync, Icons.Default.Sync)
+    READ(ToolsR.string.nav_tab_read, Icons.Default.Nfc),
+    WRITE(ToolsR.string.nav_tab_write, Icons.Default.Edit),
+    OTHER(ToolsR.string.nav_tab_other, Icons.Default.Build),
+    TASKS(ToolsR.string.nav_tab_tasks, Icons.Default.TaskAlt),
+    SYNC(ToolsR.string.nav_tab_sync, Icons.Default.Sync)
 }
 
 class MainActivity : ComponentActivity() {
@@ -167,16 +161,16 @@ class MainActivity : ComponentActivity() {
     private var pendingTargetTab by mutableStateOf<ToolsTab?>(null)
 
     private fun handleShortcutIntent(intent: Intent?) {
-        when (val action = BridgeShortcutManager.consumeShortcutAction(intent)) {
-            BridgeShortcutManager.ShortcutLaunchAction.Pair -> pendingOpenPairing = true
-            is BridgeShortcutManager.ShortcutLaunchAction.Reconnect -> pendingReconnectProfileId = action.profileId
-            is BridgeShortcutManager.ShortcutLaunchAction.OpenTab -> {
+        when (val action = ToolsShortcutHelper.consumeShortcutAction(intent)) {
+            ToolsShortcutHelper.LaunchAction.Pair -> pendingOpenPairing = true
+            is ToolsShortcutHelper.LaunchAction.Reconnect -> pendingReconnectProfileId = action.profileId
+            is ToolsShortcutHelper.LaunchAction.OpenTab -> {
                 pendingTargetTab = when (action.tabKey) {
-                    BridgeShortcutManager.TAB_READ -> ToolsTab.READ
-                    BridgeShortcutManager.TAB_WRITE -> ToolsTab.WRITE
-                    BridgeShortcutManager.TAB_OTHER -> ToolsTab.OTHER
-                    BridgeShortcutManager.TAB_TASKS -> ToolsTab.TASKS
-                    BridgeShortcutManager.TAB_SYNC -> ToolsTab.SYNC
+                    ToolsShortcutHelper.TAB_READ -> ToolsTab.READ
+                    ToolsShortcutHelper.TAB_WRITE -> ToolsTab.WRITE
+                    ToolsShortcutHelper.TAB_OTHER -> ToolsTab.OTHER
+                    ToolsShortcutHelper.TAB_TASKS -> ToolsTab.TASKS
+                    ToolsShortcutHelper.TAB_SYNC -> ToolsTab.SYNC
                     else -> null
                 }
             }
@@ -237,7 +231,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         BridgeActivitySupport.applyWindowSystemBars(
             window = window,
-            pureBlackBackground = startupAppearance.pureBlackBackground,
             isDarkTheme = startupAppearance.isDarkTheme
         )
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
@@ -413,7 +406,7 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(savedProfiles, settingsState.language) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    BridgeShortcutManager.updateToolsShortcuts(
+                    ToolsShortcutHelper.updateToolsShortcuts(
                         activity = this@MainActivity,
                         localizedContext = localizedContext,
                         profiles = savedProfiles
@@ -436,7 +429,6 @@ class MainActivity : ComponentActivity() {
             ) {
                 BridgeActivitySupport.applyWindowSystemBars(
                     window = this@MainActivity.window,
-                    pureBlackBackground = settingsState.pureBlackBackground,
                     isDarkTheme = isDarkTheme
                 )
                 BridgeActivitySupport.applyWindowBackground(
@@ -608,7 +600,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         } else {
                                             BridgeTopHeader(
-                                                title = stringResource(R.string.app_name_tools),
+                                                title = stringResource(ToolsR.string.app_name_tools),
                                                 hasUpdateAvailable = updateUiState.hasUpdateAvailable,
                                                 onSettingsClick = { showSettings = true },
                                                 extraActions = {
@@ -668,7 +660,6 @@ class MainActivity : ComponentActivity() {
                                                         selectedTabIndex = ToolsTab.WRITE.ordinal
                                                     },
                                                     isNfcEnabled = settingsState.isNfcEnabled,
-                                                    showEmptyCardInline = true,
                                                     isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
                                                 )
                                             }
@@ -727,8 +718,7 @@ class MainActivity : ComponentActivity() {
                                                             externalOpenSleepMode = pendingOpenSleepMode,
                                                             onExternalOpenSleepModeConsumed = { pendingOpenSleepMode = false },
                                                             externalOpenPairing = pendingOpenPairing,
-                                                            onExternalOpenPairingConsumed = { pendingOpenPairing = false },
-                                                            syncOffBanner = null
+                                                            onExternalOpenPairingConsumed = { pendingOpenPairing = false }
                                                         )
                                                     } else {
                                                         ToolsSyncDisabledScreen(
@@ -985,7 +975,7 @@ private fun ToolsSyncHeaderIcon(
     ) {
         Icon(
             imageVector = if (isNfcHardwareAvailable && isSyncEnabled) Icons.Default.Sync else Icons.Default.SyncDisabled,
-            contentDescription = stringResource(R.string.tools_sync_toggle_cd),
+            contentDescription = stringResource(ToolsR.string.tools_sync_toggle_cd),
             tint = tint,
             modifier = Modifier.size(24.dp)
         )
@@ -1008,9 +998,9 @@ private fun ToolsSyncActiveBanner(
         LedStatus.RED -> RedDisconnect
     }
     val label = when {
-        isConnected && isPaused -> stringResource(R.string.tools_sync_banner_paused)
-        isConnected && !pcName.isNullOrBlank() -> stringResource(R.string.tools_sync_banner_active, pcName)
-        else -> stringResource(R.string.tools_sync_banner_standby)
+        isConnected && isPaused -> stringResource(ToolsR.string.tools_sync_banner_paused)
+        isConnected && !pcName.isNullOrBlank() -> stringResource(ToolsR.string.tools_sync_banner_active, pcName)
+        else -> stringResource(ToolsR.string.tools_sync_banner_standby)
     }
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -1054,7 +1044,7 @@ private fun ToolsSyncActiveBanner(
                     IconButton(onClick = onSleepClick, modifier = Modifier.size(32.dp)) {
                         Icon(
                             imageVector = Icons.Outlined.Bedtime,
-                            contentDescription = stringResource(R.string.tools_sync_banner_sleep),
+                            contentDescription = stringResource(ToolsR.string.tools_sync_banner_sleep),
                             tint = NfcTheme.colors.textMuted,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1085,7 +1075,7 @@ private fun ToolsSyncActiveBanner(
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
-                        text = stringResource(R.string.tools_sync_banner_off),
+                        text = stringResource(ToolsR.string.tools_sync_banner_off),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = NfcTheme.colors.accentContent
@@ -1229,7 +1219,7 @@ private fun ToolsSyncDisabledScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.tools_sync_disabled_screen_title),
+                        text = stringResource(ToolsR.string.tools_sync_disabled_screen_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = NfcTheme.colors.textPrimary,
@@ -1238,9 +1228,9 @@ private fun ToolsSyncDisabledScreen(
                     Text(
                         text = stringResource(
                             if (isNfcHardwareAvailable) {
-                                R.string.tools_sync_disabled_screen_desc
+                                ToolsR.string.tools_sync_disabled_screen_desc
                             } else {
-                                R.string.tools_sync_disabled_screen_hw_missing
+                                ToolsR.string.tools_sync_disabled_screen_hw_missing
                             }
                         ),
                         style = MaterialTheme.typography.bodyMedium,
@@ -1268,7 +1258,7 @@ private fun ToolsSyncDisabledScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.tools_sync_off_banner_enable),
+                        text = stringResource(ToolsR.string.tools_sync_off_banner_enable),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )

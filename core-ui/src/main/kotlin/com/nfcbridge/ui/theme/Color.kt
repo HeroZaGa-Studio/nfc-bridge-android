@@ -34,8 +34,6 @@ val TextMutedLight = Color(0xFF5C606B)
 val ElectricBlue = Color(0xFF3B82F6)
 val OnElectricBlue = Color(0xFF001A42)
 val ElectricBlueSoft = Color(0xFF16243D)
-val OnElectricBlueSoft = Color(0xFFADC6FF)
-val ElectricBlueBorder = Color(0xFF2573E6)
 
 // Señalización Semafórica por Hardware
 val LedGreen = Color(0xFF22C55E)
@@ -43,7 +41,6 @@ val LedGreenGlow = Color(0x7322C55E)
 
 val AmberPause = Color(0xFFF59E0B)
 val AmberPauseLight = Color(0xFFD97706)
-val OnAmberPause = Color(0xFF2A1700)
 val AmberPauseSoft = Color(0xFF2A1F0A)
 val AmberPauseSoftLight = Color(0xFFFEF3C7)
 val AmberGlow = Color(0x73F59E0B)
@@ -58,9 +55,6 @@ val RedGlow = Color(0x73EF4444)
 
 // Modo Reposo AMOLED (Negro Absoluto)
 val OledBlack = Color(0xFF000000)
-val OledSurface = Color(0xFF0A0A0A)
-val OledOutline = Color(0xFF1F1F1F)
-val OledDim = Color(0xFF787776)
 
 /**
  * Contenedor inmutable de colores semánticos de NFC Bridge para CompositionLocal.

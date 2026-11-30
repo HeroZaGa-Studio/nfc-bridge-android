@@ -41,11 +41,6 @@ import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.settings.AppLocaleHelper
 import com.nfcbridge.ui.theme.NfcTheme
-import com.nfcbridge.ui.theme.OutlineGhost
-import com.nfcbridge.ui.theme.SurfaceCard
-import com.nfcbridge.ui.theme.SurfaceElevated
-import com.nfcbridge.ui.theme.TextMuted
-import com.nfcbridge.ui.theme.TextPrimary
 
 data class LanguageOption(
     val code: String,

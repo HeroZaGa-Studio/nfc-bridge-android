@@ -117,8 +117,8 @@ class UsbBridgeTransport(
     private val _incomingFrames = MutableSharedFlow<NfcBridgeFrame>(extraBufferCapacity = 64)
     override val incomingFrames: SharedFlow<NfcBridgeFrame> = _incomingFrames.asSharedFlow()
 
-    private val _isUsbBridgeReleased = MutableStateFlow(false)
-    val isUsbBridgeReleased: StateFlow<Boolean> = _isUsbBridgeReleased.asStateFlow()
+    @Volatile
+    private var isUsbBridgeReleasedFlag: Boolean = false
 
     private var fileDescriptor: ParcelFileDescriptor? = null
     private var inputStream: FileInputStream? = null
@@ -135,7 +135,7 @@ class UsbBridgeTransport(
         explicitAccessory: UsbAccessory? = null
     ): Boolean = withContext(dispatcher) {
         disconnect()
-        _isUsbBridgeReleased.value = false
+        isUsbBridgeReleasedFlag = false
 
         val usbManager = context.getSystemService(Context.USB_SERVICE) as? UsbManager
         val accessory = explicitAccessory ?: findMatchingAccessory(context)
@@ -225,7 +225,7 @@ class UsbBridgeTransport(
     }
 
     override suspend fun sendFrame(frame: NfcBridgeFrame): Boolean = withContext(dispatcher) {
-        if (_isUsbBridgeReleased.value) return@withContext false
+        if (isUsbBridgeReleasedFlag) return@withContext false
         val out = outputStream ?: return@withContext false
         val bytes = FrameCodec.encode(frame)
 
@@ -262,7 +262,7 @@ class UsbBridgeTransport(
      * Libera el puente USB AOA desde la app móvil.
      */
     suspend fun releaseUsbBridge() {
-        _isUsbBridgeReleased.value = true
+        isUsbBridgeReleasedFlag = true
         disconnect()
     }
 

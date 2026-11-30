@@ -64,20 +64,6 @@ class HapticFeedbackHelper(private val context: Context) {
         vibrateHardware(60)
     }
 
-    /**
-     * Patrón de doble pulsación para error o tag perdido.
-     */
-    fun performError() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val timings = longArrayOf(0, 40, 60, 40)
-            val amplitudes = intArrayOf(0, 200, 0, 200)
-            vibrator?.vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator?.vibrate(longArrayOf(0, 40, 60, 40), -1)
-        }
-    }
-
     private fun vibrateHardware(durationMs: Long) {
         if (vibrator == null || !vibrator.hasVibrator()) return
 

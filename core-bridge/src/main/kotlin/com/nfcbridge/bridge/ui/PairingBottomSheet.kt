@@ -225,7 +225,6 @@ fun PairingBottomSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val isNfcReady = isNfcHardwareAvailable && isNfcEnabled
                     Box(
                         modifier = Modifier
                             .size(8.dp)

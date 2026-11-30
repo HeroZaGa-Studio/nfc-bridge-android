@@ -183,27 +183,6 @@ class NfcPasswordVault(
         }
     }
 
-    fun exportSyncJson(): String = json.encodeToString(_entries.value)
-
-    fun importSyncJson(raw: String): Int {
-        val incoming = json.decodeFromString<List<VaultPasswordEntry>>(raw)
-        synchronized(lock) {
-            val byUid = _entries.value.associateBy { normalizeUid(it.uidHex) }.toMutableMap()
-            var count = 0
-            for (e in incoming) {
-                val k = normalizeUid(e.uidHex)
-                if (k.isNotEmpty() && e.passwordHex.isNotBlank()) {
-                    byUid[k] = e.copy(uidHex = k)
-                    count++
-                }
-            }
-            val merged = byUid.values.sortedByDescending { it.updatedAtMs }
-            _entries.value = merged
-            persist(merged)
-            return count
-        }
-    }
-
     private fun load(): List<VaultPasswordEntry> {
         if (!storageFile.exists()) return emptyList()
         return try {

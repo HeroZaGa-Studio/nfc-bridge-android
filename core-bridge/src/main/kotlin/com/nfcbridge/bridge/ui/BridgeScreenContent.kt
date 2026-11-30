@@ -115,12 +115,8 @@ import com.nfcbridge.ui.components.OledSleepCanvas
 import com.nfcbridge.ui.components.SettingsUpdateIcon
 import com.nfcbridge.ui.settings.AppSettingsState
 import com.nfcbridge.ui.update.AppUpdateManager
-import com.nfcbridge.ui.theme.AmberPause
-import com.nfcbridge.ui.theme.AmberPauseSoft
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
-import com.nfcbridge.ui.theme.RedDisconnectBorder
-import com.nfcbridge.ui.theme.RedDisconnectSoft
 
 @Composable
 fun BridgeTopHeader(
@@ -177,7 +173,6 @@ fun BridgeTopHeader(
 @Composable
 fun BridgeScreenContent(
     engine: BridgeEngine,
-    onOpenPairing: () -> Unit = {},
     modifier: Modifier = Modifier,
     settingsState: AppSettingsState = AppSettingsState(),
     onSettingsChanged: (AppSettingsState) -> Unit = {},
@@ -189,8 +184,7 @@ fun BridgeScreenContent(
     externalOpenSleepMode: Boolean = false,
     onExternalOpenSleepModeConsumed: () -> Unit = {},
     externalOpenPairing: Boolean = false,
-    onExternalOpenPairingConsumed: () -> Unit = {},
-    syncOffBanner: (@Composable () -> Unit)? = null
+    onExternalOpenPairingConsumed: () -> Unit = {}
 ) {
     val connectionState by engine.connectionState.collectAsState()
     val ledStatus by engine.ledStatus.collectAsState()
@@ -610,10 +604,6 @@ fun BridgeScreenContent(
 
                 if (activeProfile == null) {
                     if (!settingsState.isNfcHardwareAvailable) {
-                        if (syncOffBanner != null) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            syncOffBanner()
-                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -682,7 +672,6 @@ fun BridgeScreenContent(
                                 pcId = null,
                                 osName = "WINDOWS",
                                 transportDesc = null,
-                                latencyMs = null,
                                 ledState = LedState.DISCONNECTED,
                                 isUsbPrioritized = false,
                                 onPairClick = { showPairingSheet = true },
@@ -707,38 +696,25 @@ fun BridgeScreenContent(
                         null
                     }
 
-                    AnimatedContent(
-                        targetState = syncOffBanner != null,
-                        transitionSpec = {
-                            fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+                    BridgePcCard(
+                        pcName = activeProfile?.name,
+                        pcId = activeProfile?.id?.takeUnless {
+                            it == com.nfcbridge.bridge.model.PcProfileRepository.EPHEMERAL_USB_PROFILE_ID
                         },
-                        label = "SyncTopCardSwap"
-                    ) { showOffBanner ->
-                        if (showOffBanner && syncOffBanner != null) {
-                            syncOffBanner()
-                        } else {
-                            BridgePcCard(
-                                pcName = activeProfile?.name,
-                                pcId = activeProfile?.id?.takeUnless {
-                                    it == com.nfcbridge.bridge.model.PcProfileRepository.EPHEMERAL_USB_PROFILE_ID
-                                },
-                                osName = activeProfile?.osType?.name ?: "WINDOWS",
-                                transportDesc = when (activeProfile?.transportType) {
-                                    TransportType.USB -> stringResource(R.string.transport_desc_usb)
-                                    TransportType.BLUETOOTH -> stringResource(R.string.transport_desc_bluetooth)
-                                    TransportType.WIFI_DIRECT -> stringResource(R.string.transport_desc_wifi_direct)
-                                    TransportType.RELAY -> stringResource(R.string.transport_desc_relay)
-                                    TransportType.TCP, null -> stringResource(R.string.transport_wifi)
-                                },
-                                latencyMs = liveLatencyMs,
-                                ledState = ledState,
-                                pauseReasonText = pauseReasonText,
-                                isUsbPrioritized = isUsbPrioritized,
-                                onPairClick = { showPairingSheet = true },
-                                onOpenComputersSheet = { showComputersSheet = true }
-                            )
-                        }
-                    }
+                        osName = activeProfile?.osType?.name ?: "WINDOWS",
+                        transportDesc = when (activeProfile?.transportType) {
+                            TransportType.USB -> stringResource(R.string.transport_desc_usb)
+                            TransportType.BLUETOOTH -> stringResource(R.string.transport_desc_bluetooth)
+                            TransportType.WIFI_DIRECT -> stringResource(R.string.transport_desc_wifi_direct)
+                            TransportType.RELAY -> stringResource(R.string.transport_desc_relay)
+                            TransportType.TCP, null -> stringResource(R.string.transport_wifi)
+                        },
+                        ledState = ledState,
+                        pauseReasonText = pauseReasonText,
+                        isUsbPrioritized = isUsbPrioritized,
+                        onPairClick = { showPairingSheet = true },
+                        onOpenComputersSheet = { showComputersSheet = true }
+                    )
 
                     Spacer(modifier = Modifier.weight(1f))
 
@@ -1416,20 +1392,6 @@ fun BridgeScreenContent(
                     },
                     onDismissRequest = { showComputersSheet = false }
                 )
-            }
-
-            // Banner flotante de Sync apagado cuando aún no hay ninguna computadora guardada
-            if (activeProfile == null) {
-                AnimatedVisibility(
-                    visible = syncOffBanner != null,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 16.dp),
-                    enter = fadeIn(tween(220)) + expandVertically(tween(240)),
-                    exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
-                ) {
-                    syncOffBanner?.invoke()
-                }
             }
 
             // Modo Reposo en Dialog de pantalla completa para cubrir cualquier panel abierto (Mis Computadoras, Vincular, etc.)

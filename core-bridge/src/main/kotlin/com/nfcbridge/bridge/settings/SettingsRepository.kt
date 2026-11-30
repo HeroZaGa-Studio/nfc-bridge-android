@@ -342,15 +342,6 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    fun addRecentColor(hex: String) {
-        val current = _settingsState.value.recentColors.toMutableList()
-        current.removeAll { it.equals(hex, ignoreCase = true) }
-        current.add(0, hex)
-        val trimmed = current.take(5)
-        val updated = _settingsState.value.copy(recentColors = trimmed)
-        updateSettings(updated)
-    }
-
     fun updateNfcHardwareState(isAvailable: Boolean, isEnabled: Boolean) {
         _settingsState.value = _settingsState.value.copy(
             isNfcHardwareAvailable = isAvailable,
@@ -364,26 +355,6 @@ class SettingsRepository(private val context: Context) {
             buildId = buildId
         )
         com.nfcbridge.ui.settings.NfcBridgeLog.setBuildInfo("$versionName (c$versionCode)", buildId)
-    }
-
-    fun updateAccent(color: Color, hex: String) {
-        val updated = _settingsState.value.copy(accentColor = color, accentHex = hex, dynamicColors = false)
-        updateSettings(updated)
-    }
-
-    fun updateThemeMode(themeMode: AppThemeMode) {
-        val updated = _settingsState.value.copy(themeMode = themeMode)
-        updateSettings(updated)
-    }
-
-    fun updateDynamicColors(enabled: Boolean) {
-        val updated = _settingsState.value.copy(dynamicColors = enabled)
-        updateSettings(updated)
-    }
-
-    fun updateLanguage(language: String) {
-        val updated = _settingsState.value.copy(language = language)
-        updateSettings(updated)
     }
 
     companion object {

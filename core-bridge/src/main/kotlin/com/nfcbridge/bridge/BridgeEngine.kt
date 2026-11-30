@@ -18,8 +18,6 @@ import com.nfcbridge.bridge.transport.WifiDirectBridgeTransport
 import com.nfcbridge.protocol.codec.FrameCodec
 import com.nfcbridge.protocol.model.MessageType
 import com.nfcbridge.protocol.model.NfcBridgeFrame
-import com.nfcbridge.protocol.model.SyncDataCodec
-import com.nfcbridge.protocol.model.SyncDataPacket
 import com.nfcbridge.protocol.model.TransceiveStatus
 import com.nfcbridge.ui.components.LedState
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -199,9 +197,6 @@ class BridgeEngine(
     private var lastRemoteActivityNs: Long = 0L
 
     @Volatile
-    private var cleanDisconnectRequested: Boolean = false
-
-    @Volatile
     private var previousProfileBeforeSwitch: PcProfile? = null
 
     @Volatile
@@ -221,7 +216,6 @@ class BridgeEngine(
      * manteniendo el motor NFC y la sesión sincronizados.
      */
     suspend fun switchTransport(newTransport: BridgeTransport) {
-        cleanDisconnectRequested = false
         if (transport !== newTransport) {
             _isTagPresent.value = false
             connectionJob?.cancel()
@@ -240,7 +234,6 @@ class BridgeEngine(
             com.nfcbridge.ui.settings.NfcBridgeLog.log("BridgeEngine", "Blocked connect($target:$port) while Sync is disabled")
             return
         }
-        cleanDisconnectRequested = false
         ensureStarted()
         scope.launch {
             transport.connect(target, port)
@@ -408,7 +401,6 @@ class BridgeEngine(
 
     private fun finalizeCleanDisconnect(sendDisconnectFrame: Boolean) {
         val epoch = connectionEpoch.incrementAndGet()
-        cleanDisconnectRequested = true
         resetPauseStateLocked()
         _isTagPresent.value = false
         context?.let {
@@ -450,7 +442,6 @@ class BridgeEngine(
                 when (state) {
                     is ConnectionState.Connected -> {
                         com.nfcbridge.ui.settings.NfcBridgeLog.log("Transport", "Connected via ${transport.transportType.name}")
-                        cleanDisconnectRequested = false
                         // El socket está abierto, pero esperamos HELLO_ACK para confirmar enlace 100%
                         _ledStatus.value = LedStatus.AMBER
                         profileRepository.updateActiveStatus(LedState.PAUSED)
@@ -458,14 +449,12 @@ class BridgeEngine(
                     }
                     is ConnectionState.Connecting -> {
                         com.nfcbridge.ui.settings.NfcBridgeLog.log("Transport", "Connecting via ${transport.transportType.name}")
-                        cleanDisconnectRequested = false
                         _ledStatus.value = LedStatus.AMBER
                         profileRepository.updateActiveStatus(LedState.PAUSED)
                     }
                     is ConnectionState.Disconnected -> {
                         com.nfcbridge.ui.settings.NfcBridgeLog.log("Transport", "Disconnected (${transport.transportType.name})")
                         stopLatencyProbe()
-                        cleanDisconnectRequested = false
                         resetPauseStateLocked()
                         _isTagPresent.value = false
                         _ledStatus.value = LedStatus.RED
@@ -631,17 +620,17 @@ class BridgeEngine(
     }
 
     /**
-     * Envía un paquete [SyncDataPacket] (`MessageType.SYNC_DATA`, 0x50) hacia
-     * `NFC Bridge Tools` Desktop cuando Sync está conectado a una PC.
+     * Envía una trama de extensión arbitraria (por ejemplo `MessageType.SYNC_DATA` en `NFC Bridge Tools`)
+     * cuando el puente está conectado a la PC.
      */
-    fun sendSyncDataPacket(packet: SyncDataPacket): Boolean {
+    fun sendExtensionFrame(messageType: MessageType, payload: ByteArray): Boolean {
         if (transport.connectionState.value !is ConnectionState.Connected) return false
         scope.launch {
             transport.sendFrame(
                 NfcBridgeFrame(
-                    type = MessageType.SYNC_DATA,
+                    type = messageType,
                     sequenceId = nextSeq(),
-                    payload = SyncDataCodec.encode(packet)
+                    payload = payload
                 )
             )
         }
@@ -1233,7 +1222,6 @@ class BridgeEngine(
         }
 
         scope.launch {
-            cleanDisconnectRequested = false
             transport.disconnect()
             kotlinx.coroutines.delay(140)
             connectToProfile(targetProfile)

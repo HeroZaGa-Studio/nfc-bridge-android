@@ -11,8 +11,7 @@ import com.nfcbridge.bridge.transport.ConnectionState
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.settings.NfcBridgeLog
 import kotlinx.coroutines.CoroutineExceptionHandler
-import com.nfcbridge.protocol.model.SyncDataKind
-import com.nfcbridge.protocol.model.SyncDataPacket
+import com.nfcbridge.protocol.model.MessageType
 import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.NdefRecordType
 import com.nfcbridge.tools.model.TagMemoryDumpResult
@@ -25,6 +24,9 @@ import com.nfcbridge.tools.nfc.TagLowLevelEngine
 import com.nfcbridge.tools.storage.NfcPasswordVault
 import com.nfcbridge.tools.storage.TagHistoryRepository
 import com.nfcbridge.tools.storage.WriteProfilesRepository
+import com.nfcbridge.tools.sync.SyncDataCodec
+import com.nfcbridge.tools.sync.SyncDataKind
+import com.nfcbridge.tools.sync.SyncDataPacket
 import com.nfcbridge.tools.tasks.TasksEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -340,7 +342,7 @@ class ToolsController(
 
     fun syncProfilesToPc(): Boolean {
         val json = profilesRepository.exportProfilesJson()
-        return bridgeEngine.sendSyncDataPacket(
+        val payload = SyncDataCodec.encode(
             SyncDataPacket(
                 kind = SyncDataKind.PROFILES_PUSH,
                 itemName = "profiles_bundle.json",
@@ -348,13 +350,14 @@ class ToolsController(
                 body = json.toByteArray(Charsets.UTF_8)
             )
         )
+        return bridgeEngine.sendExtensionFrame(MessageType.SYNC_DATA, payload)
     }
 
     fun syncLastDumpToPc(): Boolean {
         val dump = _lastDump.value ?: return false
         if (!dump.success || dump.rawDump.isEmpty()) return false
         val name = "${dump.chipFamily.name.lowercase()}_${dump.uidHex}.bin"
-        return bridgeEngine.sendSyncDataPacket(
+        val payload = SyncDataCodec.encode(
             SyncDataPacket(
                 kind = SyncDataKind.BIN_DUMP,
                 itemName = name,
@@ -362,6 +365,7 @@ class ToolsController(
                 body = dump.rawDump
             )
         )
+        return bridgeEngine.sendExtensionFrame(MessageType.SYNC_DATA, payload)
     }
 
     fun buildTaskTriggerNdefSpecs(): List<NdefRecordSpec> {

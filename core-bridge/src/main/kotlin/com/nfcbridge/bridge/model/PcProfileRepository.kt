@@ -233,24 +233,6 @@ class PcProfileRepository(context: Context? = null) {
         }
     }
 
-    fun selectTransportType(type: TransportType) {
-        synchronized(repoLock) {
-            val current = _activeProfile.value ?: _savedProfiles.value.firstOrNull() ?: return
-            val updated = current.copy(
-                transportType = type,
-                isUsbPrioritized = (type == TransportType.USB)
-            )
-            _activeProfile.value = updated
-            val list = _savedProfiles.value.toMutableList()
-            val index = list.indexOfFirst { it.id == updated.id }
-            if (index != -1) {
-                list[index] = updated
-                _savedProfiles.value = list
-                persistProfiles()
-            }
-        }
-    }
-
     fun updateActiveStatus(status: LedState) {
         synchronized(repoLock) {
             val current = _activeProfile.value ?: return
@@ -325,16 +307,5 @@ class PcProfileRepository(context: Context? = null) {
         private val TRANSPORT_REGEX = Regex(""""transport"\s*:\s*"([^"]+)"""")
         private val TOKEN_REGEX = Regex(""""token"\s*:\s*"([^"]*)"""")
         private val CUSTOM_NAME_REGEX = Regex(""""customName"\s*:\s*(true|false)"""")
-
-        val DemoProfile = PcProfile(
-            id = "8F4A-29C1-E07B",
-            name = "Master PC Race",
-            osType = OsType.WINDOWS,
-            lastUsedEndpoint = "127.0.0.1",
-            lastPort = 45362,
-            transportType = TransportType.USB,
-            isUsbPrioritized = true,
-            status = LedState.CONNECTED
-        )
     }
 }
