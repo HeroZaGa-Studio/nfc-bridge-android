@@ -957,6 +957,7 @@ class MainActivity : ComponentActivity() {
         if (!isChangingConfigurations) {
             nfcManager.disableReaderMode(this, nfcAdapter)
         }
+        toolsController.close()
         if (isFinishing) {
             bridgeEngine.stop()
         }

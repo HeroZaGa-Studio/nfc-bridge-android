@@ -135,6 +135,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private enum class DangerousConfirmAction {
+    WIPE,
+    FORMAT,
+    DUMP_WRITE
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsOtherScreen(
@@ -147,10 +153,13 @@ fun ToolsOtherScreen(
     val rawHistory by controller.rawConsoleHistory.collectAsState()
     val profiles by controller.profilesRepository.profiles.collectAsState()
     val bridgeConnState by controller.bridgeConnectionState.collectAsState()
+    val confirmDangerousOps by controller.confirmDangerousOps.collectAsState()
 
     var showAdvancedCommands by rememberSaveable { mutableStateOf(false) }
     var showAdvancedDisclaimer by remember { mutableStateOf(false) }
-    var lockStep by remember { mutableStateOf(0) } // 1 = primer aviso, 2 = confirmación final
+    var lockStep by remember { mutableIntStateOf(0) } // 1 = primer aviso, 2 = confirmación final
+    var pendingDangerousConfirm by remember { mutableStateOf<DangerousConfirmAction?>(null) }
+    var pendingDumpBytes by remember { mutableStateOf<ByteArray?>(null) }
     var passwordDialogMode by remember { mutableStateOf<ToolsOperationMode?>(null) }
     var pwdInput by remember { mutableStateOf("") }
     var pwdStartPage by remember { mutableStateOf("4") }
@@ -241,7 +250,12 @@ fun ToolsOtherScreen(
                     val bytes = context.contentResolver.openInputStream(uri)?.readBytes()
                     withContext(Dispatchers.Main) {
                         if (bytes != null && bytes.isNotEmpty()) {
-                            controller.prepareDumpForWrite(bytes)
+                            if (confirmDangerousOps) {
+                                pendingDumpBytes = bytes
+                                pendingDangerousConfirm = DangerousConfirmAction.DUMP_WRITE
+                            } else {
+                                controller.prepareDumpForWrite(bytes)
+                            }
                         } else {
                             Toast.makeText(context, context.getString(ToolsR.string.tools_other_bin_empty), Toast.LENGTH_SHORT).show()
                         }
@@ -305,11 +319,19 @@ fun ToolsOtherScreen(
                     title = stringResource(ToolsR.string.tools_other_wipe),
                     subtitle = stringResource(ToolsR.string.tools_other_wipe_sub)
                 ) {
-                    controller.setOperationMode(ToolsOperationMode.WIPE)
+                    if (confirmDangerousOps) {
+                        pendingDangerousConfirm = DangerousConfirmAction.WIPE
+                    } else {
+                        controller.setOperationMode(ToolsOperationMode.WIPE)
+                    }
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 OtherActionRow(Icons.Default.CleaningServices, stringResource(ToolsR.string.tools_other_format), stringResource(ToolsR.string.tools_other_format_sub)) {
-                    controller.setOperationMode(ToolsOperationMode.FORMAT)
+                    if (confirmDangerousOps) {
+                        pendingDangerousConfirm = DangerousConfirmAction.FORMAT
+                    } else {
+                        controller.setOperationMode(ToolsOperationMode.FORMAT)
+                    }
                 }
                 HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                 OtherActionRow(
@@ -317,7 +339,7 @@ fun ToolsOtherScreen(
                     title = stringResource(ToolsR.string.tools_other_lock),
                     subtitle = stringResource(ToolsR.string.tools_other_lock_sub)
                 ) {
-                    lockStep = 1
+                    lockStep = if (confirmDangerousOps) 1 else 2
                 }
             }
         }
@@ -542,6 +564,66 @@ fun ToolsOtherScreen(
             },
             dismissButton = {
                 TextButton(onClick = { lockStep = 0 }) {
+                    Text(stringResource(ToolsR.string.tools_action_cancel), color = NfcTheme.colors.textMuted)
+                }
+            }
+        )
+    }
+
+    pendingDangerousConfirm?.let { dangerousAction ->
+        val (titleText, bodyText) = when (dangerousAction) {
+            DangerousConfirmAction.WIPE -> stringResource(ToolsR.string.tools_other_wipe_confirm_title) to
+                stringResource(ToolsR.string.tools_other_wipe_confirm_msg)
+            DangerousConfirmAction.FORMAT -> stringResource(ToolsR.string.tools_other_format_confirm_title) to
+                stringResource(ToolsR.string.tools_other_format_confirm_msg)
+            DangerousConfirmAction.DUMP_WRITE -> stringResource(ToolsR.string.tools_other_dump_confirm_title) to
+                stringResource(ToolsR.string.tools_other_dump_confirm_msg, pendingDumpBytes?.size ?: 0)
+        }
+        AlertDialog(
+            onDismissRequest = {
+                pendingDangerousConfirm = null
+                pendingDumpBytes = null
+            },
+            containerColor = NfcTheme.colors.surfaceCard,
+            tonalElevation = 0.dp,
+            title = {
+                Text(
+                    text = titleText,
+                    fontWeight = FontWeight.SemiBold,
+                    color = NfcTheme.colors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = bodyText,
+                    color = NfcTheme.colors.textMuted
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        when (dangerousAction) {
+                            DangerousConfirmAction.WIPE -> controller.setOperationMode(ToolsOperationMode.WIPE)
+                            DangerousConfirmAction.FORMAT -> controller.setOperationMode(ToolsOperationMode.FORMAT)
+                            DangerousConfirmAction.DUMP_WRITE -> pendingDumpBytes?.let { controller.prepareDumpForWrite(it) }
+                        }
+                        pendingDangerousConfirm = null
+                        pendingDumpBytes = null
+                    },
+                    border = NfcTheme.filledButtonBorder(),
+                    colors = NfcTheme.filledButtonColors(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(stringResource(ToolsR.string.tools_action_continue))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingDangerousConfirm = null
+                        pendingDumpBytes = null
+                    }
+                ) {
                     Text(stringResource(ToolsR.string.tools_action_cancel), color = NfcTheme.colors.textMuted)
                 }
             }

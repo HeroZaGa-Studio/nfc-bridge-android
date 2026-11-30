@@ -22,6 +22,7 @@ import com.nfcbridge.protocol.model.NfcBridgeFrame
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -140,8 +141,11 @@ class WifiDirectBridgeTransport(
     @Volatile
     private var activeP2pChannel: WifiP2pManager.Channel? = null
 
-    init {
-        scope.launch {
+    private var tcpStateForwardJob: Job? = null
+
+    private fun ensureTcpStateForwarding() {
+        if (tcpStateForwardJob?.isActive == true) return
+        tcpStateForwardJob = scope.launch {
             underlyingTcp.connectionState.collect { tcpState ->
                 if (!isNegotiating.get()) {
                     _connectionState.value = tcpState
@@ -179,6 +183,7 @@ class WifiDirectBridgeTransport(
         onCertObserved: ((String) -> Unit)?
     ): Boolean {
         disconnect()
+        ensureTcpStateForwarding()
         isNegotiating.set(true)
         _connectionState.value = ConnectionState.Connecting("Wi-Fi Direct")
 
@@ -356,6 +361,8 @@ class WifiDirectBridgeTransport(
             _connectionState.value = ConnectionState.Error("Este dispositivo no soporta Wi-Fi Direct")
             return false
         }
+        closeP2pChannel(activeP2pChannel)
+        activeP2pChannel = null
         val channel = manager.initialize(appCtx, Looper.getMainLooper(), null) ?: return false
         activeP2pChannel = channel
 
@@ -464,8 +471,18 @@ class WifiDirectBridgeTransport(
         return underlyingTcp.sendFrame(frame)
     }
 
+    private fun closeP2pChannel(channel: WifiP2pManager.Channel?) {
+        if (channel != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            try {
+                channel.close()
+            } catch (_: Exception) {}
+        }
+    }
+
     override suspend fun disconnect() {
         isNegotiating.set(false)
+        tcpStateForwardJob?.cancel()
+        tcpStateForwardJob = null
         underlyingTcp.disconnect()
         releaseSoftApNetwork()
 
@@ -478,6 +495,7 @@ class WifiDirectBridgeTransport(
                 manager?.removeGroup(channel, null)
             } catch (_: Exception) {}
         }
+        closeP2pChannel(channel)
 
         if (_connectionState.value !is ConnectionState.Disconnected) {
             _connectionState.value = ConnectionState.Disconnected

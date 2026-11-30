@@ -30,6 +30,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -180,16 +181,17 @@ class ToolsController(
     private val _savedRawCommands = MutableStateFlow(loadSavedRawCommands())
     val savedRawCommands: StateFlow<List<SavedRawCommand>> = _savedRawCommands.asStateFlow()
 
-    var onLocalTagScannedForTasks: ((TagScanResult) -> Unit)? = null
-
     private var listenerJob: Job? = null
 
     init {
-        onLocalTagScannedForTasks = { scan ->
-            tasksEngine.onTagScanned(scan)
-        }
         applySyncSuspension(_isSyncModeEnabled.value, triggerReconnect = false)
         startListeningNfcEvents()
+    }
+
+    fun close() {
+        listenerJob?.cancel()
+        listenerJob = null
+        scope.cancel()
     }
 
     fun setSyncModeEnabled(enabled: Boolean) {
@@ -372,8 +374,7 @@ class ToolsController(
                 id = "tasks_trigger",
                 type = NdefRecordType.EXTERNAL_TYPE,
                 fields = mapOf(
-                    "domain" to "nfcbridge.com",
-                    "type" to "task",
+                    "domainType" to "nfcbridge.com:task",
                     "data" to payload
                 )
             )
@@ -434,7 +435,7 @@ class ToolsController(
                     val scan = ChipInspector.inspectTag(tag, context = context)
                     _lastScan.value = scan
                     historyRepository.addScan(scan)
-                    onLocalTagScannedForTasks?.invoke(scan)
+                    tasksEngine.onTagScanned(scan)
                 }
                 ToolsOperationMode.WRITE_NDEF -> {
                     val scan = ChipInspector.inspectTag(tag, context = context)

@@ -114,9 +114,10 @@ object AppUpdateManager {
         _state.value = _state.value.copy(status = AppUpdateStatus.Checking)
 
         val result = withContext(Dispatchers.IO) {
+            var conn: HttpURLConnection? = null
             try {
                 val url = URL(RELEASES_API_URL)
-                val conn = (url.openConnection() as HttpURLConnection).apply {
+                conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 10_000
                     readTimeout = 12_000
@@ -131,7 +132,6 @@ object AppUpdateManager {
                     return@withContext AppUpdateStatus.Error("HTTP $code")
                 }
                 val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                conn.disconnect()
 
                 val releases = JSONArray(body)
                 if (releases.length() == 0) {
@@ -148,6 +148,8 @@ object AppUpdateManager {
                 }
             } catch (e: Exception) {
                 AppUpdateStatus.Error(e.message ?: context.getString(com.nfcbridge.ui.R.string.update_error_github))
+            } finally {
+                conn?.disconnect()
             }
         }
 
@@ -165,6 +167,7 @@ object AppUpdateManager {
         )
 
         val downloaded = withContext(Dispatchers.IO) {
+            var conn: HttpURLConnection? = null
             try {
                 val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
                 updatesDir.listFiles()?.forEach { old ->
@@ -172,7 +175,7 @@ object AppUpdateManager {
                 }
                 val outFile = File(updatesDir, release.assetName)
 
-                val conn = (URL(release.downloadUrl).openConnection() as HttpURLConnection).apply {
+                conn = (URL(release.downloadUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 15_000
                     readTimeout = 60_000
@@ -182,7 +185,6 @@ object AppUpdateManager {
                 }
                 val code = conn.responseCode
                 if (code !in 200..299) {
-                    conn.disconnect()
                     throw IllegalStateException("HTTP $code")
                 }
                 val total = conn.contentLengthLong.takeIf { it > 0L } ?: release.sizeBytes.takeIf { it > 0L } ?: -1L
@@ -209,7 +211,6 @@ object AppUpdateManager {
                         output.flush()
                     }
                 }
-                conn.disconnect()
                 outFile
             } catch (e: Exception) {
                 _state.value = AppUpdateUiState(
@@ -217,6 +218,8 @@ object AppUpdateManager {
                     needsInstallPermission = false
                 )
                 return@withContext null
+            } finally {
+                conn?.disconnect()
             }
         } ?: return
 

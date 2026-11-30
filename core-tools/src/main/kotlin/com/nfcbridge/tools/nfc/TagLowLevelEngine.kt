@@ -157,8 +157,11 @@ object TagLowLevelEngine {
         val msg = toAndroidNdefMessage(specs)
         val expectedBytes = msg.toByteArray()
 
-        if (password4Bytes != null && password4Bytes.size == 4) {
-            authenticateNtagIfPossible(tag, password4Bytes)
+        if (password4Bytes != null && password4Bytes.size == 4 && NfcA.get(tag) != null) {
+            // En NTAG con contraseña, autenticar y escribir dentro de una única sesión NfcA
+            // evita que Ndef.connect() reinicie el estado PWD_AUTH del transpondedor.
+            val directT2 = writeType2NdefDirect(tag, expectedBytes, verifyAfterWrite, password4Bytes)
+            if (directT2.success || Ndef.get(tag) == null) return directT2
         }
 
         // 1. Vía estándar Android Ndef
@@ -1493,18 +1496,6 @@ object TagLowLevelEngine {
             it.timeout = timeoutMs
             it.transceive(cmd)
         }
-
-    private fun authenticateNtagIfPossible(tag: Tag, pwd4Bytes: ByteArray) {
-        val nfcA = NfcA.get(tag) ?: return
-        try {
-            nfcA.connect()
-            nfcA.timeout = 600
-            nfcA.transceive(byteArrayOf(0x1B) + pwd4Bytes)
-        } catch (_: Exception) {
-        } finally {
-            try { nfcA.close() } catch (_: Exception) {}
-        }
-    }
 
     private fun labelForPage(page: Int, family: ChipFamily): String = when {
         page <= 1 -> "UID / Serial"

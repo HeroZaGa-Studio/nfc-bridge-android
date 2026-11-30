@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.InputStream
 import java.io.OutputStream
@@ -42,8 +44,6 @@ class BluetoothBridgeTransport(
     companion object {
         // UUID dedicado de NFC Bridge Driver ("NFCBRIDGE-SPP001") para evitar colisión con puertos COM
         val NFC_BRIDGE_UUID: UUID = UUID.fromString("4e464342-5249-4447-452d-535050303031")
-        // UUID estándar SPP de referencia
-        val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
         fun getAdapter(ctx: Context): BluetoothAdapter? {
             val manager = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
@@ -72,6 +72,7 @@ class BluetoothBridgeTransport(
     private var inputStream: InputStream? = null
     private var outputStream: OutputStream? = null
     private var readJob: Job? = null
+    private val sendMutex = Mutex()
 
     @SuppressLint("MissingPermission")
     suspend fun connectDevice(device: BluetoothDevice): Boolean = withContext(Dispatchers.IO) {
@@ -200,14 +201,20 @@ class BluetoothBridgeTransport(
     }
 
     override suspend fun sendFrame(frame: NfcBridgeFrame): Boolean = withContext(Dispatchers.IO) {
-        val out = outputStream ?: return@withContext false
-        try {
-            val bytes = FrameCodec.encode(frame)
-            out.write(bytes)
-            out.flush()
-            true
-        } catch (_: Exception) {
-            false
+        sendMutex.withLock {
+            val out = outputStream ?: return@withContext false
+            try {
+                val bytes = FrameCodec.encode(frame)
+                out.write(bytes)
+                out.flush()
+                true
+            } catch (_: Exception) {
+                closeSocketSilently()
+                if (_connectionState.value !is ConnectionState.Error) {
+                    _connectionState.value = ConnectionState.Disconnected
+                }
+                false
+            }
         }
     }
 
@@ -241,7 +248,7 @@ class BluetoothBridgeTransport(
                     if (bytesRead <= 0) break
                     val frames = decoder.feed(buffer, 0, bytesRead)
                     for (frame in frames) {
-                        _incomingFrames.tryEmit(frame)
+                        _incomingFrames.emit(frame)
                     }
                 }
             } catch (_: Exception) {

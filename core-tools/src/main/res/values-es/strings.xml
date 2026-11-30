@@ -484,6 +484,12 @@
     <string name="tools_other_lock_step2_title">Confirmación final (Paso 2/2)</string>
     <string name="tools_other_lock_step2_msg">¿Estás completamente seguro? Al confirmar se armará el bloqueo definitivo al acercar el próximo tag.</string>
     <string name="tools_other_lock_confirm_btn">SÍ, BLOQUEAR</string>
+    <string name="tools_other_wipe_confirm_title">¿Borrar etiqueta?</string>
+    <string name="tools_other_wipe_confirm_msg">Esto sobrescribirá la etiqueta escaneada con un mensaje NDEF vacío, eliminando su contenido actual.</string>
+    <string name="tools_other_format_confirm_title">¿Formatear memoria?</string>
+    <string name="tools_other_format_confirm_msg">Reinicializa el formato NDEF en el próximo tag escaneado y borra los registros existentes.</string>
+    <string name="tools_other_dump_confirm_title">¿Escribir volcado binario?</string>
+    <string name="tools_other_dump_confirm_msg">Escribirá %1$d bytes raw directamente en el próximo tag. Un volcado incompatible puede inutilizar el chip.</string>
     <string name="tools_other_disclaimer_title">Aviso de no responsabilidad</string>
     <string name="tools_other_disclaimer_msg">Estas opciones avanzadas permiten enviar comandos NFC hexadecimales directamente al chip.\n\nSegún el fabricante o tipo de etiqueta, comandos incorrectos pueden provocar cambios permanentes, bloqueos o daños irreversibles en la etiqueta.\n\nSi decides continuar, asumes toda la responsabilidad por su uso.</string>
     <string name="tools_other_disclaimer_accept">Yo asumo</string>

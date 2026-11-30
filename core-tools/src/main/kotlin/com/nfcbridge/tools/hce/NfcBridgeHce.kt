@@ -3,6 +3,7 @@ package com.nfcbridge.tools.hce
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Estado global del emulador HCE Tipo 4 (Beta) para comunicar la UI de `Escribir`
@@ -32,7 +33,7 @@ object NfcBridgeHceRepository {
     }
 
     fun markServed() {
-        _serveCount.value += 1
+        _serveCount.update { it + 1 }
     }
 }
 

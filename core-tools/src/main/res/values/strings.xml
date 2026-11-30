@@ -484,6 +484,12 @@
     <string name="tools_other_lock_step2_title">Final confirmation (Step 2/2)</string>
     <string name="tools_other_lock_step2_msg">Are you completely sure? Confirming will arm the permanent lock for the next tag scanned.</string>
     <string name="tools_other_lock_confirm_btn">YES, LOCK</string>
+    <string name="tools_other_wipe_confirm_title">Erase tag?</string>
+    <string name="tools_other_wipe_confirm_msg">This will overwrite the scanned tag with an empty NDEF message, removing its current records.</string>
+    <string name="tools_other_format_confirm_title">Format memory?</string>
+    <string name="tools_other_format_confirm_msg">Re-initializes NDEF formatting on the next scanned tag and clears existing records.</string>
+    <string name="tools_other_dump_confirm_title">Write binary dump?</string>
+    <string name="tools_other_dump_confirm_msg">Writes %1$d raw bytes directly to the next scanned tag. Writing mismatched blocks can make a chip unusable.</string>
     <string name="tools_other_disclaimer_title">Disclaimer</string>
     <string name="tools_other_disclaimer_msg">These advanced options allow sending low-level hexadecimal NFC commands directly to the chip.\n\nDepending on the manufacturer or tag type, incorrect commands may cause permanent changes, locks or irreversible damage.\n\nIf you decide to continue, you assume full responsibility for their use.</string>
     <string name="tools_other_disclaimer_accept">I assume</string>

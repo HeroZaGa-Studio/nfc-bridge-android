@@ -271,13 +271,20 @@ class TasksEngine(
                         setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     }
                 }
-                if (method == "POST") {
-                    val body = """{"uid":"${scan?.uidHex ?: "MANUAL"}","chip":"${scan?.chipDisplayName ?: "-"}","rule":"${rule.name}"}"""
-                    conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                try {
+                    if (method == "POST") {
+                        val body = org.json.JSONObject().apply {
+                            put("uid", scan?.uidHex ?: "MANUAL")
+                            put("chip", scan?.chipDisplayName ?: "-")
+                            put("rule", rule.name)
+                        }.toString()
+                        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    }
+                    val code = conn.responseCode
+                    (code in 200..299) to "HTTP $method -> $code"
+                } finally {
+                    conn.disconnect()
                 }
-                val code = conn.responseCode
-                conn.disconnect()
-                (code in 200..299) to "HTTP $method -> $code"
             }
             TaskActionType.SHOW_NOTIFICATION -> {
                 val mgr = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
