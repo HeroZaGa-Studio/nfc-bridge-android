@@ -39,6 +39,24 @@ class NfcBridgeLogTest {
     }
 
     @Test
+    fun crashLog_preservesFullStackTraceWhenFilteredToErrorsOnly() {
+        NfcBridgeLog.clear()
+        NfcBridgeLog.log("Nav", "Selected READ")
+        val rootCause = IllegalStateException("root cause detail")
+        val crash = IllegalArgumentException("Key READ was used multiple times", rootCause)
+        NfcBridgeLog.logUnhandledCrash(Thread.currentThread(), crash)
+        NfcBridgeLog.log("Nav", "After crash")
+
+        val errorEntries = NfcBridgeLog.getEntries(errorsOnly = true)
+
+        assertThat(errorEntries.any { it.contains("[CRASH] Uncaught exception") }).isTrue()
+        assertThat(errorEntries.any { it.contains("Caused by: java.lang.IllegalStateException: root cause detail") }).isTrue()
+        assertThat(errorEntries.any { it.trimStart().startsWith("at ") }).isTrue()
+        assertThat(errorEntries.none { it.contains("[Nav]") }).isTrue()
+        assertThat(NfcBridgeLog.errorCount()).isEqualTo(1)
+    }
+
+    @Test
     fun defaultAppSettingsState_keepsNotificationOnDisconnectDisabledByDefault() {
         val state = AppSettingsState()
         assertThat(state.keepNotificationOnDisconnect).isFalse()

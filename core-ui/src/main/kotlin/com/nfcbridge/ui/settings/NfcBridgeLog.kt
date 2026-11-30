@@ -17,8 +17,8 @@ import java.util.concurrent.Executors
  */
 object NfcBridgeLog {
     private const val TAG = "NFCBridge"
-    private const val MAX_LINES = 600
-    private const val MAX_FILE_BYTES = 192 * 1024L
+    private const val MAX_LINES = 1200
+    private const val MAX_FILE_BYTES = 384 * 1024L
     private const val LOG_FILE_NAME = "nfc_bridge_logs.txt"
 
     private val lock = Any()
@@ -83,12 +83,18 @@ object NfcBridgeLog {
         }
     }
 
+    fun logUnhandledCrash(thread: Thread, throwable: Throwable) {
+        recordCrashSync(thread, throwable)
+    }
+
     private fun recordCrashSync(thread: Thread, throwable: Throwable) {
         val ts = synchronized(lock) { timeFormat.format(Date()) }
         val stack = try {
-            Log.getStackTraceString(throwable).trimEnd()
+            throwable.stackTraceToString().trimEnd().ifBlank {
+                Log.getStackTraceString(throwable).trimEnd()
+            }
         } catch (_: Throwable) {
-            throwable.stackTraceToString().trimEnd()
+            "${throwable.javaClass.name}: ${throwable.message ?: "null"}"
         }
         val crashBlock = buildString {
             appendLine("$ts [CRASH] Uncaught exception in thread '${thread.name}': ${throwable.javaClass.name}: ${throwable.message ?: "null"}")
@@ -185,7 +191,7 @@ object NfcBridgeLog {
         if (throwable != null) {
             val traceSnippet = throwable.stackTraceToString()
                 .lineSequence()
-                .take(8)
+                .take(12)
                 .joinToString(" | ") { it.trim() }
             if (traceSnippet.isNotBlank()) {
                 appendLineAndPersist("$ts [TRACE/$category] $traceSnippet")
@@ -221,12 +227,12 @@ object NfcBridgeLog {
         if (!errorsOnly) {
             entries.toList()
         } else {
-            entries.filter { isErrorOrCrashLine(it) }
+            filterErrorEntriesLocked()
         }
     }
 
     fun errorCount(): Int = synchronized(lock) {
-        entries.count { isErrorOrCrashLine(it) }
+        entries.count { isTimestampedEntry(it) && isErrorOrCrashLine(it) && !it.contains("[TRACE/") }
     }
 
     fun totalCount(): Int = synchronized(lock) {
@@ -246,6 +252,35 @@ object NfcBridgeLog {
             }
         }
         log("App", "Activity logs cleared by user")
+    }
+
+    private fun filterErrorEntriesLocked(): List<String> {
+        val result = ArrayList<String>(entries.size)
+        var inErrorBlock = false
+        for (line in entries) {
+            if (isTimestampedEntry(line)) {
+                inErrorBlock = isErrorOrCrashLine(line)
+                if (inErrorBlock) {
+                    result.add(line)
+                }
+            } else if (inErrorBlock) {
+                // Conservar todas las líneas indentadas del stack trace (`at ...`, `Caused by:`, etc.)
+                result.add(line)
+            } else if (isErrorOrCrashLine(line)) {
+                result.add(line)
+            }
+        }
+        return result
+    }
+
+    private fun isTimestampedEntry(line: String): Boolean {
+        return line.length >= 24 &&
+            line[4] == '-' &&
+            line[7] == '-' &&
+            line[10] == ' ' &&
+            line[13] == ':' &&
+            line[16] == ':' &&
+            line[23] == ' '
     }
 
     private fun isErrorOrCrashLine(line: String): Boolean {
