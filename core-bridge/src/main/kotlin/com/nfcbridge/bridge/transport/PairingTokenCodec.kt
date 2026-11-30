@@ -90,17 +90,17 @@ object PairingTokenCodec {
         return encode(map)
     }
 
-    fun extractCertSha256(raw: String?): String? {
-        val rawCert = parse(raw)["cert"]?.trim()?.lowercase() ?: return null
-        return rawCert.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
+    fun normalizeSha256Hex(raw: String?): String? {
+        val clean = raw?.trim()?.lowercase() ?: return null
+        return clean.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
     }
+
+    fun extractCertSha256(raw: String?): String? =
+        normalizeSha256Hex(parse(raw)["cert"])
 
     fun withCertSha256(raw: String?, certSha256: String?): String {
         val map = parse(raw)
-        val clean = certSha256?.trim()?.lowercase()
-        if (!clean.isNullOrBlank() && clean.length == 64 && clean.all { ch -> ch in '0'..'9' || ch in 'a'..'f' }) {
-            map["cert"] = clean
-        }
+        normalizeSha256Hex(certSha256)?.let { map["cert"] = it }
         return encode(map)
     }
 
@@ -232,16 +232,17 @@ object PairingTokenCodec {
         return RelayEnvelopeData(channel = c, pcName = n, relayWs = r, pairToken = p)
     }
 
+    private fun extractJsonStringField(json: String, key: String): String? {
+        val regex = Regex(""""${Regex.escape(key)}"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+        return unescapeJsonString(regex.find(json)?.groupValues?.getOrNull(1))
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+    }
+
     fun parseSwitchTransportDirective(payload: ByteArray): SwitchTransportDirective? {
         if (payload.isEmpty()) return null
         val json = payload.toString(Charsets.UTF_8)
-        fun extractStr(key: String): String? {
-            val regex = Regex(""""${Regex.escape(key)}"\s*:\s*"((?:[^"\\]|\\.)*)"""")
-            return unescapeJsonString(regex.find(json)?.groupValues?.getOrNull(1))
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
-        }
-        val transport = extractStr("transport")?.lowercase() ?: return null
+        val transport = extractJsonStringField(json, "transport")?.lowercase() ?: return null
         val tcpPort = Regex(""""tcp_port"\s*:\s*(\d+)""")
             .find(json)
             ?.groupValues
@@ -250,29 +251,23 @@ object PairingTokenCodec {
             ?: 45362
         return SwitchTransportDirective(
             transport = transport,
-            pcName = extractStr("pc_name") ?: "PC Windows",
-            tcpIp = extractStr("tcp_ip"),
+            pcName = extractJsonStringField(json, "pc_name") ?: "PC Windows",
+            tcpIp = extractJsonStringField(json, "tcp_ip"),
             tcpPort = tcpPort,
-            certSha256 = extractStr("cert"),
-            btMac = extractStr("bt_mac"),
-            relayUrl = extractStr("relay_url"),
-            relayChannel = extractStr("relay_channel"),
-            wfdIp = extractStr("wfd_ip"),
-            wfdSsid = extractStr("wfd_ssid"),
-            wfdPass = extractStr("wfd_pass"),
-            pairToken = extractStr("pair_token")
+            certSha256 = extractJsonStringField(json, "cert"),
+            btMac = extractJsonStringField(json, "bt_mac"),
+            relayUrl = extractJsonStringField(json, "relay_url"),
+            relayChannel = extractJsonStringField(json, "relay_channel"),
+            wfdIp = extractJsonStringField(json, "wfd_ip"),
+            wfdSsid = extractJsonStringField(json, "wfd_ssid"),
+            wfdPass = extractJsonStringField(json, "wfd_pass"),
+            pairToken = extractJsonStringField(json, "pair_token")
         )
     }
 
     fun parseProfileRevokedDirective(payload: ByteArray): ProfileRevokedDirective? {
         if (payload.isEmpty()) return null
         val json = payload.toString(Charsets.UTF_8)
-        fun extractStr(key: String): String? {
-            val regex = Regex(""""${Regex.escape(key)}"\s*:\s*"((?:[^"\\]|\\.)*)"""")
-            return unescapeJsonString(regex.find(json)?.groupValues?.getOrNull(1))
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
-        }
         val activeMatch = Regex(""""active"\s*:\s*(true|false)""")
             .find(json)
             ?.groupValues
@@ -280,14 +275,32 @@ object PairingTokenCodec {
             ?.toBooleanStrictOrNull()
             ?: true
         return ProfileRevokedDirective(
-            pcName = extractStr("pc_name") ?: "PC Windows",
-            transport = extractStr("transport")?.lowercase(),
-            channel = extractStr("channel"),
-            endpoint = extractStr("endpoint"),
+            pcName = extractJsonStringField(json, "pc_name") ?: "PC Windows",
+            transport = extractJsonStringField(json, "transport")?.lowercase(),
+            channel = extractJsonStringField(json, "channel"),
+            endpoint = extractJsonStringField(json, "endpoint"),
             isActive = activeMatch,
-            revokedDeviceId = extractStr("revoked_device_id"),
+            revokedDeviceId = extractJsonStringField(json, "revoked_device_id"),
             remainingDeviceIds = parseStringListField(json, "remaining_device_ids")
         )
+    }
+
+    fun buildPendingRevocationsJson(pcName: String, revokedDeviceIds: List<String>): ByteArray {
+        val idsJson = revokedDeviceIds.joinToString(",") { "\"${escapeJson(it)}\"" }
+        return """{"pc_name":"${escapeJson(pcName)}","revoked_device_ids":[$idsJson],"active":false,"reason":"deleted_on_mobile"}"""
+            .toByteArray(Charsets.UTF_8)
+    }
+
+    fun buildProfileRevokedJson(
+        pcName: String,
+        transport: String,
+        channel: String,
+        deviceId: String?,
+        isActive: Boolean
+    ): ByteArray {
+        val devIdField = if (deviceId != null) ""","device_id":"${escapeJson(deviceId)}"""" else ""
+        return """{"pc_name":"${escapeJson(pcName)}","transport":"${escapeJson(transport)}","channel":"${escapeJson(channel)}"$devIdField,"active":$isActive,"reason":"deleted_on_mobile"}"""
+            .toByteArray(Charsets.UTF_8)
     }
 
     fun devicePublicId(deviceToken: String): String {

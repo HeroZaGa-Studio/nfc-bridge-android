@@ -91,7 +91,6 @@ fun WifiDirectPairingBottomSheet(
     modifier: Modifier = Modifier
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val parentConfig = LocalConfiguration.current
     val context = LocalContext.current
     val appContext = remember(context) { context.applicationContext }
     val hasRegistryOwner = LocalActivityResultRegistryOwner.current != null
@@ -152,21 +151,17 @@ fun WifiDirectPairingBottomSheet(
         tonalElevation = 0.dp,
         modifier = modifier.statusBarsPadding()
     ) {
-        CompositionLocalProvider(
-            LocalConfiguration provides parentConfig,
-            LocalContext provides context
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
+                .guardedVerticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
-                    .guardedVerticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .imePadding()
-                    .navigationBarsPadding()
-                    .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -431,7 +426,6 @@ fun WifiDirectPairingBottomSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = NfcTheme.colors.textMuted
                 )
-            }
         }
     }
 }

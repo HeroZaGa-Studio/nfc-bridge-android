@@ -53,8 +53,6 @@ fun DeviceNameBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     DismissKeyboardOnSheetHide(sheetState)
-    val parentConfig = LocalConfiguration.current
-    val parentContext = LocalContext.current
     var currentName by remember(initialName) { mutableStateOf(initialName) }
 
     NfcModalBottomSheet(
@@ -64,19 +62,15 @@ fun DeviceNameBottomSheet(
         tonalElevation = 0.dp,
         modifier = modifier.statusBarsPadding()
     ) {
-        CompositionLocalProvider(
-            LocalConfiguration provides parentConfig,
-            LocalContext provides parentContext
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
                 // Encabezado
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -185,4 +179,3 @@ fun DeviceNameBottomSheet(
             }
         }
     }
-}

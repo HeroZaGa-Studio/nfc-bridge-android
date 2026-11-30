@@ -66,8 +66,6 @@ fun RelayPairingBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     DismissKeyboardOnSheetHide(sheetState)
-    val parentConfig = LocalConfiguration.current
-    val parentContext = LocalContext.current
 
     var linkInput by rememberSaveable { mutableStateOf("") }
     var invalidError by rememberSaveable { mutableStateOf(false) }
@@ -81,20 +79,16 @@ fun RelayPairingBottomSheet(
         tonalElevation = 0.dp,
         modifier = modifier.statusBarsPadding()
     ) {
-        CompositionLocalProvider(
-            LocalConfiguration provides parentConfig,
-            LocalContext provides parentContext
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .guardedVerticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .guardedVerticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .imePadding()
-                    .navigationBarsPadding()
-                    .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -224,7 +218,6 @@ fun RelayPairingBottomSheet(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-            }
         }
     }
 }

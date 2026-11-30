@@ -6,9 +6,13 @@ import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.NdefRecordType
 import com.nfcbridge.tools.model.TagProfile
 import com.nfcbridge.tools.model.TagScanResult
+import com.nfcbridge.ui.settings.NfcBridgeLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -25,69 +29,119 @@ private val toolsJson = Json {
  */
 class TagHistoryRepository(
     context: Context,
+    private val ioScope: CoroutineScope? = null,
     private val maxEntriesProvider: () -> Int = { 200 }
 ) {
     private val file = File(context.filesDir, "tools_tag_history.json")
     private val lock = Any()
+    private val fileLock = Any()
+    private var mutatedBeforeLoad = false
 
-    private val _history = MutableStateFlow<List<TagScanResult>>(loadFromDisk())
+    private val _history = MutableStateFlow(if (ioScope == null) loadFromDisk() else emptyList())
     val history: StateFlow<List<TagScanResult>> = _history.asStateFlow()
+
+    init {
+        ioScope?.launch(Dispatchers.IO) {
+            val loaded = loadFromDisk()
+            synchronized(lock) {
+                if (!mutatedBeforeLoad && _history.value.isEmpty() && loaded.isNotEmpty()) {
+                    _history.value = loaded
+                }
+            }
+        }
+    }
 
     fun addScan(scan: TagScanResult) {
         synchronized(lock) {
+            mutatedBeforeLoad = true
             val limit = maxEntriesProvider().coerceIn(10, 1000)
             val updated = (listOf(scan) + _history.value).take(limit)
             _history.value = updated
-            saveToDisk(updated)
+            scheduleSave(updated)
         }
     }
 
     fun removeScan(id: String) {
         synchronized(lock) {
+            mutatedBeforeLoad = true
             val updated = _history.value.filterNot { it.id == id }
             _history.value = updated
-            saveToDisk(updated)
+            scheduleSave(updated)
         }
     }
 
     fun clear() {
         synchronized(lock) {
+            mutatedBeforeLoad = true
             _history.value = emptyList()
-            saveToDisk(emptyList())
+            scheduleSave(emptyList())
         }
     }
 
     fun exportJson(): String = toolsJson.encodeToString(_history.value)
 
+    private fun scheduleSave(items: List<TagScanResult>) {
+        if (ioScope != null) {
+            ioScope.launch(Dispatchers.IO) { saveToDisk(items) }
+        } else {
+            saveToDisk(items)
+        }
+    }
+
     private fun loadFromDisk(): List<TagScanResult> {
         if (!file.exists()) return emptyList()
         return try {
-            toolsJson.decodeFromString<List<TagScanResult>>(file.readText())
-        } catch (_: Exception) {
+            val raw = synchronized(fileLock) {
+                if (!file.exists()) return emptyList()
+                file.readText()
+            }
+            toolsJson.decodeFromString<List<TagScanResult>>(raw)
+        } catch (e: Exception) {
+            NfcBridgeLog.logError("TagHistoryRepo", "Failed to load tag history", e)
             emptyList()
         }
     }
 
     private fun saveToDisk(items: List<TagScanResult>) {
         try {
-            file.writeText(toolsJson.encodeToString(items))
-        } catch (_: Exception) {}
+            val encoded = toolsJson.encodeToString(items)
+            synchronized(fileLock) { file.writeText(encoded) }
+        } catch (e: Exception) {
+            NfcBridgeLog.logError("TagHistoryRepo", "Failed to save tag history", e)
+        }
     }
 }
 
 /**
  * Repositorio persistente de perfiles de escritura NDEF + importación/exportación JSON y CSV por lotes.
  */
-class WriteProfilesRepository(context: Context) {
+class WriteProfilesRepository(
+    context: Context,
+    private val ioScope: CoroutineScope? = null
+) {
     private val appContext = context.applicationContext ?: context
     private val file = File(context.filesDir, "tools_write_profiles.json")
     private val lock = Any()
+    private val fileLock = Any()
+    private var mutatedBeforeLoad = false
 
-    private val _profiles = MutableStateFlow<List<TagProfile>>(loadFromDisk())
+    private val _profiles = MutableStateFlow(if (ioScope == null) loadFromDisk() else emptyList())
     val profiles: StateFlow<List<TagProfile>> = _profiles.asStateFlow()
+
+    init {
+        ioScope?.launch(Dispatchers.IO) {
+            val loaded = loadFromDisk()
+            synchronized(lock) {
+                if (!mutatedBeforeLoad && _profiles.value.isEmpty() && loaded.isNotEmpty()) {
+                    _profiles.value = loaded
+                }
+            }
+        }
+    }
 
     fun saveProfile(name: String, records: List<NdefRecordSpec>, notes: String = "", existingId: String? = null): TagProfile {
         synchronized(lock) {
+            mutatedBeforeLoad = true
             val now = System.currentTimeMillis()
             val cur = _profiles.value.toMutableList()
             val prev = existingId?.let { id -> cur.find { it.id == id } }
@@ -104,16 +158,17 @@ class WriteProfilesRepository(context: Context) {
             cur.removeAll { it.id == saved.id }
             cur.add(0, saved)
             _profiles.value = cur
-            saveToDisk(cur)
+            scheduleSave(cur)
             return saved
         }
     }
 
     fun deleteProfile(id: String) {
         synchronized(lock) {
+            mutatedBeforeLoad = true
             val updated = _profiles.value.filterNot { it.id == id }
             _profiles.value = updated
-            saveToDisk(updated)
+            scheduleSave(updated)
         }
     }
 
@@ -122,6 +177,7 @@ class WriteProfilesRepository(context: Context) {
     fun importProfilesJson(rawJson: String): Int {
         val incoming = toolsJson.decodeFromString<List<TagProfile>>(rawJson)
         synchronized(lock) {
+            mutatedBeforeLoad = true
             val existingById = _profiles.value.associateBy { it.id }.toMutableMap()
             var count = 0
             for (prof in incoming) {
@@ -131,24 +187,40 @@ class WriteProfilesRepository(context: Context) {
             }
             val merged = existingById.values.sortedByDescending { it.updatedAtMs }
             _profiles.value = merged
-            saveToDisk(merged)
+            scheduleSave(merged)
             return count
+        }
+    }
+
+    private fun scheduleSave(items: List<TagProfile>) {
+        if (ioScope != null) {
+            ioScope.launch(Dispatchers.IO) { saveToDisk(items) }
+        } else {
+            saveToDisk(items)
         }
     }
 
     private fun loadFromDisk(): List<TagProfile> {
         if (!file.exists()) return emptyList()
         return try {
-            toolsJson.decodeFromString<List<TagProfile>>(file.readText())
-        } catch (_: Exception) {
+            val raw = synchronized(fileLock) {
+                if (!file.exists()) return emptyList()
+                file.readText()
+            }
+            toolsJson.decodeFromString<List<TagProfile>>(raw)
+        } catch (e: Exception) {
+            NfcBridgeLog.logError("WriteProfilesRepo", "Failed to load write profiles", e)
             emptyList()
         }
     }
 
     private fun saveToDisk(items: List<TagProfile>) {
         try {
-            file.writeText(toolsJson.encodeToString(items))
-        } catch (_: Exception) {}
+            val encoded = toolsJson.encodeToString(items)
+            synchronized(fileLock) { file.writeText(encoded) }
+        } catch (e: Exception) {
+            NfcBridgeLog.logError("WriteProfilesRepo", "Failed to save write profiles", e)
+        }
     }
 
     companion object {

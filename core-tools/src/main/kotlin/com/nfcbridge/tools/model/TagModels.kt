@@ -2,21 +2,27 @@ package com.nfcbridge.tools.model
 
 import kotlinx.serialization.Serializable
 
-enum class ChipFamily(val displayName: String, val defaultUserBytes: Int, val defaultTotalPages: Int) {
-    NTAG_210("NTAG210", 48, 20),
-    NTAG_210U("NTAG210µ", 48, 20),
-    NTAG_212("NTAG212", 128, 41),
-    NTAG_213("NTAG213", 144, 45),
-    NTAG_213_TT("NTAG213 TagTamper", 144, 45),
-    NTAG_215("NTAG215", 504, 135),
-    NTAG_216("NTAG216", 888, 231),
-    NTAG_223_DNA("NTAG 223 DNA", 144, 45),
-    NTAG_224_DNA("NTAG 224 DNA", 144, 45),
-    NTAG_I2C_1K("NTAG I²C 1K", 888, 232),
-    NTAG_I2C_PLUS_2K("NTAG I²C plus 2K", 1904, 232),
+enum class ChipFamily(
+    val displayName: String,
+    val defaultUserBytes: Int,
+    val defaultTotalPages: Int,
+    val maxUserPage: Int? = null,
+    val configBasePage: Int = -1
+) {
+    NTAG_210("NTAG210", 48, 20, maxUserPage = 15),
+    NTAG_210U("NTAG210µ", 48, 20, maxUserPage = 15, configBasePage = 16),
+    NTAG_212("NTAG212", 128, 41, maxUserPage = 35, configBasePage = 37),
+    NTAG_213("NTAG213", 144, 45, maxUserPage = 39, configBasePage = 41),
+    NTAG_213_TT("NTAG213 TagTamper", 144, 45, maxUserPage = 39, configBasePage = 41),
+    NTAG_215("NTAG215", 504, 135, maxUserPage = 129, configBasePage = 131),
+    NTAG_216("NTAG216", 888, 231, maxUserPage = 225, configBasePage = 227),
+    NTAG_223_DNA("NTAG 223 DNA", 144, 45, maxUserPage = 39, configBasePage = 41),
+    NTAG_224_DNA("NTAG 224 DNA", 144, 45, maxUserPage = 39, configBasePage = 41),
+    NTAG_I2C_1K("NTAG I²C 1K", 888, 232, maxUserPage = 225),
+    NTAG_I2C_PLUS_2K("NTAG I²C plus 2K", 1904, 232, maxUserPage = 225),
     NTAG_424_DNA("NTAG 424 DNA", 256, 0),
     NTAG_21X_UNKNOWN("NTAG 21x", 144, 45),
-    MIFARE_ULTRALIGHT("MIFARE Ultralight", 48, 16),
+    MIFARE_ULTRALIGHT("MIFARE Ultralight", 48, 16, maxUserPage = 15),
     MIFARE_ULTRALIGHT_C("MIFARE Ultralight C", 144, 48),
     MIFARE_CLASSIC_1K("MIFARE Classic 1K", 752, 64),
     MIFARE_CLASSIC_4K("MIFARE Classic 4K", 3440, 256),

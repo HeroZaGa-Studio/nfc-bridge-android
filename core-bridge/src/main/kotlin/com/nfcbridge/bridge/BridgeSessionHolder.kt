@@ -44,9 +44,17 @@ object BridgeSessionHolder {
     var isAppInForeground: Boolean = false
         private set
 
-    fun getOrCreateEngine(context: Context): BridgeEngine {
+    fun getOrCreateEngine(
+        context: Context,
+        settingsRepository: com.nfcbridge.bridge.settings.SettingsRepository? = null
+    ): BridgeEngine {
         val existing = engineInstance
-        if (existing != null) return existing
+        if (existing != null) {
+            if (settingsRepository != null && existing.settingsStateProvider == null) {
+                existing.settingsStateProvider = { settingsRepository.settingsState.value }
+            }
+            return existing
+        }
 
         return synchronized(this) {
             engineInstance ?: run {
@@ -61,6 +69,9 @@ object BridgeSessionHolder {
                     context = appContext,
                     scope = appScope
                 ).also { created ->
+                    if (settingsRepository != null) {
+                        created.settingsStateProvider = { settingsRepository.settingsState.value }
+                    }
                     created.start()
                     engineInstance = created
                     startTileSyncObserver(appContext, created)

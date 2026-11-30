@@ -79,7 +79,7 @@ object NdefCodec {
     }
 
     fun calculateMessageByteSize(specs: List<NdefRecordSpec>): Int =
-        encodeMessageBytes(specs).size
+        buildRawRecords(specs).sumOf { it.serializedLength() }
 
     fun buildRawRecords(specs: List<NdefRecordSpec>): List<RawRecord> =
         specs.map { specToRawRecord(it) }
@@ -175,7 +175,54 @@ object NdefCodec {
         }
     }
 
-    fun wrapType2NdefTlv(ndefBytes: ByteArray): ByteArray {
+    private val FILAMENT_FIELD_TO_JSON = listOf(
+        "standard" to "standard",
+        "materialType" to "type",
+        "material" to "material",
+        "brand" to "brand",
+        "colorHex" to "color",
+        "nozzleTemp" to "nozzle",
+        "nozzleTempMax" to "nozzleMax",
+        "bedTemp" to "bed",
+        "bedTempMax" to "bedMax",
+        "diameter" to "diameter",
+        "density" to "density",
+        "weight" to "weight",
+        "color2Hex" to "color2",
+        "color3Hex" to "color3",
+        "color4Hex" to "color4",
+        "ral" to "ral",
+        "preheatTemp" to "preheat",
+        "chamberTemp" to "chamber",
+        "chamberTempMin" to "chamberMin",
+        "chamberTempMax" to "chamberMax",
+        "dryingTemp" to "dryingTemp",
+        "dryingTime" to "dryingTime",
+        "minNozzleDiameter" to "minNozzle",
+        "tdHueForge" to "td",
+        "shoreA" to "shoreA",
+        "shoreD" to "shoreD",
+        "measuredWeight" to "measuredWeight",
+        "emptySpoolWeight" to "emptySpool",
+        "nominalLength" to "nominalLength",
+        "measuredLength" to "measuredLength",
+        "coreDiameter" to "coreDiam",
+        "spoolWidth" to "spoolWidth",
+        "outerDiameter" to "outerDiam",
+        "hubDiameter" to "hubDiam",
+        "tags" to "tags",
+        "certifications" to "certs",
+        "abbreviation" to "abbr",
+        "country" to "country",
+        "gtin" to "gtin",
+        "unitId" to "unitId",
+        "productId" to "productId",
+        "materialId" to "materialId",
+        "manufactureDate" to "mfgDate",
+        "expirationDate" to "expDate"
+    )
+
+    fun wrapType2NdefTlv(ndefBytes: ByteArray, padToMultipleOf4: Boolean = false): ByteArray {
         val out = ByteArrayOutputStream()
         out.write(0x03)
         if (ndefBytes.size < 0xFF) {
@@ -187,6 +234,11 @@ object NdefCodec {
         }
         out.write(ndefBytes)
         out.write(0xFE)
+        if (padToMultipleOf4) {
+            while (out.size() % 4 != 0) {
+                out.write(0x00)
+            }
+        }
         return out.toByteArray()
     }
 
@@ -533,55 +585,9 @@ object NdefCodec {
                 hidden = f["hidden"].equals("true", ignoreCase = true)
             )
             NdefRecordType.PRINT_3D_FILAMENT -> {
-                val orderedKeys = listOf(
-                    "standard" to "standard",
-                    "materialType" to "type",
-                    "material" to "material",
-                    "brand" to "brand",
-                    "colorHex" to "color",
-                    "nozzleTemp" to "nozzle",
-                    "nozzleTempMax" to "nozzleMax",
-                    "bedTemp" to "bed",
-                    "bedTempMax" to "bedMax",
-                    "diameter" to "diameter",
-                    "density" to "density",
-                    "weight" to "weight",
-                    "color2Hex" to "color2",
-                    "color3Hex" to "color3",
-                    "color4Hex" to "color4",
-                    "ral" to "ral",
-                    "preheatTemp" to "preheat",
-                    "chamberTemp" to "chamber",
-                    "chamberTempMin" to "chamberMin",
-                    "chamberTempMax" to "chamberMax",
-                    "dryingTemp" to "dryingTemp",
-                    "dryingTime" to "dryingTime",
-                    "minNozzleDiameter" to "minNozzle",
-                    "tdHueForge" to "td",
-                    "shoreA" to "shoreA",
-                    "shoreD" to "shoreD",
-                    "measuredWeight" to "measuredWeight",
-                    "emptySpoolWeight" to "emptySpool",
-                    "nominalLength" to "nominalLength",
-                    "measuredLength" to "measuredLength",
-                    "coreDiameter" to "coreDiam",
-                    "spoolWidth" to "spoolWidth",
-                    "outerDiameter" to "outerDiam",
-                    "hubDiameter" to "hubDiam",
-                    "tags" to "tags",
-                    "certifications" to "certs",
-                    "abbreviation" to "abbr",
-                    "country" to "country",
-                    "gtin" to "gtin",
-                    "unitId" to "unitId",
-                    "productId" to "productId",
-                    "materialId" to "materialId",
-                    "manufactureDate" to "mfgDate",
-                    "expirationDate" to "expDate"
-                )
                 val entries = buildList {
                     add(""""nfc_filament":1""")
-                    orderedKeys.forEach { (fieldKey, jsonKey) ->
+                    FILAMENT_FIELD_TO_JSON.forEach { (fieldKey, jsonKey) ->
                         val rawVal = f[fieldKey].orEmpty().trim()
                         val skipDefault = (fieldKey == "materialType" && rawVal.equals("Ninguno", ignoreCase = true))
                         if (rawVal.isNotEmpty() && !skipDefault) {
@@ -858,54 +864,8 @@ object NdefCodec {
                 "application/vnd.nfcbridge.filament+json" -> {
                     val body = String(rec.payload, StandardCharsets.UTF_8)
                     val jsonMap = parseFlatJsonStringMap(body)
-                    val jsonToField = mapOf(
-                        "standard" to "standard",
-                        "type" to "materialType",
-                        "material" to "material",
-                        "brand" to "brand",
-                        "color" to "colorHex",
-                        "nozzle" to "nozzleTemp",
-                        "nozzleMax" to "nozzleTempMax",
-                        "bed" to "bedTemp",
-                        "bedMax" to "bedTempMax",
-                        "diameter" to "diameter",
-                        "density" to "density",
-                        "weight" to "weight",
-                        "color2" to "color2Hex",
-                        "color3" to "color3Hex",
-                        "color4" to "color4Hex",
-                        "ral" to "ral",
-                        "preheat" to "preheatTemp",
-                        "chamber" to "chamberTemp",
-                        "chamberMin" to "chamberTempMin",
-                        "chamberMax" to "chamberTempMax",
-                        "dryingTemp" to "dryingTemp",
-                        "dryingTime" to "dryingTime",
-                        "minNozzle" to "minNozzleDiameter",
-                        "td" to "tdHueForge",
-                        "shoreA" to "shoreA",
-                        "shoreD" to "shoreD",
-                        "measuredWeight" to "measuredWeight",
-                        "emptySpool" to "emptySpoolWeight",
-                        "nominalLength" to "nominalLength",
-                        "measuredLength" to "measuredLength",
-                        "coreDiam" to "coreDiameter",
-                        "spoolWidth" to "spoolWidth",
-                        "outerDiam" to "outerDiameter",
-                        "hubDiam" to "hubDiameter",
-                        "tags" to "tags",
-                        "certs" to "certifications",
-                        "abbr" to "abbreviation",
-                        "country" to "country",
-                        "gtin" to "gtin",
-                        "unitId" to "unitId",
-                        "productId" to "productId",
-                        "materialId" to "materialId",
-                        "mfgDate" to "manufactureDate",
-                        "expDate" to "expirationDate"
-                    )
                     val restoredFields = buildMap {
-                        jsonToField.forEach { (jKey, fKey) ->
+                        FILAMENT_FIELD_TO_JSON.forEach { (fKey, jKey) ->
                             jsonMap[jKey]?.takeIf { it.isNotBlank() }?.let { put(fKey, it) }
                         }
                     }

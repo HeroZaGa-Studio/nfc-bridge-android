@@ -39,10 +39,11 @@ class PcProfileRepository(context: Context? = null) {
             ?.let { pendingRevocations.addAll(it) }
         val raw = prefs?.getString("saved_profiles_json", null) ?: return
         try {
-            val list = mutableListOf<PcProfile>()
-            val matches = Regex("""\{[^{}]+\}""").findAll(raw)
-            for (m in matches) {
-                val p = deserializeProfile(m.value)
+            val arr = org.json.JSONArray(raw)
+            val list = ArrayList<PcProfile>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val p = deserializeProfile(obj)
                 if (p != null && p.transportType != TransportType.USB) {
                     list.add(p)
                 }
@@ -56,9 +57,10 @@ class PcProfileRepository(context: Context? = null) {
     private fun persistProfiles() {
         val p = prefs ?: return
         val nonUsbProfiles = _savedProfiles.value.filter { it.transportType != TransportType.USB }
-        val jsonArray = nonUsbProfiles.joinToString(prefix = "[", postfix = "]") { serializeProfile(it) }
+        val arr = org.json.JSONArray()
+        nonUsbProfiles.forEach { arr.put(serializeProfile(it)) }
         p.edit()
-            .putString("saved_profiles_json", jsonArray)
+            .putString("saved_profiles_json", arr.toString())
             .putString("active_profile_id", _activeProfile.value?.id)
             .apply()
     }
@@ -98,22 +100,26 @@ class PcProfileRepository(context: Context? = null) {
         }
     }
 
-    private fun serializeProfile(p: PcProfile): String {
-        val safeName = p.name.replace("\\", "\\\\").replace("\"", "\\\"")
-        val safeEndpoint = p.lastUsedEndpoint.replace("\\", "\\\\").replace("\"", "\\\"")
-        val safeToken = p.tokenPin.replace("\\", "\\\\").replace("\"", "\\\"")
-        return """{"id":"${p.id}","name":"$safeName","osType":"${p.osType.name}","endpoint":"$safeEndpoint","port":${p.lastPort},"transport":"${p.transportType.name}","token":"$safeToken","customName":${p.isCustomName}}"""
+    private fun serializeProfile(p: PcProfile): org.json.JSONObject = org.json.JSONObject().apply {
+        put("id", p.id)
+        put("name", p.name)
+        put("osType", p.osType.name)
+        put("endpoint", p.lastUsedEndpoint)
+        put("port", p.lastPort)
+        put("transport", p.transportType.name)
+        put("token", p.tokenPin)
+        put("customName", p.isCustomName)
     }
 
-    private fun deserializeProfile(json: String): PcProfile? {
-        val id = ID_REGEX.find(json)?.groupValues?.getOrNull(1) ?: return null
-        val name = NAME_REGEX.find(json)?.groupValues?.getOrNull(1)?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "PC"
-        val osTypeStr = OS_REGEX.find(json)?.groupValues?.getOrNull(1) ?: "WINDOWS"
-        val endpoint = ENDPOINT_REGEX.find(json)?.groupValues?.getOrNull(1)?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: "127.0.0.1"
-        val port = PORT_REGEX.find(json)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 45362
-        val transportStr = TRANSPORT_REGEX.find(json)?.groupValues?.getOrNull(1) ?: "TCP"
-        val tokenPin = TOKEN_REGEX.find(json)?.groupValues?.getOrNull(1)?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: ""
-        val isCustomName = CUSTOM_NAME_REGEX.find(json)?.groupValues?.getOrNull(1)?.toBoolean() ?: false
+    private fun deserializeProfile(obj: org.json.JSONObject): PcProfile? {
+        val id = obj.optString("id").takeIf { it.isNotBlank() } ?: return null
+        val name = obj.optString("name", "PC").ifBlank { "PC" }
+        val osTypeStr = obj.optString("osType", "WINDOWS")
+        val endpoint = obj.optString("endpoint", "127.0.0.1").ifBlank { "127.0.0.1" }
+        val port = obj.optInt("port", 45362)
+        val transportStr = obj.optString("transport", "TCP")
+        val tokenPin = obj.optString("token", "")
+        val isCustomName = obj.optBoolean("customName", false)
 
         val osType = try { OsType.valueOf(osTypeStr) } catch (_: Exception) { OsType.WINDOWS }
         val transport = try { TransportType.valueOf(transportStr) } catch (_: Exception) { TransportType.TCP }

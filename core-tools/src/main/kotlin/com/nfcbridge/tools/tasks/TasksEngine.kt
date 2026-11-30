@@ -11,6 +11,7 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import com.nfcbridge.tools.R
 import com.nfcbridge.tools.model.TagScanResult
+import com.nfcbridge.ui.settings.NfcBridgeLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -70,7 +71,8 @@ data class TaskExecutionLog(
     val timestampMs: Long,
     val ruleName: String,
     val success: Boolean,
-    val detail: String
+    val detail: String,
+    val id: String = UUID.randomUUID().toString()
 )
 
 /**
@@ -80,18 +82,26 @@ class TasksEngine(
     private val context: Context?,
     private val rulesFile: File,
     private val onToggleSyncRequest: (String) -> Unit = {},
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val asyncIo: Boolean = false
 ) {
     constructor(
         context: Context,
+        scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        asyncIo: Boolean = false,
         onToggleSyncRequest: (String) -> Unit
     ) : this(
         context = context.applicationContext,
         rulesFile = File(context.filesDir, "tools_tasks_rules.json"),
-        onToggleSyncRequest = onToggleSyncRequest
+        onToggleSyncRequest = onToggleSyncRequest,
+        scope = scope,
+        asyncIo = asyncIo
     )
 
     private val lock = Any()
+    private val fileLock = Any()
+    private var rulesMutatedBeforeLoad = false
+    private var profilesMutatedBeforeLoad = false
     private val profilesFile = File(rulesFile.parentFile ?: File("."), "tools_task_profiles.json")
     private val json = Json {
         prettyPrint = true
@@ -102,14 +112,31 @@ class TasksEngine(
     private val _tasksMasterEnabled = MutableStateFlow(true)
     val tasksMasterEnabled: StateFlow<Boolean> = _tasksMasterEnabled.asStateFlow()
 
-    private val _rules = MutableStateFlow<List<TagTaskRule>>(loadRules())
+    private val _rules = MutableStateFlow(if (asyncIo) emptyList() else loadRules())
     val rules: StateFlow<List<TagTaskRule>> = _rules.asStateFlow()
 
-    private val _profiles = MutableStateFlow<List<SavedTaskProfile>>(loadProfiles())
+    private val _profiles = MutableStateFlow(if (asyncIo) emptyList() else loadProfiles())
     val profiles: StateFlow<List<SavedTaskProfile>> = _profiles.asStateFlow()
 
     private val _logs = MutableStateFlow<List<TaskExecutionLog>>(emptyList())
     val logs: StateFlow<List<TaskExecutionLog>> = _logs.asStateFlow()
+
+    init {
+        if (asyncIo) {
+            scope.launch(Dispatchers.IO) {
+                val loadedRules = loadRules()
+                val loadedProfiles = loadProfiles()
+                synchronized(lock) {
+                    if (!rulesMutatedBeforeLoad && _rules.value.isEmpty() && loadedRules.isNotEmpty()) {
+                        _rules.value = loadedRules
+                    }
+                    if (!profilesMutatedBeforeLoad && _profiles.value.isEmpty() && loadedProfiles.isNotEmpty()) {
+                        _profiles.value = loadedProfiles
+                    }
+                }
+            }
+        }
+    }
 
     fun setMasterEnabled(enabled: Boolean) {
         _tasksMasterEnabled.value = enabled
@@ -117,39 +144,44 @@ class TasksEngine(
 
     fun addOrUpdateRule(rule: TagTaskRule) {
         synchronized(lock) {
+            rulesMutatedBeforeLoad = true
             val list = _rules.value.toMutableList()
             list.removeAll { it.id == rule.id }
             list.add(0, rule)
             _rules.value = list
-            saveRules(list)
+            scheduleSaveRules(list)
         }
     }
 
     fun toggleRuleEnabled(id: String, enabled: Boolean) {
         synchronized(lock) {
+            rulesMutatedBeforeLoad = true
             val list = _rules.value.map { if (it.id == id) it.copy(enabled = enabled) else it }
             _rules.value = list
-            saveRules(list)
+            scheduleSaveRules(list)
         }
     }
 
     fun deleteRule(id: String) {
         synchronized(lock) {
+            rulesMutatedBeforeLoad = true
             val list = _rules.value.filterNot { it.id == id }
             _rules.value = list
-            saveRules(list)
+            scheduleSaveRules(list)
         }
     }
 
     fun clearRules() {
         synchronized(lock) {
+            rulesMutatedBeforeLoad = true
             _rules.value = emptyList()
-            saveRules(emptyList())
+            scheduleSaveRules(emptyList())
         }
     }
 
     fun moveRule(id: String, delta: Int) {
         synchronized(lock) {
+            rulesMutatedBeforeLoad = true
             val list = _rules.value.toMutableList()
             val idx = list.indexOfFirst { it.id == id }
             val target = idx + delta
@@ -157,7 +189,7 @@ class TasksEngine(
                 val moved = list.removeAt(idx)
                 list.add(target, moved)
                 _rules.value = list
-                saveRules(list)
+                scheduleSaveRules(list)
             }
         }
     }
@@ -166,6 +198,7 @@ class TasksEngine(
 
     fun saveProfile(name: String, defaultName: String = "Task Profile"): SavedTaskProfile {
         synchronized(lock) {
+            profilesMutatedBeforeLoad = true
             val saved = SavedTaskProfile(
                 name = name.trim().ifBlank { defaultName },
                 rules = _rules.value.toList(),
@@ -173,7 +206,7 @@ class TasksEngine(
             )
             val updated = listOf(saved) + _profiles.value
             _profiles.value = updated
-            saveProfiles(updated)
+            scheduleSaveProfiles(updated)
             return saved
         }
     }
@@ -181,17 +214,19 @@ class TasksEngine(
     fun loadProfile(profileId: String): Boolean {
         synchronized(lock) {
             val profile = _profiles.value.firstOrNull { it.id == profileId } ?: return false
+            rulesMutatedBeforeLoad = true
             _rules.value = profile.rules
-            saveRules(profile.rules)
+            scheduleSaveRules(profile.rules)
             return true
         }
     }
 
     fun deleteProfile(profileId: String) {
         synchronized(lock) {
+            profilesMutatedBeforeLoad = true
             val updated = _profiles.value.filterNot { it.id == profileId }
             _profiles.value = updated
-            saveProfiles(updated)
+            scheduleSaveProfiles(updated)
         }
     }
 
@@ -199,10 +234,11 @@ class TasksEngine(
         val imported = json.decodeFromString<List<TagTaskRule>>(raw)
         if (imported.isEmpty()) return 0
         synchronized(lock) {
+            rulesMutatedBeforeLoad = true
             val existingIds = _rules.value.map { it.id }.toSet()
             val merged = _rules.value + imported.filter { it.id !in existingIds }
             _rules.value = merged
-            saveRules(merged)
+            scheduleSaveRules(merged)
         }
         return imported.size
     }
@@ -352,34 +388,66 @@ class TasksEngine(
         }
     }
 
+    private fun scheduleSaveRules(list: List<TagTaskRule>) {
+        if (asyncIo) {
+            scope.launch(Dispatchers.IO) { saveRules(list) }
+        } else {
+            saveRules(list)
+        }
+    }
+
+    private fun scheduleSaveProfiles(list: List<SavedTaskProfile>) {
+        if (asyncIo) {
+            scope.launch(Dispatchers.IO) { saveProfiles(list) }
+        } else {
+            saveProfiles(list)
+        }
+    }
+
     private fun loadRules(): List<TagTaskRule> {
         if (!rulesFile.exists()) return emptyList()
         return try {
-            json.decodeFromString<List<TagTaskRule>>(rulesFile.readText())
-        } catch (_: Exception) {
+            val raw = synchronized(fileLock) {
+                if (!rulesFile.exists()) return emptyList()
+                rulesFile.readText()
+            }
+            json.decodeFromString<List<TagTaskRule>>(raw)
+        } catch (e: Exception) {
+            NfcBridgeLog.logError("TasksEngine", "Failed to load task rules", e)
             emptyList()
         }
     }
 
     private fun saveRules(list: List<TagTaskRule>) {
         try {
-            rulesFile.writeText(json.encodeToString(list))
-        } catch (_: Exception) {}
+            val encoded = json.encodeToString(list)
+            synchronized(fileLock) { rulesFile.writeText(encoded) }
+        } catch (e: Exception) {
+            NfcBridgeLog.logError("TasksEngine", "Failed to save task rules", e)
+        }
     }
 
     private fun loadProfiles(): List<SavedTaskProfile> {
         if (!profilesFile.exists()) return emptyList()
         return try {
-            json.decodeFromString<List<SavedTaskProfile>>(profilesFile.readText())
-        } catch (_: Exception) {
+            val raw = synchronized(fileLock) {
+                if (!profilesFile.exists()) return emptyList()
+                profilesFile.readText()
+            }
+            json.decodeFromString<List<SavedTaskProfile>>(raw)
+        } catch (e: Exception) {
+            NfcBridgeLog.logError("TasksEngine", "Failed to load task profiles", e)
             emptyList()
         }
     }
 
     private fun saveProfiles(list: List<SavedTaskProfile>) {
         try {
-            profilesFile.writeText(json.encodeToString(list))
-        } catch (_: Exception) {}
+            val encoded = json.encodeToString(list)
+            synchronized(fileLock) { profilesFile.writeText(encoded) }
+        } catch (e: Exception) {
+            NfcBridgeLog.logError("TasksEngine", "Failed to save task profiles", e)
+        }
     }
 
     companion object {

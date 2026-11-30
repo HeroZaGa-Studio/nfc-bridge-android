@@ -122,12 +122,12 @@ class ToolsController(
     private val _confirmDangerousOps = MutableStateFlow(prefs.getBoolean(KEY_CONFIRM_DANGEROUS, true))
     val confirmDangerousOps: StateFlow<Boolean> = _confirmDangerousOps.asStateFlow()
 
-    val historyRepository = TagHistoryRepository(context) { _historyLimit.value }
-    val profilesRepository = WriteProfilesRepository(context)
-    val passwordVault = NfcPasswordVault(context)
+    val historyRepository = TagHistoryRepository(context, ioScope = scope) { _historyLimit.value }
+    val profilesRepository = WriteProfilesRepository(context, ioScope = scope)
+    val passwordVault = NfcPasswordVault(context, ioScope = scope)
     val bridgeConnectionState = bridgeEngine.connectionState
     val isBridgePaused = bridgeEngine.isPaused
-    val tasksEngine = TasksEngine(context) { param ->
+    val tasksEngine = TasksEngine(context = context, scope = scope, asyncIo = true) { param ->
         when (param) {
             "ON" -> setSyncModeEnabled(true)
             "OFF" -> setSyncModeEnabled(false)
@@ -180,14 +180,23 @@ class ToolsController(
     private val _rawConsoleHistory = MutableStateFlow<List<RawConsoleEntry>>(emptyList())
     val rawConsoleHistory: StateFlow<List<RawConsoleEntry>> = _rawConsoleHistory.asStateFlow()
 
-    private val _savedRawCommands = MutableStateFlow(loadSavedRawCommands())
+    private val _savedRawCommands = MutableStateFlow<List<SavedRawCommand>>(emptyList())
     val savedRawCommands: StateFlow<List<SavedRawCommand>> = _savedRawCommands.asStateFlow()
+
+    @Volatile
+    private var savedRawMutatedBeforeLoad = false
 
     private var listenerJob: Job? = null
 
     init {
         applySyncSuspension(_isSyncModeEnabled.value, triggerReconnect = false)
         startListeningNfcEvents()
+        scope.launch {
+            val loaded = loadSavedRawCommands()
+            if (!savedRawMutatedBeforeLoad && _savedRawCommands.value.isEmpty() && loaded.isNotEmpty()) {
+                _savedRawCommands.value = loaded
+            }
+        }
     }
 
     fun close() {
@@ -285,16 +294,18 @@ class ToolsController(
         val cleanName = name.trim()
         val cleanHex = hex.trim()
         if (cleanName.isEmpty() || cleanHex.isEmpty()) return
+        savedRawMutatedBeforeLoad = true
         val newEntry = SavedRawCommand(name = cleanName, hex = cleanHex, ioClass = ioClass)
         val updated = listOf(newEntry) + _savedRawCommands.value
         _savedRawCommands.value = updated
-        persistSavedRawCommands(updated)
+        scope.launch { persistSavedRawCommands(updated) }
     }
 
     fun deleteCustomRawCommand(id: String) {
+        savedRawMutatedBeforeLoad = true
         val updated = _savedRawCommands.value.filterNot { it.id == id }
         _savedRawCommands.value = updated
-        persistSavedRawCommands(updated)
+        scope.launch { persistSavedRawCommands(updated) }
     }
 
     private fun loadSavedRawCommands(): List<SavedRawCommand> {

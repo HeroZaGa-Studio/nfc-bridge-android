@@ -173,6 +173,8 @@ class BridgeEngine(
     @Volatile
     var autoAcceptSyncSwitch: Boolean = false
     @Volatile
+    var settingsStateProvider: (() -> com.nfcbridge.ui.settings.AppSettingsState)? = null
+    @Volatile
     var isBridgeSuspendedForLocalTools: Boolean = false
 
     private val hapticHelper by lazy {
@@ -786,14 +788,11 @@ class BridgeEngine(
                 if (!resolvedPcName.isNullOrBlank()) {
                     val pendingRevoked = profileRepository.getPendingRevocations(resolvedPcName)
                     if (pendingRevoked.isNotEmpty()) {
-                        val idsJson = pendingRevoked.joinToString(",") { "\"$it\"" }
-                        val revokedPayload =
-                            """{"pc_name":"${resolvedPcName.replace("\"", "")}","revoked_device_ids":[$idsJson],"active":false,"reason":"deleted_on_mobile"}"""
                         transport.sendFrame(
                             NfcBridgeFrame(
                                 type = MessageType.PROFILE_REVOKED,
                                 sequenceId = nextSeq(),
-                                payload = revokedPayload.toByteArray(Charsets.UTF_8)
+                                payload = PairingTokenCodec.buildPendingRevocationsJson(resolvedPcName, pendingRevoked)
                             )
                         )
                         profileRepository.clearPendingRevocations(resolvedPcName, pendingRevoked)
@@ -922,7 +921,7 @@ class BridgeEngine(
 
     private suspend fun sendHello() {
         helloSentNs = System.nanoTime()
-        val settingsState = context?.let {
+        val settingsState = settingsStateProvider?.invoke() ?: context?.let {
             try {
                 com.nfcbridge.bridge.settings.SettingsRepository(it).settingsState.value
             } catch (_: Exception) {
@@ -952,13 +951,13 @@ class BridgeEngine(
 
     private fun handleSwitchTransport(payload: ByteArray) {
         val directive = PairingTokenCodec.parseSwitchTransportDirective(payload) ?: return
-        val shouldAutoAccept = autoAcceptSyncSwitch || (context?.let {
+        val shouldAutoAccept = autoAcceptSyncSwitch || (settingsStateProvider?.invoke()?.autoAcceptSyncSwitch ?: (context?.let {
             try {
                 com.nfcbridge.bridge.settings.SettingsRepository(it).settingsState.value.autoAcceptSyncSwitch
             } catch (_: Exception) {
                 false
             }
-        } ?: false)
+        } ?: false))
 
         if (shouldAutoAccept) {
             _pendingSwitchRequest.value = null
@@ -1028,13 +1027,17 @@ class BridgeEngine(
                     TransportType.TCP -> "tcp"
                 }
                 val ch = PairingTokenCodec.parse(target.tokenPin)["channel"].orEmpty()
-                val devIdField = if (devId != null) ""","device_id":"$devId"""" else ""
-                val json = """{"pc_name":"${target.name.replace("\"", "")}","transport":"$trName","channel":"$ch"$devIdField,"active":$isActive,"reason":"deleted_on_mobile"}"""
                 transport.sendFrame(
                     NfcBridgeFrame(
                         type = MessageType.PROFILE_REVOKED,
                         sequenceId = nextSeq(),
-                        payload = json.toByteArray(Charsets.UTF_8)
+                        payload = PairingTokenCodec.buildProfileRevokedJson(
+                            pcName = target.name,
+                            transport = trName,
+                            channel = ch,
+                            deviceId = devId,
+                            isActive = isActive
+                        )
                     )
                 )
                 kotlinx.coroutines.delay(80)
@@ -1182,9 +1185,11 @@ class BridgeEngine(
         val resolvedEndpoint = when (targetType) {
             TransportType.BLUETOOTH -> directive.btMac ?: existing?.lastUsedEndpoint.orEmpty()
             TransportType.RELAY -> {
-                val base = tokenParams["relay"] ?: existing?.lastUsedEndpoint.orEmpty()
+                val base = tokenParams["relay"]?.takeIf { it.isNotBlank() }
+                    ?: existing?.lastUsedEndpoint?.takeIf { it.isNotBlank() }
+                    ?: BuildConfig.DEFAULT_RELAY_URL
                 val ch = directive.relayChannel
-                if (!ch.isNullOrBlank() && base.isNotBlank()) {
+                if (!ch.isNullOrBlank()) {
                     RelayBridgeTransport.buildWsUrl(base, ch)
                 } else {
                     existing?.lastUsedEndpoint.orEmpty()

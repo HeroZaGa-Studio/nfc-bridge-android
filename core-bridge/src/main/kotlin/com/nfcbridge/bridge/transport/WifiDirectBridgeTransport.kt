@@ -48,43 +48,21 @@ data class WifiDirectCredentials(
     val hasSoftAp: Boolean get() = !ssid.isNullOrBlank() && !passphrase.isNullOrBlank()
     val hasP2p: Boolean get() = !p2pAddress.isNullOrBlank()
 
-    fun encode(): String {
-        val pairs = buildList {
-            if (!p2pAddress.isNullOrBlank()) add("p2p=${enc(p2pAddress)}")
-            if (!ssid.isNullOrBlank()) add("ssid=${enc(ssid)}")
-            if (!passphrase.isNullOrBlank()) add("pass=${enc(passphrase)}")
+    fun encode(): String = PairingTokenCodec.encode(
+        buildMap {
+            if (!p2pAddress.isNullOrBlank()) put("p2p", p2pAddress)
+            if (!ssid.isNullOrBlank()) put("ssid", ssid)
+            if (!passphrase.isNullOrBlank()) put("pass", passphrase)
         }
-        return pairs.joinToString("&")
-    }
+    )
 
     companion object {
-        private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
-        private fun dec(value: String): String = URLDecoder.decode(value, "UTF-8")
-
         fun decode(raw: String?): WifiDirectCredentials {
-            if (raw.isNullOrBlank()) return WifiDirectCredentials()
-            var p2p: String? = null
-            var ssid: String? = null
-            var pass: String? = null
-            for (part in raw.split('&')) {
-                val eq = part.indexOf('=')
-                if (eq <= 0) continue
-                val key = part.substring(0, eq)
-                val value = try {
-                    dec(part.substring(eq + 1))
-                } catch (_: Exception) {
-                    continue
-                }.takeIf { it.isNotBlank() } ?: continue
-                when (key) {
-                    "p2p" -> p2p = value
-                    "ssid" -> ssid = value
-                    "pass" -> pass = value
-                }
-            }
+            val map = PairingTokenCodec.parse(raw)
             return WifiDirectCredentials(
-                p2pAddress = p2p,
-                ssid = ssid,
-                passphrase = pass
+                p2pAddress = map["p2p"],
+                ssid = map["ssid"],
+                passphrase = map["pass"]
             )
         }
     }

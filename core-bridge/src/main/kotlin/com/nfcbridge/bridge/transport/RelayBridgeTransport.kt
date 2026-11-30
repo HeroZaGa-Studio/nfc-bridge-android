@@ -64,7 +64,9 @@ class RelayBridgeTransport(
 
     suspend fun connectProfile(profile: PcProfile): Boolean {
         val params = PairingTokenCodec.parse(profile.tokenPin)
-        val relayBase = params["relay"]?.takeIf { it.isNotBlank() } ?: profile.lastUsedEndpoint
+        val relayBase = params["relay"]?.takeIf { it.isNotBlank() }
+            ?: profile.lastUsedEndpoint.takeIf { it.isNotBlank() }
+            ?: com.nfcbridge.bridge.BuildConfig.DEFAULT_RELAY_URL
         val channel = params["channel"]?.takeIf { it.isNotBlank() } ?: ""
         val target = buildWsUrl(relayBase, channel)
         return connect(target, 0)

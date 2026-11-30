@@ -98,24 +98,21 @@ fun CustomColorPickerDialog(
         Color.hsv(hue, saturation, value)
     }
 
+    val hexString = AccentContrastUtils.toHexRgb(currentColor)
     val argb = currentColor.toArgb()
     val r = (argb shr 16) and 0xFF
     val g = (argb shr 8) and 0xFF
     val b = argb and 0xFF
-    val hexString = String.format("#%02X%02X%02X", r, g, b)
 
     // Cálculo de contraste inteligente WCAG respecto al tema actual
     val surfaceColor = NfcTheme.colors.surfaceCard
-    val isDarkThemeSurface = AccentContrastUtils.relativeLuminance(NfcTheme.colors.canvasDark) < 0.5f
+    val isDarkThemeSurface = NfcTheme.colors.isDarkTheme
     val surfaceContrast = AccentContrastUtils.contrastRatio(currentColor, surfaceColor)
     val goodContrast = surfaceContrast >= 2.2f
     val onCurrentColor = AccentContrastUtils.pickContrastingOnColor(currentColor)
 
     var satValBoxSize by remember { mutableStateOf(IntSize.Zero) }
     var hueSliderSize by remember { mutableStateOf(IntSize.Zero) }
-
-    val parentConfig = LocalConfiguration.current
-    val parentContext = LocalContext.current
 
     NfcModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -124,17 +121,13 @@ fun CustomColorPickerDialog(
         tonalElevation = 0.dp,
         modifier = modifier.statusBarsPadding()
     ) {
-        CompositionLocalProvider(
-            LocalConfiguration provides parentConfig,
-            LocalContext provides parentContext
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .padding(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
             // 1. Encabezado con Título y Botón Restablecer
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -541,7 +534,6 @@ fun CustomColorPickerDialog(
                     Text(text = stringResource(R.string.custom_color_apply), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
             }
-        }
         }
     }
 }

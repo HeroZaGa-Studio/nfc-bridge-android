@@ -73,6 +73,7 @@ data class NfcCustomColors(
     val accentContent: Color = ElectricBlue,
     val accentOutline: Color = ElectricBlue,
     val hasLowSurfaceContrast: Boolean = false,
+    val isDarkTheme: Boolean = true,
     val isDynamic: Boolean = false,
     val ledGreen: Color = LedGreen,
     val ledGreenGlow: Color = LedGreenGlow,

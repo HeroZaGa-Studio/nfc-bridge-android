@@ -1,10 +1,23 @@
 package com.nfcbridge.tools.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.ManagedActivityResultLauncher
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,23 +28,34 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -55,32 +79,48 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import com.nfcbridge.tools.R as ToolsR
@@ -93,17 +133,24 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.nfcbridge.tools.ToolsController
 import com.nfcbridge.tools.ToolsOperationMode
+import com.nfcbridge.tools.hce.NfcBridgeHceRepository
 import com.nfcbridge.tools.model.NdefRecordCategory
 import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.NdefRecordType
 import com.nfcbridge.tools.model.WriteOperationResult
+import com.nfcbridge.ui.components.DismissKeyboardOnSheetHide
+import com.nfcbridge.ui.components.NfcModalBottomSheet
 import com.nfcbridge.ui.components.NfcRadarSignal
+import com.nfcbridge.ui.components.guardedVerticalScroll
 import com.nfcbridge.ui.theme.AmberPause
 import com.nfcbridge.ui.theme.LedGreen
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -368,18 +415,7 @@ fun ToolsNfcTapDialog(
     isNfcEnabled: Boolean = true,
     isNfcHardwareAvailable: Boolean = true
 ) {
-    val isNfcReady = isNfcHardwareAvailable && isNfcEnabled
     val activeMode by controller.activeOperation.collectAsState()
-    val opResult by controller.lastOperationResult.collectAsState()
-    val isBusy by controller.isBusy.collectAsState()
-    val cloneTemplate by controller.cloneTemplateRecords.collectAsState()
-    val cloneCount by controller.cloneCount.collectAsState()
-    val csvQueue by controller.csvQueue.collectAsState()
-    val csvCursor by controller.csvCursorIndex.collectAsState()
-    val isSyncEnabled by controller.isSyncModeEnabled.collectAsState()
-    val isBridgePaused by controller.isBridgePaused.collectAsState()
-    val pendingIoClass by controller.pendingRawIoClass.collectAsState()
-
     var wasWaiting by remember { mutableStateOf(false) }
     var lastArmedMode by remember { mutableStateOf(ToolsOperationMode.INSPECT) }
     var completionResult by remember { mutableStateOf<WriteOperationResult?>(null) }
@@ -391,8 +427,9 @@ fun ToolsNfcTapDialog(
             completionResult = null
         } else if (wasWaiting) {
             wasWaiting = false
-            if (lastArmedMode != ToolsOperationMode.RAW_COMMAND && opResult != null) {
-                completionResult = opResult
+            val latestResult = controller.lastOperationResult.value
+            if (lastArmedMode != ToolsOperationMode.RAW_COMMAND && latestResult != null) {
+                completionResult = latestResult
             }
         }
     }
@@ -407,8 +444,38 @@ fun ToolsNfcTapDialog(
     val isVisible = activeMode != ToolsOperationMode.INSPECT || completionResult != null
     if (!isVisible) return
 
+    ToolsNfcTapDialogBody(
+        controller = controller,
+        activeMode = activeMode,
+        completionResult = completionResult,
+        onClearCompletion = { completionResult = null },
+        isNfcEnabled = isNfcEnabled,
+        isNfcHardwareAvailable = isNfcHardwareAvailable
+    )
+}
+
+@Composable
+private fun ToolsNfcTapDialogBody(
+    controller: ToolsController,
+    activeMode: ToolsOperationMode,
+    completionResult: WriteOperationResult?,
+    onClearCompletion: () -> Unit,
+    isNfcEnabled: Boolean,
+    isNfcHardwareAvailable: Boolean
+) {
+    val isNfcReady = isNfcHardwareAvailable && isNfcEnabled
+    val opResult by controller.lastOperationResult.collectAsState()
+    val isBusy by controller.isBusy.collectAsState()
+    val cloneTemplate by controller.cloneTemplateRecords.collectAsState()
+    val cloneCount by controller.cloneCount.collectAsState()
+    val csvQueue by controller.csvQueue.collectAsState()
+    val csvCursor by controller.csvCursorIndex.collectAsState()
+    val isSyncEnabled by controller.isSyncModeEnabled.collectAsState()
+    val isBridgePaused by controller.isBridgePaused.collectAsState()
+    val pendingIoClass by controller.pendingRawIoClass.collectAsState()
+
     val dismissAction: () -> Unit = {
-        completionResult = null
+        onClearCompletion()
         controller.resetCloneTemplate()
         controller.setOperationMode(ToolsOperationMode.INSPECT)
     }
@@ -596,6 +663,459 @@ fun SmoothCollapseSlot(
             if (placeable != null && p > 0.001f) {
                 placeable.placeWithLayer(0, 0) {
                     alpha = p
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Copia texto al portapapeles del sistema mostrando confirmación opcional vía `Toast`.
+ */
+fun copyToClipboardWithToast(
+    context: Context,
+    label: String,
+    value: String,
+    toastMessage: String? = null
+) {
+    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    cb.setPrimaryClip(ClipData.newPlainText(label, value))
+    if (!toastMessage.isNullOrBlank()) {
+        Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+fun rememberJsonExportLauncher(
+    exportContentProvider: () -> String,
+    successToastMessage: String,
+    errorToastFormatter: (String) -> String
+): ManagedActivityResultLauncher<String, Uri?> {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val bytes = exportContentProvider().toByteArray()
+                    context.contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, successToastMessage, Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, errorToastFormatter(e.message.orEmpty()), Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun rememberJsonImportLauncher(
+    onJsonLoaded: (String) -> String,
+    errorToastFormatter: (String) -> String
+): ManagedActivityResultLauncher<Array<String>, Uri?> {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
+                    val successMsg = onJsonLoaded(raw)
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, successMsg, Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, errorToastFormatter(e.message.orEmpty()), Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HceActiveBannerCard() {
+    val hceEnabled by NfcBridgeHceRepository.isEnabled.collectAsState()
+    val hceBytes by NfcBridgeHceRepository.ndefBytes.collectAsState()
+    val hceServed by NfcBridgeHceRepository.serveCount.collectAsState()
+    val hceSummary by NfcBridgeHceRepository.summary.collectAsState()
+
+    AnimatedVisibility(
+        visible = hceEnabled,
+        enter = fadeIn(tween(220)) + expandVertically(tween(240)),
+        exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            ToolsCard(borderColor = NfcTheme.colors.accentOutline.copy(alpha = 0.6f)) {
+                Text(
+                    text = stringResource(ToolsR.string.tools_write_hce_active, hceBytes.size, hceServed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NfcTheme.colors.textPrimary
+                )
+                if (hceSummary.isNotBlank()) {
+                    Text(
+                        text = hceSummary,
+                        style = MonoSmall,
+                        color = NfcTheme.colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                OutlinedButton(
+                    onClick = { NfcBridgeHceRepository.stopEmulation() },
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(text = stringResource(ToolsR.string.tools_write_hce_stop))
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+fun TagCapacityWriteFooter(
+    buttonText: String,
+    buttonEnabled: Boolean,
+    totalBytes: Int,
+    knownMaxBytes: Int,
+    overCapacity: Boolean,
+    verifyAfterWrite: Boolean,
+    onWriteClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Button(
+            onClick = onWriteClick,
+            enabled = buttonEnabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            shape = RoundedCornerShape(14.dp),
+            border = if (!overCapacity && buttonEnabled) NfcTheme.filledButtonBorder() else null,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
+                contentColor = NfcTheme.colors.onAccent
+            )
+        ) {
+            Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = buttonText,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        val refCapBytes = if (knownMaxBytes > 0) knownMaxBytes else 504
+        val pct = (totalBytes.toFloat() / refCapBytes.toFloat()).coerceIn(0f, 1f)
+        LinearProgressIndicator(
+            progress = { pct },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(4.dp)),
+            color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accentContent,
+            trackColor = NfcTheme.colors.surfaceElevated,
+            gapSize = 0.dp,
+            drawStopIndicator = {}
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = stringResource(ToolsR.string.tools_write_est_capacity),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NfcTheme.colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (verifyAfterWrite) {
+                    Text(
+                        text = "• ${stringResource(ToolsR.string.tools_write_verify_badge)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NfcTheme.colors.accentContent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Text(
+                text = "$totalBytes / $refCapBytes bytes",
+                style = MonoSmall,
+                color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.textMuted,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SaveProfileBottomSheet(
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    DismissKeyboardOnSheetHide(sheetState)
+    var profileName by remember { mutableStateOf("") }
+    NfcModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = NfcTheme.colors.surfaceCard,
+        contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) },
+        modifier = Modifier.statusBarsPadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.BookmarkAdd,
+                        contentDescription = null,
+                        tint = NfcTheme.colors.accentContent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Text(
+                    text = stringResource(ToolsR.string.tools_write_save_profile_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = NfcTheme.colors.textPrimary
+                )
+            }
+
+            OutlinedTextField(
+                value = profileName,
+                onValueChange = { profileName = it },
+                label = { Text(stringResource(ToolsR.string.tools_write_profile_name_label)) },
+                singleLine = true,
+                shape = NfcTheme.inputShape,
+                colors = NfcTheme.outlinedTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(stringResource(ToolsR.string.tools_action_cancel))
+                }
+                Button(
+                    onClick = { onSave(profileName) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = NfcTheme.filledButtonBorder(),
+                    colors = NfcTheme.filledButtonColors()
+                ) {
+                    Text(stringResource(ToolsR.string.tools_action_save), fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> SavedProfilesBottomSheet(
+    items: List<T>,
+    itemTitle: (T) -> String,
+    itemSubtitle: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    onDelete: (T) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    NfcModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = NfcTheme.colors.surfaceCard,
+        modifier = Modifier.statusBarsPadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
+                .navigationBarsPadding()
+                .guardedVerticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FolderOpen,
+                        contentDescription = null,
+                        tint = NfcTheme.colors.accentContent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Text(
+                    text = stringResource(ToolsR.string.tools_write_saved_profiles_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = NfcTheme.colors.textPrimary
+                )
+            }
+
+            if (items.isEmpty()) {
+                Text(
+                    text = stringResource(ToolsR.string.tools_write_no_saved_profiles),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NfcTheme.colors.textMuted,
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
+            } else {
+                items.forEach { prof ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = NfcTheme.colors.surfaceElevated,
+                        border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSelect(prof) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(itemTitle(prof), fontWeight = FontWeight.SemiBold, color = NfcTheme.colors.textPrimary)
+                                Text(
+                                    itemSubtitle(prof),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = NfcTheme.colors.textMuted
+                                )
+                            }
+                            IconButton(onClick = { onDelete(prof) }) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted)
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+internal fun <T> LazyListScope.groupedCardItems(
+    items: List<T>,
+    keyPrefix: String,
+    keySelector: (Int, T) -> Any,
+    contentType: String = keyPrefix,
+    cardColor: Color,
+    outlineColor: Color,
+    rowContent: @Composable (T) -> Unit
+) {
+    itemsIndexed(
+        items = items,
+        key = { idx, item -> "${keyPrefix}_${keySelector(idx, item)}" },
+        contentType = { _, _ -> contentType }
+    ) { idx, item ->
+        val isFirst = idx == 0
+        val isLast = idx == items.lastIndex
+        val shape = when {
+            isFirst && isLast -> RoundedCornerShape(16.dp)
+            isFirst -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+            isLast -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+            else -> RoundedCornerShape(0.dp)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(cardColor)
+                .drawBehind {
+                    val strokePx = 1.dp.toPx()
+                    val r = 16.dp.toPx()
+                    val c = outlineColor
+                    if (isFirst && isLast) {
+                        drawRoundRect(
+                            color = c,
+                            topLeft = Offset(strokePx / 2f, strokePx / 2f),
+                            size = Size(size.width - strokePx, size.height - strokePx),
+                            cornerRadius = CornerRadius(r, r),
+                            style = Stroke(width = strokePx)
+                        )
+                    } else {
+                        drawLine(c, Offset(strokePx / 2f, if (isFirst) r else 0f), Offset(strokePx / 2f, if (isLast) size.height - r else size.height), strokePx)
+                        drawLine(c, Offset(size.width - strokePx / 2f, if (isFirst) r else 0f), Offset(size.width - strokePx / 2f, if (isLast) size.height - r else size.height), strokePx)
+                        if (isFirst) {
+                            drawLine(c, Offset(r, strokePx / 2f), Offset(size.width - r, strokePx / 2f), strokePx)
+                            drawArc(c, 180f, 90f, false, Offset(strokePx / 2f, strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                            drawArc(c, 270f, 90f, false, Offset(size.width - r * 2f - strokePx / 2f, strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                        }
+                        if (isLast) {
+                            drawLine(c, Offset(r, size.height - strokePx / 2f), Offset(size.width - r, size.height - strokePx / 2f), strokePx)
+                            drawArc(c, 90f, 90f, false, Offset(strokePx / 2f, size.height - r * 2f - strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                            drawArc(c, 0f, 90f, false, Offset(size.width - r * 2f - strokePx / 2f, size.height - r * 2f - strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                        }
+                    }
+                }
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                rowContent(item)
+                if (!isLast) {
+                    HorizontalDivider(color = outlineColor)
                 }
             }
         }

@@ -53,64 +53,14 @@ object TagLowLevelEngine {
 
     private val TYPE4_NDEF_AID = byteArrayOf(0xD2.toByte(), 0x76, 0x00, 0x00, 0x85.toByte(), 0x01, 0x01)
 
-    internal fun buildType2NdefTlv(ndefBytes: ByteArray): ByteArray {
-        val out = ByteArrayOutputStream()
-        out.write(0x03) // TLV NDEF Message
-        if (ndefBytes.size < 0xFF) {
-            out.write(ndefBytes.size)
-        } else {
-            out.write(0xFF)
-            out.write((ndefBytes.size ushr 8) and 0xFF)
-            out.write(ndefBytes.size and 0xFF)
-        }
-        out.write(ndefBytes)
-        out.write(0xFE) // TLV Terminator
-        while (out.size() % 4 != 0) {
-            out.write(0x00)
-        }
-        return out.toByteArray()
-    }
+    internal fun buildType2NdefTlv(ndefBytes: ByteArray): ByteArray =
+        NdefCodec.wrapType2NdefTlv(ndefBytes, padToMultipleOf4 = true)
 
-    internal fun buildType5NdefTlv(ndefBytes: ByteArray): ByteArray = buildType2NdefTlv(ndefBytes)
+    internal fun buildType5NdefTlv(ndefBytes: ByteArray): ByteArray =
+        buildType2NdefTlv(ndefBytes)
 
-    internal fun parseNdefTlvPayload(rawArea: ByteArray): ByteArray {
-        var i = 0
-        while (i < rawArea.size) {
-            val tag = rawArea[i].toInt() and 0xFF
-            when (tag) {
-                0x00 -> i++ // NULL TLV
-                0xFE -> return ByteArray(0) // Terminator TLV sin mensaje NDEF
-                0x03 -> {
-                    if (i + 1 >= rawArea.size) return ByteArray(0)
-                    val lenByte = rawArea[i + 1].toInt() and 0xFF
-                    val len: Int
-                    val valStart: Int
-                    if (lenByte == 0xFF) {
-                        if (i + 3 >= rawArea.size) return ByteArray(0)
-                        len = ((rawArea[i + 2].toInt() and 0xFF) shl 8) or (rawArea[i + 3].toInt() and 0xFF)
-                        valStart = i + 4
-                    } else {
-                        len = lenByte
-                        valStart = i + 2
-                    }
-                    if (len <= 0 || valStart + len > rawArea.size) return ByteArray(0)
-                    return rawArea.copyOfRange(valStart, valStart + len)
-                }
-                else -> {
-                    if (i + 1 >= rawArea.size) return ByteArray(0)
-                    val lenByte = rawArea[i + 1].toInt() and 0xFF
-                    if (lenByte == 0xFF) {
-                        if (i + 3 >= rawArea.size) return ByteArray(0)
-                        val len = ((rawArea[i + 2].toInt() and 0xFF) shl 8) or (rawArea[i + 3].toInt() and 0xFF)
-                        i += 4 + len
-                    } else {
-                        i += 2 + lenByte
-                    }
-                }
-            }
-        }
-        return ByteArray(0)
-    }
+    internal fun parseNdefTlvPayload(rawArea: ByteArray): ByteArray =
+        NdefCodec.extractNdefFromType2UserMemory(rawArea) ?: ByteArray(0)
 
     internal fun buildDesfireType4CcBytes(maxNdefBytes: Int): ByteArray {
         val capped = maxNdefBytes.coerceIn(16, 0x7FFE)
@@ -593,21 +543,8 @@ object TagLowLevelEngine {
                 nfcA.transceive(byteArrayOf(0x1B) + unlockPwd4Bytes)
             }
             val dumpTotalPages = binBytes.size / 4
-            val maxWritablePage = when (scan.chipFamily) {
-                ChipFamily.NTAG_210,
-                ChipFamily.NTAG_210U,
-                ChipFamily.MIFARE_ULTRALIGHT -> 15
-                ChipFamily.NTAG_212 -> 35
-                ChipFamily.NTAG_213,
-                ChipFamily.NTAG_213_TT,
-                ChipFamily.NTAG_223_DNA,
-                ChipFamily.NTAG_224_DNA -> 39
-                ChipFamily.NTAG_215 -> 129
-                ChipFamily.NTAG_216,
-                ChipFamily.NTAG_I2C_1K,
-                ChipFamily.NTAG_I2C_PLUS_2K -> 225
-                else -> (dumpTotalPages - 1).coerceAtLeast(4)
-            }.coerceAtMost(dumpTotalPages - 1)
+            val maxWritablePage = (scan.chipFamily.maxUserPage ?: (dumpTotalPages - 1).coerceAtLeast(4))
+                .coerceAtMost(dumpTotalPages - 1)
 
             if (maxWritablePage < 4) {
                 return WriteOperationResult(success = false, message = "Capacidad del chip destino insuficiente")
@@ -669,14 +606,7 @@ object TagLowLevelEngine {
             }
             val ver = try { nfcA.transceive(byteArrayOf(0x60)) } catch (_: Exception) { null }
             val family = ChipInspector.parseNtagGetVersionFamily(ver) ?: ChipFamily.NTAG_213
-            val maxUserPage = when (family) {
-                ChipFamily.NTAG_210, ChipFamily.NTAG_210U, ChipFamily.MIFARE_ULTRALIGHT -> 15
-                ChipFamily.NTAG_212 -> 35
-                ChipFamily.NTAG_213, ChipFamily.NTAG_213_TT, ChipFamily.NTAG_223_DNA, ChipFamily.NTAG_224_DNA -> 39
-                ChipFamily.NTAG_215 -> 129
-                ChipFamily.NTAG_216, ChipFamily.NTAG_I2C_1K, ChipFamily.NTAG_I2C_PLUS_2K -> 225
-                else -> 39
-            }
+            val maxUserPage = family.maxUserPage ?: 39
             val cc2Byte = (((maxUserPage - 3) * 4) / 8).coerceIn(6, 0xFE)
             val p0to3 = try { nfcA.transceive(byteArrayOf(0x30, 0x00)) } catch (_: Exception) { null }
             if (p0to3 == null || p0to3.size < 16 || (p0to3[12].toInt() and 0xFF) != 0xE1) {
@@ -1327,33 +1257,6 @@ object TagLowLevelEngine {
     // Consola cruda de comandos hexadecimales
     // =========================================================================
 
-    fun sendRawCommand(
-        tag: Tag,
-        commandBytes: ByteArray,
-        ioClass: NfcIoClass = NfcIoClass.AUTO,
-        timeoutMs: Int = 1500
-    ): Result<ByteArray> {
-        if (commandBytes.isEmpty()) return Result.failure(IllegalArgumentException("Comando vacío"))
-
-        return when (ioClass) {
-            NfcIoClass.NFC_A -> transceiveNfcA(tag, commandBytes, timeoutMs)
-            NfcIoClass.NFC_B -> transceiveNfcB(tag, commandBytes)
-            NfcIoClass.NFC_F -> transceiveNfcF(tag, commandBytes, timeoutMs)
-            NfcIoClass.NFC_V -> transceiveNfcV(tag, commandBytes)
-            NfcIoClass.ISO_DEP -> transceiveIsoDep(tag, commandBytes, timeoutMs)
-            NfcIoClass.MIFARE_CLASSIC -> transceiveMifareClassic(tag, commandBytes, timeoutMs)
-            NfcIoClass.MIFARE_ULTRALIGHT -> transceiveMifareUltralight(tag, commandBytes, timeoutMs)
-            NfcIoClass.AUTO -> when {
-                IsoDep.get(tag) != null -> transceiveIsoDep(tag, commandBytes, timeoutMs)
-                NfcA.get(tag) != null -> transceiveNfcA(tag, commandBytes, timeoutMs)
-                NfcB.get(tag) != null -> transceiveNfcB(tag, commandBytes)
-                NfcF.get(tag) != null -> transceiveNfcF(tag, commandBytes, timeoutMs)
-                NfcV.get(tag) != null -> transceiveNfcV(tag, commandBytes)
-                else -> Result.failure(IllegalStateException("Sin tecnología NFC compatible"))
-            }
-        }
-    }
-
     /**
      * Ejecuta una secuencia de comandos hexadecimales dentro de la misma conexión
      * física con la etiqueta para mantener estado de selección o autenticación.
@@ -1365,8 +1268,8 @@ object TagLowLevelEngine {
         timeoutMs: Int = 1500
     ): List<Pair<ByteArray, Result<ByteArray>>> {
         if (commands.isEmpty()) return emptyList()
-        if (commands.size == 1) {
-            return listOf(commands[0] to sendRawCommand(tag, commands[0], ioClass, timeoutMs))
+        if (commands.size == 1 && commands[0].isEmpty()) {
+            return listOf(commands[0] to Result.failure(IllegalArgumentException("Comando vacío")))
         }
         val effectiveClass = if (ioClass == NfcIoClass.AUTO) {
             when {
@@ -1441,73 +1344,14 @@ object TagLowLevelEngine {
         return results
     }
 
-    private inline fun <T : android.nfc.tech.TagTechnology> runTechTransceive(
-        tech: T?,
-        missingMsg: String,
-        action: (T) -> ByteArray
-    ): Result<ByteArray> {
-        if (tech == null) return Result.failure(IllegalStateException(missingMsg))
-        return try {
-            tech.connect()
-            Result.success(action(tech))
-        } catch (e: Exception) {
-            Result.failure(e)
-        } finally {
-            try { tech.close() } catch (_: Exception) {}
+    private fun labelForPage(page: Int, family: ChipFamily): String {
+        val userMax = family.maxUserPage
+        return when {
+            page <= 1 -> "UID / Serial"
+            page == 2 -> "Lock Bytes"
+            page == 3 -> "CC (Capability)"
+            userMax != null && family != ChipFamily.MIFARE_ULTRALIGHT && page > userMax -> "Config / PWD"
+            else -> "Datos"
         }
-    }
-
-    private fun transceiveIsoDep(tag: Tag, cmd: ByteArray, timeoutMs: Int): Result<ByteArray> =
-        runTechTransceive(IsoDep.get(tag), "La etiqueta no soporta IsoDep") {
-            it.timeout = timeoutMs
-            it.transceive(cmd)
-        }
-
-    private fun transceiveNfcA(tag: Tag, cmd: ByteArray, timeoutMs: Int): Result<ByteArray> =
-        runTechTransceive(NfcA.get(tag), "La etiqueta no soporta NfcA") {
-            it.timeout = timeoutMs
-            it.transceive(cmd)
-        }
-
-    private fun transceiveNfcB(tag: Tag, cmd: ByteArray): Result<ByteArray> =
-        runTechTransceive(NfcB.get(tag), "La etiqueta no soporta NfcB") {
-            it.transceive(cmd)
-        }
-
-    private fun transceiveNfcF(tag: Tag, cmd: ByteArray, timeoutMs: Int): Result<ByteArray> =
-        runTechTransceive(NfcF.get(tag), "La etiqueta no soporta NfcF") {
-            it.timeout = timeoutMs
-            it.transceive(cmd)
-        }
-
-    private fun transceiveNfcV(tag: Tag, cmd: ByteArray): Result<ByteArray> =
-        runTechTransceive(NfcV.get(tag), "La etiqueta no soporta NfcV") {
-            it.transceive(cmd)
-        }
-
-    private fun transceiveMifareClassic(tag: Tag, cmd: ByteArray, timeoutMs: Int): Result<ByteArray> =
-        runTechTransceive(MifareClassic.get(tag), "La etiqueta no soporta MifareClassic") {
-            it.timeout = timeoutMs
-            it.transceive(cmd)
-        }
-
-    private fun transceiveMifareUltralight(tag: Tag, cmd: ByteArray, timeoutMs: Int): Result<ByteArray> =
-        runTechTransceive(MifareUltralight.get(tag), "La etiqueta no soporta MifareUltralight") {
-            it.timeout = timeoutMs
-            it.transceive(cmd)
-        }
-
-    private fun labelForPage(page: Int, family: ChipFamily): String = when {
-        page <= 1 -> "UID / Serial"
-        page == 2 -> "Lock Bytes"
-        page == 3 -> "CC (Capability)"
-        (family == ChipFamily.NTAG_210 || family == ChipFamily.NTAG_210U) && page >= 16 -> "Config / PWD"
-        family == ChipFamily.NTAG_212 && page >= 36 -> "Config / PWD"
-        (family == ChipFamily.NTAG_213 || family == ChipFamily.NTAG_213_TT ||
-            family == ChipFamily.NTAG_223_DNA || family == ChipFamily.NTAG_224_DNA) && page >= 40 -> "Config / PWD"
-        family == ChipFamily.NTAG_215 && page >= 130 -> "Config / PWD"
-        (family == ChipFamily.NTAG_216 || family == ChipFamily.NTAG_I2C_1K ||
-            family == ChipFamily.NTAG_I2C_PLUS_2K) && page >= 226 -> "Config / PWD"
-        else -> "Datos"
     }
 }

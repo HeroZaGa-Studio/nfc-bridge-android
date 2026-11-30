@@ -158,9 +158,6 @@ fun ToolsTasksScreen(
     val logs by engine.logs.collectAsState()
     val lastScan by controller.lastScan.collectAsState()
     val verifyAfterWrite by controller.verifyAfterWrite.collectAsState()
-    val hceEnabled by NfcBridgeHceRepository.isEnabled.collectAsState()
-    val hceBytes by NfcBridgeHceRepository.ndefBytes.collectAsState()
-    val hceServed by NfcBridgeHceRepository.serveCount.collectAsState()
 
     val taskBytes = remember(rules) {
         if (rules.none { it.enabled }) 0
@@ -193,45 +190,19 @@ fun ToolsTasksScreen(
         subView = TasksSubView.MAIN
     }
 
-    val exportTasksLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val bytes = engine.exportRulesJson().toByteArray()
-                    context.contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_exported), Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
+    val exportTasksLauncher = rememberJsonExportLauncher(
+        exportContentProvider = { engine.exportRulesJson() },
+        successToastMessage = context.getString(ToolsR.string.tools_tasks_exported),
+        errorToastFormatter = { msg -> "Error: $msg" }
+    )
 
-    val importTasksLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-                    val count = engine.importRulesJson(raw)
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_imported, count), Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_invalid_json, e.message.orEmpty()), Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
+    val importTasksLauncher = rememberJsonImportLauncher(
+        onJsonLoaded = { raw ->
+            val count = engine.importRulesJson(raw)
+            context.getString(ToolsR.string.tools_tasks_imported, count)
+        },
+        errorToastFormatter = { msg -> context.getString(ToolsR.string.tools_write_invalid_json, msg) }
+    )
 
     AnimatedContent(
         targetState = subView,
@@ -294,28 +265,7 @@ fun ToolsTasksScreen(
             TasksSubView.MAIN -> {
                 val recentLogs = remember(logs) { logs.take(10) }
                 Column(modifier = Modifier.fillMaxSize()) {
-                    AnimatedVisibility(
-                        visible = hceEnabled,
-                        enter = fadeIn(tween(220)) + expandVertically(tween(240)),
-                        exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            ToolsCard(borderColor = NfcTheme.colors.accentOutline.copy(alpha = 0.6f)) {
-                                Text(
-                                    text = stringResource(ToolsR.string.tools_write_hce_active, hceBytes.size, hceServed),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = NfcTheme.colors.textPrimary
-                                )
-                                OutlinedButton(
-                                    onClick = { NfcBridgeHceRepository.stopEmulation() },
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text(text = stringResource(ToolsR.string.tools_write_hce_stop))
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                        }
-                    }
+                    HceActiveBannerCard()
 
                     LazyColumn(
                         modifier = Modifier
@@ -500,7 +450,7 @@ fun ToolsTasksScreen(
                             }
                             itemsIndexed(
                                 items = recentLogs,
-                                key = { idx, it -> "${idx}_${it.timestampMs}_${it.ruleName}" },
+                                key = { _, it -> it.id },
                                 contentType = { _, _ -> "task_log" }
                             ) { _, log ->
                                 Surface(
@@ -538,91 +488,21 @@ fun ToolsTasksScreen(
                     }
 
                     // Pie anclado inferior: Grabar tareas + barra de capacidad estimada
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                if (rules.none { it.enabled }) {
-                                    Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_enable_one), Toast.LENGTH_SHORT).show()
-                                } else {
-                                    controller.setOperationMode(ToolsOperationMode.WRITE_TASKS_TAG)
-                                }
-                            },
-                            enabled = rules.isNotEmpty(),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            border = if (!overCapacity && rules.isNotEmpty()) NfcTheme.filledButtonBorder() else null,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
-                                contentColor = NfcTheme.colors.onAccent
-                            )
-                        ) {
-                            Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(ToolsR.string.tools_tasks_write_tag, taskBytes),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        val refCapBytes = if (knownMaxBytes > 0) knownMaxBytes else 504
-                        val pct = (taskBytes.toFloat() / refCapBytes.toFloat()).coerceIn(0f, 1f)
-                        LinearProgressIndicator(
-                            progress = { pct },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accentContent,
-                            trackColor = NfcTheme.colors.surfaceElevated,
-                            gapSize = 0.dp,
-                            drawStopIndicator = {}
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(ToolsR.string.tools_write_est_capacity),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = NfcTheme.colors.textMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                if (verifyAfterWrite) {
-                                    Text(
-                                        text = "• ${stringResource(ToolsR.string.tools_write_verify_badge)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = NfcTheme.colors.accentContent,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                    TagCapacityWriteFooter(
+                        buttonText = stringResource(ToolsR.string.tools_tasks_write_tag, taskBytes),
+                        buttonEnabled = rules.isNotEmpty(),
+                        totalBytes = taskBytes,
+                        knownMaxBytes = knownMaxBytes,
+                        overCapacity = overCapacity,
+                        verifyAfterWrite = verifyAfterWrite,
+                        onWriteClick = {
+                            if (rules.none { it.enabled }) {
+                                Toast.makeText(context, context.getString(ToolsR.string.tools_tasks_enable_one), Toast.LENGTH_SHORT).show()
+                            } else {
+                                controller.setOperationMode(ToolsOperationMode.WRITE_TASKS_TAG)
                             }
-                            Text(
-                                text = "$taskBytes / $refCapBytes bytes",
-                                style = MonoSmall,
-                                color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.textMuted,
-                                maxLines = 1,
-                                softWrap = false
-                            )
                         }
-                    }
+                    )
                 }
             }
         }
@@ -640,181 +520,30 @@ fun ToolsTasksScreen(
     }
 
     if (showSaveProfileDialog) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        DismissKeyboardOnSheetHide(sheetState)
-        var profileName by remember { mutableStateOf("") }
         val defaultProfileName = stringResource(ToolsR.string.tools_tasks_profile_default_name)
-        NfcModalBottomSheet(
-            onDismissRequest = { showSaveProfileDialog = false },
-            sheetState = sheetState,
-            containerColor = NfcTheme.colors.surfaceCard,
-            contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) },
-            modifier = Modifier.statusBarsPadding()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.BookmarkAdd,
-                            contentDescription = null,
-                            tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Text(
-                        text = stringResource(ToolsR.string.tools_write_save_profile_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = NfcTheme.colors.textPrimary
-                    )
-                }
-
-                OutlinedTextField(
-                    value = profileName,
-                    onValueChange = { profileName = it },
-                    label = { Text(stringResource(ToolsR.string.tools_write_profile_name_label)) },
-                    singleLine = true,
-                    shape = NfcTheme.inputShape,
-                    colors = NfcTheme.outlinedTextFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { showSaveProfileDialog = false },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(stringResource(ToolsR.string.tools_action_cancel))
-                    }
-                    Button(
-                        onClick = {
-                            engine.saveProfile(profileName, defaultProfileName)
-                            showSaveProfileDialog = false
-                            Toast.makeText(context, context.getString(ToolsR.string.tools_write_profile_saved), Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = NfcTheme.filledButtonBorder(),
-                        colors = NfcTheme.filledButtonColors()
-                    ) {
-                        Text(stringResource(ToolsR.string.tools_action_save), fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
+        SaveProfileBottomSheet(
+            onSave = { profileName ->
+                engine.saveProfile(profileName, defaultProfileName)
+                showSaveProfileDialog = false
+                Toast.makeText(context, context.getString(ToolsR.string.tools_write_profile_saved), Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { showSaveProfileDialog = false }
+        )
     }
 
     if (showProfilesDialog) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        NfcModalBottomSheet(
-            onDismissRequest = { showProfilesDialog = false },
-            sheetState = sheetState,
-            containerColor = NfcTheme.colors.surfaceCard,
-            modifier = Modifier.statusBarsPadding()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
-                    .navigationBarsPadding()
-                    .guardedVerticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FolderOpen,
-                            contentDescription = null,
-                            tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Text(
-                        text = stringResource(ToolsR.string.tools_write_saved_profiles_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = NfcTheme.colors.textPrimary
-                    )
-                }
-
-                if (profiles.isEmpty()) {
-                    Text(
-                        text = stringResource(ToolsR.string.tools_write_no_saved_profiles),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NfcTheme.colors.textMuted,
-                        modifier = Modifier.padding(vertical = 12.dp)
-                    )
-                } else {
-                    profiles.forEach { prof: SavedTaskProfile ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = NfcTheme.colors.surfaceElevated,
-                            border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    engine.loadProfile(prof.id)
-                                    showProfilesDialog = false
-                                    subView = TasksSubView.MAIN
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(prof.name, fontWeight = FontWeight.SemiBold, color = NfcTheme.colors.textPrimary)
-                                    Text(
-                                        stringResource(ToolsR.string.tools_tasks_profile_rule_count, prof.rules.size),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = NfcTheme.colors.textMuted
-                                    )
-                                }
-                                IconButton(onClick = { engine.deleteProfile(prof.id) }) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted)
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
+        SavedProfilesBottomSheet(
+            items = profiles,
+            itemTitle = { it.name },
+            itemSubtitle = { prof -> stringResource(ToolsR.string.tools_tasks_profile_rule_count, prof.rules.size) },
+            onSelect = { prof ->
+                engine.loadProfile(prof.id)
+                showProfilesDialog = false
+                subView = TasksSubView.MAIN
+            },
+            onDelete = { prof -> engine.deleteProfile(prof.id) },
+            onDismiss = { showProfilesDialog = false }
+        )
     }
 }
 

@@ -440,9 +440,10 @@ private fun TagTechnicalCard(
 
     val capMax = if (scan.maxNdefBytes > 0) scan.maxNdefBytes else scan.totalUserBytes
     val hasMemoryLayout = capMax > 0 || scan.isNdefFormatted
+    val isIsoDep = remember(scan.technologies) { scan.technologies.any { it.contains("IsoDep", ignoreCase = true) } }
     val badgeText = if (hasMemoryLayout) {
         if (scan.isWritable) "RW" else "RO"
-    } else if (scan.technologies.any { it.contains("IsoDep", ignoreCase = true) }) {
+    } else if (isIsoDep) {
         "ISO-DEP"
     } else {
         "NFC"
@@ -494,7 +495,7 @@ private fun TagTechnicalCard(
             )
         }
         if (scan.historicalHex.isNotEmpty()) {
-            val histLabel = if (scan.technologies.any { it.contains("IsoDep", ignoreCase = true) }) {
+            val histLabel = if (isIsoDep) {
                 "ATS"
             } else {
                 stringResource(ToolsR.string.tools_read_historical)
@@ -566,9 +567,12 @@ private fun TagTechnicalCard(
 }
 
 private fun copyTextToClipboard(context: Context, label: String, value: String) {
-    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-    cb.setPrimaryClip(ClipData.newPlainText(label, value))
-    Toast.makeText(context, context.getString(ToolsR.string.tools_read_copied, label, value), Toast.LENGTH_SHORT).show()
+    copyToClipboardWithToast(
+        context = context,
+        label = label,
+        value = value,
+        toastMessage = context.getString(ToolsR.string.tools_read_copied, label, value)
+    )
 }
 
 private val readDateFormatter = ThreadLocal.withInitial {

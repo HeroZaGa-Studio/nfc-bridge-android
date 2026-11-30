@@ -143,6 +143,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -232,6 +233,7 @@ enum class RecordPickerMode {
 
 private object PickerDataCache {
     @Volatile var apps: List<InstalledAppEntry>? = null
+    val appIcons = LruCache<String, ImageBitmap>(100)
     @Volatile var phones: List<ContactPhoneEntry>? = null
     @Volatile var contacts: List<VcardContactSummary>? = null
 }
@@ -243,57 +245,137 @@ private fun <T> LazyListScope.groupedPickerItems(
     cardColor: Color,
     outlineColor: Color,
     rowContent: @Composable (T) -> Unit
+) = groupedCardItems(
+    items = items,
+    keyPrefix = keyPrefix,
+    keySelector = keySelector,
+    cardColor = cardColor,
+    outlineColor = outlineColor,
+    rowContent = rowContent
+)
+
+@Composable
+private fun PickerSearchRowWithRefresh(
+    search: String,
+    onSearchChange: (String) -> Unit,
+    placeholder: String,
+    isRefreshing: Boolean,
+    refreshContentDescription: String,
+    onRefresh: () -> Unit
 ) {
-    itemsIndexed(
-        items = items,
-        key = { idx, item -> "${keyPrefix}_${keySelector(idx, item)}" },
-        contentType = { _, _ -> keyPrefix }
-    ) { idx, item ->
-        val isFirst = idx == 0
-        val isLast = idx == items.lastIndex
-        val shape = when {
-            isFirst && isLast -> RoundedCornerShape(16.dp)
-            isFirst -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-            isLast -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
-            else -> RoundedCornerShape(0.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            PickerSearchBar(search, onSearchChange, placeholder)
         }
-        Box(
+        Surface(
+            shape = NfcTheme.inputShape,
+            color = NfcTheme.colors.surfaceCard,
+            border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(cardColor)
-                .drawBehind {
-                    val strokePx = 1.dp.toPx()
-                    val r = 16.dp.toPx()
-                    val c = outlineColor
-                    if (isFirst && isLast) {
-                        drawRoundRect(
-                            color = c,
-                            topLeft = Offset(strokePx / 2f, strokePx / 2f),
-                            size = Size(size.width - strokePx, size.height - strokePx),
-                            cornerRadius = CornerRadius(r, r),
-                            style = Stroke(width = strokePx)
-                        )
-                    } else {
-                        drawLine(c, Offset(strokePx / 2f, if (isFirst) r else 0f), Offset(strokePx / 2f, if (isLast) size.height - r else size.height), strokePx)
-                        drawLine(c, Offset(size.width - strokePx / 2f, if (isFirst) r else 0f), Offset(size.width - strokePx / 2f, if (isLast) size.height - r else size.height), strokePx)
-                        if (isFirst) {
-                            drawLine(c, Offset(r, strokePx / 2f), Offset(size.width - r, strokePx / 2f), strokePx)
-                            drawArc(c, 180f, 90f, false, Offset(strokePx / 2f, strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
-                            drawArc(c, 270f, 90f, false, Offset(size.width - r * 2f - strokePx / 2f, strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
-                        }
-                        if (isLast) {
-                            drawLine(c, Offset(r, size.height - strokePx / 2f), Offset(size.width - r, size.height - strokePx / 2f), strokePx)
-                            drawArc(c, 90f, 90f, false, Offset(strokePx / 2f, size.height - r * 2f - strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
-                            drawArc(c, 0f, 90f, false, Offset(size.width - r * 2f - strokePx / 2f, size.height - r * 2f - strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
+                .size(56.dp)
+                .clip(NfcTheme.inputShape)
+                .clickable(enabled = !isRefreshing, onClick = onRefresh)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                if (isRefreshing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = NfcTheme.colors.accentContent
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = refreshContentDescription,
+                        tint = NfcTheme.colors.accentContent
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> PresetPickerContent(
+    items: List<T>,
+    keyPrefix: String,
+    keySelector: (T) -> Any,
+    searchPlaceholder: String,
+    iconSelector: (T) -> ImageVector,
+    titleSelector: @Composable (T) -> String,
+    subtitleSelector: @Composable (T) -> String,
+    matchesQuery: (T, String) -> Boolean,
+    onSelect: (T) -> Unit
+) {
+    var search by remember { mutableStateOf("") }
+    val filtered = remember(items, search) {
+        val q = normalizeForSearch(search.trim())
+        if (q.isEmpty()) items else items.filter { matchesQuery(it, q) }
+    }
+    val cardColor = NfcTheme.colors.surfaceCard
+    val outlineColor = NfcTheme.colors.outlineGhost
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        PickerSearchBar(search, { search = it }, searchPlaceholder)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 16.dp)
+        ) {
+            groupedPickerItems(
+                items = filtered,
+                keyPrefix = keyPrefix,
+                keySelector = { _, item -> keySelector(item) },
+                cardColor = cardColor,
+                outlineColor = outlineColor
+            ) { item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(item) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFF3F4F6),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = iconSelector(item),
+                                contentDescription = null,
+                                tint = Color(0xFF1E1E1E),
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
                     }
-                }
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                rowContent(item)
-                if (!isLast) {
-                    HorizontalDivider(color = outlineColor)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = titleSelector(item),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = NfcTheme.colors.textPrimary
+                        )
+                        Text(
+                            text = subtitleSelector(item),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NfcTheme.colors.textMuted
+                        )
+                    }
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = NfcTheme.colors.textMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
@@ -1866,40 +1948,14 @@ private fun WifiPickerContent(
                 onRequest = { permLauncher.launch(requiredPerms) }
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(modifier = Modifier.weight(1f)) {
-                PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_wifi_filter))
-            }
-            Surface(
-                shape = NfcTheme.inputShape,
-                color = NfcTheme.colors.surfaceCard,
-                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(NfcTheme.inputShape)
-                    .clickable(enabled = !scanning) { refreshWifi(triggerActiveScan = true) }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    if (scanning) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp,
-                            color = NfcTheme.colors.accentContent
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = stringResource(ToolsR.string.picker_wifi_refresh),
-                            tint = NfcTheme.colors.accentContent
-                        )
-                    }
-                }
-            }
-        }
+        PickerSearchRowWithRefresh(
+            search = search,
+            onSearchChange = { search = it },
+            placeholder = stringResource(ToolsR.string.picker_wifi_filter),
+            isRefreshing = scanning,
+            refreshContentDescription = stringResource(ToolsR.string.picker_wifi_refresh),
+            onRefresh = { refreshWifi(triggerActiveScan = true) }
+        )
 
         if (filtered.isEmpty()) {
             ToolsCard {
@@ -1919,7 +1975,7 @@ private fun WifiPickerContent(
                 groupedPickerItems(
                     items = filtered,
                     keyPrefix = "wifi",
-                    keySelector = { _, net -> System.identityHashCode(net) },
+                    keySelector = { _, net -> net.ssid },
                     cardColor = cardColor,
                     outlineColor = outlineColor
                 ) { net ->
@@ -2075,40 +2131,14 @@ private fun BluetoothPickerContent(
                 onRequest = { permLauncher.launch(requiredPerms) }
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(modifier = Modifier.weight(1f)) {
-                PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_bt_filter))
-            }
-            Surface(
-                shape = NfcTheme.inputShape,
-                color = NfcTheme.colors.surfaceCard,
-                border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(NfcTheme.inputShape)
-                    .clickable(enabled = !isScanning) { loadBondedAndScan() }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    if (isScanning) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp,
-                            color = NfcTheme.colors.accentContent
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = stringResource(ToolsR.string.tools_action_search),
-                            tint = NfcTheme.colors.accentContent
-                        )
-                    }
-                }
-            }
-        }
+        PickerSearchRowWithRefresh(
+            search = search,
+            onSearchChange = { search = it },
+            placeholder = stringResource(ToolsR.string.picker_bt_filter),
+            isRefreshing = isScanning,
+            refreshContentDescription = stringResource(ToolsR.string.tools_action_search),
+            onRefresh = { loadBondedAndScan() }
+        )
 
         if (list.isEmpty()) {
             ToolsCard {
@@ -2167,8 +2197,7 @@ private fun BluetoothPickerContent(
 
 private data class InstalledAppEntry(
     val label: String,
-    val packageName: String,
-    val icon: ImageBitmap?
+    val packageName: String
 )
 
 @Composable
@@ -2192,8 +2221,7 @@ private fun AppPickerContent(
                     val pkg = ri.activityInfo?.packageName ?: return@forEach
                     if (!seen.containsKey(pkg)) {
                         val label = ri.loadLabel(pm)?.toString().orEmpty().ifBlank { pkg }
-                        val bmp = drawableToImageBitmap(ri.loadIcon(pm))
-                        seen[pkg] = InstalledAppEntry(label, pkg, bmp)
+                        seen[pkg] = InstalledAppEntry(label, pkg)
                     }
                 }
                 seen.values.sortedBy { it.label.lowercase() }
@@ -2238,6 +2266,19 @@ private fun AppPickerContent(
                     cardColor = cardColor,
                     outlineColor = outlineColor
                 ) { app ->
+                    var appIcon by remember(app.packageName) {
+                        mutableStateOf(PickerDataCache.appIcons.get(app.packageName))
+                    }
+                    LaunchedEffect(app.packageName) {
+                        if (appIcon == null) {
+                            val bmp = withContext(Dispatchers.IO) {
+                                PickerDataCache.appIcons.get(app.packageName) ?: runCatching {
+                                    drawableToImageBitmap(context.packageManager.getApplicationIcon(app.packageName))
+                                }.getOrNull()?.also { PickerDataCache.appIcons.put(app.packageName, it) }
+                            }
+                            if (bmp != null) appIcon = bmp
+                        }
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2246,9 +2287,10 @@ private fun AppPickerContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (app.icon != null) {
+                        val bmp = appIcon
+                        if (bmp != null) {
                             Image(
-                                bitmap = app.icon,
+                                bitmap = bmp,
                                 contentDescription = null,
                                 modifier = Modifier
                                     .size(36.dp)
@@ -2530,7 +2572,7 @@ private fun PhoneOrEmergencyContactPickerContent(
                 groupedPickerItems(
                     items = filtered,
                     keyPrefix = "phone",
-                    keySelector = { _, entry -> System.identityHashCode(entry) },
+                    keySelector = { _, entry -> entry.id },
                     cardColor = cardColor,
                     outlineColor = outlineColor
                 ) { entry ->
@@ -3255,71 +3297,17 @@ private fun SearchEnginePickerContent(
     onSelect: (SearchEnginePreset) -> Unit
 ) {
     val engines = remember { searchEnginePresets() }
-    var search by remember { mutableStateOf("") }
-    val filtered = remember(engines, search) {
-        val q = normalizeForSearch(search.trim())
-        if (q.isEmpty()) engines
-        else engines.filter { it.isCustom || normalizedContains(it.name, q) || normalizedContains(it.domain, q) }
-    }
-    val cardColor = NfcTheme.colors.surfaceCard
-    val outlineColor = NfcTheme.colors.outlineGhost
-
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_search_filter))
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 16.dp)
-        ) {
-            groupedPickerItems(
-                items = filtered,
-                keyPrefix = "search",
-                keySelector = { _, item -> item.id },
-                cardColor = cardColor,
-                outlineColor = outlineColor
-            ) { item ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(item) }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFF3F4F6),
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = null,
-                                tint = Color(0xFF1E1E1E),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (item.nameRes != 0) stringResource(item.nameRes) else item.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = NfcTheme.colors.textPrimary
-                        )
-                        Text(
-                            text = if (item.subtitleRes != 0) stringResource(item.subtitleRes) else item.domain,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NfcTheme.colors.textMuted
-                        )
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
-                }
-            }
-        }
-    }
+    PresetPickerContent(
+        items = engines,
+        keyPrefix = "search",
+        keySelector = { it.id },
+        searchPlaceholder = stringResource(ToolsR.string.picker_search_filter),
+        iconSelector = { it.icon },
+        titleSelector = { if (it.nameRes != 0) stringResource(it.nameRes) else it.name },
+        subtitleSelector = { if (it.subtitleRes != 0) stringResource(it.subtitleRes) else it.domain },
+        matchesQuery = { item, q -> item.isCustom || normalizedContains(item.name, q) || normalizedContains(item.domain, q) },
+        onSelect = onSelect
+    )
 }
 
 // =============================================================================
@@ -3331,71 +3319,17 @@ private fun SocialNetworkPickerContent(
     onSelect: (SocialNetworkPreset) -> Unit
 ) {
     val all = remember { socialNetworkPresets() }
-    var search by remember { mutableStateOf("") }
-    val filtered = remember(all, search) {
-        val q = normalizeForSearch(search.trim())
-        if (q.isEmpty()) all
-        else all.filter { it.isCustom || normalizedContains(it.name, q) || normalizedContains(it.subtitle, q) }
-    }
-    val cardColor = NfcTheme.colors.surfaceCard
-    val outlineColor = NfcTheme.colors.outlineGhost
-
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_social_filter))
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 16.dp)
-        ) {
-            groupedPickerItems(
-                items = filtered,
-                keyPrefix = "social",
-                keySelector = { _, net -> net.id },
-                cardColor = cardColor,
-                outlineColor = outlineColor
-            ) { net ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(net) }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFF3F4F6),
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = net.icon,
-                                contentDescription = null,
-                                tint = Color(0xFF1E1E1E),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (net.nameRes != 0) stringResource(net.nameRes) else net.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = NfcTheme.colors.textPrimary
-                        )
-                        Text(
-                            text = if (net.subtitleRes != 0) stringResource(net.subtitleRes) else net.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NfcTheme.colors.textMuted
-                        )
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
-                }
-            }
-        }
-    }
+    PresetPickerContent(
+        items = all,
+        keyPrefix = "social",
+        keySelector = { it.id },
+        searchPlaceholder = stringResource(ToolsR.string.picker_social_filter),
+        iconSelector = { it.icon },
+        titleSelector = { if (it.nameRes != 0) stringResource(it.nameRes) else it.name },
+        subtitleSelector = { if (it.subtitleRes != 0) stringResource(it.subtitleRes) else it.subtitle },
+        matchesQuery = { net, q -> net.isCustom || normalizedContains(net.name, q) || normalizedContains(net.subtitle, q) },
+        onSelect = onSelect
+    )
 }
 
 // =============================================================================
@@ -3407,71 +3341,17 @@ private fun VideoPlatformPickerContent(
     onSelect: (VideoPlatformPreset) -> Unit
 ) {
     val platforms = remember { videoPlatformPresets() }
-    var search by remember { mutableStateOf("") }
-    val filtered = remember(platforms, search) {
-        val q = normalizeForSearch(search.trim())
-        if (q.isEmpty()) platforms
-        else platforms.filter { it.isCustom || normalizedContains(it.name, q) || normalizedContains(it.subtitle, q) }
-    }
-    val cardColor = NfcTheme.colors.surfaceCard
-    val outlineColor = NfcTheme.colors.outlineGhost
-
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_video_filter))
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 16.dp)
-        ) {
-            groupedPickerItems(
-                items = filtered,
-                keyPrefix = "video",
-                keySelector = { _, item -> item.id },
-                cardColor = cardColor,
-                outlineColor = outlineColor
-            ) { item ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(item) }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFF3F4F6),
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = null,
-                                tint = Color(0xFF1E1E1E),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (item.nameRes != 0) stringResource(item.nameRes) else item.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = NfcTheme.colors.textPrimary
-                        )
-                        Text(
-                            text = if (item.subtitleRes != 0) stringResource(item.subtitleRes) else item.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NfcTheme.colors.textMuted
-                        )
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
-                }
-            }
-        }
-    }
+    PresetPickerContent(
+        items = platforms,
+        keyPrefix = "video",
+        keySelector = { it.id },
+        searchPlaceholder = stringResource(ToolsR.string.picker_video_filter),
+        iconSelector = { it.icon },
+        titleSelector = { if (it.nameRes != 0) stringResource(it.nameRes) else it.name },
+        subtitleSelector = { if (it.subtitleRes != 0) stringResource(it.subtitleRes) else it.subtitle },
+        matchesQuery = { item, q -> item.isCustom || normalizedContains(item.name, q) || normalizedContains(item.subtitle, q) },
+        onSelect = onSelect
+    )
 }
 
 // =============================================================================
@@ -3483,71 +3363,17 @@ private fun PaymentProviderPickerContent(
     onSelect: (PaymentProviderPreset) -> Unit
 ) {
     val providers = remember { paymentProviderPresets() }
-    var search by remember { mutableStateOf("") }
-    val filtered = remember(providers, search) {
-        val q = normalizeForSearch(search.trim())
-        if (q.isEmpty()) providers
-        else providers.filter { it.isCustom || normalizedContains(it.name, q) || normalizedContains(it.subtitle, q) }
-    }
-    val cardColor = NfcTheme.colors.surfaceCard
-    val outlineColor = NfcTheme.colors.outlineGhost
-
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_payment_filter))
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 16.dp)
-        ) {
-            groupedPickerItems(
-                items = filtered,
-                keyPrefix = "payment",
-                keySelector = { _, item -> item.id },
-                cardColor = cardColor,
-                outlineColor = outlineColor
-            ) { item ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(item) }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFF3F4F6),
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = null,
-                                tint = Color(0xFF1E1E1E),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (item.nameRes != 0) stringResource(item.nameRes) else item.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = NfcTheme.colors.textPrimary
-                        )
-                        Text(
-                            text = if (item.subtitleRes != 0) stringResource(item.subtitleRes) else item.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NfcTheme.colors.textMuted
-                        )
-                    }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = NfcTheme.colors.textMuted, modifier = Modifier.size(20.dp))
-                }
-            }
-        }
-    }
+    PresetPickerContent(
+        items = providers,
+        keyPrefix = "payment",
+        keySelector = { it.id },
+        searchPlaceholder = stringResource(ToolsR.string.picker_payment_filter),
+        iconSelector = { it.icon },
+        titleSelector = { if (it.nameRes != 0) stringResource(it.nameRes) else it.name },
+        subtitleSelector = { if (it.subtitleRes != 0) stringResource(it.subtitleRes) else it.subtitle },
+        matchesQuery = { item, q -> item.isCustom || normalizedContains(item.name, q) || normalizedContains(item.subtitle, q) },
+        onSelect = onSelect
+    )
 }
 
 // =============================================================================
@@ -3740,19 +3566,23 @@ private fun FilamentTagsPickerContent(
         )
     }
 
-    val normalizedQuery = normalizeForSearch(search.trim())
-    val filteredCategories = openPrintTagTagCategories.mapNotNull { cat ->
-        val catTitle = stringResource(cat.titleRes)
-        val catMatches = normalizedQuery.isNotEmpty() && normalizedContains(catTitle, normalizedQuery)
-        val visibleTags = if (normalizedQuery.isEmpty() || catMatches) {
-            cat.tags
-        } else {
-            cat.tags.filter { normalizedContains(it.label, normalizedQuery) }
+    val normalizedQuery = remember(search) { normalizeForSearch(search.trim()) }
+    val filteredCategories = remember(normalizedQuery, context) {
+        openPrintTagTagCategories.mapNotNull { cat ->
+            val catTitle = context.getString(cat.titleRes)
+            val catMatches = normalizedQuery.isNotEmpty() && normalizedContains(catTitle, normalizedQuery)
+            val visibleTags = if (normalizedQuery.isEmpty() || catMatches) {
+                cat.tags
+            } else {
+                cat.tags.filter { normalizedContains(it.label, normalizedQuery) }
+            }
+            if (visibleTags.isEmpty()) null else cat to visibleTags
         }
-        if (visibleTags.isEmpty()) null else cat to visibleTags
     }
 
-    val selectedCount = selectedLabels.count { it.value }
+    val selectedCount by remember {
+        androidx.compose.runtime.derivedStateOf { selectedLabels.count { it.value } }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize(),

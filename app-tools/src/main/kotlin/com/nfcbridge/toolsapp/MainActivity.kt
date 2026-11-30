@@ -1,17 +1,9 @@
 package com.nfcbridge.toolsapp
 
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.res.Configuration
-import android.hardware.usb.UsbManager
-import android.nfc.NfcAdapter
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -31,10 +23,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -142,25 +132,12 @@ enum class ToolsTab(val titleRes: Int, val icon: ImageVector) {
     SYNC(ToolsR.string.nav_tab_sync, Icons.Default.Sync)
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : com.nfcbridge.bridge.BaseBridgeActivity() {
 
-    override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(BridgeActivitySupport.wrapBaseContext(newBase))
-    }
-
-    private var nfcAdapter: NfcAdapter? = null
-    private lateinit var nfcManager: NfcReaderManager
-    private lateinit var bridgeEngine: BridgeEngine
-    private lateinit var settingsRepository: SettingsRepository
     private lateinit var toolsController: ToolsController
-    private var isForeground by mutableStateOf(false)
-    private var isActivityResumed by mutableStateOf(false)
-    private var pendingOpenSleepMode by mutableStateOf(false)
-    private var pendingOpenPairing by mutableStateOf(false)
-    private var pendingReconnectProfileId by mutableStateOf<String?>(null)
     private var pendingTargetTab by mutableStateOf<ToolsTab?>(null)
 
-    private fun handleShortcutIntent(intent: Intent?) {
+    override fun handleShortcutIntent(intent: Intent?) {
         when (val action = ToolsShortcutHelper.consumeShortcutAction(intent)) {
             ToolsShortcutHelper.LaunchAction.Pair -> pendingOpenPairing = true
             is ToolsShortcutHelper.LaunchAction.Reconnect -> pendingReconnectProfileId = action.profileId
@@ -178,7 +155,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun syncNfcReaderMode() {
+    override fun syncNfcReaderMode() {
         val hasNfc = settingsRepository.settingsState.value.isNfcHardwareAvailable
         val syncEnabled = hasNfc && if (::toolsController.isInitialized) {
             toolsController.isSyncModeEnabled.value
@@ -195,80 +172,21 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private val nfcStateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == NfcAdapter.ACTION_ADAPTER_STATE_CHANGED) {
-                val state = intent.getIntExtra(NfcAdapter.EXTRA_ADAPTER_STATE, NfcAdapter.STATE_OFF)
-                val isEnabled = (state == NfcAdapter.STATE_ON)
-                settingsRepository.updateNfcHardwareState(
-                    isAvailable = (nfcAdapter != null),
-                    isEnabled = isEnabled
-                )
-                BridgeSessionHolder.refreshEnvironmentState(context ?: this@MainActivity, nfcAdapter = nfcAdapter)
-                syncNfcReaderMode()
-            }
-        }
-    }
-
-    private val screenStateReceiver = BridgeActivitySupport.createScreenStateReceiver {
-        syncNfcReaderMode()
-    }
-
-    private val usbReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            val ctx = context ?: return
-            BridgeActivitySupport.handleUsbBroadcast(
-                context = ctx,
-                intent = intent,
-                engine = bridgeEngine,
-                autoUsbPriority = settingsRepository.settingsState.value.autoUsbPriority
-            )
-        }
+    override fun onBeforeDestroy() {
+        toolsController.close()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val startupAppearance = BridgeActivitySupport.prepareStartupTheme(this)
-        super.onCreate(savedInstanceState)
-        BridgeActivitySupport.applyWindowSystemBars(
-            window = window,
-            isDarkTheme = startupAppearance.isDarkTheme
-        )
-        nfcAdapter = NfcAdapter.getDefaultAdapter(this)
-        settingsRepository = SettingsRepository(this)
-        settingsRepository.updateAppBuildInfo(
+        initializeBridgeHost(
+            savedInstanceState = savedInstanceState,
+            isToolsVariant = true,
+            variantSlug = "tools",
+            variantDisplayName = "NFC Bridge Tools",
             versionName = BuildConfig.BASE_VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE,
             buildId = BuildConfig.BUILD_ID
         )
-        NfcBridgeLog.init(applicationContext)
-        bridgeEngine = BridgeSessionHolder.getOrCreateEngine(this)
-        nfcManager = bridgeEngine.nfcManager
         toolsController = ToolsController(applicationContext, bridgeEngine, settingsRepository)
-
-        val isAvailable = (nfcAdapter != null)
-        val isEnabled = (nfcAdapter?.isEnabled == true)
-        settingsRepository.updateNfcHardwareState(isAvailable, isEnabled)
-
-        registerReceiver(nfcStateReceiver, IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED))
-        registerReceiver(
-            screenStateReceiver,
-            IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_OFF)
-                addAction(Intent.ACTION_USER_PRESENT)
-            }
-        )
-
-        if (BridgeActivitySupport.consumeOpenSleepModeExtra(intent)) {
-            pendingOpenSleepMode = true
-        }
-        handleShortcutIntent(intent)
-        BridgeActivitySupport.handleUsbAccessoryIntent(
-            this,
-            intent,
-            bridgeEngine,
-            settingsRepository.settingsState.value.autoUsbPriority
-        )
-        BridgeActivitySupport.handleDeepLinkIntent(intent, bridgeEngine)
 
         setContent {
             var selectedTabIndex by rememberSaveable { mutableIntStateOf(ToolsTab.READ.ordinal) }
@@ -356,109 +274,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(settingsState.vibrateOnTag, settingsState.soundConfirmation, settingsState.readOnlyMode) {
-                bridgeEngine.vibrateOnTag = settingsState.vibrateOnTag
-                bridgeEngine.soundConfirmation = settingsState.soundConfirmation
-                bridgeEngine.isReadOnlyMode = settingsState.readOnlyMode
-            }
-
-            LaunchedEffect(bridgeEngine) {
-                bridgeEngine.usbAutoPriorityHint.collect { enabled ->
-                    val current = settingsRepository.settingsState.value
-                    if (current.autoUsbPriority != enabled) {
-                        settingsRepository.updateSettings(current.copy(autoUsbPriority = enabled))
+            BridgeHostThemeAndLocale(settingsState = settingsState) { localizedContext ->
+                LaunchedEffect(savedProfiles, settingsState.language) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        ToolsShortcutHelper.updateToolsShortcuts(
+                            activity = this@MainActivity,
+                            localizedContext = localizedContext,
+                            profiles = savedProfiles
+                        )
                     }
                 }
-            }
-
-            val currentConfiguration = LocalConfiguration.current
-            val systemAppContext = applicationContext ?: this@MainActivity
-            val systemLocaleTag = systemAppContext.resources.configuration.let { cfg ->
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                    cfg.locales.toLanguageTags()
-                } else {
-                    @Suppress("DEPRECATION")
-                    cfg.locale?.toLanguageTag().orEmpty()
-                }
-            }
-            val currentLocale = remember(settingsState.language, systemLocaleTag, currentConfiguration.locales) {
-                BridgeActivitySupport.resolveLocale(settingsState.language, systemAppContext).also {
-                    Locale.setDefault(it)
-                }
-            }
-
-            LaunchedEffect(settingsState.language, currentLocale) {
-                BridgeActivitySupport.updateLocaleConfiguration(this@MainActivity, settingsState.language)
-            }
-
-            val localizedConfiguration = remember(currentLocale, settingsState.language, currentConfiguration.uiMode) {
-                Configuration(currentConfiguration).apply {
-                    setLocale(currentLocale)
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                        setLocales(android.os.LocaleList(currentLocale))
-                    }
-                }
-            }
-
-            val localizedContext = remember(localizedConfiguration, currentLocale, settingsState.language) {
-                createConfigurationContext(localizedConfiguration)
-            }
-
-            LaunchedEffect(savedProfiles, settingsState.language) {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    ToolsShortcutHelper.updateToolsShortcuts(
-                        activity = this@MainActivity,
-                        localizedContext = localizedContext,
-                        profiles = savedProfiles
-                    )
-                }
-            }
-
-            val composeSystemIsDark = isSystemInDarkTheme()
-            val isDarkTheme = BridgeActivitySupport.resolveIsDarkTheme(
-                context = this@MainActivity,
-                themeMode = settingsState.themeMode,
-                composeSystemIsDark = composeSystemIsDark
-            )
-
-            LaunchedEffect(
-                settingsState.themeMode,
-                settingsState.dynamicColors,
-                settingsState.pureBlackBackground,
-                isDarkTheme
-            ) {
-                BridgeActivitySupport.applyWindowSystemBars(
-                    window = this@MainActivity.window,
-                    isDarkTheme = isDarkTheme
-                )
-                BridgeActivitySupport.applyWindowBackground(
-                    window = this@MainActivity.window,
-                    context = this@MainActivity,
-                    isDarkTheme = isDarkTheme,
-                    dynamicColors = settingsState.dynamicColors,
-                    pureBlackBackground = settingsState.pureBlackBackground
-                )
-                BridgeActivitySupport.syncSplashScreenTheme(
-                    activity = this@MainActivity,
-                    isDarkTheme = isDarkTheme,
-                    dynamicColors = settingsState.dynamicColors,
-                    pureBlackBackground = settingsState.pureBlackBackground
-                )
-            }
-
-            CompositionLocalProvider(
-                LocalConfiguration provides localizedConfiguration,
-                LocalContext provides localizedContext,
-                LocalActivityResultRegistryOwner provides this@MainActivity
-            ) {
-                NfcBridgeTheme(
-                    darkTheme = isDarkTheme,
-                    dynamicColor = settingsState.dynamicColors,
-                    customAccent = if (settingsState.dynamicColors) null else settingsState.accentColor,
-                    pureBlackBackground = settingsState.pureBlackBackground,
-                    adaptiveContrast = settingsState.adaptiveAccentContrast
-                ) {
-                    ParallaxSettingsHost(
+                ParallaxSettingsHost(
                         showSettings = showSettings,
                         mainContent = {
                             val currentTab = ToolsTab.entries[selectedTabIndex]
@@ -516,10 +342,12 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                            val navAnimatedOffset = directJump?.let { jump ->
-                                jump.fromPage + (jump.toPage - jump.fromPage) * directJumpProgress.value
-                            } ?: (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-                                .coerceIn(0f, (ToolsTab.entries.size - 1).toFloat())
+                            val navOffsetProvider: () -> Float = {
+                                directJump?.let { jump ->
+                                    jump.fromPage + (jump.toPage - jump.fromPage) * directJumpProgress.value
+                                } ?: (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                    .coerceIn(0f, (ToolsTab.entries.size - 1).toFloat())
+                            }
 
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
@@ -527,7 +355,7 @@ class MainActivity : ComponentActivity() {
                                 bottomBar = {
                                     ToolsSlidingNavigationBar(
                                         tabs = ToolsTab.entries,
-                                        animatedPageOffset = navAnimatedOffset,
+                                        animatedPageOffsetProvider = navOffsetProvider,
                                         onTabSelected = { selectedTabIndex = it }
                                     )
                                 }
@@ -638,13 +466,15 @@ class MainActivity : ComponentActivity() {
                                     )
                                     var pagerContainerWidthPx by remember { mutableIntStateOf(0) }
                                     val syncOrdinal = ToolsTab.SYNC.ordinal
-                                    val syncBannerSlideFraction = directJump?.let { jump ->
-                                        when {
-                                            jump.fromPage != syncOrdinal && jump.toPage == syncOrdinal -> directJumpProgress.value
-                                            jump.fromPage == syncOrdinal && jump.toPage != syncOrdinal -> 1f - directJumpProgress.value
-                                            else -> 0f
-                                        }
-                                    } ?: (navAnimatedOffset - (syncOrdinal - 1).toFloat()).coerceIn(0f, 1f)
+                                    val syncBannerSlideFractionProvider: () -> Float = {
+                                        directJump?.let { jump ->
+                                            when {
+                                                jump.fromPage != syncOrdinal && jump.toPage == syncOrdinal -> directJumpProgress.value
+                                                jump.fromPage == syncOrdinal && jump.toPage != syncOrdinal -> 1f - directJumpProgress.value
+                                                else -> 0f
+                                            }
+                                        } ?: (navOffsetProvider() - (syncOrdinal - 1).toFloat()).coerceIn(0f, 1f)
+                                    }
 
                                     @Composable
                                     fun RenderToolsTabPageContent(activeTab: ToolsTab) {
@@ -814,8 +644,9 @@ class MainActivity : ComponentActivity() {
                                                 .align(Alignment.TopCenter)
                                                 .fillMaxWidth()
                                                 .graphicsLayer {
-                                                    translationX = -syncBannerSlideFraction * pagerContainerWidthPx.toFloat()
-                                                    alpha = if (syncBannerSlideFraction >= 0.999f) 0f else 1f
+                                                    val slide = syncBannerSlideFractionProvider()
+                                                    translationX = -slide * pagerContainerWidthPx.toFloat()
+                                                    alpha = if (slide >= 0.999f) 0f else 1f
                                                 }
                                         ) {
                                             Column(
@@ -873,83 +704,7 @@ class MainActivity : ComponentActivity() {
                         isNfcEnabled = settingsState.isNfcEnabled,
                         isNfcHardwareAvailable = settingsState.isNfcHardwareAvailable
                     )
-                }
             }
-        }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        if (BridgeActivitySupport.consumeOpenSleepModeExtra(intent)) {
-            pendingOpenSleepMode = true
-        }
-        handleShortcutIntent(intent)
-        BridgeActivitySupport.handleUsbAccessoryIntent(
-            this,
-            intent,
-            bridgeEngine,
-            settingsRepository.settingsState.value.autoUsbPriority
-        )
-        BridgeActivitySupport.handleDeepLinkIntent(intent, bridgeEngine)
-    }
-
-    override fun onStart() {
-        super.onStart()
-        isForeground = true
-        syncNfcReaderMode()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        isForeground = true
-        isActivityResumed = true
-        settingsRepository.refreshDeviceName()
-        val isEnabled = (nfcAdapter?.isEnabled == true)
-        settingsRepository.updateNfcHardwareState(nfcAdapter != null, isEnabled)
-        syncNfcReaderMode()
-        val usbFilter = IntentFilter().apply {
-            addAction(UsbManager.ACTION_USB_ACCESSORY_ATTACHED)
-            addAction(UsbManager.ACTION_USB_ACCESSORY_DETACHED)
-            addAction("android.hardware.usb.action.USB_STATE")
-            addAction(Intent.ACTION_POWER_CONNECTED)
-            addAction(Intent.ACTION_POWER_DISCONNECTED)
-        }
-        registerReceiver(usbReceiver, usbFilter)
-    }
-
-    override fun onPause() {
-        super.onPause()
-        isActivityResumed = false
-        syncNfcReaderMode()
-        try {
-            unregisterReceiver(usbReceiver)
-        } catch (_: Exception) {}
-    }
-
-    override fun onStop() {
-        super.onStop()
-        isForeground = false
-        syncNfcReaderMode()
-        BridgeActivitySupport.syncApplicationNightMode(this, settingsRepository.settingsState.value.themeMode)
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        isForeground = false
-        isActivityResumed = false
-        try {
-            unregisterReceiver(nfcStateReceiver)
-        } catch (_: Exception) {}
-        try {
-            unregisterReceiver(screenStateReceiver)
-        } catch (_: Exception) {}
-        if (!isChangingConfigurations) {
-            nfcManager.disableReaderMode(this, nfcAdapter)
-        }
-        toolsController.close()
-        if (isFinishing) {
-            bridgeEngine.stop()
         }
     }
 }
@@ -1094,7 +849,7 @@ private data class DirectTabJump(
 @Composable
 private fun ToolsSlidingNavigationBar(
     tabs: List<ToolsTab>,
-    animatedPageOffset: Float,
+    animatedPageOffsetProvider: () -> Float,
     onTabSelected: (Int) -> Unit
 ) {
     Surface(
@@ -1102,25 +857,30 @@ private fun ToolsSlidingNavigationBar(
         contentColor = NfcTheme.colors.textPrimary,
         modifier = Modifier.fillMaxWidth()
     ) {
-        BoxWithConstraints(
+        val tabCount = tabs.size.coerceAtLeast(1)
+        val pillWidth = 64.dp
+        val pillHeight = 32.dp
+        val pillWidthPx = with(LocalDensity.current) { pillWidth.toPx() }
+        var barWidthPx by remember { mutableIntStateOf(0) }
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .height(80.dp)
                 .padding(horizontal = 4.dp)
+                .onSizeChanged { barWidthPx = it.width }
         ) {
-            val tabCount = tabs.size.coerceAtLeast(1)
-            val tabWidth = maxWidth / tabCount
-            val clampedOffset = animatedPageOffset.coerceIn(0f, (tabCount - 1).toFloat())
-            val pillWidth = 64.dp
-            val pillHeight = 32.dp
-            val pillOffsetX = (tabWidth * clampedOffset) + (tabWidth - pillWidth) / 2f
-
-            // Sliding Material 3 pill synchronized with HorizontalPager scroll/snap progress.
+            // Sliding Material 3 pill synchronized on RenderThread without recomposing Scaffold.
             Box(
                 modifier = Modifier
                     .padding(top = 12.dp)
-                    .offset(x = pillOffsetX)
+                    .graphicsLayer {
+                        if (barWidthPx <= 0) return@graphicsLayer
+                        val tabWidthPx = barWidthPx.toFloat() / tabCount
+                        val clamped = animatedPageOffsetProvider().coerceIn(0f, (tabCount - 1).toFloat())
+                        translationX = (tabWidthPx * clamped) + (tabWidthPx - pillWidthPx) / 2f
+                    }
                     .size(width = pillWidth, height = pillHeight)
                     .clip(RoundedCornerShape(16.dp))
                     .background(NfcTheme.colors.accentSoft)
@@ -1131,7 +891,12 @@ private fun ToolsSlidingNavigationBar(
                 verticalAlignment = Alignment.Top
             ) {
                 tabs.forEachIndexed { index, tab ->
-                    val selectionFraction = (1f - kotlin.math.abs(clampedOffset - index)).coerceIn(0f, 1f)
+                    val selectionFraction by remember(tabCount, index) {
+                        androidx.compose.runtime.derivedStateOf {
+                            val clamped = animatedPageOffsetProvider().coerceIn(0f, (tabCount - 1).toFloat())
+                            (1f - kotlin.math.abs(clamped - index)).coerceIn(0f, 1f)
+                        }
+                    }
                     val tintColor = lerp(NfcTheme.colors.textMuted, NfcTheme.colors.accentContent, selectionFraction)
                     val interactionSource = remember { MutableInteractionSource() }
 

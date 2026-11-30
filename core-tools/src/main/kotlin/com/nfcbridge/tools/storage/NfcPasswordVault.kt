@@ -3,9 +3,13 @@ package com.nfcbridge.tools.storage
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import com.nfcbridge.ui.settings.NfcBridgeLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -36,6 +40,21 @@ interface VaultCipher {
     fun decrypt(cipherBytes: ByteArray): ByteArray?
 }
 
+private fun aesGcmDecrypt(cipherBytes: ByteArray, key: SecretKey): ByteArray? {
+    if (cipherBytes.size < 14) return null
+    val ivLen = cipherBytes[0].toInt() and 0xFF
+    if (ivLen < 8 || 1 + ivLen >= cipherBytes.size) return null
+    val iv = cipherBytes.copyOfRange(1, 1 + ivLen)
+    val payload = cipherBytes.copyOfRange(1 + ivLen, cipherBytes.size)
+    return try {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+        cipher.doFinal(payload)
+    } catch (_: Exception) {
+        null
+    }
+}
+
 /**
  * Cifrado AES-256-GCM respaldado por Android Keystore.
  */
@@ -50,20 +69,13 @@ class AndroidKeystoreVaultCipher(
         return byteArrayOf(iv.size.toByte()) + iv + encrypted
     }
 
-    override fun decrypt(cipherBytes: ByteArray): ByteArray? {
-        if (cipherBytes.size < 14) return null
-        val ivLen = cipherBytes[0].toInt() and 0xFF
-        if (ivLen < 8 || 1 + ivLen >= cipherBytes.size) return null
-        val iv = cipherBytes.copyOfRange(1, 1 + ivLen)
-        val payload = cipherBytes.copyOfRange(1 + ivLen, cipherBytes.size)
-        return try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(128, iv))
-            cipher.doFinal(payload)
-        } catch (_: Exception) {
+    override fun decrypt(cipherBytes: ByteArray): ByteArray? =
+        try {
+            aesGcmDecrypt(cipherBytes, getOrCreateSecretKey())
+        } catch (e: Exception) {
+            NfcBridgeLog.logError("PasswordVault", "Keystore decrypt failed", e)
             null
         }
-    }
 
     private fun getOrCreateSecretKey(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -99,20 +111,7 @@ class RawAesGcmVaultCipher(rawKey32Bytes: ByteArray) : VaultCipher {
         return byteArrayOf(iv.size.toByte()) + iv + encrypted
     }
 
-    override fun decrypt(cipherBytes: ByteArray): ByteArray? {
-        if (cipherBytes.size < 14) return null
-        val ivLen = cipherBytes[0].toInt() and 0xFF
-        if (ivLen < 8 || 1 + ivLen >= cipherBytes.size) return null
-        val iv = cipherBytes.copyOfRange(1, 1 + ivLen)
-        val payload = cipherBytes.copyOfRange(1 + ivLen, cipherBytes.size)
-        return try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
-            cipher.doFinal(payload)
-        } catch (_: Exception) {
-            null
-        }
-    }
+    override fun decrypt(cipherBytes: ByteArray): ByteArray? = aesGcmDecrypt(cipherBytes, key)
 }
 
 /**
@@ -120,22 +119,37 @@ class RawAesGcmVaultCipher(rawKey32Bytes: ByteArray) : VaultCipher {
  */
 class NfcPasswordVault(
     private val storageFile: File,
-    private val cipher: VaultCipher
+    private val cipher: VaultCipher,
+    private val ioScope: CoroutineScope? = null
 ) {
-    constructor(context: Context) : this(
+    constructor(context: Context, ioScope: CoroutineScope? = null) : this(
         storageFile = File(context.filesDir, "tools_password_vault.enc"),
-        cipher = AndroidKeystoreVaultCipher()
+        cipher = AndroidKeystoreVaultCipher(),
+        ioScope = ioScope
     )
 
     private val lock = Any()
+    private val fileLock = Any()
+    private var mutatedBeforeLoad = false
     private val json = Json {
         prettyPrint = false
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
 
-    private val _entries = MutableStateFlow<List<VaultPasswordEntry>>(load())
+    private val _entries = MutableStateFlow(if (ioScope == null) load() else emptyList())
     val entries: StateFlow<List<VaultPasswordEntry>> = _entries.asStateFlow()
+
+    init {
+        ioScope?.launch(Dispatchers.IO) {
+            val loaded = load()
+            synchronized(lock) {
+                if (!mutatedBeforeLoad && _entries.value.isEmpty() && loaded.isNotEmpty()) {
+                    _entries.value = loaded
+                }
+            }
+        }
+    }
 
     fun savePassword(
         uidHex: String,
@@ -148,6 +162,7 @@ class NfcPasswordVault(
         val normUid = normalizeUid(uidHex)
         val normPwd = passwordHex.replace(" ", "").replace(":", "").uppercase()
         synchronized(lock) {
+            mutatedBeforeLoad = true
             val now = System.currentTimeMillis()
             val cur = _entries.value.toMutableList()
             val prev = existingId?.let { targetId -> cur.firstOrNull { it.id == targetId } }
@@ -165,7 +180,7 @@ class NfcPasswordVault(
             cur.removeAll { it.id == saved.id || normalizeUid(it.uidHex) == normUid }
             cur.add(0, saved)
             _entries.value = cur
-            persist(cur)
+            schedulePersist(cur)
             return saved
         }
     }
@@ -177,18 +192,32 @@ class NfcPasswordVault(
 
     fun removeEntry(id: String) {
         synchronized(lock) {
+            mutatedBeforeLoad = true
             val updated = _entries.value.filterNot { it.id == id }
             _entries.value = updated
-            persist(updated)
+            schedulePersist(updated)
+        }
+    }
+
+    private fun schedulePersist(list: List<VaultPasswordEntry>) {
+        if (ioScope != null) {
+            ioScope.launch(Dispatchers.IO) { persist(list) }
+        } else {
+            persist(list)
         }
     }
 
     private fun load(): List<VaultPasswordEntry> {
         if (!storageFile.exists()) return emptyList()
         return try {
-            val plain = cipher.decrypt(storageFile.readBytes()) ?: return emptyList()
+            val bytes = synchronized(fileLock) {
+                if (!storageFile.exists()) return emptyList()
+                storageFile.readBytes()
+            }
+            val plain = cipher.decrypt(bytes) ?: return emptyList()
             json.decodeFromString<List<VaultPasswordEntry>>(plain.toString(Charsets.UTF_8))
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            NfcBridgeLog.logError("PasswordVault", "Failed to load password vault", e)
             emptyList()
         }
     }
@@ -196,8 +225,13 @@ class NfcPasswordVault(
     private fun persist(list: List<VaultPasswordEntry>) {
         try {
             val raw = json.encodeToString(list).toByteArray(Charsets.UTF_8)
-            storageFile.writeBytes(cipher.encrypt(raw))
-        } catch (_: Exception) {}
+            val encrypted = cipher.encrypt(raw)
+            synchronized(fileLock) {
+                storageFile.writeBytes(encrypted)
+            }
+        } catch (e: Exception) {
+            NfcBridgeLog.logError("PasswordVault", "Failed to persist password vault", e)
+        }
     }
 
     private fun normalizeUid(uid: String): String =

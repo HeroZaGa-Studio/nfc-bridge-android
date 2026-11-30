@@ -14,23 +14,18 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Repositorio de preferencias persistentes en SharedPreferences para NFC Bridge.
  */
-class SettingsRepository(private val context: Context) {
+class SettingsRepository(
+    private val context: Context,
+    private val isToolsVariant: Boolean = false
+) {
 
     private val prefs: SharedPreferences = context.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
 
     private val _settingsState = MutableStateFlow(loadSettings())
     val settingsState: StateFlow<AppSettingsState> = _settingsState.asStateFlow()
 
-    private fun getSystemProperty(key: String): String? {
-        return try {
-            val propClass = Class.forName("android.os.SystemProperties")
-            val getMethod = propClass.getMethod("get", String::class.java)
-            val value = getMethod.invoke(null, key) as? String
-            if (!value.isNullOrBlank()) value else null
-        } catch (_: Exception) {
-            null
-        }
-    }
+    private fun getSystemProperty(key: String): String? =
+        com.nfcbridge.ui.settings.DeviceNameDebugHelper.getSystemProperty(key)
 
     private fun isGenericModel(name: String?): Boolean {
         if (name.isNullOrBlank()) return true
@@ -180,9 +175,8 @@ class SettingsRepository(private val context: Context) {
             AppThemeMode.SYSTEM
         }
 
-        val isToolsApp = context.applicationContext.packageName.contains("tools", ignoreCase = true)
-        val defaultAccentHex = if (isToolsApp) "#EF4444" else "#3B82F6"
-        val defaultAccentColor = if (isToolsApp) Color(0xFFEF4444) else Color(0xFF3B82F6)
+        val defaultAccentHex = if (isToolsVariant) "#EF4444" else "#3B82F6"
+        val defaultAccentColor = if (isToolsVariant) Color(0xFFEF4444) else Color(0xFF3B82F6)
         val accentHex = prefs.getString("accent_hex", defaultAccentHex) ?: defaultAccentHex
         val accentColor = try {
             Color(android.graphics.Color.parseColor(accentHex))

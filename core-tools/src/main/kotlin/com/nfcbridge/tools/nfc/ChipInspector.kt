@@ -528,17 +528,7 @@ object ChipInspector {
         )
     }
 
-    internal fun configBasePageForFamily(family: ChipFamily): Int = when (family) {
-        ChipFamily.NTAG_210U -> 16
-        ChipFamily.NTAG_212 -> 37
-        ChipFamily.NTAG_213,
-        ChipFamily.NTAG_213_TT,
-        ChipFamily.NTAG_223_DNA,
-        ChipFamily.NTAG_224_DNA -> 41
-        ChipFamily.NTAG_215 -> 131
-        ChipFamily.NTAG_216 -> 227
-        else -> -1
-    }
+    internal fun configBasePageForFamily(family: ChipFamily): Int = family.configBasePage
 
     private fun detectNtagProtection(
         nfcA: NfcA,

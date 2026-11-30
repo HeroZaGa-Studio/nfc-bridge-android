@@ -85,16 +85,18 @@ fun PairingBottomSheet(
     isNfcHardwareAvailable: Boolean = true
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val parentConfig = LocalConfiguration.current
-    val parentContext = LocalContext.current
+    val context = LocalContext.current
 
-    var isUsbHostConnected by remember {
-        mutableStateOf(UsbBridgeTransport.isUsbConnectedToHost(parentContext))
+    var isUsbHostConnected by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(context) {
+        isUsbHostConnected = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            UsbBridgeTransport.isUsbConnectedToHost(context)
+        }
     }
     var isBluetoothEnabled by remember {
         mutableStateOf(
             try {
-                val btMgr = parentContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+                val btMgr = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
                 btMgr?.adapter?.isEnabled == true
             } catch (_: Exception) {
                 false
@@ -104,7 +106,7 @@ fun PairingBottomSheet(
     var isWifiEnabled by remember {
         mutableStateOf(
             try {
-                val wifiMgr = parentContext.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                val wifiMgr = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
                 wifiMgr?.isWifiEnabled == true
             } catch (_: Exception) {
                 false
@@ -112,11 +114,11 @@ fun PairingBottomSheet(
         )
     }
     var hasInternetAccess by remember {
-        mutableStateOf(hasInternetConnectivity(parentContext.applicationContext))
+        mutableStateOf(hasInternetConnectivity(context.applicationContext))
     }
 
-    DisposableEffect(parentContext) {
-        val appCtx = parentContext.applicationContext
+    DisposableEffect(context) {
+        val appCtx = context.applicationContext
         val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val networkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
@@ -183,20 +185,16 @@ fun PairingBottomSheet(
         tonalElevation = 0.dp,
         modifier = modifier.statusBarsPadding()
     ) {
-        CompositionLocalProvider(
-            LocalConfiguration provides parentConfig,
-            LocalContext provides parentContext
+        val scrollState = rememberScrollState()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .guardedVerticalScroll(scrollState)
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            val scrollState = rememberScrollState()
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .guardedVerticalScroll(scrollState)
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .navigationBarsPadding()
-                    .padding(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
             // 1. Encabezado
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -386,7 +384,6 @@ fun PairingBottomSheet(
                     onClick = { onSelectTransport(TransportType.WIFI_DIRECT) }
                 )
             }
-        }
         }
     }
 }

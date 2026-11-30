@@ -37,6 +37,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -124,6 +126,8 @@ fun NfcModalBottomSheet(
     val scrollController = remember { NfcSheetScrollController() }
     val tracker = remember { Zone2TouchTracker() }
     val touchSlop = LocalViewConfiguration.current.touchSlop
+    val parentConfig = LocalConfiguration.current
+    val parentContext = LocalContext.current
 
     val nestedConnection = remember(scrollController) {
         object : NestedScrollConnection {
@@ -181,7 +185,11 @@ fun NfcModalBottomSheet(
         }
     ) {
         // Zona 2: bloque de contenido completo de extremo a extremo.
-        CompositionLocalProvider(LocalNfcSheetScrollController provides scrollController) {
+        CompositionLocalProvider(
+            LocalNfcSheetScrollController provides scrollController,
+            LocalConfiguration provides parentConfig,
+            LocalContext provides parentContext
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -18,7 +18,7 @@ data class DeviceNameProbeResult(
 
 object DeviceNameDebugHelper {
 
-    private fun getSystemProperty(key: String): String? {
+    fun getSystemProperty(key: String): String? {
         return try {
             val propClass = Class.forName("android.os.SystemProperties")
             val getMethod = propClass.getMethod("get", String::class.java)
@@ -196,7 +196,6 @@ object DeviceNameDebugHelper {
     private fun scanGetProp(): List<DeviceNameProbeResult> {
         val results = mutableListOf<DeviceNameProbeResult>()
         val keyHints = listOf("name", "host", "p2p", "hotspot", "ap", "bt", "mishare", "cast")
-        val valueHints = listOf("morduuk", "hector", "zamu", "vero")
         val skippedPrefixes = listOf("ro.build.", "ro.bootimage.", "ro.system.", "ro.vendor.", "ro.product.build.")
 
         try {
@@ -213,11 +212,9 @@ object DeviceNameDebugHelper {
                     if (skippedPrefixes.any { key.startsWith(it) }) continue
 
                     val lowerKey = key.lowercase()
-                    val lowerVal = value.lowercase()
-                    val matchesVal = valueHints.any { lowerVal.contains(it) }
                     val matchesKey = keyHints.any { lowerKey.contains(it) } &&
                         (lowerKey.contains("persist.") || lowerKey.contains("net.") || lowerKey.contains("sys.") || lowerKey.contains("miui") || lowerKey.contains("hyper"))
-                    if (matchesVal || matchesKey) {
+                    if (matchesKey) {
                         results.add(DeviceNameProbeResult("getprop[$key]", value))
                     }
                 }

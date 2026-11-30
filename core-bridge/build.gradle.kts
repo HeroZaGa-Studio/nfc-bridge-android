@@ -11,6 +11,11 @@ android {
     defaultConfig {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val defaultRelayUrl = (project.findProperty("NFC_BRIDGE_RELAY_URL") as? String)
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: "https://nfc-bridge.hectorzaga96.workers.dev"
+        buildConfigField("String", "DEFAULT_RELAY_URL", "\"$defaultRelayUrl\"")
     }
 
     buildTypes {
@@ -27,6 +32,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

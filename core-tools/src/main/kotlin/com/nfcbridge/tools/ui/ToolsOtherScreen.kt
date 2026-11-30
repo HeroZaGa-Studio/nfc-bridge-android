@@ -171,45 +171,19 @@ fun ToolsOtherScreen(
         onDispose { onSubViewHeaderChange(null, null) }
     }
 
-    val exportSyncProfilesLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val bytes = controller.profilesRepository.exportProfilesJson().toByteArray()
-                    context.contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_other_export_pc_ok), Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_export_error, e.message.orEmpty()), Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
+    val exportSyncProfilesLauncher = rememberJsonExportLauncher(
+        exportContentProvider = { controller.profilesRepository.exportProfilesJson() },
+        successToastMessage = context.getString(ToolsR.string.tools_other_export_pc_ok),
+        errorToastFormatter = { msg -> context.getString(ToolsR.string.tools_write_export_error, msg) }
+    )
 
-    val importSyncProfilesLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-                    val count = controller.profilesRepository.importProfilesJson(raw)
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_profiles_imported, count), Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_other_import_error, e.message.orEmpty()), Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
+    val importSyncProfilesLauncher = rememberJsonImportLauncher(
+        onJsonLoaded = { raw ->
+            val count = controller.profilesRepository.importProfilesJson(raw)
+            context.getString(ToolsR.string.tools_write_profiles_imported, count)
+        },
+        errorToastFormatter = { msg -> context.getString(ToolsR.string.tools_other_import_error, msg) }
+    )
 
     val saveBinLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -1218,9 +1192,12 @@ private fun ToolsAdvancedCommandsView(
                                 append("RX < ${entry.responseHex}")
                             }
                         }
-                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        cb?.setPrimaryClip(ClipData.newPlainText("NFC Logs", formatted))
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_other_logs_copied), Toast.LENGTH_SHORT).show()
+                        copyToClipboardWithToast(
+                            context = context,
+                            label = "NFC Logs",
+                            value = formatted,
+                            toastMessage = context.getString(ToolsR.string.tools_other_logs_copied)
+                        )
                     },
                     enabled = rawHistory.isNotEmpty(),
                     shape = RoundedCornerShape(10.dp),

@@ -176,49 +176,15 @@ object AccentContrastUtils {
         if (contrastRatio(rawAccent, surfaceColor) >= minContrast) {
             return rawAccent
         }
-
         val (h, s, origL) = rgbToHsl(rawAccent.red, rawAccent.green, rawAccent.blue)
-        val effectiveTarget = targetContrast.coerceIn(1.5f, 12.0f)
-
-        return if (!darkTheme) {
-            // En tema claro, oscurecer hacia 0f hasta cumplir targetContrast
-            var low = 0.0f
-            var high = origL.coerceIn(0.0f, 1.0f)
-            var best = hslToColor(h, s, low)
-            if (contrastRatio(best, surfaceColor) < effectiveTarget) {
-                return best
-            }
-            repeat(18) {
-                val mid = (low + high) * 0.5f
-                val candidate = hslToColor(h, s, mid)
-                if (contrastRatio(candidate, surfaceColor) >= effectiveTarget) {
-                    best = candidate
-                    low = mid
-                } else {
-                    high = mid
-                }
-            }
-            best
-        } else {
-            // En tema oscuro, aclarar hacia 1f hasta cumplir targetContrast
-            var low = origL.coerceIn(0.0f, 1.0f)
-            var high = 1.0f
-            var best = hslToColor(h, s, high)
-            if (contrastRatio(best, surfaceColor) < effectiveTarget) {
-                return best
-            }
-            repeat(18) {
-                val mid = (low + high) * 0.5f
-                val candidate = hslToColor(h, s, mid)
-                if (contrastRatio(candidate, surfaceColor) >= effectiveTarget) {
-                    best = candidate
-                    high = mid
-                } else {
-                    low = mid
-                }
-            }
-            best
-        }
+        return solveLightnessForContrast(
+            h = h,
+            s = s,
+            origL = origL,
+            darkTheme = darkTheme,
+            surfaceColor = surfaceColor,
+            targetContrast = targetContrast
+        )
     }
 
     fun toHexRgb(color: Color): String {

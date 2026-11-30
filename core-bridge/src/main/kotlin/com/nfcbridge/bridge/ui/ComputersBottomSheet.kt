@@ -115,8 +115,6 @@ fun ComputersBottomSheet(
     modifier: Modifier = Modifier
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val parentConfig = LocalConfiguration.current
-    val parentContext = LocalContext.current
     val haptics = LocalHapticFeedback.current
 
     var isEditMode by remember { mutableStateOf(false) }
@@ -142,19 +140,15 @@ fun ComputersBottomSheet(
         tonalElevation = 0.dp,
         modifier = modifier.statusBarsPadding()
     ) {
-        CompositionLocalProvider(
-            LocalConfiguration provides parentConfig,
-            LocalContext provides parentContext
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .navigationBarsPadding()
-                    .padding(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
                 // Cabecera: Título "Mis computadoras" + Botón morphing "Agregar PC" <-> "X" (120Hz GPU/Draw-only)
                 val morphProgressState = animateFloatAsState(
                     targetValue = if (isEditMode) 1f else 0f,
@@ -232,20 +226,8 @@ fun ComputersBottomSheet(
                                 LedState.PAUSED -> AmberPause
                                 LedState.DISCONNECTED -> RedDisconnect
                             }
-                            val transportIcon = when (pc.transportType) {
-                                TransportType.USB -> Icons.Default.Usb
-                                TransportType.BLUETOOTH -> Icons.Default.Bluetooth
-                                TransportType.WIFI_DIRECT -> Icons.Default.WifiTethering
-                                TransportType.RELAY -> Icons.Default.Link
-                                TransportType.TCP -> Icons.Default.Wifi
-                            }
-                            val transportContentDesc = when (pc.transportType) {
-                                TransportType.USB -> stringResource(R.string.transport_desc_usb)
-                                TransportType.BLUETOOTH -> stringResource(R.string.transport_desc_bluetooth)
-                                TransportType.WIFI_DIRECT -> stringResource(R.string.transport_desc_wifi_direct)
-                                TransportType.RELAY -> stringResource(R.string.transport_desc_relay)
-                                TransportType.TCP -> stringResource(R.string.transport_wifi)
-                            }
+                            val transportIcon = pc.transportType.uiIcon()
+                            val transportContentDesc = stringResource(pc.transportType.descriptorRes())
 
                             Surface(
                                 modifier = Modifier
@@ -426,7 +408,6 @@ fun ComputersBottomSheet(
                 }
             }
         }
-    }
 
     val targetForRename = editingProfile
     if (targetForRename != null) {

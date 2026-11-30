@@ -2,15 +2,14 @@ package com.nfcbridge.bridge.ui
 
 import android.content.Context
 import android.net.Uri
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
 import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.nfcbridge.bridge.BuildConfig
 import com.nfcbridge.bridge.model.OsType
 import com.nfcbridge.bridge.model.PcProfile
+import com.nfcbridge.bridge.sensor.HapticFeedbackHelper
 import com.nfcbridge.bridge.transport.PairingTokenCodec
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.bridge.transport.WifiDirectBridgeTransport
@@ -36,14 +35,12 @@ private fun buildScannedProfile(
     val normalizedTransport = transportRaw?.trim()?.lowercase()
     val tokenMap = PairingTokenCodec.parse(token)
     if (!pairToken.isNullOrBlank()) tokenMap["pair"] = pairToken.trim()
-    val cleanCert = certSha256?.trim()?.lowercase()
-        ?.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
-    if (cleanCert != null) tokenMap["cert"] = cleanCert
+    PairingTokenCodec.normalizeSha256Hex(certSha256)?.let { tokenMap["cert"] = it }
 
     if (normalizedTransport == "relay" || (!relayChannel.isNullOrBlank() && !relayUrl.isNullOrBlank())) {
-        val baseRelay = relayUrl?.trim().orEmpty()
+        val baseRelay = relayUrl?.trim()?.takeIf { it.isNotBlank() } ?: BuildConfig.DEFAULT_RELAY_URL
         val channel = relayChannel?.trim().orEmpty()
-        if (baseRelay.isNotBlank()) tokenMap["relay"] = baseRelay
+        tokenMap["relay"] = baseRelay
         if (channel.isNotBlank()) tokenMap["channel"] = channel
         val resolvedId = channel.ifBlank { id }.take(12).uppercase()
         return PcProfile(
@@ -262,15 +259,7 @@ fun launchQrCodeScanner(
             if (!raw.isNullOrBlank()) {
                 val profile = parseQrPayload(raw)
                 if (profile != null) {
-                    try {
-                        val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            vibrator?.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
-                        } else {
-                            @Suppress("DEPRECATION")
-                            vibrator?.vibrate(100)
-                        }
-                    } catch (_: Exception) {}
+                    HapticFeedbackHelper(context).performTagDetected()
                     onProfileScanned(profile)
                 } else {
                     onInvalidQr?.invoke()

@@ -605,7 +605,11 @@ class BridgeForegroundService : Service() {
         }
     }
 
+    private val notifBitmapCache = android.util.LruCache<String, Bitmap>(32)
+
     private fun renderTintedVectorBitmap(drawableRes: Int, sizeDp: Float, tintColor: Int): Bitmap? {
+        val cacheKey = "vec:$drawableRes:$sizeDp:$tintColor"
+        notifBitmapCache.get(cacheKey)?.let { return it }
         return try {
             val sizePx = (resources.displayMetrics.density * sizeDp).toInt().coerceIn(24, 192)
             val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
@@ -614,6 +618,7 @@ class BridgeForegroundService : Service() {
             drawable.setTint(tintColor)
             drawable.setBounds(0, 0, sizePx, sizePx)
             drawable.draw(canvas)
+            notifBitmapCache.put(cacheKey, bitmap)
             bitmap
         } catch (_: Exception) {
             null
@@ -621,6 +626,8 @@ class BridgeForegroundService : Service() {
     }
 
     private fun renderLedDotBitmap(sizeDp: Float, ledColor: Int): Bitmap? {
+        val cacheKey = "led:$sizeDp:$ledColor"
+        notifBitmapCache.get(cacheKey)?.let { return it }
         return try {
             val sizePx = (resources.displayMetrics.density * sizeDp).toInt().coerceIn(12, 64)
             val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
@@ -634,6 +641,7 @@ class BridgeForegroundService : Service() {
             val center = sizePx / 2f
             canvas.drawCircle(center, center, center, haloPaint)
             canvas.drawCircle(center, center, sizePx * 0.36f, dotPaint)
+            notifBitmapCache.put(cacheKey, bitmap)
             bitmap
         } catch (_: Exception) {
             null

@@ -279,15 +279,15 @@ fun BridgeScreenContent(
     val canAutoSleepWithSensor = canUseSleepMode && !showSettings && (settingsState.activateOnFaceDown || settingsState.deactivateOnFaceUp)
     val isUsbPrioritized = activeProfile?.isUsbPrioritized == true
 
-    var isUsbCableAttached by remember {
-        mutableStateOf(
-            if (isInspection) false else com.nfcbridge.bridge.transport.UsbBridgeTransport.isUsbConnectedToHost(context)
-        )
-    }
+    var isUsbCableAttached by remember { mutableStateOf(false) }
 
     if (!isInspection) {
+        androidx.compose.runtime.LaunchedEffect(context) {
+            isUsbCableAttached = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.nfcbridge.bridge.transport.UsbBridgeTransport.isUsbConnectedToHost(context)
+            }
+        }
         androidx.compose.runtime.DisposableEffect(context) {
-            isUsbCableAttached = com.nfcbridge.bridge.transport.UsbBridgeTransport.isUsbConnectedToHost(context)
             val receiver = object : android.content.BroadcastReceiver() {
                 override fun onReceive(ctx: android.content.Context?, intent: android.content.Intent?) {
                     isUsbCableAttached = com.nfcbridge.bridge.transport.UsbBridgeTransport.isUsbConnectedToHost(context)
@@ -702,13 +702,9 @@ fun BridgeScreenContent(
                             it == com.nfcbridge.bridge.model.PcProfileRepository.EPHEMERAL_USB_PROFILE_ID
                         },
                         osName = activeProfile?.osType?.name ?: "WINDOWS",
-                        transportDesc = when (activeProfile?.transportType) {
-                            TransportType.USB -> stringResource(R.string.transport_desc_usb)
-                            TransportType.BLUETOOTH -> stringResource(R.string.transport_desc_bluetooth)
-                            TransportType.WIFI_DIRECT -> stringResource(R.string.transport_desc_wifi_direct)
-                            TransportType.RELAY -> stringResource(R.string.transport_desc_relay)
-                            TransportType.TCP, null -> stringResource(R.string.transport_wifi)
-                        },
+                        transportDesc = stringResource(
+                            activeProfile?.transportType?.descriptorRes() ?: R.string.transport_wifi
+                        ),
                         ledState = ledState,
                         pauseReasonText = pauseReasonText,
                         isUsbPrioritized = isUsbPrioritized,
@@ -773,24 +769,14 @@ fun BridgeScreenContent(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = when (activeProfile?.transportType) {
-                                            TransportType.USB -> Icons.Default.Usb
-                                            TransportType.BLUETOOTH -> Icons.Default.Bluetooth
-                                            TransportType.WIFI_DIRECT -> Icons.Default.WifiTethering
-                                            TransportType.RELAY -> Icons.Default.Link
-                                            TransportType.TCP, null -> Icons.Default.Wifi
-                                        },
+                                        imageVector = (activeProfile?.transportType ?: TransportType.TCP).uiIcon(),
                                         contentDescription = null,
                                         tint = NfcTheme.colors.accentContent,
                                         modifier = Modifier.size(16.dp)
                                     )
-                                    val transportLabel = when (activeProfile?.transportType) {
-                                        TransportType.USB -> stringResource(R.string.usb_cable_latency)
-                                        TransportType.BLUETOOTH -> stringResource(R.string.transport_status_bluetooth)
-                                        TransportType.WIFI_DIRECT -> stringResource(R.string.transport_status_wifi_direct)
-                                        TransportType.RELAY -> stringResource(R.string.transport_status_relay)
-                                        TransportType.TCP, null -> stringResource(R.string.transport_status_tcp)
-                                    }
+                                    val transportLabel = stringResource(
+                                        (activeProfile?.transportType ?: TransportType.TCP).statusLabelRes()
+                                    )
                                     val pillText = if (liveLatencyMs != null) {
                                         "$transportLabel • $liveLatencyMs ms"
                                     } else {

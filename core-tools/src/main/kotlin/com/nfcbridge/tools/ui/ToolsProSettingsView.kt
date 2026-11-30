@@ -107,65 +107,25 @@ fun ToolsProSettingsView(
     var showHistoryLimitMenu by remember { mutableStateOf(false) }
     var revealedId by remember { mutableStateOf<String?>(null) }
 
-    val exportProfilesLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val bytes = controller.profilesRepository.exportProfilesJson().toByteArray()
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_pro_profiles_exported), Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
+    val exportProfilesLauncher = rememberJsonExportLauncher(
+        exportContentProvider = { controller.profilesRepository.exportProfilesJson() },
+        successToastMessage = context.getString(ToolsR.string.tools_pro_profiles_exported),
+        errorToastFormatter = { msg -> msg.ifBlank { "Error" } }
+    )
 
-    val exportHistoryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val bytes = controller.historyRepository.exportJson().toByteArray()
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_pro_hist_exported), Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
+    val exportHistoryLauncher = rememberJsonExportLauncher(
+        exportContentProvider = { controller.historyRepository.exportJson() },
+        successToastMessage = context.getString(ToolsR.string.tools_pro_hist_exported),
+        errorToastFormatter = { msg -> msg.ifBlank { "Error" } }
+    )
 
-    val importProfilesLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-                    val n = controller.profilesRepository.importProfilesJson(raw)
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_pro_profiles_restored, n), Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
+    val importProfilesLauncher = rememberJsonImportLauncher(
+        onJsonLoaded = { raw ->
+            val n = controller.profilesRepository.importProfilesJson(raw)
+            context.getString(ToolsR.string.tools_pro_profiles_restored, n)
+        },
+        errorToastFormatter = { msg -> msg.ifBlank { "Error" } }
+    )
 
     Column(
         modifier = modifier
@@ -370,9 +330,12 @@ fun ToolsProSettingsView(
                                             }
                                             IconButton(
                                                 onClick = {
-                                                    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                                    cb?.setPrimaryClip(ClipData.newPlainText("NFC PWD", entry.passwordHex))
-                                                    Toast.makeText(context, context.getString(ToolsR.string.tools_pro_vault_copied), Toast.LENGTH_SHORT).show()
+                                                    copyToClipboardWithToast(
+                                                        context = context,
+                                                        label = "NFC PWD",
+                                                        value = entry.passwordHex,
+                                                        toastMessage = context.getString(ToolsR.string.tools_pro_vault_copied)
+                                                    )
                                                 },
                                                 modifier = Modifier.size(36.dp)
                                             ) {

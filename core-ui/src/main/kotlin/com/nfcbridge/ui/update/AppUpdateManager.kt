@@ -67,12 +67,23 @@ object AppUpdateManager {
     @Volatile
     private var initialCheckStarted = false
 
+    @Volatile
+    private var configuredSlug: String? = null
+
+    @Volatile
+    private var configuredDisplayName: String? = null
+
+    fun configureVariant(slug: String, displayName: String) {
+        configuredSlug = slug
+        configuredDisplayName = displayName
+    }
+
     fun getVariantSlug(context: Context): String {
-        return if (context.packageName.startsWith("com.nfcbridge.tools")) "tools" else "lite"
+        return configuredSlug ?: if (context.packageName.startsWith("com.nfcbridge.tools")) "tools" else "lite"
     }
 
     fun getVariantDisplayName(context: Context): String {
-        return if (getVariantSlug(context) == "tools") "NFC Bridge Tools" else "NFC Bridge Lite"
+        return configuredDisplayName ?: if (getVariantSlug(context) == "tools") "NFC Bridge Tools" else "NFC Bridge Lite"
     }
 
     fun clearInstallPermissionPrompt() {

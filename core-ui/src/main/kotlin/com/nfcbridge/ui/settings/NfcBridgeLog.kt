@@ -22,6 +22,7 @@ object NfcBridgeLog {
     private const val LOG_FILE_NAME = "nfc_bridge_logs.txt"
 
     private val lock = Any()
+    private val fileLock = Any()
     private val entries = ArrayDeque<String>(MAX_LINES)
     private val timeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     private val ioExecutor = Executors.newSingleThreadExecutor { r ->
@@ -49,17 +50,20 @@ object NfcBridgeLog {
     fun init(context: Context) {
         val appCtx = context.applicationContext ?: return
         val file = File(appCtx.filesDir, LOG_FILE_NAME)
-        val alreadyInitialized = synchronized(lock) {
+        val shouldLoadPersisted = synchronized(lock) {
             logFile = file
-            val wasInit = initialized
-            if (!wasInit) {
-                loadPersistedEntriesLocked(file)
+            if (!initialized) {
                 initialized = true
+                true
+            } else {
+                false
             }
-            wasInit
         }
         installUncaughtExceptionHandler()
-        if (!alreadyInitialized) {
+        if (shouldLoadPersisted) {
+            ioExecutor.execute {
+                loadPersistedEntriesAsync(file)
+            }
             log(
                 "App",
                 "Session started pkg=${appCtx.packageName} ver=$appVersionLabel${if (appBuildId.isNotBlank()) " ($appBuildId)" else ""} android=${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
@@ -115,8 +119,10 @@ object NfcBridgeLog {
                 }
                 entries.addLast(line)
             }
-            val file = logFile
-            if (file != null) {
+        }
+        val file = logFile
+        if (file != null) {
+            synchronized(fileLock) {
                 try {
                     FileOutputStream(file, true).use { fos ->
                         fos.write((crashBlock + "\n").toByteArray(Charsets.UTF_8))
@@ -131,22 +137,31 @@ object NfcBridgeLog {
         }
     }
 
-    private fun loadPersistedEntriesLocked(file: File) {
+    private fun loadPersistedEntriesAsync(file: File) {
         if (!file.exists()) return
         try {
-            val allLines = file.readLines(Charsets.UTF_8)
+            val allLines = synchronized(fileLock) {
+                if (!file.exists()) return
+                file.readLines(Charsets.UTF_8)
+            }
             val tail = if (allLines.size > MAX_LINES) allLines.takeLast(MAX_LINES) else allLines
-            entries.clear()
-            tail.forEach { entries.addLast(it) }
+            synchronized(lock) {
+                val startupLines = entries.toList()
+                entries.clear()
+                val combined = (tail + startupLines).takeLast(MAX_LINES)
+                combined.forEach { entries.addLast(it) }
+            }
             if (allLines.size > MAX_LINES) {
-                rewriteFileLocked(file, tail)
+                synchronized(fileLock) {
+                    rewriteFileLocked(file, tail)
+                }
             }
         } catch (_: Throwable) {}
     }
 
     private fun trimFileIfOversizedLocked(file: File) {
         if (!file.exists() || file.length() <= MAX_FILE_BYTES) return
-        val tail = entries.toList()
+        val tail = synchronized(lock) { entries.toList() }
         rewriteFileLocked(file, tail)
     }
 
@@ -210,7 +225,7 @@ object NfcBridgeLog {
         }
         if (targetFile != null) {
             ioExecutor.execute {
-                synchronized(lock) {
+                synchronized(fileLock) {
                     try {
                         FileOutputStream(targetFile, true).use { fos ->
                             fos.write((line + "\n").toByteArray(Charsets.UTF_8))
@@ -244,11 +259,15 @@ object NfcBridgeLog {
     }
 
     fun clear(context: Context? = null) {
-        synchronized(lock) {
+        val file = synchronized(lock) {
             entries.clear()
-            val file = logFile ?: context?.applicationContext?.let { File(it.filesDir, LOG_FILE_NAME) }
-            if (file != null) {
-                rewriteFileLocked(file, emptyList())
+            logFile ?: context?.applicationContext?.let { File(it.filesDir, LOG_FILE_NAME) }
+        }
+        if (file != null) {
+            ioExecutor.execute {
+                synchronized(fileLock) {
+                    rewriteFileLocked(file, emptyList())
+                }
             }
         }
         log("App", "Activity logs cleared by user")

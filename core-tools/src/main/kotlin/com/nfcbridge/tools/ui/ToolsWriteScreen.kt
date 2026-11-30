@@ -177,9 +177,6 @@ fun ToolsWriteScreen(
     val lastScan by controller.lastScan.collectAsState()
     val verifyAfterWrite by controller.verifyAfterWrite.collectAsState()
     val profiles by controller.profilesRepository.profiles.collectAsState()
-    val hceEnabled by NfcBridgeHceRepository.isEnabled.collectAsState()
-    val hceServed by NfcBridgeHceRepository.serveCount.collectAsState()
-    val hceBytes by NfcBridgeHceRepository.ndefBytes.collectAsState()
 
     var subView by rememberSaveable { mutableStateOf(WriteSubView.MAIN) }
     var editingMeta by remember { mutableStateOf<RecordTypeMeta?>(null) }
@@ -213,45 +210,19 @@ fun ToolsWriteScreen(
     val knownMaxBytes = lastScan?.let { if (it.maxNdefBytes > 0) it.maxNdefBytes else it.totalUserBytes } ?: 0
     val overCapacity = knownMaxBytes > 0 && totalBytes > knownMaxBytes
 
-    val exportJsonLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val bytes = controller.profilesRepository.exportProfilesJson().toByteArray()
-                    context.contentResolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_profiles_exported), Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_export_error, e.message.orEmpty()), Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
+    val exportJsonLauncher = rememberJsonExportLauncher(
+        exportContentProvider = { controller.profilesRepository.exportProfilesJson() },
+        successToastMessage = context.getString(ToolsR.string.tools_write_profiles_exported),
+        errorToastFormatter = { msg -> context.getString(ToolsR.string.tools_write_export_error, msg) }
+    )
 
-    val importJsonLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-                    val imported = controller.profilesRepository.importProfilesJson(raw)
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_profiles_imported, imported), Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_invalid_json, e.message.orEmpty()), Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
+    val importJsonLauncher = rememberJsonImportLauncher(
+        onJsonLoaded = { raw ->
+            val imported = controller.profilesRepository.importProfilesJson(raw)
+            context.getString(ToolsR.string.tools_write_profiles_imported, imported)
+        },
+        errorToastFormatter = { msg -> context.getString(ToolsR.string.tools_write_invalid_json, msg) }
+    )
 
     val importCsvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -359,28 +330,7 @@ fun ToolsWriteScreen(
             }
             WriteSubView.MAIN -> {
                 Column(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible = hceEnabled,
-            enter = fadeIn(tween(220)) + expandVertically(tween(240)),
-            exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                ToolsCard(borderColor = NfcTheme.colors.accentOutline.copy(alpha = 0.6f)) {
-                    Text(
-                        text = stringResource(ToolsR.string.tools_write_hce_active, hceBytes.size, hceServed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NfcTheme.colors.textPrimary
-                    )
-                    OutlinedButton(
-                        onClick = { NfcBridgeHceRepository.stopEmulation() },
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(text = stringResource(ToolsR.string.tools_write_hce_stop))
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-        }
+                    HceActiveBannerCard()
 
         LazyColumn(
             state = listState,
@@ -512,8 +462,8 @@ fun ToolsWriteScreen(
                                             onDrag = { change, dragAmount ->
                                                 change.consume()
                                                 val list = latestRecords
-                                                val cur = list.indexOfFirst {
-                                                    it.id.ifBlank { "${list.indexOf(it)}_${it.type}" } == itemKey
+                                                val cur = list.withIndex().indexOfFirst { (idx, it) ->
+                                                    it.id.ifBlank { "${idx}_${it.type}" } == itemKey
                                                 }
                                                 if (cur < 0) return@detectDragGestures
                                                 val visible = listState.layoutInfo.visibleItemsInfo
@@ -633,91 +583,21 @@ fun ToolsWriteScreen(
         }
 
         // Pie anclado inferior: Botón Escribir / X bytes + barra de capacidad estimada
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Button(
-                onClick = {
-                    if (records.isEmpty()) {
-                        Toast.makeText(context, context.getString(ToolsR.string.tools_write_add_at_least_one), Toast.LENGTH_SHORT).show()
-                    } else {
-                        controller.setOperationMode(ToolsOperationMode.WRITE_NDEF)
-                    }
-                },
-                enabled = records.isNotEmpty(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(14.dp),
-                border = if (!overCapacity && records.isNotEmpty()) NfcTheme.filledButtonBorder() else null,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accent,
-                    contentColor = NfcTheme.colors.onAccent
-                )
-            ) {
-                Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(ToolsR.string.tools_write_btn, totalBytes),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            val refCapBytes = if (knownMaxBytes > 0) knownMaxBytes else 504
-            val pct = (totalBytes.toFloat() / refCapBytes.toFloat()).coerceIn(0f, 1f)
-            LinearProgressIndicator(
-                progress = { pct },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.accentContent,
-                trackColor = NfcTheme.colors.surfaceElevated,
-                gapSize = 0.dp,
-                drawStopIndicator = {}
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = stringResource(ToolsR.string.tools_write_est_capacity),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NfcTheme.colors.textMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (verifyAfterWrite) {
-                        Text(
-                            text = "• ${stringResource(ToolsR.string.tools_write_verify_badge)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = NfcTheme.colors.accentContent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+        TagCapacityWriteFooter(
+            buttonText = stringResource(ToolsR.string.tools_write_btn, totalBytes),
+            buttonEnabled = records.isNotEmpty(),
+            totalBytes = totalBytes,
+            knownMaxBytes = knownMaxBytes,
+            overCapacity = overCapacity,
+            verifyAfterWrite = verifyAfterWrite,
+            onWriteClick = {
+                if (records.isEmpty()) {
+                    Toast.makeText(context, context.getString(ToolsR.string.tools_write_add_at_least_one), Toast.LENGTH_SHORT).show()
+                } else {
+                    controller.setOperationMode(ToolsOperationMode.WRITE_NDEF)
                 }
-                Text(
-                    text = "$totalBytes / $refCapBytes bytes",
-                    style = MonoSmall,
-                    color = if (overCapacity) MaterialTheme.colorScheme.error else NfcTheme.colors.textMuted,
-                    maxLines = 1,
-                    softWrap = false
-                )
             }
-        }
+        )
                 }
             }
         }
@@ -789,181 +669,29 @@ fun ToolsWriteScreen(
     }
 
     if (showSaveProfileDialog) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        DismissKeyboardOnSheetHide(sheetState)
-        var profileName by remember { mutableStateOf("") }
-        NfcModalBottomSheet(
-            onDismissRequest = { showSaveProfileDialog = false },
-            sheetState = sheetState,
-            containerColor = NfcTheme.colors.surfaceCard,
-            contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) },
-            modifier = Modifier.statusBarsPadding()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.BookmarkAdd,
-                            contentDescription = null,
-                            tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Text(
-                        text = stringResource(ToolsR.string.tools_write_save_profile_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = NfcTheme.colors.textPrimary
-                    )
-                }
-
-                OutlinedTextField(
-                    value = profileName,
-                    onValueChange = { profileName = it },
-                    label = { Text(stringResource(ToolsR.string.tools_write_profile_name_label)) },
-                    singleLine = true,
-                    shape = NfcTheme.inputShape,
-                    colors = NfcTheme.outlinedTextFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { showSaveProfileDialog = false },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(stringResource(ToolsR.string.tools_action_cancel))
-                    }
-                    Button(
-                        onClick = {
-                            controller.profilesRepository.saveProfile(profileName, records)
-                            showSaveProfileDialog = false
-                            Toast.makeText(context, context.getString(ToolsR.string.tools_write_profile_saved), Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = NfcTheme.filledButtonBorder(),
-                        colors = NfcTheme.filledButtonColors()
-                    ) {
-                        Text(stringResource(ToolsR.string.tools_action_save), fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
+        SaveProfileBottomSheet(
+            onSave = { profileName ->
+                controller.profilesRepository.saveProfile(profileName, records)
+                showSaveProfileDialog = false
+                Toast.makeText(context, context.getString(ToolsR.string.tools_write_profile_saved), Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { showSaveProfileDialog = false }
+        )
     }
 
     if (showProfilesDialog) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        NfcModalBottomSheet(
-            onDismissRequest = { showProfilesDialog = false },
-            sheetState = sheetState,
-            containerColor = NfcTheme.colors.surfaceCard,
-            modifier = Modifier.statusBarsPadding()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
-                    .navigationBarsPadding()
-                    .guardedVerticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .background(NfcTheme.colors.accentSoft, RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FolderOpen,
-                            contentDescription = null,
-                            tint = NfcTheme.colors.accentContent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Text(
-                        text = stringResource(ToolsR.string.tools_write_saved_profiles_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = NfcTheme.colors.textPrimary
-                    )
-                }
-
-                if (profiles.isEmpty()) {
-                    Text(
-                        text = stringResource(ToolsR.string.tools_write_no_saved_profiles),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NfcTheme.colors.textMuted,
-                        modifier = Modifier.padding(vertical = 12.dp)
-                    )
-                } else {
-                    profiles.forEach { prof: TagProfile ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = NfcTheme.colors.surfaceElevated,
-                            border = BorderStroke(1.dp, NfcTheme.colors.outlineGhost),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    controller.updateWriteRecords(prof.records)
-                                    showProfilesDialog = false
-                                    subView = WriteSubView.MAIN
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(prof.name, fontWeight = FontWeight.SemiBold, color = NfcTheme.colors.textPrimary)
-                                    Text(
-                                        stringResource(ToolsR.string.tools_write_profile_record_count, prof.records.size),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = NfcTheme.colors.textMuted
-                                    )
-                                }
-                                IconButton(onClick = { controller.profilesRepository.deleteProfile(prof.id) }) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NfcTheme.colors.textMuted)
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
+        SavedProfilesBottomSheet(
+            items = profiles,
+            itemTitle = { it.name },
+            itemSubtitle = { prof -> stringResource(ToolsR.string.tools_write_profile_record_count, prof.records.size) },
+            onSelect = { prof ->
+                controller.updateWriteRecords(prof.records)
+                showProfilesDialog = false
+                subView = WriteSubView.MAIN
+            },
+            onDelete = { prof -> controller.profilesRepository.deleteProfile(prof.id) },
+            onDismiss = { showProfilesDialog = false }
+        )
     }
 }
 
@@ -1051,64 +779,20 @@ private fun WriteAddRecordView(
                             WriteSectionLabel(title)
                         }
                     }
-                    itemsIndexed(
+                    groupedCardItems(
                         items = itemsInCat,
-                        key = { _, meta -> meta.type.name },
-                        contentType = { _, _ -> "record_row" }
-                    ) { idx, meta ->
-                        val isFirst = idx == 0
-                        val isLast = idx == itemsInCat.lastIndex
-                        val rowShape = when {
-                            isFirst && isLast -> RoundedCornerShape(16.dp)
-                            isFirst -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-                            isLast -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
-                            else -> RoundedCornerShape(0.dp)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(rowShape)
-                                .background(cardColor)
-                                .drawBehind {
-                                    val strokePx = 1.dp.toPx()
-                                    val r = 16.dp.toPx()
-                                    val c = outlineColor
-                                    if (isFirst && isLast) {
-                                        drawRoundRect(
-                                            color = c,
-                                            topLeft = Offset(strokePx / 2f, strokePx / 2f),
-                                            size = Size(size.width - strokePx, size.height - strokePx),
-                                            cornerRadius = CornerRadius(r, r),
-                                            style = Stroke(width = strokePx)
-                                        )
-                                    } else {
-                                        drawLine(c, Offset(strokePx / 2f, if (isFirst) r else 0f), Offset(strokePx / 2f, if (isLast) size.height - r else size.height), strokePx)
-                                        drawLine(c, Offset(size.width - strokePx / 2f, if (isFirst) r else 0f), Offset(size.width - strokePx / 2f, if (isLast) size.height - r else size.height), strokePx)
-                                        if (isFirst) {
-                                            drawLine(c, Offset(r, strokePx / 2f), Offset(size.width - r, strokePx / 2f), strokePx)
-                                            drawArc(c, 180f, 90f, false, Offset(strokePx / 2f, strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
-                                            drawArc(c, 270f, 90f, false, Offset(size.width - r * 2f - strokePx / 2f, strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
-                                        }
-                                        if (isLast) {
-                                            drawLine(c, Offset(r, size.height - strokePx / 2f), Offset(size.width - r, size.height - strokePx / 2f), strokePx)
-                                            drawArc(c, 90f, 90f, false, Offset(strokePx / 2f, size.height - r * 2f - strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
-                                            drawArc(c, 0f, 90f, false, Offset(size.width - r * 2f - strokePx / 2f, size.height - r * 2f - strokePx / 2f), Size(r * 2f, r * 2f), style = Stroke(strokePx))
-                                        }
-                                    }
-                                }
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                WriteGroupedRow(
-                                    icon = meta.icon,
-                                    title = meta.localizedTitle(),
-                                    subtitle = meta.localizedDescription(),
-                                    onClick = { onPickMeta(meta) }
-                                )
-                                if (!isLast) {
-                                    HorizontalDivider(color = outlineColor)
-                                }
-                            }
-                        }
+                        keyPrefix = cat.name,
+                        keySelector = { _, meta -> meta.type.name },
+                        contentType = "record_row",
+                        cardColor = cardColor,
+                        outlineColor = outlineColor
+                    ) { meta ->
+                        WriteGroupedRow(
+                            icon = meta.icon,
+                            title = meta.localizedTitle(),
+                            subtitle = meta.localizedDescription(),
+                            onClick = { onPickMeta(meta) }
+                        )
                     }
                 }
             }

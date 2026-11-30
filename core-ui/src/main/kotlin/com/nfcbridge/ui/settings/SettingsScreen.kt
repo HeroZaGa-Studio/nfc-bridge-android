@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.components.DeviceNameBottomSheet
+import com.nfcbridge.ui.theme.AccentContrastUtils
 import com.nfcbridge.ui.theme.MonoSmall
 import com.nfcbridge.ui.theme.NfcTheme
 import com.nfcbridge.ui.theme.RedDisconnect
@@ -453,11 +454,7 @@ fun SettingsScreen(
                 initialColor = settingsState.accentColor,
                 recentColors = settingsState.recentColors,
                 onColorSelected = { color ->
-                    val argb = color.toArgb()
-                    val r = (argb shr 16) and 0xFF
-                    val g = (argb shr 8) and 0xFF
-                    val b = argb and 0xFF
-                    val hex = String.format("#%02X%02X%02X", r, g, b)
+                    val hex = AccentContrastUtils.toHexRgb(color)
                     val updatedRecents = (listOf(hex) + settingsState.recentColors.filterNot { it.equals(hex, ignoreCase = true) }).take(5)
                     onSettingsChanged(
                         settingsState.copy(
@@ -820,8 +817,11 @@ fun SettingsScreen(
 
         // Diálogo de Depuración de Nombre de Dispositivo
         if (showDeviceNameDebugDialog) {
-            val probes = remember(showDeviceNameDebugDialog) {
-                DeviceNameDebugHelper.collectAllProbes(context)
+            var probes by remember { mutableStateOf<List<DeviceNameProbeResult>>(emptyList()) }
+            LaunchedEffect(showDeviceNameDebugDialog) {
+                probes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    DeviceNameDebugHelper.collectAllProbes(context)
+                }
             }
             AlertDialog(
                 onDismissRequest = { showDeviceNameDebugDialog = false },
