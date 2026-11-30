@@ -17,6 +17,8 @@
     <string name="action_settings">Configuración</string>
     <string name="action_close">Cerrar</string>
     <string name="action_back">Volver</string>
+    <string name="action_previous_profile">Perfil más reciente</string>
+    <string name="action_next_profile">Perfil más antiguo</string>
 
     <!-- Estados del Puente y LEDs -->
     <string name="bridge_status_connected">Conectado a la PC</string>

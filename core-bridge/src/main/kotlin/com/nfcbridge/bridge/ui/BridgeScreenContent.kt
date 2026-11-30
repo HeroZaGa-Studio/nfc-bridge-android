@@ -554,9 +554,13 @@ fun BridgeScreenContent(
                     profileId = currentProfile.id,
                     isConnected = true
                 )
-            } else if (settingsState.keepNotificationOnDisconnect && currentProfile != null) {
+            } else if (
+                connectionState !is ConnectionState.Connecting &&
+                settingsState.keepNotificationOnDisconnect &&
+                currentProfile != null
+            ) {
                 com.nfcbridge.bridge.service.BridgeForegroundService.handleDisconnectedEvent(context)
-            } else {
+            } else if (connectionState !is ConnectionState.Connecting) {
                 com.nfcbridge.bridge.service.BridgeForegroundService.stopService(context)
             }
         }

@@ -224,6 +224,8 @@ class BridgeEngine(
         cleanDisconnectRequested = false
         if (transport !== newTransport) {
             _isTagPresent.value = false
+            connectionJob?.cancel()
+            incomingFramesJob?.cancel()
             transport.disconnect()
             transport = newTransport
             _connectionState.value = newTransport.connectionState.value
@@ -245,7 +247,7 @@ class BridgeEngine(
         }
     }
 
-    fun connectToProfile(profile: PcProfile) {
+    fun connectToProfile(profile: PcProfile, moveToTop: Boolean = true) {
         if (isBridgeSuspendedForLocalTools) {
             com.nfcbridge.ui.settings.NfcBridgeLog.log("BridgeEngine", "Blocked connectToProfile(${profile.name}) while Sync is disabled")
             return
@@ -287,8 +289,8 @@ class BridgeEngine(
                         }
                         switchTransport(bluetoothTransport)
                         if (connectionEpoch.get() != epoch) return@launch
-                        profileRepository.addOrUpdateProfile(targetProfile)
-                        profileRepository.selectProfile(targetProfile.id)
+                        profileRepository.addOrUpdateProfile(targetProfile, moveToTop = moveToTop)
+                        profileRepository.selectProfile(targetProfile.id, moveToTop = moveToTop)
                         bluetoothTransport.connect(targetProfile.lastUsedEndpoint, 0)
                     }
                     TransportType.TCP -> {
@@ -307,8 +309,8 @@ class BridgeEngine(
                         }
                         switchTransport(tcpTransport)
                         if (connectionEpoch.get() != epoch) return@launch
-                        profileRepository.addOrUpdateProfile(targetProfile)
-                        profileRepository.selectProfile(targetProfile.id)
+                        profileRepository.addOrUpdateProfile(targetProfile, moveToTop = moveToTop)
+                        profileRepository.selectProfile(targetProfile.id, moveToTop = moveToTop)
                         val expectedCert = PairingTokenCodec.extractCertSha256(targetProfile.tokenPin)
                         tcpTransport.connectPinned(targetProfile.lastUsedEndpoint, targetProfile.lastPort, expectedCert) { fp ->
                             val cur = profileRepository.activeProfile.value?.tokenPin
@@ -337,8 +339,8 @@ class BridgeEngine(
                         }
                         switchTransport(wifiDirectTransport)
                         if (connectionEpoch.get() != epoch) return@launch
-                        profileRepository.addOrUpdateProfile(targetProfile)
-                        profileRepository.selectProfile(targetProfile.id)
+                        profileRepository.addOrUpdateProfile(targetProfile, moveToTop = moveToTop)
+                        profileRepository.selectProfile(targetProfile.id, moveToTop = moveToTop)
                         wifiDirectTransport.connectProfile(targetProfile) { fp ->
                             val cur = profileRepository.activeProfile.value?.tokenPin
                             profileRepository.updateActiveToken(PairingTokenCodec.withCertSha256(cur, fp))
@@ -363,8 +365,8 @@ class BridgeEngine(
                         }
                         switchTransport(relayTransport)
                         if (connectionEpoch.get() != epoch) return@launch
-                        profileRepository.addOrUpdateProfile(targetProfile)
-                        profileRepository.selectProfile(targetProfile.id)
+                        profileRepository.addOrUpdateProfile(targetProfile, moveToTop = moveToTop)
+                        profileRepository.selectProfile(targetProfile.id, moveToTop = moveToTop)
                         relayTransport.connectProfile(targetProfile)
                     }
                 }
@@ -373,6 +375,10 @@ class BridgeEngine(
                 _connectionState.value = ConnectionState.Error(t.message ?: "Error al conectar perfil")
                 _ledStatus.value = LedStatus.RED
                 profileRepository.updateActiveStatus(LedState.DISCONNECTED)
+                context?.let {
+                    com.nfcbridge.bridge.service.BridgeForegroundService.handleDisconnectedEvent(it)
+                    BridgeSessionHolder.requestTileUpdate(it)
+                }
             }
         }
     }
@@ -830,6 +836,16 @@ class BridgeEngine(
                     }
                 }
                 applyEffectivePauseState(notifyRemote = _isPaused.value)
+                context?.let { ctx ->
+                    profileRepository.activeProfile.value?.let { active ->
+                        com.nfcbridge.bridge.service.BridgeForegroundService.syncConnectedProfileIfRunning(
+                            context = ctx,
+                            profile = active,
+                            isPaused = _isPaused.value,
+                            pauseReason = _pauseReason.value
+                        )
+                    }
+                }
                 lastRemoteActivityNs = System.nanoTime()
                 startLatencyProbeLoop()
             }

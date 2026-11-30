@@ -23,7 +23,9 @@ import com.nfcbridge.bridge.BridgeSessionHolder
 import com.nfcbridge.bridge.PauseReason
 import com.nfcbridge.bridge.R as BridgeR
 import com.nfcbridge.bridge.model.OsType
+import com.nfcbridge.bridge.model.PcProfile
 import com.nfcbridge.bridge.model.PcProfileRepository
+import com.nfcbridge.bridge.transport.ConnectionState
 import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.R
 import com.nfcbridge.ui.settings.NfcBridgeLog
@@ -46,6 +48,8 @@ class BridgeForegroundService : Service() {
         const val ACTION_DISCONNECT_NOTIFICATION = "com.nfcbridge.action.DISCONNECT"
         const val ACTION_TOGGLE_PAUSE = "com.nfcbridge.action.TOGGLE_PAUSE"
         const val ACTION_RECONNECT_NOTIFICATION = "com.nfcbridge.action.RECONNECT"
+        const val ACTION_PREV_PROFILE = "com.nfcbridge.action.PREV_PROFILE"
+        const val ACTION_NEXT_PROFILE = "com.nfcbridge.action.NEXT_PROFILE"
 
         const val EXTRA_PC_NAME = "extra_pc_name"
         const val EXTRA_IS_PAUSED = "extra_is_paused"
@@ -141,6 +145,9 @@ class BridgeForegroundService : Service() {
 
         fun handleDisconnectedEvent(context: Context) {
             if (!isServiceRunning) return
+            if (BridgeSessionHolder.currentEngineOrNull()?.connectionState?.value is ConnectionState.Connecting) {
+                return
+            }
             if (!readKeepNotificationPref(context)) {
                 stopService(context)
                 return
@@ -188,6 +195,33 @@ class BridgeForegroundService : Service() {
                 profileId = lastProfileId,
                 isConnected = true
             )
+        }
+
+        fun syncConnectedProfileIfRunning(
+            context: Context,
+            profile: PcProfile,
+            isPaused: Boolean,
+            pauseReason: PauseReason = if (isPaused) PauseReason.MANUAL else PauseReason.NONE
+        ) {
+            if (!isServiceRunning) return
+            startService(
+                context = context,
+                pcName = profile.name,
+                isPaused = isPaused,
+                pauseReason = pauseReason,
+                transportType = profile.transportType,
+                endpoint = formatProfileEndpoint(profile),
+                accentColor = lastAccentColor,
+                osType = profile.osType,
+                profileId = profile.id,
+                isConnected = true
+            )
+        }
+
+        private fun formatProfileEndpoint(profile: PcProfile): String = when (profile.transportType) {
+            TransportType.USB -> "USB-AOA"
+            TransportType.TCP, TransportType.WIFI_DIRECT -> "${profile.lastUsedEndpoint}:${profile.lastPort}"
+            TransportType.BLUETOOTH, TransportType.RELAY -> profile.lastUsedEndpoint
         }
 
         private fun readKeepNotificationPref(context: Context): Boolean = try {
@@ -337,6 +371,69 @@ class BridgeForegroundService : Service() {
                         )
                     )
                     engine.connectToProfile(active)
+                }
+                return START_NOT_STICKY
+            }
+            ACTION_PREV_PROFILE, ACTION_NEXT_PROFILE -> {
+                val engine = BridgeSessionHolder.currentEngineOrNull()
+                if (engine != null && engine.isBridgeSuspendedForLocalTools) {
+                    NfcBridgeLog.log("FGS", "Profile switch ignored because Sync mode is OFF in Tools")
+                    isServiceRunning = false
+                    lastIsConnected = false
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                val nav = resolveProfileNavTargets(lastProfileId)
+                val target = if (intent.action == ACTION_PREV_PROFILE) nav.prevMoreRecent else nav.nextOlder
+                if (engine != null && target != null) {
+                    val endpointSummary = formatProfileEndpoint(target)
+                    val shouldConnect = lastIsConnected ||
+                        engine.connectionState.value is ConnectionState.Connected ||
+                        engine.connectionState.value is ConnectionState.Connecting
+                    lastPcName = target.name
+                    lastTransportType = target.transportType
+                    lastEndpoint = endpointSummary
+                    lastOsType = target.osType
+                    lastProfileId = target.id
+                    lastPauseReason = PauseReason.NONE
+                    isServiceRunning = true
+                    if (shouldConnect) {
+                        lastIsConnected = false
+                        NfcBridgeLog.log("FGS", "Profile switch (${intent.action}) -> connecting to ${target.name} (${target.id})")
+                        startForegroundCompat(
+                            buildNotification(
+                                pcName = target.name,
+                                isConnected = false,
+                                isPaused = true,
+                                pauseReason = PauseReason.NONE,
+                                transportType = target.transportType,
+                                endpoint = endpointSummary,
+                                accentColor = lastAccentColor,
+                                osType = target.osType,
+                                profileId = target.id,
+                                overrideStateText = getString(R.string.notification_state_reconnecting),
+                                reconnecting = true
+                            )
+                        )
+                        engine.connectToProfile(target, moveToTop = false)
+                    } else {
+                        NfcBridgeLog.log("FGS", "Profile switch (${intent.action}) -> selected ${target.name} (${target.id}) while disconnected")
+                        engine.profileRepository.selectProfile(target.id, moveToTop = false)
+                        startForegroundCompat(
+                            buildNotification(
+                                pcName = target.name,
+                                isConnected = false,
+                                isPaused = false,
+                                pauseReason = PauseReason.NONE,
+                                transportType = target.transportType,
+                                endpoint = endpointSummary,
+                                accentColor = lastAccentColor,
+                                osType = target.osType,
+                                profileId = target.id
+                            )
+                        )
+                    }
                 }
                 return START_NOT_STICKY
             }
@@ -543,6 +640,31 @@ class BridgeForegroundService : Service() {
         }
     }
 
+    private data class ProfileNavTargets(
+        val prevMoreRecent: PcProfile?,
+        val nextOlder: PcProfile?
+    )
+
+    private fun resolveProfileNavTargets(currentProfileId: String): ProfileNavTargets {
+        val engine = BridgeSessionHolder.currentEngineOrNull() ?: return ProfileNavTargets(null, null)
+        val saved = engine.profileRepository.savedProfiles.value
+            .filter { it.transportType != TransportType.USB }
+        if (saved.isEmpty()) return ProfileNavTargets(null, null)
+        val active = engine.profileRepository.activeProfile.value
+        val effectiveId = (active?.id ?: currentProfileId).trim()
+        if (effectiveId == PcProfileRepository.EPHEMERAL_USB_PROFILE_ID || active?.transportType == TransportType.USB) {
+            return ProfileNavTargets(prevMoreRecent = null, nextOlder = saved.firstOrNull())
+        }
+        val idx = saved.indexOfFirst { it.id == effectiveId }
+        if (idx == -1) {
+            return ProfileNavTargets(prevMoreRecent = null, nextOlder = saved.firstOrNull())
+        }
+        return ProfileNavTargets(
+            prevMoreRecent = saved.getOrNull(idx - 1),
+            nextOlder = saved.getOrNull(idx + 1)
+        )
+    }
+
     private fun buildNotification(
         pcName: String,
         isConnected: Boolean,
@@ -617,6 +739,26 @@ class BridgeForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val prevProfileIntent = Intent(this, BridgeForegroundService::class.java).apply {
+            action = ACTION_PREV_PROFILE
+        }
+        val prevProfilePendingIntent = PendingIntent.getService(
+            this,
+            6,
+            prevProfileIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val nextProfileIntent = Intent(this, BridgeForegroundService::class.java).apply {
+            action = ACTION_NEXT_PROFILE
+        }
+        val nextProfilePendingIntent = PendingIntent.getService(
+            this,
+            7,
+            nextProfileIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val transportName = transportLabel(transportType)
         val endpointLabel = formatEndpointSummary(transportType, endpoint)
         val stateLabel = overrideStateText ?: when {
@@ -674,6 +816,20 @@ class BridgeForegroundService : Service() {
         val reconnectBitmap = renderTintedVectorBitmap(R.drawable.ic_symbols_sync, 24f, primaryColor)
         val disconnectBitmap = renderTintedVectorBitmap(R.drawable.ic_symbols_power_settings_new, 22f, primaryColor)
 
+        val navTargets = resolveProfileNavTargets(profileId)
+        val canGoMoreRecent = navTargets.prevMoreRecent != null
+        val canGoOlder = navTargets.nextOlder != null
+        val prevProfileBitmap = renderTintedVectorBitmap(
+            R.drawable.ic_symbols_skip_previous,
+            24f,
+            if (canGoMoreRecent) primaryColor else disabledTint
+        )
+        val nextProfileBitmap = renderTintedVectorBitmap(
+            R.drawable.ic_symbols_skip_next,
+            24f,
+            if (canGoOlder) primaryColor else disabledTint
+        )
+
         val expandedActionBitmap = if (isConnected) disconnectBitmap else reconnectBitmap
         val expandedActionIntent = if (isConnected) stopPendingIntent else reconnectPendingIntent
 
@@ -691,17 +847,25 @@ class BridgeForegroundService : Service() {
             if (ledDotBitmap != null) setImageViewBitmap(BridgeR.id.notif_led_dot, ledDotBitmap)
             if (transportBitmap != null) setImageViewBitmap(BridgeR.id.notif_transport_icon, transportBitmap)
             if (sleepBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_sleep, sleepBitmap)
+            if (prevProfileBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_prev_profile, prevProfileBitmap)
             if (pauseBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_pause, pauseBitmap)
+            if (nextProfileBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_next_profile, nextProfileBitmap)
             if (expandedActionBitmap != null) setImageViewBitmap(BridgeR.id.notif_btn_action, expandedActionBitmap)
 
             setOnClickPendingIntent(
                 BridgeR.id.notif_btn_sleep,
                 if (isConnected) (sleepPendingIntent ?: contentPendingIntent) else contentPendingIntent
             )
+            if (canGoMoreRecent) {
+                setOnClickPendingIntent(BridgeR.id.notif_btn_prev_profile, prevProfilePendingIntent)
+            }
             setOnClickPendingIntent(
                 BridgeR.id.notif_btn_pause,
                 if (isConnected) pausePendingIntent else contentPendingIntent
             )
+            if (canGoOlder) {
+                setOnClickPendingIntent(BridgeR.id.notif_btn_next_profile, nextProfilePendingIntent)
+            }
             setOnClickPendingIntent(BridgeR.id.notif_btn_action, expandedActionIntent)
         }
 

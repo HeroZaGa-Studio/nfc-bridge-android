@@ -1,6 +1,8 @@
 package com.nfcbridge.bridge
 
 import com.google.common.truth.Truth.assertThat
+import com.nfcbridge.bridge.model.PcProfile
+import com.nfcbridge.bridge.model.PcProfileRepository
 import com.nfcbridge.bridge.nfc.NfcReaderManager
 import com.nfcbridge.bridge.nfc.TransceiveResult
 import com.nfcbridge.bridge.transport.BridgeTransport
@@ -336,5 +338,30 @@ class BridgeEngineTest {
         assertThat(received).containsExactly(false, true).inOrder()
         collectJob.cancel()
         engine.stop()
+    }
+
+    @Test
+    fun `when switching profiles with moveToTop false list order is preserved`() = testScope.runTest {
+        val repo = PcProfileRepository(context = null)
+        val p1 = PcProfile(id = "P1", name = "PC-One", transportType = TransportType.TCP, lastUsedEndpoint = "10.0.0.1", lastPort = 45362)
+        val p2 = PcProfile(id = "P2", name = "PC-Two", transportType = TransportType.TCP, lastUsedEndpoint = "10.0.0.2", lastPort = 45362)
+        val p3 = PcProfile(id = "P3", name = "PC-Three", transportType = TransportType.TCP, lastUsedEndpoint = "10.0.0.3", lastPort = 45362)
+
+        // Most recently added sits at index 0: [P3, P2, P1]
+        repo.addOrUpdateProfile(p1)
+        repo.addOrUpdateProfile(p2)
+        repo.addOrUpdateProfile(p3)
+        repo.selectProfile("P3")
+        assertThat(repo.savedProfiles.value.map { it.id }).containsExactly("P3", "P2", "P1").inOrder()
+
+        // Navigating toward older without reordering keeps [P3, P2, P1]
+        repo.selectProfile("P2", moveToTop = false)
+        assertThat(repo.activeProfile.value?.id).isEqualTo("P2")
+        assertThat(repo.savedProfiles.value.map { it.id }).containsExactly("P3", "P2", "P1").inOrder()
+
+        repo.addOrUpdateProfile(p1.copy(name = "PC-One-Updated"), moveToTop = false)
+        repo.selectProfile("P1", moveToTop = false)
+        assertThat(repo.activeProfile.value?.id).isEqualTo("P1")
+        assertThat(repo.savedProfiles.value.map { it.id }).containsExactly("P3", "P2", "P1").inOrder()
     }
 }

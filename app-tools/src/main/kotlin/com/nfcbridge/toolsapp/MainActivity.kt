@@ -15,6 +15,8 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -472,18 +474,32 @@ class MainActivity : ComponentActivity() {
                                 initialPage = selectedTabIndex,
                                 pageCount = { ToolsTab.entries.size }
                             )
+                            var pendingTargetPage by remember { mutableStateOf<Int?>(null) }
                             LaunchedEffect(pagerState) {
-                                androidx.compose.runtime.snapshotFlow { pagerState.currentPage }
+                                androidx.compose.runtime.snapshotFlow {
+                                    pagerState.settledPage to pagerState.isScrollInProgress
+                                }
                                     .distinctUntilChanged()
-                                    .collect { page ->
-                                        if (selectedTabIndex != page) {
-                                            selectedTabIndex = page
+                                    .collect { (settled, scrolling) ->
+                                        if (!scrolling && pendingTargetPage == null && selectedTabIndex != settled) {
+                                            selectedTabIndex = settled
                                         }
                                     }
                             }
                             LaunchedEffect(selectedTabIndex) {
-                                if (pagerState.currentPage != selectedTabIndex) {
-                                    pagerState.animateScrollToPage(selectedTabIndex)
+                                val targetPage = selectedTabIndex
+                                if (pagerState.currentPage != targetPage || pagerState.currentPageOffsetFraction != 0f) {
+                                    pendingTargetPage = targetPage
+                                    try {
+                                        pagerState.animateScrollToPage(
+                                            page = targetPage,
+                                            animationSpec = tween(durationMillis = 300)
+                                        )
+                                    } finally {
+                                        if (pendingTargetPage == targetPage) {
+                                            pendingTargetPage = null
+                                        }
+                                    }
                                 }
                             }
                             Scaffold(
@@ -704,7 +720,11 @@ class MainActivity : ComponentActivity() {
                                                     AnimatedContent(
                                                         targetState = isSyncEnabled,
                                                         transitionSpec = {
-                                                            fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+                                                            if (!targetState) {
+                                                                EnterTransition.None togetherWith ExitTransition.None
+                                                            } else {
+                                                                fadeIn(tween(200)) togetherWith fadeOut(tween(120))
+                                                            }
                                                         },
                                                         label = "ToolsSyncEnabledState"
                                                     ) { syncEnabled ->
@@ -1069,7 +1089,9 @@ private fun ToolsSyncDisabledScreen(
     isNfcHardwareAvailable: Boolean = true
 ) {
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(NfcTheme.colors.canvasDark),
         contentAlignment = Alignment.Center
     ) {
         Surface(

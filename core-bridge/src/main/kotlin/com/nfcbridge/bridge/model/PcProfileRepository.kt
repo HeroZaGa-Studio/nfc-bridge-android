@@ -132,29 +132,37 @@ class PcProfileRepository(context: Context? = null) {
         )
     }
 
-    fun selectProfile(id: String) {
+    fun selectProfile(id: String, moveToTop: Boolean = true) {
         synchronized(repoLock) {
             val current = _savedProfiles.value.toMutableList()
             val idx = current.indexOfFirst { it.id == id }
             if (idx != -1) {
-                val found = current.removeAt(idx)
-                current.add(0, found)
-                _savedProfiles.value = current
+                val found = current[idx]
+                if (moveToTop && idx != 0) {
+                    current.removeAt(idx)
+                    current.add(0, found)
+                    _savedProfiles.value = current
+                }
                 _activeProfile.value = found
                 persistProfiles()
             }
         }
     }
 
-    fun addOrUpdateProfile(profile: PcProfile) {
+    fun addOrUpdateProfile(profile: PcProfile, moveToTop: Boolean = true) {
         synchronized(repoLock) {
             if (profile.transportType == TransportType.USB) {
                 _activeProfile.value = profile
                 return
             }
             val current = _savedProfiles.value.toMutableList()
-            current.removeAll { it.id == profile.id }
-            current.add(0, profile)
+            val existingIdx = current.indexOfFirst { it.id == profile.id }
+            if (!moveToTop && existingIdx != -1) {
+                current[existingIdx] = profile
+            } else {
+                current.removeAll { it.id == profile.id }
+                current.add(0, profile)
+            }
             _savedProfiles.value = current
             if (_activeProfile.value?.id == profile.id || _activeProfile.value == null) {
                 _activeProfile.value = profile
