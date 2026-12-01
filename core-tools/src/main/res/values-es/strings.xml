@@ -293,6 +293,7 @@
     <string name="picker_title_bt">Dispositivos Bluetooth</string>
     <string name="picker_title_app">Aplicaciones instaladas</string>
     <string name="picker_title_phone">Seleccionar número</string>
+    <string name="picker_title_email">Seleccionar correo</string>
     <string name="picker_title_vcard">Seleccionar contacto</string>
     <string name="picker_title_emergency">Contacto de emergencia</string>
     <string name="picker_title_file">Seleccionar archivo</string>
@@ -361,6 +362,9 @@
     <string name="picker_contacts_allow">Permitir contactos</string>
     <string name="picker_phone_filter">Buscar contacto o número…</string>
     <string name="picker_phone_empty">No se encontraron números de teléfono.</string>
+    <string name="picker_email_perm_msg">Permite el acceso a tus contactos para elegir una dirección de correo.</string>
+    <string name="picker_email_filter">Buscar contacto o correo…</string>
+    <string name="picker_email_empty">No se encontraron contactos con correo.</string>
 
     <string name="picker_vcard_tap_import">Toca para importar datos</string>
     <string name="picker_vcard_perm_msg">Permite el acceso a tus contactos para autorrellenar la tarjeta vCard.</string>
@@ -445,6 +449,7 @@
     <string name="tools_write_cd_bt">Buscar dispositivos Bluetooth</string>
     <string name="tools_write_cd_app">Buscar aplicación instalada</string>
     <string name="tools_write_cd_phone">Seleccionar número de contacto</string>
+    <string name="tools_write_cd_email">Seleccionar correo de contacto</string>
     <string name="tools_write_cd_vcard">Importar contacto</string>
     <string name="tools_write_cd_emergency">Seleccionar contacto de emergencia</string>
     <string name="tools_write_cd_file">Buscar archivo</string>

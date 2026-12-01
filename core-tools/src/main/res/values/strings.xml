@@ -293,6 +293,7 @@
     <string name="picker_title_bt">Bluetooth devices</string>
     <string name="picker_title_app">Installed applications</string>
     <string name="picker_title_phone">Select number</string>
+    <string name="picker_title_email">Select email</string>
     <string name="picker_title_vcard">Select contact</string>
     <string name="picker_title_emergency">Emergency contact</string>
     <string name="picker_title_file">Select file</string>
@@ -361,6 +362,9 @@
     <string name="picker_contacts_allow">Allow contacts</string>
     <string name="picker_phone_filter">Search contact or number…</string>
     <string name="picker_phone_empty">No phone numbers found.</string>
+    <string name="picker_email_perm_msg">Allow access to contacts to choose a recipient email address.</string>
+    <string name="picker_email_filter">Search contact or email…</string>
+    <string name="picker_email_empty">No contacts with an email address found.</string>
 
     <string name="picker_vcard_tap_import">Tap to import details</string>
     <string name="picker_vcard_perm_msg">Allow access to contacts to auto-fill the vCard.</string>
@@ -445,6 +449,7 @@
     <string name="tools_write_cd_bt">Search Bluetooth devices</string>
     <string name="tools_write_cd_app">Search installed app</string>
     <string name="tools_write_cd_phone">Pick contact number</string>
+    <string name="tools_write_cd_email">Pick contact email</string>
     <string name="tools_write_cd_vcard">Import contact</string>
     <string name="tools_write_cd_emergency">Pick emergency contact</string>
     <string name="tools_write_cd_file">Search file</string>

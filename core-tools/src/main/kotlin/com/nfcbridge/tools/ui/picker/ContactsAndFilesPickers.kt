@@ -197,6 +197,7 @@ private object PickerDataCache {
     @Volatile var apps: List<InstalledAppEntry>? = null
     val appIcons = LruCache<String, ImageBitmap>(100)
     @Volatile var phones: List<ContactPhoneEntry>? = null
+    @Volatile var emails: List<ContactEmailEntry>? = null
     @Volatile var contacts: List<VcardContactSummary>? = null
 }
 
@@ -576,6 +577,183 @@ internal fun EmergencyContactPickerContent(
         permissionMessage = stringResource(ToolsR.string.picker_emergency_perm_msg),
         onSelectEntry = { entry -> onSelect(entry.name, entry.number) }
     )
+}
+
+private data class ContactEmailEntry(
+    val id: String,
+    val name: String,
+    val email: String,
+    val nickname: String = "",
+    val normalizedSearch: String = normalizeForSearch("$name $email")
+)
+
+private suspend fun loadCachedEmailEntries(context: Context): List<ContactEmailEntry> {
+    PickerDataCache.emails?.let { return it }
+    delay(180)
+    return withContext(Dispatchers.IO) {
+        val extrasMap = loadContactExtrasMap(context)
+        val res = ArrayList<ContactEmailEntry>(128)
+        val seenPairs = HashSet<String>(128)
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Email._ID,
+            ContactsContract.CommonDataKinds.Email.CONTACT_ID,
+            ContactsContract.CommonDataKinds.Email.DISPLAY_NAME_PRIMARY,
+            ContactsContract.CommonDataKinds.Email.ADDRESS
+        )
+        context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Email.CONTENT_URI,
+            projection,
+            null,
+            null,
+            "${ContactsContract.CommonDataKinds.Email.DISPLAY_NAME_PRIMARY} ASC"
+        )?.use { c ->
+            val idIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Email._ID)
+            val cidIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Email.CONTACT_ID)
+            val nameIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Email.DISPLAY_NAME_PRIMARY)
+            val addrIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Email.ADDRESS)
+            while (c.moveToNext()) {
+                val email = if (addrIdx >= 0) c.getString(addrIdx).orEmpty().trim() else ""
+                if (email.isEmpty()) continue
+                val id = if (idIdx >= 0) c.getString(idIdx).orEmpty() else "${res.size}"
+                val cid = if (cidIdx >= 0) c.getLong(cidIdx) else -1L
+                val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty().ifBlank { email } else email
+                val dedupKey = "$name|${email.lowercase()}"
+                if (!seenPairs.add(dedupKey)) continue
+                val extras = extrasMap[cid]
+                val nickname = extras?.nickname.orEmpty()
+                val searchBlob = normalizeForSearch(
+                    buildString {
+                        append(name).append(' ').append(email)
+                        if (!extras?.searchTerms.isNullOrBlank()) {
+                            append(' ').append(extras!!.searchTerms)
+                        }
+                    }
+                )
+                res += ContactEmailEntry(
+                    id = "${id}_$email",
+                    name = name,
+                    email = email,
+                    nickname = nickname,
+                    normalizedSearch = searchBlob
+                )
+            }
+        }
+        PickerDataCache.emails = res
+        res
+    }
+}
+
+@Composable
+internal fun EmailContactPickerContent(
+    onSelect: (email: String) -> Unit
+) {
+    val context = LocalContext.current
+    var hasPerm by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> hasPerm = granted }
+
+    var itemsList by remember { mutableStateOf(PickerDataCache.emails ?: emptyList()) }
+    var loading by remember { mutableStateOf(hasPerm && PickerDataCache.emails == null) }
+    var search by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        if (!hasPerm) permLauncher.launch(Manifest.permission.READ_CONTACTS)
+    }
+
+    LaunchedEffect(hasPerm) {
+        if (!hasPerm) return@LaunchedEffect
+        if (PickerDataCache.emails == null) {
+            loading = true
+            itemsList = loadCachedEmailEntries(context)
+        } else {
+            itemsList = PickerDataCache.emails.orEmpty()
+        }
+        loading = false
+    }
+
+    val filtered = remember(itemsList, search) {
+        val q = normalizeForSearch(search.trim())
+        if (q.isEmpty()) itemsList
+        else itemsList.filter { it.normalizedSearch.contains(q) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (!hasPerm) {
+            PickerPermissionCard(
+                message = stringResource(ToolsR.string.picker_email_perm_msg),
+                buttonLabel = stringResource(ToolsR.string.picker_contacts_allow),
+                onRequest = { permLauncher.launch(Manifest.permission.READ_CONTACTS) }
+            )
+            return@Column
+        }
+
+        PickerSearchBar(search, { search = it }, stringResource(ToolsR.string.picker_email_filter))
+
+        if (loading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = NfcTheme.colors.accentContent)
+            }
+        } else if (filtered.isEmpty()) {
+            ToolsCard {
+                Text(stringResource(ToolsR.string.picker_email_empty), color = NfcTheme.colors.textMuted)
+            }
+        } else {
+            val cardColor = NfcTheme.colors.surfaceCard
+            val outlineColor = NfcTheme.colors.outlineGhost
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                groupedPickerItems(
+                    items = filtered,
+                    keyPrefix = "email",
+                    keySelector = { _, entry -> entry.id },
+                    cardColor = cardColor,
+                    outlineColor = outlineColor
+                ) { entry ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(entry.email) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .background(NfcTheme.colors.accentSoft, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            com.nfcbridge.ui.components.SymbolIcon(
+                                symbol = com.nfcbridge.ui.components.Symbols.ALTERNATE_EMAIL,
+                                contentDescription = null,
+                                tint = NfcTheme.colors.accentContent,
+                                size = 18.dp
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(entry.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = NfcTheme.colors.textPrimary)
+                            val subLine = if (entry.nickname.isNotBlank()) {
+                                "${entry.nickname} \u00B7 ${entry.email}"
+                            } else {
+                                entry.email
+                            }
+                            Text(subLine, style = MaterialTheme.typography.bodySmall, color = NfcTheme.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

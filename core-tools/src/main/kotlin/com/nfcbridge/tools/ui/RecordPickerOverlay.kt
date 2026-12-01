@@ -196,6 +196,7 @@ enum class RecordPickerMode {
     BLUETOOTH,
     APP,
     PHONE_CONTACT,
+    EMAIL_CONTACT,
     VCARD_CONTACT,
     EMERGENCY_CONTACT,
     FILE,
@@ -412,6 +413,7 @@ fun RecordPickerOverlayDialog(
         RecordPickerMode.BLUETOOTH -> stringResource(ToolsR.string.picker_title_bt)
         RecordPickerMode.APP -> stringResource(ToolsR.string.picker_title_app)
         RecordPickerMode.PHONE_CONTACT -> stringResource(ToolsR.string.picker_title_phone)
+        RecordPickerMode.EMAIL_CONTACT -> stringResource(ToolsR.string.picker_title_email)
         RecordPickerMode.VCARD_CONTACT -> stringResource(ToolsR.string.picker_title_vcard)
         RecordPickerMode.EMERGENCY_CONTACT -> stringResource(ToolsR.string.picker_title_emergency)
         RecordPickerMode.FILE -> stringResource(ToolsR.string.picker_title_file)
@@ -552,6 +554,11 @@ fun RecordPickerOverlayDialog(
                             RecordPickerMode.PHONE_CONTACT -> PhoneContactPickerContent(
                                 onSelect = { number ->
                                     applyAndClose(mapOf("phone" to number))
+                                }
+                            )
+                            RecordPickerMode.EMAIL_CONTACT -> EmailContactPickerContent(
+                                onSelect = { email ->
+                                    applyAndClose(mapOf("to" to email))
                                 }
                             )
                             RecordPickerMode.VCARD_CONTACT -> VcardContactPickerContent(

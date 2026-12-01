@@ -282,7 +282,7 @@ fun ToolsWriteScreen(
             contentPadding = PaddingValues(top = 0.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Tarjetas superiores estilo Stitch (mÃ¡ximo 2 lÃ­neas por opciÃ³n)
+            // Tarjetas superiores estilo Stitch (máximo 2 líneas por opción)
             item {
                 ToolsStitchActionCard(
                     symbol = Symbols.ADD,
@@ -489,7 +489,7 @@ fun ToolsWriteScreen(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "${meta.localizedTitle()} â€¢ $bytes B",
+                                    text = "${meta.localizedTitle()} \u2022 $bytes B",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = NfcTheme.colors.textMuted,
                                     maxLines = 1,
@@ -524,7 +524,7 @@ fun ToolsWriteScreen(
             }
         }
 
-        // Pie anclado inferior: BotÃ³n Escribir / X bytes + barra de capacidad estimada
+        // Pie anclado inferior: Botón Escribir / X bytes + barra de capacidad estimada
         TagCapacityWriteFooter(
             buttonText = stringResource(ToolsR.string.tools_write_btn, totalBytes),
             buttonEnabled = records.isNotEmpty(),

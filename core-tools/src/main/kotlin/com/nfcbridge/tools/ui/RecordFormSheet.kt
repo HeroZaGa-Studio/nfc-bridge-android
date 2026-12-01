@@ -121,6 +121,11 @@ private fun pickerSpecForRecordType(type: NdefRecordType): RecordFormPickerSpec?
         symbol = Symbols.PERSON_SEARCH,
         contentDescriptionRes = ToolsR.string.tools_write_cd_phone
     )
+    NdefRecordType.EMAIL -> RecordFormPickerSpec(
+        mode = RecordPickerMode.EMAIL_CONTACT,
+        symbol = Symbols.PERSON_SEARCH,
+        contentDescriptionRes = ToolsR.string.tools_write_cd_email
+    )
     NdefRecordType.VCARD -> RecordFormPickerSpec(
         mode = RecordPickerMode.VCARD_CONTACT,
         symbol = Symbols.PERSON_SEARCH,

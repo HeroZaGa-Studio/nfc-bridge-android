@@ -347,7 +347,7 @@ fun ToolsOtherScreen(
             }
         }
 
-        // 3. Seguridad y ContraseÃ±as
+        // 3. Seguridad y Contraseñas
         item {
             Text(
                 text = stringResource(ToolsR.string.tools_other_section_security),
@@ -371,7 +371,7 @@ fun ToolsOtherScreen(
             }
         }
 
-        // 4. SincronizaciÃ³n con PC (Puente Desktop)
+        // 4. Sincronización con PC (Puente Desktop)
         item {
             Text(
                 text = stringResource(ToolsR.string.tools_other_pc_sync_section),

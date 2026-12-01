@@ -321,9 +321,13 @@ class ToolsController(
                     seen[pkg] = label
                 }
             }
+            var approxJsonBytes = 2
             seen.entries
                 .sortedBy { it.value.lowercase() }
                 .forEach { (pkg, label) ->
+                    val entryBytes = label.toByteArray(Charsets.UTF_8).size + pkg.length + 24
+                    if (approxJsonBytes + entryBytes > 56_000) return@forEach
+                    approxJsonBytes += entryBytes
                     orderedPkgs.add(pkg)
                     arr.put(JSONObject().apply {
                         put("name", label)
