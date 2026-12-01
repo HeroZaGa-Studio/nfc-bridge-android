@@ -289,16 +289,21 @@ class ToolsController(
     private fun renderAppIconRgbaBase64(pm: PackageManager, pkg: String): String? {
         return try {
             val drawable = pm.getApplicationIcon(pkg)
-            val dim = 64
-            val bmp = Bitmap.createBitmap(dim, dim, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bmp)
-            canvas.drawFilter = PaintFlagsDrawFilter(0, Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            drawable.setBounds(0, 0, dim, dim)
-            drawable.draw(canvas)
-            val baos = java.io.ByteArrayOutputStream(2048)
-            bmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
-            bmp.recycle()
-            Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+            for (dim in intArrayOf(96, 48)) {
+                val bmp = Bitmap.createBitmap(dim, dim, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bmp)
+                canvas.drawFilter = PaintFlagsDrawFilter(0, Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                drawable.setBounds(0, 0, dim, dim)
+                drawable.draw(canvas)
+                val baos = java.io.ByteArrayOutputStream(3072)
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
+                bmp.recycle()
+                val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                if (b64.length <= 26_000 || dim == 48) {
+                    return b64
+                }
+            }
+            null
         } catch (_: Throwable) {
             null
         }
