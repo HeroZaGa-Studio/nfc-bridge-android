@@ -45,15 +45,18 @@ class BridgeForegroundService : Service() {
         const val ACTION_START = "com.nfcbridge.action.START"
         const val ACTION_STOP = "com.nfcbridge.action.STOP"
         const val ACTION_MARK_DISCONNECTED = "com.nfcbridge.action.MARK_DISCONNECTED"
+        const val ACTION_MARK_SYNC_DISABLED = "com.nfcbridge.action.MARK_SYNC_DISABLED"
         const val ACTION_DISCONNECT_NOTIFICATION = "com.nfcbridge.action.DISCONNECT"
         const val ACTION_TOGGLE_PAUSE = "com.nfcbridge.action.TOGGLE_PAUSE"
         const val ACTION_RECONNECT_NOTIFICATION = "com.nfcbridge.action.RECONNECT"
+        const val ACTION_ENABLE_SYNC_NOTIFICATION = "com.nfcbridge.action.ENABLE_SYNC"
         const val ACTION_PREV_PROFILE = "com.nfcbridge.action.PREV_PROFILE"
         const val ACTION_NEXT_PROFILE = "com.nfcbridge.action.NEXT_PROFILE"
 
         const val EXTRA_PC_NAME = "extra_pc_name"
         const val EXTRA_IS_PAUSED = "extra_is_paused"
         const val EXTRA_IS_CONNECTED = "extra_is_connected"
+        const val EXTRA_SYNC_DISABLED = "extra_sync_disabled"
         const val EXTRA_PAUSE_REASON = "extra_pause_reason"
         const val EXTRA_TRANSPORT_TYPE = "extra_transport_type"
         const val EXTRA_ENDPOINT = "extra_endpoint"
@@ -72,6 +75,9 @@ class BridgeForegroundService : Service() {
 
         @Volatile
         private var lastIsConnected: Boolean = true
+
+        @Volatile
+        private var lastSyncDisabled: Boolean = false
 
         @Volatile
         private var lastPcName: String = "PC"
@@ -110,6 +116,7 @@ class BridgeForegroundService : Service() {
             lastTransportType = transportType
             lastEndpoint = endpoint
             lastIsConnected = isConnected
+            lastSyncDisabled = false
             lastPauseReason = if (isConnected && isPaused) pauseReason else PauseReason.NONE
             lastAccentColor = accentColor
             lastOsType = osType
@@ -119,6 +126,7 @@ class BridgeForegroundService : Service() {
                 action = ACTION_START
                 putExtra(EXTRA_PC_NAME, pcName)
                 putExtra(EXTRA_IS_CONNECTED, isConnected)
+                putExtra(EXTRA_SYNC_DISABLED, false)
                 putExtra(EXTRA_IS_PAUSED, isPaused)
                 putExtra(EXTRA_PAUSE_REASON, lastPauseReason.name)
                 putExtra(EXTRA_TRANSPORT_TYPE, transportType.name)
@@ -143,9 +151,63 @@ class BridgeForegroundService : Service() {
             }
         }
 
+        fun showSyncDisabledNotification(
+            context: Context,
+            pcName: String = lastPcName,
+            transportType: TransportType = lastTransportType,
+            endpoint: String = lastEndpoint,
+            accentColor: Int = lastAccentColor,
+            osType: OsType = lastOsType,
+            profileId: String = lastProfileId
+        ) {
+            if (!readKeepSyncDisabledPref(context)) {
+                stopService(context)
+                return
+            }
+            lastPcName = pcName
+            lastTransportType = transportType
+            lastEndpoint = endpoint
+            lastIsConnected = false
+            lastSyncDisabled = true
+            lastPauseReason = PauseReason.NONE
+            lastAccentColor = accentColor
+            lastOsType = osType
+            lastProfileId = profileId
+
+            val intent = Intent(context, BridgeForegroundService::class.java).apply {
+                action = ACTION_MARK_SYNC_DISABLED
+                putExtra(EXTRA_PC_NAME, pcName)
+                putExtra(EXTRA_SYNC_DISABLED, true)
+                putExtra(EXTRA_TRANSPORT_TYPE, transportType.name)
+                putExtra(EXTRA_ENDPOINT, endpoint)
+                putExtra(EXTRA_ACCENT_COLOR, accentColor)
+                putExtra(EXTRA_OS_TYPE, osType.name)
+                putExtra(EXTRA_PROFILE_ID, profileId)
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+                isServiceRunning = true
+            } catch (e: Exception) {
+                NfcBridgeLog.logError("FGS", "showSyncDisabledNotification failed", e)
+            }
+        }
+
         fun handleDisconnectedEvent(context: Context) {
             if (!isServiceRunning) return
-            if (BridgeSessionHolder.currentEngineOrNull()?.connectionState?.value is ConnectionState.Connecting) {
+            val engine = BridgeSessionHolder.currentEngineOrNull()
+            if (engine?.isBridgeSuspendedForLocalTools == true) {
+                if (readKeepSyncDisabledPref(context)) {
+                    showSyncDisabledNotification(context)
+                } else {
+                    stopService(context)
+                }
+                return
+            }
+            if (engine?.connectionState?.value is ConnectionState.Connecting) {
                 return
             }
             if (!readKeepNotificationPref(context)) {
@@ -153,6 +215,7 @@ class BridgeForegroundService : Service() {
                 return
             }
             lastIsConnected = false
+            lastSyncDisabled = false
             lastPauseReason = PauseReason.NONE
             val intent = Intent(context, BridgeForegroundService::class.java).apply {
                 action = ACTION_MARK_DISCONNECTED
@@ -172,6 +235,7 @@ class BridgeForegroundService : Service() {
             if (!isServiceRunning) return
             isServiceRunning = false
             lastIsConnected = false
+            lastSyncDisabled = false
             try {
                 context.stopService(Intent(context, BridgeForegroundService::class.java))
             } catch (_: Exception) {}
@@ -224,9 +288,17 @@ class BridgeForegroundService : Service() {
             TransportType.BLUETOOTH, TransportType.RELAY -> profile.lastUsedEndpoint
         }
 
-        private fun readKeepNotificationPref(context: Context): Boolean = try {
+        fun readKeepNotificationPref(context: Context): Boolean = try {
             context.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
                 .getBoolean("keep_notification_on_disconnect", false)
+        } catch (_: Exception) {
+            false
+        }
+
+        fun readKeepSyncDisabledPref(context: Context): Boolean = try {
+            val prefs = context.getSharedPreferences("nfc_bridge_prefs", Context.MODE_PRIVATE)
+            prefs.getBoolean("keep_notification_on_disconnect", false) &&
+                prefs.getBoolean("keep_notification_when_sync_disabled", false)
         } catch (_: Exception) {
             false
         }
@@ -290,6 +362,36 @@ class BridgeForegroundService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_MARK_DISCONNECTED -> {
+                val engine = BridgeSessionHolder.currentEngineOrNull()
+                if (engine?.isBridgeSuspendedForLocalTools == true) {
+                    if (readKeepSyncDisabledPref(this)) {
+                        isServiceRunning = true
+                        lastIsConnected = false
+                        lastSyncDisabled = true
+                        lastPauseReason = PauseReason.NONE
+                        startForegroundCompat(
+                            buildNotification(
+                                pcName = lastPcName,
+                                isConnected = false,
+                                isPaused = false,
+                                pauseReason = PauseReason.NONE,
+                                transportType = lastTransportType,
+                                endpoint = lastEndpoint,
+                                accentColor = lastAccentColor,
+                                osType = lastOsType,
+                                profileId = lastProfileId,
+                                syncDisabled = true
+                            )
+                        )
+                    } else {
+                        isServiceRunning = false
+                        lastIsConnected = false
+                        lastSyncDisabled = false
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
+                    return START_NOT_STICKY
+                }
                 if (!readKeepNotificationPref(this)) {
                     isServiceRunning = false
                     lastIsConnected = false
@@ -299,6 +401,7 @@ class BridgeForegroundService : Service() {
                 }
                 isServiceRunning = true
                 lastIsConnected = false
+                lastSyncDisabled = false
                 lastPauseReason = PauseReason.NONE
                 startForegroundCompat(
                     buildNotification(
@@ -313,6 +416,81 @@ class BridgeForegroundService : Service() {
                         profileId = lastProfileId
                     )
                 )
+                return START_NOT_STICKY
+            }
+            ACTION_MARK_SYNC_DISABLED -> {
+                if (!readKeepSyncDisabledPref(this)) {
+                    isServiceRunning = false
+                    lastIsConnected = false
+                    lastSyncDisabled = false
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                val pcName = intent.getStringExtra(EXTRA_PC_NAME) ?: lastPcName
+                val transportType = intent.getStringExtra(EXTRA_TRANSPORT_TYPE)?.let { raw ->
+                    try { TransportType.valueOf(raw) } catch (_: Exception) { lastTransportType }
+                } ?: lastTransportType
+                val endpoint = intent.getStringExtra(EXTRA_ENDPOINT) ?: lastEndpoint
+                val accentColor = intent.getIntExtra(EXTRA_ACCENT_COLOR, lastAccentColor)
+                val osType = intent.getStringExtra(EXTRA_OS_TYPE)?.let { raw ->
+                    try { OsType.valueOf(raw) } catch (_: Exception) { lastOsType }
+                } ?: lastOsType
+                val profileId = intent.getStringExtra(EXTRA_PROFILE_ID) ?: lastProfileId
+
+                lastPcName = pcName
+                lastTransportType = transportType
+                lastEndpoint = endpoint
+                lastAccentColor = accentColor
+                lastOsType = osType
+                lastProfileId = profileId
+                lastIsConnected = false
+                lastSyncDisabled = true
+                lastPauseReason = PauseReason.NONE
+                isServiceRunning = true
+
+                startForegroundCompat(
+                    buildNotification(
+                        pcName = pcName,
+                        isConnected = false,
+                        isPaused = false,
+                        pauseReason = PauseReason.NONE,
+                        transportType = transportType,
+                        endpoint = endpoint,
+                        accentColor = accentColor,
+                        osType = osType,
+                        profileId = profileId,
+                        syncDisabled = true
+                    )
+                )
+                return START_NOT_STICKY
+            }
+            ACTION_ENABLE_SYNC_NOTIFICATION -> {
+                NfcBridgeLog.log("FGS", "Action ENABLE_SYNC from notification")
+                lastSyncDisabled = false
+                BridgeSessionHolder.onEnableSyncRequested?.invoke()
+                val engine = BridgeSessionHolder.currentEngineOrNull()
+                val active = engine?.profileRepository?.activeProfile?.value
+                    ?: if (lastProfileId.isNotBlank()) {
+                        engine?.profileRepository?.savedProfiles?.value?.firstOrNull { it.id == lastProfileId }
+                    } else null
+                if (active != null && engine != null) {
+                    isServiceRunning = true
+                    startForegroundCompat(
+                        buildNotification(
+                            pcName = active.name,
+                            isConnected = engine.connectionState.value is ConnectionState.Connected,
+                            isPaused = engine.isPaused.value,
+                            pauseReason = engine.pauseReason.value,
+                            transportType = active.transportType,
+                            endpoint = formatProfileEndpoint(active),
+                            accentColor = lastAccentColor,
+                            osType = active.osType,
+                            profileId = active.id,
+                            syncDisabled = false
+                        )
+                    )
+                }
                 return START_NOT_STICKY
             }
             ACTION_TOGGLE_PAUSE -> {
@@ -684,7 +862,8 @@ class BridgeForegroundService : Service() {
         osType: OsType = OsType.WINDOWS,
         profileId: String = "",
         overrideStateText: String? = null,
-        reconnecting: Boolean = false
+        reconnecting: Boolean = false,
+        syncDisabled: Boolean = false
     ): Notification {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
         val contentPendingIntent = PendingIntent.getActivity(
@@ -724,6 +903,16 @@ class BridgeForegroundService : Service() {
             this,
             4,
             reconnectIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val enableSyncIntent = Intent(this, BridgeForegroundService::class.java).apply {
+            action = ACTION_ENABLE_SYNC_NOTIFICATION
+        }
+        val enableSyncPendingIntent = PendingIntent.getService(
+            this,
+            8,
+            enableSyncIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -770,6 +959,7 @@ class BridgeForegroundService : Service() {
         val transportName = transportLabel(transportType)
         val endpointLabel = formatEndpointSummary(transportType, endpoint)
         val stateLabel = overrideStateText ?: when {
+            syncDisabled -> getString(R.string.notification_state_sync_disabled)
             !isConnected -> getString(R.string.notification_state_disconnected)
             !isPaused -> getString(R.string.notification_state_active)
             else -> when (pauseReason) {
@@ -782,6 +972,7 @@ class BridgeForegroundService : Service() {
 
         val effectiveColor = when {
             reconnecting || isPaused -> AMBER_PAUSED
+            syncDisabled -> 0xFF6B7280.toInt()
             !isConnected -> LED_RED
             else -> accentColor
         }
@@ -794,11 +985,13 @@ class BridgeForegroundService : Service() {
 
         val ledColor = when {
             reconnecting || isPaused -> AMBER_PAUSED
+            syncDisabled -> mutedColor
             !isConnected -> LED_RED
             else -> LED_GREEN
         }
         val statusColor = when {
             reconnecting || isPaused -> AMBER_PAUSED
+            syncDisabled -> mutedColor
             !isConnected -> LED_RED
             else -> mutedColor
         }
@@ -821,7 +1014,8 @@ class BridgeForegroundService : Service() {
                 else -> primaryColor
             }
         )
-        val reconnectBitmap = renderTintedVectorBitmap(R.drawable.ic_symbols_sync, 24f, primaryColor)
+        val reconnectBitmap = renderTintedVectorBitmap(R.drawable.ic_symbols_refresh, 24f, primaryColor)
+        val syncBitmap = renderTintedVectorBitmap(R.drawable.ic_symbols_sync, 24f, primaryColor)
         val disconnectBitmap = renderTintedVectorBitmap(R.drawable.ic_symbols_power_settings_new, 22f, primaryColor)
 
         val navTargets = resolveProfileNavTargets(profileId)
@@ -838,8 +1032,16 @@ class BridgeForegroundService : Service() {
             if (canGoOlder) primaryColor else disabledTint
         )
 
-        val expandedActionBitmap = if (isConnected) disconnectBitmap else reconnectBitmap
-        val expandedActionIntent = if (isConnected) stopPendingIntent else reconnectPendingIntent
+        val expandedActionBitmap = when {
+            isConnected -> disconnectBitmap
+            syncDisabled -> syncBitmap
+            else -> reconnectBitmap
+        }
+        val expandedActionIntent = when {
+            isConnected -> stopPendingIntent
+            syncDisabled -> enableSyncPendingIntent
+            else -> reconnectPendingIntent
+        }
 
         val expandedView = RemoteViews(packageName, BridgeR.layout.notification_bridge_expanded).apply {
             setTextViewText(BridgeR.id.notif_pc_name, pcName)
@@ -880,17 +1082,27 @@ class BridgeForegroundService : Service() {
         // Vista compacta (sin mantener presionado): SIN botón de desconectar.
         // En pausa automática o desconexión reemplaza ID • IP por el motivo/estado;
         // en pausa manual mantiene ID • IP junto al LED ámbar y botón Reanudar.
-        val collapsedPrimaryBitmap = if (isConnected) pauseBitmap else reconnectBitmap
-        val collapsedPrimaryIntent = if (isConnected) pausePendingIntent else reconnectPendingIntent
+        val collapsedPrimaryBitmap = when {
+            isConnected -> pauseBitmap
+            syncDisabled -> syncBitmap
+            else -> reconnectBitmap
+        }
+        val collapsedPrimaryIntent = when {
+            isConnected -> pausePendingIntent
+            syncDisabled -> enableSyncPendingIntent
+            else -> reconnectPendingIntent
+        }
         val isAutoPause = isConnected && isPaused && pauseReason != PauseReason.MANUAL && pauseReason != PauseReason.NONE
         val collapsedSubtitle = when {
             reconnecting -> getString(R.string.notification_state_reconnecting)
+            syncDisabled -> getString(R.string.notification_state_sync_disabled)
             !isConnected -> getString(R.string.notification_state_disconnected)
             isAutoPause -> stateLabel
             else -> subtitleText
         }
         val collapsedSubtitleColor = when {
             reconnecting || isAutoPause -> AMBER_PAUSED
+            syncDisabled -> mutedColor
             !isConnected -> LED_RED
             else -> secondaryColor
         }
@@ -912,7 +1124,7 @@ class BridgeForegroundService : Service() {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("$pcName • $transportName")
             .setContentText("$stateLabel • $subtitleText")
-            .setSmallIcon(transportVectorRes(transportType))
+            .setSmallIcon(if (syncDisabled) R.drawable.ic_symbols_sync_disabled else transportVectorRes(transportType))
             .setColor(effectiveColor)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)

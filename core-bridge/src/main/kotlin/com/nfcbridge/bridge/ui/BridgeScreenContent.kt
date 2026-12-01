@@ -536,11 +536,15 @@ fun BridgeScreenContent(
                 )
             } else if (
                 connectionState !is ConnectionState.Connecting &&
+                !engine.isBridgeSuspendedForLocalTools &&
                 settingsState.keepNotificationOnDisconnect &&
                 currentProfile != null
             ) {
                 com.nfcbridge.bridge.service.BridgeForegroundService.handleDisconnectedEvent(context)
-            } else if (connectionState !is ConnectionState.Connecting) {
+            } else if (
+                connectionState !is ConnectionState.Connecting &&
+                !engine.isBridgeSuspendedForLocalTools
+            ) {
                 com.nfcbridge.bridge.service.BridgeForegroundService.stopService(context)
             }
         }

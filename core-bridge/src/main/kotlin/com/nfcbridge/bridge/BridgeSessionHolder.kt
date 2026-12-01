@@ -44,6 +44,9 @@ object BridgeSessionHolder {
     var isAppInForeground: Boolean = false
         private set
 
+    @Volatile
+    var onEnableSyncRequested: (() -> Unit)? = null
+
     fun getOrCreateEngine(
         context: Context,
         settingsRepository: com.nfcbridge.bridge.settings.SettingsRepository? = null

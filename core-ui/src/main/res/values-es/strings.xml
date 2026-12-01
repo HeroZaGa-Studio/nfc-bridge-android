@@ -235,6 +235,8 @@
     <string name="conn_section_android">Integración con Android</string>
     <string name="conn_keep_notification">Mantener notificación al desconectar</string>
     <string name="conn_keep_notification_desc">Mantiene activa la notificación al desconectarse el perfil para poder reconectar desde ella</string>
+    <string name="conn_keep_notification_sync_off">Mantener notificación al tener Sync desactivado</string>
+    <string name="conn_keep_notification_sync_off_desc">Mantiene activa la notificación aunque Sync esté apagado para poder reactivarlo directamente desde ella</string>
     <string name="conn_quick_tile">Botón en Centro de Notificaciones</string>
     <string name="conn_quick_tile_desc">Añadir acceso rápido (Quick Tile) al panel de ajustes rápidos de Android</string>
     <string name="quick_tile_dialog_title">Acceso rápido en Notificaciones</string>
@@ -338,6 +340,7 @@
     <string name="notification_state_paused_nfc">En pausa: NFC desactivado</string>
     <string name="notification_state_reconnecting">Reconectando…</string>
     <string name="notification_state_disconnected">Desconectado</string>
+    <string name="notification_state_sync_disabled">Sync desactivado</string>
     <string name="action_sleep_mode">Modo Reposo</string>
     <string name="logs_filter_all">Todo (%1$d)</string>
     <string name="logs_filter_errors">Errores y crashes (%1$d)</string>

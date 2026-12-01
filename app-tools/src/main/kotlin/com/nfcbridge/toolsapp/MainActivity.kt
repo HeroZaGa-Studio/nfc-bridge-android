@@ -70,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
@@ -272,6 +273,41 @@ class MainActivity : com.nfcbridge.bridge.BaseBridgeActivity() {
             }
 
             BridgeHostThemeAndLocale(settingsState = settingsState) { localizedContext ->
+                val currentAccentArgb = com.nfcbridge.ui.theme.NfcTheme.colors.accent.toArgb()
+                LaunchedEffect(
+                    isSyncEnabled,
+                    settingsState.keepNotificationOnDisconnect,
+                    settingsState.keepNotificationWhenSyncDisabled,
+                    activeProfile?.id,
+                    activeProfile?.name,
+                    activeProfile?.osType,
+                    activeProfile?.transportType,
+                    activeProfile?.lastUsedEndpoint,
+                    activeProfile?.lastPort,
+                    currentAccentArgb
+                ) {
+                    if (!isSyncEnabled) {
+                        val p = activeProfile
+                        if (settingsState.keepNotificationOnDisconnect && settingsState.keepNotificationWhenSyncDisabled && p != null) {
+                            val ep = when (p.transportType) {
+                                TransportType.USB -> "USB-AOA"
+                                TransportType.TCP, TransportType.WIFI_DIRECT -> "${p.lastUsedEndpoint}:${p.lastPort}"
+                                TransportType.BLUETOOTH, TransportType.RELAY -> p.lastUsedEndpoint
+                            }
+                            com.nfcbridge.bridge.service.BridgeForegroundService.showSyncDisabledNotification(
+                                context = applicationContext,
+                                pcName = p.name,
+                                transportType = p.transportType,
+                                endpoint = ep,
+                                accentColor = currentAccentArgb,
+                                osType = p.osType,
+                                profileId = p.id
+                            )
+                        } else {
+                            com.nfcbridge.bridge.service.BridgeForegroundService.stopService(applicationContext)
+                        }
+                    }
+                }
                 LaunchedEffect(savedProfiles, settingsState.language) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                         ToolsShortcutHelper.updateToolsShortcuts(

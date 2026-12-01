@@ -545,8 +545,31 @@ class BridgeEngine(
         if (suspended) {
             _isTagPresent.value = false
             disconnect()
-            context?.let {
-                com.nfcbridge.bridge.service.BridgeForegroundService.stopService(it)
+            context?.let { ctx ->
+                if (com.nfcbridge.bridge.service.BridgeForegroundService.readKeepSyncDisabledPref(ctx)) {
+                    val active = profileRepository.activeProfile.value
+                    if (active != null) {
+                        val endpoint = when (active.transportType) {
+                            com.nfcbridge.bridge.transport.TransportType.USB -> "USB-AOA"
+                            com.nfcbridge.bridge.transport.TransportType.TCP,
+                            com.nfcbridge.bridge.transport.TransportType.WIFI_DIRECT -> "${active.lastUsedEndpoint}:${active.lastPort}"
+                            com.nfcbridge.bridge.transport.TransportType.BLUETOOTH,
+                            com.nfcbridge.bridge.transport.TransportType.RELAY -> active.lastUsedEndpoint
+                        }
+                        com.nfcbridge.bridge.service.BridgeForegroundService.showSyncDisabledNotification(
+                            context = ctx,
+                            pcName = active.name,
+                            transportType = active.transportType,
+                            endpoint = endpoint,
+                            osType = active.osType,
+                            profileId = active.id
+                        )
+                    } else {
+                        com.nfcbridge.bridge.service.BridgeForegroundService.showSyncDisabledNotification(ctx)
+                    }
+                } else {
+                    com.nfcbridge.bridge.service.BridgeForegroundService.stopService(ctx)
+                }
             }
         }
     }

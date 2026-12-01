@@ -232,6 +232,7 @@ class SettingsRepository(
             autoUsbPriority = prefs.getBoolean("auto_usb_priority", true),
             autoAcceptSyncSwitch = prefs.getBoolean("auto_accept_sync_switch", false),
             keepNotificationOnDisconnect = prefs.getBoolean("keep_notification_on_disconnect", false),
+            keepNotificationWhenSyncDisabled = prefs.getBoolean("keep_notification_when_sync_disabled", false),
             deviceName = deviceName,
             deviceModel = deviceModel,
             mobileId = resolveOrCreateMobileId()
@@ -300,6 +301,7 @@ class SettingsRepository(
             .putBoolean("auto_usb_priority", updatedState.autoUsbPriority)
             .putBoolean("auto_accept_sync_switch", updatedState.autoAcceptSyncSwitch)
             .putBoolean("keep_notification_on_disconnect", updatedState.keepNotificationOnDisconnect)
+            .putBoolean("keep_notification_when_sync_disabled", updatedState.keepNotificationWhenSyncDisabled)
             .putString("mobile_id", updatedState.mobileId)
             .putString("recent_colors", updatedState.recentColors.joinToString(","))
         editor.apply()
@@ -318,6 +320,7 @@ class SettingsRepository(
         if (prev.autoUsbPriority != next.autoUsbPriority) changes += "autoUsbPriority=${next.autoUsbPriority}"
         if (prev.autoAcceptSyncSwitch != next.autoAcceptSyncSwitch) changes += "autoAcceptSyncSwitch=${next.autoAcceptSyncSwitch}"
         if (prev.keepNotificationOnDisconnect != next.keepNotificationOnDisconnect) changes += "keepNotifOnDisconnect=${next.keepNotificationOnDisconnect}"
+        if (prev.keepNotificationWhenSyncDisabled != next.keepNotificationWhenSyncDisabled) changes += "keepNotifSyncOff=${next.keepNotificationWhenSyncDisabled}"
         if (prev.deviceName != next.deviceName) changes += "deviceName=${next.deviceName}"
         if (changes.isNotEmpty()) {
             com.nfcbridge.ui.settings.NfcBridgeLog.log("Settings", "Updated: ${changes.joinToString(", ")}")

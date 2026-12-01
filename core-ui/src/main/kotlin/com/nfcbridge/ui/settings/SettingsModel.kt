@@ -55,6 +55,7 @@ data class AppSettingsState(
     val autoUsbPriority: Boolean = true,
     val autoAcceptSyncSwitch: Boolean = false,
     val keepNotificationOnDisconnect: Boolean = false,
+    val keepNotificationWhenSyncDisabled: Boolean = false,
     val deviceName: String = "",
     val deviceModel: String = "",
     val mobileId: String = "A7B2-901C-44D8",

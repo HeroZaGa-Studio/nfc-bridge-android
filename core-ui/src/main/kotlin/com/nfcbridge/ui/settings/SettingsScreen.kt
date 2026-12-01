@@ -357,6 +357,10 @@ fun SettingsScreen(
                         onKeepNotificationOnDisconnectChange = {
                             onSettingsChanged(settingsState.copy(keepNotificationOnDisconnect = it))
                         },
+                        showSyncDisabledNotificationOption = proSettingsView != null,
+                        onKeepNotificationWhenSyncDisabledChange = {
+                            onSettingsChanged(settingsState.copy(keepNotificationWhenSyncDisabled = it))
+                        },
                         onDeviceNameClick = {
                             editedDeviceName = settingsState.deviceName
                             showDeviceNameDialog = true

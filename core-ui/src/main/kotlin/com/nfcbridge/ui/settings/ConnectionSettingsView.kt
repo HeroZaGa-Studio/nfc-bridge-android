@@ -1,5 +1,11 @@
 package com.nfcbridge.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,6 +33,8 @@ fun ConnectionSettingsView(
     onAutoUsbPriorityChange: (Boolean) -> Unit,
     onAutoAcceptSyncSwitchChange: (Boolean) -> Unit = {},
     onKeepNotificationOnDisconnectChange: (Boolean) -> Unit = {},
+    showSyncDisabledNotificationOption: Boolean = false,
+    onKeepNotificationWhenSyncDisabledChange: (Boolean) -> Unit = {},
     onDeviceNameClick: () -> Unit,
     onQuickTileClick: () -> Unit,
     onBatteryOptimizationClick: () -> Unit,
@@ -113,6 +121,21 @@ fun ConnectionSettingsView(
                         checked = state.keepNotificationOnDisconnect,
                         onCheckedChange = onKeepNotificationOnDisconnectChange
                     )
+                    AnimatedVisibility(
+                        visible = showSyncDisabledNotificationOption && state.keepNotificationOnDisconnect,
+                        enter = expandVertically(tween(220)) + fadeIn(tween(220)),
+                        exit = shrinkVertically(tween(200)) + fadeOut(tween(200))
+                    ) {
+                        Column {
+                            HorizontalDivider(color = NfcTheme.colors.outlineGhost)
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.conn_keep_notification_sync_off),
+                                description = stringResource(R.string.conn_keep_notification_sync_off_desc),
+                                checked = state.keepNotificationWhenSyncDisabled,
+                                onCheckedChange = onKeepNotificationWhenSyncDisabledChange
+                            )
+                        }
+                    }
                     HorizontalDivider(color = NfcTheme.colors.outlineGhost)
                     SettingsActionRow(
                         title = stringResource(R.string.conn_quick_tile),

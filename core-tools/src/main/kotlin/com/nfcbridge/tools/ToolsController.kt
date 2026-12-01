@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PaintFlagsDrawFilter
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Build
@@ -236,6 +238,9 @@ class ToolsController(
     private var listenerJob: Job? = null
 
     init {
+        com.nfcbridge.bridge.BridgeSessionHolder.onEnableSyncRequested = {
+            setSyncModeEnabled(true)
+        }
         applySyncSuspension(_isSyncModeEnabled.value, triggerReconnect = false)
         startListeningNfcEvents()
         scope.launch {
@@ -284,23 +289,16 @@ class ToolsController(
     private fun renderAppIconRgbaBase64(pm: PackageManager, pkg: String): String? {
         return try {
             val drawable = pm.getApplicationIcon(pkg)
-            val dim = 24
+            val dim = 64
             val bmp = Bitmap.createBitmap(dim, dim, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
+            canvas.drawFilter = PaintFlagsDrawFilter(0, Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             drawable.setBounds(0, 0, dim, dim)
             drawable.draw(canvas)
-            val argb = IntArray(dim * dim)
-            bmp.getPixels(argb, 0, dim, 0, 0, dim, dim)
+            val baos = java.io.ByteArrayOutputStream(2048)
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
             bmp.recycle()
-            val rgba = ByteArray(dim * dim * 4)
-            var outIdx = 0
-            for (px in argb) {
-                rgba[outIdx++] = ((px ushr 16) and 0xFF).toByte()
-                rgba[outIdx++] = ((px ushr 8) and 0xFF).toByte()
-                rgba[outIdx++] = (px and 0xFF).toByte()
-                rgba[outIdx++] = ((px ushr 24) and 0xFF).toByte()
-            }
-            Base64.encodeToString(rgba, Base64.NO_WRAP)
+            Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
         } catch (_: Throwable) {
             null
         }
@@ -629,6 +627,7 @@ class ToolsController(
     }
 
     fun close() {
+        com.nfcbridge.bridge.BridgeSessionHolder.onEnableSyncRequested = null
         listenerJob?.cancel()
         listenerJob = null
         scope.cancel()

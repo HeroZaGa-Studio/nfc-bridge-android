@@ -225,6 +225,8 @@
     <string name="conn_section_android">Android integration</string>
     <string name="conn_keep_notification">Keep notification after disconnect</string>
     <string name="conn_keep_notification_desc">Keeps the session notification active after disconnecting so you can quickly reconnect from it</string>
+    <string name="conn_keep_notification_sync_off">Keep notification when Sync is disabled</string>
+    <string name="conn_keep_notification_sync_off_desc">Keeps the notification active while Sync mode is turned off so you can re-enable Sync directly</string>
     <string name="conn_quick_tile">Notification Center Quick Tile</string>
     <string name="conn_quick_tile_desc">Add shortcut to Android quick settings panel</string>
     <string name="quick_tile_dialog_title">Quick Settings Tile</string>
@@ -328,6 +330,7 @@
     <string name="notification_state_paused_nfc">Paused: NFC disabled</string>
     <string name="notification_state_reconnecting">Reconnecting…</string>
     <string name="notification_state_disconnected">Disconnected</string>
+    <string name="notification_state_sync_disabled">Sync disabled</string>
     <string name="action_sleep_mode">Sleep Mode</string>
     <string name="logs_filter_all">All (%1$d)</string>
     <string name="logs_filter_errors">Errors &amp; crashes (%1$d)</string>
