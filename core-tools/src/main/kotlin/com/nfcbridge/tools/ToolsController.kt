@@ -1,13 +1,20 @@
 package com.nfcbridge.tools
 
+import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Build
 import android.os.Environment
+import android.provider.ContactsContract
 import android.provider.MediaStore
+import android.util.Base64
+import androidx.core.content.ContextCompat
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.nfc.NfcTagEvent
 import com.nfcbridge.bridge.sensor.HapticFeedbackHelper
@@ -267,12 +274,41 @@ class ToolsController(
                 val filterScope = pkt.itemName.ifBlank { "downloads" }
                 scope.launch(Dispatchers.IO) { sendPhoneFilesOverSync(filterScope) }
             }
+            SyncDataKind.REMOTE_CONTACTS_REQ -> {
+                scope.launch(Dispatchers.IO) { sendPhoneContactsOverSync() }
+            }
             else -> Unit
+        }
+    }
+
+    private fun renderAppIconRgbaBase64(pm: PackageManager, pkg: String): String? {
+        return try {
+            val drawable = pm.getApplicationIcon(pkg)
+            val dim = 24
+            val bmp = Bitmap.createBitmap(dim, dim, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            drawable.setBounds(0, 0, dim, dim)
+            drawable.draw(canvas)
+            val argb = IntArray(dim * dim)
+            bmp.getPixels(argb, 0, dim, 0, 0, dim, dim)
+            bmp.recycle()
+            val rgba = ByteArray(dim * dim * 4)
+            var outIdx = 0
+            for (px in argb) {
+                rgba[outIdx++] = ((px ushr 16) and 0xFF).toByte()
+                rgba[outIdx++] = ((px ushr 8) and 0xFF).toByte()
+                rgba[outIdx++] = (px and 0xFF).toByte()
+                rgba[outIdx++] = ((px ushr 24) and 0xFF).toByte()
+            }
+            Base64.encodeToString(rgba, Base64.NO_WRAP)
+        } catch (_: Throwable) {
+            null
         }
     }
 
     private fun sendInstalledAppsOverSync() {
         val arr = JSONArray()
+        val orderedPkgs = ArrayList<String>()
         try {
             val pm = context.packageManager
             val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -288,6 +324,7 @@ class ToolsController(
             seen.entries
                 .sortedBy { it.value.lowercase() }
                 .forEach { (pkg, label) ->
+                    orderedPkgs.add(pkg)
                     arr.put(JSONObject().apply {
                         put("name", label)
                         put("pkg", pkg)
@@ -305,6 +342,187 @@ class ToolsController(
             )
         )
         bridgeEngine.sendExtensionFrame(MessageType.SYNC_DATA, payload)
+
+        // Stream 24x24 RGBA app icons in <32 KB batches so frames never approach the 64 KB limit.
+        try {
+            val pm = context.packageManager
+            var chunk = JSONArray()
+            var approxBytes = 2
+            for (pkg in orderedPkgs) {
+                val b64 = renderAppIconRgbaBase64(pm, pkg) ?: continue
+                val entryLen = pkg.length + b64.length + 28
+                if (chunk.length() > 0 && (approxBytes + entryLen > 30_000 || chunk.length() >= 8)) {
+                    val iconPayload = SyncDataCodec.encode(
+                        SyncDataPacket(
+                            kind = SyncDataKind.REMOTE_APP_ICONS_CHUNK,
+                            itemName = "icons_chunk",
+                            timestampMs = System.currentTimeMillis(),
+                            body = chunk.toString().toByteArray(Charsets.UTF_8)
+                        )
+                    )
+                    bridgeEngine.sendExtensionFrame(MessageType.SYNC_DATA, iconPayload)
+                    chunk = JSONArray()
+                    approxBytes = 2
+                }
+                chunk.put(JSONObject().apply {
+                    put("pkg", pkg)
+                    put("rgbaB64", b64)
+                })
+                approxBytes += entryLen
+            }
+            if (chunk.length() > 0) {
+                val iconPayload = SyncDataCodec.encode(
+                    SyncDataPacket(
+                        kind = SyncDataKind.REMOTE_APP_ICONS_CHUNK,
+                        itemName = "icons_chunk",
+                        timestampMs = System.currentTimeMillis(),
+                        body = chunk.toString().toByteArray(Charsets.UTF_8)
+                    )
+                )
+                bridgeEngine.sendExtensionFrame(MessageType.SYNC_DATA, iconPayload)
+            }
+        } catch (t: Throwable) {
+            NfcBridgeLog.logError("ToolsSync", "Failed streaming app icons", t)
+        }
+    }
+
+    private fun sendPhoneContactsOverSync() {
+        val hasPerm = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!hasPerm) {
+            val deniedPayload = SyncDataCodec.encode(
+                SyncDataPacket(
+                    kind = SyncDataKind.REMOTE_CONTACTS_RESP,
+                    itemName = "contacts_denied",
+                    timestampMs = System.currentTimeMillis(),
+                    body = "[]".toByteArray(Charsets.UTF_8)
+                )
+            )
+            bridgeEngine.sendExtensionFrame(MessageType.SYNC_DATA, deniedPayload)
+            return
+        }
+
+        val entries = ArrayList<JSONObject>(128)
+        try {
+            val resolver = context.contentResolver
+            val map = LinkedHashMap<Long, MutableMap<String, String>>(128)
+            fun entryFor(cid: Long): MutableMap<String, String> =
+                map.getOrPut(cid) { HashMap(8) }
+
+            resolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.Data.CONTACT_ID,
+                    ContactsContract.Data.DISPLAY_NAME_PRIMARY,
+                    ContactsContract.Data.MIMETYPE,
+                    ContactsContract.Data.DATA1,
+                    ContactsContract.Data.DATA2,
+                    ContactsContract.Data.DATA3
+                ),
+                "${ContactsContract.Data.MIMETYPE} IN (?,?,?,?,?,?)",
+                arrayOf(
+                    ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE,
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE,
+                    ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE,
+                    ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE,
+                    ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE,
+                    ContactsContract.CommonDataKinds.Website.CONTENT_ITEM_TYPE
+                ),
+                "${ContactsContract.Data.DISPLAY_NAME_PRIMARY} ASC"
+            )?.use { c ->
+                val cidIdx = c.getColumnIndex(ContactsContract.Data.CONTACT_ID)
+                val dispIdx = c.getColumnIndex(ContactsContract.Data.DISPLAY_NAME_PRIMARY)
+                val mimeIdx = c.getColumnIndex(ContactsContract.Data.MIMETYPE)
+                val d1Idx = c.getColumnIndex(ContactsContract.Data.DATA1)
+                val d2Idx = c.getColumnIndex(ContactsContract.Data.DATA2)
+                val d3Idx = c.getColumnIndex(ContactsContract.Data.DATA3)
+                while (c.moveToNext()) {
+                    val cid = if (cidIdx >= 0) c.getLong(cidIdx) else continue
+                    val disp = if (dispIdx >= 0) c.getString(dispIdx).orEmpty().trim() else ""
+                    val mime = if (mimeIdx >= 0) c.getString(mimeIdx).orEmpty() else continue
+                    val d1 = if (d1Idx >= 0) c.getString(d1Idx).orEmpty().trim() else ""
+                    val d2 = if (d2Idx >= 0) c.getString(d2Idx).orEmpty().trim() else ""
+                    val d3 = if (d3Idx >= 0) c.getString(d3Idx).orEmpty().trim() else ""
+                    val m = entryFor(cid)
+                    if (m["name"].isNullOrBlank() && disp.isNotBlank()) m["name"] = disp
+                    when (mime) {
+                        ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE -> {
+                            val combined = listOf(d2, d3).filter { it.isNotBlank() }.joinToString(" ").ifBlank { d1 }
+                            if (combined.isNotBlank()) m["name"] = combined
+                        }
+                        ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE -> {
+                            if (d1.isNotBlank() && m["phone"].isNullOrBlank()) m["phone"] = d1
+                        }
+                        ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE -> {
+                            if (d1.isNotBlank() && m["email"].isNullOrBlank()) m["email"] = d1
+                        }
+                        ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE -> {
+                            if (d1.isNotBlank() && m["org"].isNullOrBlank()) m["org"] = d1
+                        }
+                        ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE -> {
+                            if (d1.isNotBlank() && m["address"].isNullOrBlank()) m["address"] = d1
+                        }
+                        ContactsContract.CommonDataKinds.Website.CONTENT_ITEM_TYPE -> {
+                            if (d1.isNotBlank() && m["website"].isNullOrBlank()) m["website"] = d1
+                        }
+                    }
+                    if (map.size >= 400) break
+                }
+            }
+
+            map.values
+                .filter { !it["name"].isNullOrBlank() || !it["phone"].isNullOrBlank() || !it["email"].isNullOrBlank() }
+                .sortedBy { (it["name"] ?: it["phone"] ?: it["email"]).orEmpty().lowercase() }
+                .forEach { m ->
+                    entries.add(JSONObject().apply {
+                        put("name", m["name"].orEmpty())
+                        put("org", m["org"].orEmpty())
+                        put("phone", m["phone"].orEmpty())
+                        put("email", m["email"].orEmpty())
+                        put("address", m["address"].orEmpty())
+                        put("website", m["website"].orEmpty())
+                    })
+                }
+        } catch (t: Throwable) {
+            NfcBridgeLog.logError("ToolsSync", "Failed querying phone contacts", t)
+        }
+
+        if (entries.isEmpty()) {
+            val donePayload = SyncDataCodec.encode(
+                SyncDataPacket(
+                    kind = SyncDataKind.REMOTE_CONTACTS_RESP,
+                    itemName = "contacts_done",
+                    timestampMs = System.currentTimeMillis(),
+                    body = "[]".toByteArray(Charsets.UTF_8)
+                )
+            )
+            bridgeEngine.sendExtensionFrame(MessageType.SYNC_DATA, donePayload)
+            return
+        }
+
+        var idx = 0
+        while (idx < entries.size) {
+            val batch = JSONArray()
+            var approxBytes = 2
+            while (idx < entries.size) {
+                val obj = entries[idx]
+                val sLen = obj.toString().length + 2
+                if (batch.length() > 0 && (approxBytes + sLen > 32_000 || batch.length() >= 80)) break
+                batch.put(obj)
+                approxBytes += sLen
+                idx++
+            }
+            val isLast = idx >= entries.size
+            val chunkPayload = SyncDataCodec.encode(
+                SyncDataPacket(
+                    kind = SyncDataKind.REMOTE_CONTACTS_RESP,
+                    itemName = if (isLast) "contacts_done" else "contacts_chunk",
+                    timestampMs = System.currentTimeMillis(),
+                    body = batch.toString().toByteArray(Charsets.UTF_8)
+                )
+            )
+            bridgeEngine.sendExtensionFrame(MessageType.SYNC_DATA, chunkPayload)
+        }
     }
 
     private fun sendPhoneFilesOverSync(scopeFilter: String) {

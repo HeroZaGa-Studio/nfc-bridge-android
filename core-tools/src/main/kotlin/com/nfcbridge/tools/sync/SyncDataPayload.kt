@@ -17,7 +17,10 @@ enum class SyncDataKind(val wireId: Byte) {
     REMOTE_APPS_REQ(0x07),
     REMOTE_APPS_RESP(0x08),
     REMOTE_FILES_REQ(0x09),
-    REMOTE_FILES_RESP(0x0A);
+    REMOTE_FILES_RESP(0x0A),
+    REMOTE_CONTACTS_REQ(0x0B),
+    REMOTE_CONTACTS_RESP(0x0C),
+    REMOTE_APP_ICONS_CHUNK(0x0D);
 
     companion object {
         fun fromWireId(id: Byte): SyncDataKind =
