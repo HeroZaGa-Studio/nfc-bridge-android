@@ -1,8 +1,13 @@
 package com.nfcbridge.tools
 
+import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.nfc.NfcAdapter
 import android.nfc.Tag
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import com.nfcbridge.bridge.BridgeEngine
 import com.nfcbridge.bridge.nfc.NfcTagEvent
 import com.nfcbridge.bridge.sensor.HapticFeedbackHelper
@@ -255,8 +260,150 @@ class ToolsController(
                 NfcBridgeHceRepository.stopEmulation()
                 NfcBridgeLog.log("ToolsHce", "Stopped HCE emulation via Sync")
             }
+            SyncDataKind.REMOTE_APPS_REQ -> {
+                scope.launch(Dispatchers.IO) { sendInstalledAppsOverSync() }
+            }
+            SyncDataKind.REMOTE_FILES_REQ -> {
+                val filterScope = pkt.itemName.ifBlank { "downloads" }
+                scope.launch(Dispatchers.IO) { sendPhoneFilesOverSync(filterScope) }
+            }
             else -> Unit
         }
+    }
+
+    private fun sendInstalledAppsOverSync() {
+        val arr = JSONArray()
+        try {
+            val pm = context.packageManager
+            val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val resolved = pm.queryIntentActivities(mainIntent, 0)
+            val seen = LinkedHashMap<String, String>(resolved.size)
+            resolved.forEach { ri ->
+                val pkg = ri.activityInfo?.packageName ?: return@forEach
+                if (!seen.containsKey(pkg)) {
+                    val label = ri.loadLabel(pm)?.toString()?.trim().orEmpty().ifBlank { pkg }
+                    seen[pkg] = label
+                }
+            }
+            seen.entries
+                .sortedBy { it.value.lowercase() }
+                .forEach { (pkg, label) ->
+                    arr.put(JSONObject().apply {
+                        put("name", label)
+                        put("pkg", pkg)
+                    })
+                }
+        } catch (t: Throwable) {
+            NfcBridgeLog.logError("ToolsSync", "Failed querying installed apps", t)
+        }
+        val payload = SyncDataCodec.encode(
+            SyncDataPacket(
+                kind = SyncDataKind.REMOTE_APPS_RESP,
+                itemName = "apps.json",
+                timestampMs = System.currentTimeMillis(),
+                body = arr.toString().toByteArray(Charsets.UTF_8)
+            )
+        )
+        bridgeEngine.sendExtensionFrame(MessageType.SYNC_DATA, payload)
+    }
+
+    private fun sendPhoneFilesOverSync(scopeFilter: String) {
+        val arr = JSONArray()
+        val seenUris = HashSet<String>()
+        fun addFile(name: String, uri: String, detail: String) {
+            if (name.isBlank() || uri.isBlank() || !seenUris.add(uri)) return
+            arr.put(JSONObject().apply {
+                put("name", name)
+                put("uri", uri)
+                put("detail", detail)
+            })
+        }
+        fun fmtSize(bytes: Long): String = when {
+            bytes >= 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+            bytes >= 1024L -> "${bytes / 1024L} KB"
+            else -> "$bytes B"
+        }
+        try {
+            if (scopeFilter.equals("downloads", ignoreCase = true) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                context.contentResolver.query(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    arrayOf(
+                        MediaStore.Downloads._ID,
+                        MediaStore.Downloads.DISPLAY_NAME,
+                        MediaStore.Downloads.SIZE,
+                        MediaStore.Downloads.DATA
+                    ),
+                    "${MediaStore.Downloads.SIZE} > 0",
+                    null,
+                    "${MediaStore.Downloads.DATE_MODIFIED} DESC"
+                )?.use { c ->
+                    val idIdx = c.getColumnIndex(MediaStore.Downloads._ID)
+                    val nameIdx = c.getColumnIndex(MediaStore.Downloads.DISPLAY_NAME)
+                    val sizeIdx = c.getColumnIndex(MediaStore.Downloads.SIZE)
+                    val dataIdx = c.getColumnIndex(MediaStore.Downloads.DATA)
+                    while (c.moveToNext() && arr.length() < 120) {
+                        val id = if (idIdx >= 0) c.getLong(idIdx) else continue
+                        val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty() else ""
+                        if (name.isBlank() || name.startsWith(".")) continue
+                        val sz = if (sizeIdx >= 0) c.getLong(sizeIdx) else 0L
+                        val rawPath = if (dataIdx >= 0) c.getString(dataIdx) else null
+                        val uriStr = if (!rawPath.isNullOrBlank()) "file://$rawPath"
+                        else ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id).toString()
+                        addFile(name, uriStr, fmtSize(sz))
+                    }
+                }
+            } else {
+                context.contentResolver.query(
+                    MediaStore.Files.getContentUri("external"),
+                    arrayOf(
+                        MediaStore.Files.FileColumns._ID,
+                        MediaStore.Files.FileColumns.DISPLAY_NAME,
+                        MediaStore.Files.FileColumns.SIZE,
+                        MediaStore.Files.FileColumns.DATA
+                    ),
+                    "${MediaStore.Files.FileColumns.SIZE} > 0",
+                    null,
+                    "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC"
+                )?.use { c ->
+                    val idIdx = c.getColumnIndex(MediaStore.Files.FileColumns._ID)
+                    val nameIdx = c.getColumnIndex(MediaStore.Files.FileColumns.DISPLAY_NAME)
+                    val sizeIdx = c.getColumnIndex(MediaStore.Files.FileColumns.SIZE)
+                    val dataIdx = c.getColumnIndex(MediaStore.Files.FileColumns.DATA)
+                    while (c.moveToNext() && arr.length() < 150) {
+                        val id = if (idIdx >= 0) c.getLong(idIdx) else continue
+                        val name = if (nameIdx >= 0) c.getString(nameIdx).orEmpty() else ""
+                        if (name.isBlank() || name.startsWith(".")) continue
+                        val sz = if (sizeIdx >= 0) c.getLong(sizeIdx) else 0L
+                        val rawPath = if (dataIdx >= 0) c.getString(dataIdx) else null
+                        val uriStr = if (!rawPath.isNullOrBlank()) "file://$rawPath"
+                        else ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id).toString()
+                        addFile(name, uriStr, fmtSize(sz))
+                    }
+                }
+            }
+            @Suppress("DEPRECATION")
+            val dir = if (scopeFilter.equals("downloads", ignoreCase = true)) {
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            } else {
+                Environment.getExternalStorageDirectory()
+            }
+            dir?.listFiles()?.take(80)?.forEach { f ->
+                if (f.isFile && !f.name.startsWith(".") && f.length() > 0L) {
+                    addFile(f.name, "file://${f.absolutePath}", fmtSize(f.length()))
+                }
+            }
+        } catch (t: Throwable) {
+            NfcBridgeLog.logError("ToolsSync", "Failed querying phone files", t)
+        }
+        val payload = SyncDataCodec.encode(
+            SyncDataPacket(
+                kind = SyncDataKind.REMOTE_FILES_RESP,
+                itemName = scopeFilter,
+                timestampMs = System.currentTimeMillis(),
+                body = arr.toString().toByteArray(Charsets.UTF_8)
+            )
+        )
+        bridgeEngine.sendExtensionFrame(MessageType.SYNC_DATA, payload)
     }
 
     fun close() {

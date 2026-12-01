@@ -13,7 +13,11 @@ enum class SyncDataKind(val wireId: Byte) {
     BIN_DUMP(0x03),
     VAULT_SYNC(0x04),
     HCE_START(0x05),
-    HCE_STOP(0x06);
+    HCE_STOP(0x06),
+    REMOTE_APPS_REQ(0x07),
+    REMOTE_APPS_RESP(0x08),
+    REMOTE_FILES_REQ(0x09),
+    REMOTE_FILES_RESP(0x0A);
 
     companion object {
         fun fromWireId(id: Byte): SyncDataKind =
