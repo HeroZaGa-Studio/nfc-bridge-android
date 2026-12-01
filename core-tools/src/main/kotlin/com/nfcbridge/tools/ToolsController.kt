@@ -12,6 +12,7 @@ import com.nfcbridge.bridge.transport.TransportType
 import com.nfcbridge.ui.settings.NfcBridgeLog
 import kotlinx.coroutines.CoroutineExceptionHandler
 import com.nfcbridge.protocol.model.MessageType
+import com.nfcbridge.tools.hce.NfcBridgeHceRepository
 import com.nfcbridge.tools.model.NdefRecordSpec
 import com.nfcbridge.tools.model.NdefRecordType
 import com.nfcbridge.tools.model.TagMemoryDumpResult
@@ -230,6 +231,31 @@ class ToolsController(
             if (!savedRawMutatedBeforeLoad && _savedRawCommands.value.isEmpty() && loaded.isNotEmpty()) {
                 _savedRawCommands.value = loaded
             }
+        }
+        scope.launch {
+            bridgeEngine.incomingSyncData.collect { bytes ->
+                handleIncomingSyncData(bytes)
+            }
+        }
+    }
+
+    private fun handleIncomingSyncData(bytes: ByteArray) {
+        val pkt = SyncDataCodec.decode(bytes) ?: return
+        when (pkt.kind) {
+            SyncDataKind.HCE_START -> {
+                if (pkt.body.isNotEmpty()) {
+                    NfcBridgeHceRepository.startEmulation(
+                        ndefPayloadBytes = pkt.body,
+                        summaryLabel = pkt.itemName.ifBlank { "Sync HCE (${pkt.body.size} B)" }
+                    )
+                    NfcBridgeLog.log("ToolsHce", "Started HCE emulation via Sync: ${pkt.itemName} (${pkt.body.size} B)")
+                }
+            }
+            SyncDataKind.HCE_STOP -> {
+                NfcBridgeHceRepository.stopEmulation()
+                NfcBridgeLog.log("ToolsHce", "Stopped HCE emulation via Sync")
+            }
+            else -> Unit
         }
     }
 

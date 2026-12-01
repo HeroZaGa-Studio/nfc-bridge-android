@@ -11,7 +11,9 @@ enum class SyncDataKind(val wireId: Byte) {
     PROFILES_PUSH(0x01),
     PROFILES_PULL(0x02),
     BIN_DUMP(0x03),
-    VAULT_SYNC(0x04);
+    VAULT_SYNC(0x04),
+    HCE_START(0x05),
+    HCE_STOP(0x06);
 
     companion object {
         fun fromWireId(id: Byte): SyncDataKind =

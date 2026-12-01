@@ -136,6 +136,9 @@ class BridgeEngine(
     private val _profileRevokedEvent = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
     val profileRevokedEvent: kotlinx.coroutines.flow.SharedFlow<String> = _profileRevokedEvent
 
+    private val _incomingSyncData = kotlinx.coroutines.flow.MutableSharedFlow<ByteArray>(extraBufferCapacity = 8)
+    val incomingSyncData: kotlinx.coroutines.flow.SharedFlow<ByteArray> = _incomingSyncData
+
     data class InvalidPairingNotice(
         val profileId: String,
         val pcName: String,
@@ -869,6 +872,9 @@ class BridgeEngine(
             }
             MessageType.PROFILE_REVOKED -> {
                 handleProfileRevoked(frame.payload)
+            }
+            MessageType.SYNC_DATA -> {
+                _incomingSyncData.tryEmit(frame.payload)
             }
             MessageType.DISCONNECT -> {
                 finalizeCleanDisconnect(sendDisconnectFrame = false)
