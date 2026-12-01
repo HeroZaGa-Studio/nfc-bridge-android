@@ -1,13 +1,23 @@
 package com.nfcbridge.ui.components
 
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -17,10 +27,24 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.res.ResourcesCompat
 import com.nfcbridge.ui.R
+
+@Volatile
+private var cachedSymbolsTypeface: Typeface? = null
+
+@Composable
+private fun rememberMaterialSymbolsTypeface(): Typeface? {
+    cachedSymbolsTypeface?.let { return it }
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching { ResourcesCompat.getFont(context, R.font.material_symbols_outlined) }
+            .getOrNull()
+            ?.also { cachedSymbolsTypeface = it }
+    }
+}
 
 val MaterialSymbolsFontFamily: FontFamily = FontFamily(
     Font(R.font.material_symbols_outlined),
@@ -177,7 +201,7 @@ fun SymbolIcon(
     tint: Color = LocalContentColor.current,
     size: Dp = 24.dp,
 ) {
-    val glyphSp = with(LocalDensity.current) { size.toSp() }
+    val resolvedTint = tint.takeOrElse { LocalContentColor.current }
     val semanticsModifier = if (contentDescription != null) {
         modifier.semantics {
             this.contentDescription = contentDescription
@@ -187,26 +211,49 @@ fun SymbolIcon(
         modifier
     }
 
-    Box(
-        modifier = semanticsModifier.size(size),
-        contentAlignment = Alignment.Center,
-    ) {
-        @Suppress("DEPRECATION")
-        BasicText(
-            text = symbol.toString(),
-            style = TextStyle(
-                color = tint,
-                fontFamily = MaterialSymbolsFontFamily,
-                fontSize = glyphSp,
-                lineHeight = glyphSp,
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                lineHeightStyle = LineHeightStyle(
-                    alignment = LineHeightStyle.Alignment.Center,
-                    trim = LineHeightStyle.Trim.Both,
+    val glyphText = remember(symbol) { symbol.toString() }
+    val typeface = rememberMaterialSymbolsTypeface()
+    if (typeface != null) {
+        val paint = remember(typeface) {
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+                this.typeface = typeface
+                this.textAlign = Paint.Align.CENTER
+            }
+        }
+        Canvas(modifier = semanticsModifier.size(size)) {
+            val glyphPx = size.toPx()
+            paint.color = resolvedTint.toArgb()
+            paint.textSize = glyphPx
+            drawIntoCanvas { canvas ->
+                // En Material Symbols Outlined (UPM=960), el centro vertical óptico de la caja EM está en y=+480 (0.5 * textSize sobre baseline).
+                canvas.nativeCanvas.drawText(
+                    glyphText,
+                    this.size.width * 0.5f,
+                    this.size.height * 0.5f + glyphPx * 0.5f,
+                    paint,
+                )
+            }
+        }
+    } else {
+        val glyphSp = with(LocalDensity.current) { size.toSp() }
+        Box(
+            modifier = semanticsModifier
+                .size(size)
+                .wrapContentSize(align = Alignment.Center, unbounded = true),
+            contentAlignment = Alignment.Center,
+        ) {
+            @Suppress("DEPRECATION")
+            BasicText(
+                text = glyphText,
+                style = TextStyle(
+                    color = resolvedTint,
+                    fontFamily = MaterialSymbolsFontFamily,
+                    fontSize = glyphSp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
-            ),
-            maxLines = 1,
-            softWrap = false,
-        )
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
